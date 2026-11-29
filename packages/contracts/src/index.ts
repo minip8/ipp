@@ -7,6 +7,7 @@ export * from './interview-stage';
 export * from './judge';
 export * from './limits';
 export * from './math';
+export * from './minigame';
 export * from './numeric';
 export * from './pad';
 export * from './problem';

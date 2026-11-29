@@ -89,6 +89,7 @@ import { QUANT_FOLLOW_UP, QUANT_QUESTIONS, QUANT_TOPIC } from './fixtures-quiz-q
 import { QUIZ_ROADMAP } from './fixtures-quiz-roadmap';
 import { MockAiUsage } from './mock-ai-usage';
 import { MockInterviews } from './mock-interviews';
+import { MockMinigames } from './mock-minigames';
 import { MockQuantRooms } from './mock-quant-room';
 import { MockQuantRounds } from './mock-quant-round';
 import { MockQuizBank } from './mock-quiz-bank';
@@ -163,6 +164,8 @@ export class MockBackend {
   quantRooms: MockQuantRooms;
   /** Staged interviews: their stages' pads (coding pads, and quant rounds of `quant`). */
   interviews: MockInterviews;
+  /** Assessment games: runs, bests and what the page recorded. */
+  minigames: MockMinigames;
   /**
    * The signed-in user is a candidate in a quant room that is still going: the quiz routes that
    * reveal answers refuse them (`in_quant_interview`), as the API's guard does.
@@ -198,6 +201,7 @@ export class MockBackend {
     this.quant = new MockQuantRounds(this);
     this.quantRooms = new MockQuantRooms(this);
     this.interviews = new MockInterviews(this);
+    this.minigames = new MockMinigames(this);
   }
 
   /** Ends a pad as POST /api/pads/:id/end does: pad.updated, then a quant round's end. */
@@ -515,6 +519,8 @@ export class MockBackend {
 
     const interviews = this.interviews.handle(method, path, body);
     if (interviews !== undefined) return interviews;
+    const minigames = this.minigames.handle(method, path, q, body);
+    if (minigames !== undefined) return minigames;
 
     if (path === '/api/ai-key') {
       if (method === 'GET') return this.aiKey;

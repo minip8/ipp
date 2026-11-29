@@ -13,6 +13,7 @@ import { aiUsageRoutes } from '../routes/ai-usage';
 import { drillRoutes } from '../routes/drill';
 import { interviewTemplateRoutes } from '../routes/interview-templates';
 import { interviewRoutes } from '../routes/interviews';
+import { minigameRoutes } from '../routes/minigames';
 import { miscRoutes } from '../routes/misc';
 import { padRoutes } from '../routes/pads';
 import { quizRoutes } from '../routes/quiz';
@@ -245,6 +246,7 @@ export function createHttpApp(ctx: Ctx): Hono<Env> {
   app.route('/api', runRoutes(ctx));
   app.route('/api', quizRoutes(ctx));
   app.route('/api', drillRoutes(ctx));
+  app.route('/api', minigameRoutes(ctx));
   app.route('/api', interviewRoutes(ctx));
   app.route('/api', interviewTemplateRoutes(ctx));
 

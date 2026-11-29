@@ -4,6 +4,7 @@
  * beside it; the hooks that read the remembered track are in `track-hooks.ts`.
  *
  *   /{track}/interviews   /{track}/practice   /{track}/roadmap   /quant/practice/drill
+ *   /quant/practice/games   /quant/practice/games/{game}
  *
  * Leaf pages (a pad, its report, a quiz, a question bank, settings) name no track: the header
  * shows the remembered one there.
@@ -21,6 +22,10 @@ export const TAB_LABEL: Record<Tab, string> = {
 
 /** The mental math drill, on the Quant track's Practice tab. */
 export const DRILL_HREF = '/quant/practice/drill';
+
+/** The assessment games, on the Quant track's Practice tab: the lobby, and one game's page. */
+export const GAMES_HREF = '/quant/practice/games';
+export const gameHref = (game: string) => `${GAMES_HREF}/${game}`;
 
 /** The Roadmap tab's views, in `?view=` (the study path is the default and leaves it out). */
 export const ROADMAP_VIEWS = ['path', 'maps'] as const;
