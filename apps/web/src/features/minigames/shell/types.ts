@@ -32,6 +32,13 @@ export interface MinigameModule<R> {
   summarize(result: R, mode: string): string;
   /** How to play this mode, for the setup screen: two to four short sentences. */
   rules(mode: string): string[];
+  /**
+   * For a mode answered by typing into a field: the keyboard a phone should raise. The shell
+   * focuses a stand-in field inside the Start tap (the only moment a phone lets a page open its
+   * keyboard), so the keyboard is already up when the game focuses its own field. Leave it out
+   * for a game played with buttons.
+   */
+  keyboard?(mode: string): 'decimal' | 'numeric' | 'text' | null;
 }
 
 /** A module as the shell holds it: results are checked against the spec before they reach it. */
