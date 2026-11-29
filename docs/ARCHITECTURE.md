@@ -1547,7 +1547,9 @@ one framework:
 - **A game's module** (`features/minigames/<game>/`): `logic.ts` is pure (generation from the
   seed through the drill's `Rng`, the run as a reducer that is handed the time, marking) and
   unit-tested beside it; `game.tsx` default-exports a `MinigameModule` (`Play`, `Review`,
-  `summarize`, `rules`), loaded on demand through `shell/registry.ts`. `Play` reports the result
+  `summarize`, `rules`, and `keyboard` for a mode answered by typing: the shell focuses a stand-in
+  field inside the Start tap so a phone's keyboard is up when the game focuses its own), loaded on
+  demand through `shell/registry.ts`. `Play` reports the result
   once through `onOver` (`null` when the run was stopped before anything happened); the shell
   parses it with the spec before it reaches `Review`, scores it with the same `minigameScore` the
   server uses, and records it. Rules both sides need (how an answer is marked, a staircase's next
