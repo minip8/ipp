@@ -14,6 +14,7 @@ import type {
   InterviewStage,
   JudgeResult,
   Language,
+  Minigame,
   PadFormat,
   ProblemCategory,
   ProblemLimits,
@@ -604,6 +605,31 @@ export const drillRuns = pgTable(
     finishedAt: tsz('finished_at').notNull().defaultNow(),
   },
   (t) => [index('drill_runs_user_idx').on(t.userId, t.finishedAt.desc())],
+);
+
+// ---------------------------------------------------------------- assessment games
+
+/**
+ * One finished run of an assessment game (a "minigame"). Like a drill run it is played and marked
+ * in the browser: `result` is the game's own report, accepted by its spec in the contract, and
+ * `score` is computed from it by the API. `mode` is one of the game's modes when the run was
+ * recorded; bests are per game and mode.
+ */
+export const minigameRuns = pgTable(
+  'minigame_runs',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    game: text('game').$type<Minigame>().notNull(),
+    mode: text('mode').notNull(),
+    score: integer('score').notNull(),
+    result: jsonb('result').$type<unknown>().notNull(),
+    elapsedMs: integer('elapsed_ms').notNull(),
+    finishedAt: tsz('finished_at').notNull().defaultNow(),
+  },
+  (t) => [index('minigame_runs_user_game_idx').on(t.userId, t.game, t.finishedAt.desc())],
 );
 
 // ---------------------------------------------------------------- spend guard

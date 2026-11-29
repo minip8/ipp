@@ -49,6 +49,7 @@ import {
   clearQuizHistoryCopy,
 } from '@/features/delete-history/logic';
 import { DrillCard } from '@/features/drill/drill-card';
+import { GamesCard } from '@/features/minigames/shell/games-card';
 import { api } from '@/lib/api';
 import { formatPercent, formatRelative, plural } from '@/lib/format';
 import { useOnScreen } from '@/lib/layout-hooks';
@@ -532,6 +533,7 @@ export function QuizHub({ track }: { track: Track }) {
                 )}
               </div>
               {track === 'quant' && <DrillCard />}
+              {track === 'quant' && <GamesCard />}
             </div>
           </div>
         </PageTabPanel>

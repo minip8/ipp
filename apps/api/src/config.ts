@@ -103,7 +103,9 @@ export interface Limits {
   problemChange: { userBurst: RateLimit };
   /** Recording a finished mental math drill run (each stores a row; a full run lasts a minute or more). */
   drillRuns: { userBurst: RateLimit; userDaily: RateLimit };
-  /** Deleting quiz attempts and drill runs from the user's own history (one or all at a time). */
+  /** Recording a finished assessment game run (each stores a row; some games last under a minute). */
+  minigameRuns: { userBurst: RateLimit; userDaily: RateLimit };
+  /** Deleting quiz attempts, drill runs and game runs from the user's own history (one or all at a time). */
   historyDeletes: { userBurst: RateLimit };
   /** Remembering the site track the header switch chose (`PUT /api/me/track`). */
   trackChanges: { userBurst: RateLimit };
@@ -166,6 +168,10 @@ export const DEFAULT_LIMITS: Limits = {
   drillRuns: {
     userBurst: { limit: 6, windowSec: 60 },
     userDaily: { limit: 200, windowSec: 86_400 },
+  },
+  minigameRuns: {
+    userBurst: { limit: 12, windowSec: 60 },
+    userDaily: { limit: 500, windowSec: 86_400 },
   },
   interviewerMessagesPerPad: 200,
   quantInterviewerMessagesPerMinute: 8,

@@ -28,6 +28,8 @@ export const qk = {
   quizBank: (topic: string) => ['quiz', 'bank', topic] as const,
   quizBankQuestion: (id: string) => ['quiz', 'question', id] as const,
   drillRuns: ['drill', 'runs'] as const,
+  minigames: ['minigames'] as const,
+  minigameRuns: (game: string) => ['minigames', 'runs', game] as const,
 };
 
 export function useMe() {

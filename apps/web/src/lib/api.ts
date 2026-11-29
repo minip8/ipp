@@ -32,6 +32,9 @@ import {
   InterviewStart,
   InterviewTemplate,
   InviteInfo,
+  type Minigame,
+  MinigameHistory,
+  MinigameOverview,
   Pad,
   PadDetail,
   PadProblem,
@@ -53,6 +56,8 @@ import {
   QuizTopicStats,
   type RecordDrillRunRequest,
   RecordDrillRunResponse,
+  type RecordMinigameRunBody,
+  RecordMinigameRunResponse,
   Report,
   Run,
   type SaveInterviewTemplateRequest,
@@ -356,6 +361,16 @@ export const api = {
   /** Deleting one run, or all of them: the history left comes back, bests recomputed. */
   deleteDrillRun: (id: string) => request(`/drill/runs/${id}`, DrillHistory, { method: 'DELETE' }),
   clearDrillHistory: () => request('/drill/runs', DrillHistory, { method: 'DELETE' }),
+  /** Assessment games: the lobby's overview, one game's runs and bests, and recording a run. */
+  minigames: () => request('/minigames', MinigameOverview),
+  minigameRuns: (game: Minigame) => request(`/minigames/runs?game=${game}`, MinigameHistory),
+  recordMinigameRun: (body: RecordMinigameRunBody) =>
+    request('/minigames/runs', RecordMinigameRunResponse, { method: 'POST', body }),
+  /** Both answer with the history of the game that is left, bests recomputed. */
+  deleteMinigameRun: (id: string) =>
+    request(`/minigames/runs/${id}`, MinigameHistory, { method: 'DELETE' }),
+  clearMinigameHistory: (game: Minigame) =>
+    request(`/minigames/runs?game=${game}`, MinigameHistory, { method: 'DELETE' }),
 };
 
 /** Human message for any error, with rate-limit timing when known. */
