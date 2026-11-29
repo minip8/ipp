@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDb, type DbHandle, ensureDatabase, runMigrations } from '../src/client';
 import {
   drillRuns,
+  minigameRuns,
   pads,
   problems,
   problemTests,
@@ -395,5 +396,29 @@ describe('quant_rounds', () => {
     await h.db.delete(pads).where(eq(pads.id, pad.id));
     expect(await h.db.select().from(quantRounds).where(eq(quantRounds.padId, pad.id))).toEqual([]);
     await h.db.delete(user).where(eq(user.id, 'u-quant'));
+  });
+});
+
+describe('minigame_runs', () => {
+  it('stores a run with its result and goes when its user is deleted', async () => {
+    await h.db.insert(user).values({ id: 'u-game', name: 'n', email: 'game@example.com' });
+    const result = { trials: [{ shown: '123', typed: '123' }] };
+    const [run] = await h.db
+      .insert(minigameRuns)
+      .values({
+        userId: 'u-game',
+        game: 'digit-span',
+        mode: 'forward',
+        score: 3,
+        result,
+        elapsedMs: 20_000,
+      })
+      .returning();
+    expect(run?.finishedAt).toBeInstanceOf(Date);
+    expect(run?.result).toEqual(result);
+    await h.db.delete(user).where(eq(user.id, 'u-game'));
+    expect(await h.db.select().from(minigameRuns).where(eq(minigameRuns.userId, 'u-game'))).toEqual(
+      [],
+    );
   });
 });

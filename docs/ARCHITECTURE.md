@@ -49,7 +49,7 @@ Ports in development: web 3000, api 4000, postgres 5432, redis 6379.
 
 The header's switch chooses a site track (`Track`: Software | Quant, §8) and holds the same three
 tabs in each: `/{track}/interviews`, `/{track}/practice` and `/{track}/roadmap` (and
-`/quant/practice/drill`, §8.1). Everything below the header is scoped to the track; each tab is one
+`/quant/practice/drill`, §8.1, and `/quant/practice/games`, §8.5). Everything below the header is scoped to the track; each tab is one
 page component taking the track. The switch goes to the same tab of the other track, keeping
 `?view=history`, `?view=maps` and Interviews' `?mode=host` and nothing else. Arriving on a track
 page remembers its track (`PUT /api/me/track`, `user.track`, §3); a page of no track (a pad, its
@@ -87,7 +87,7 @@ the pure `apps/web/src/lib/track.ts`.
   with its status and, once done, its report in brief with a link to the full one, and after the
   end the overall recommendation, labelled as arithmetic.
 - **Practice** (`features/quiz/hub.tsx`): the track's quiz topics and the quiz setup (Quant adds
-  the drill), Software's problem library (`?view=problems`: a problem's card starts it on your
+  the drill and the assessment games), Software's problem library (`?view=problems`: a problem's card starts it on your
   own, a pad with no interviewer and no clock that needs no AI key, or leads to the builder with
   the problem chosen), and the history of attempts with a topic of the track. The setup offers
   practice and exam only, which need no AI key; talking open questions through with the AI is an
@@ -148,6 +148,7 @@ Better Auth owns `user`, `session`, `account`, `verification` (text ids). App ta
 | `quiz_standalone_answers` | user_id, question_id (pk together), same grading columns — question-bank answers outside attempts, latest per question |
 | `quant_round_answers` | id, user_id (the pad's owner), pad_id (set null when the pad is deleted; unique with question_id), question_id, same grading columns (always `ai`), answered_at (when the question closed) — the judged questions of an ended quant round (§8.2) |
 | `drill_runs` | id, user_id, duration_sec, level, categories text[], full_mix, by_category jsonb, correct, wrong, skipped, score, elapsed_ms, finished_at — one finished mental math drill run (§8.1) |
+| `minigame_runs` | id, user_id, game, mode, score, result jsonb, elapsed_ms, finished_at — one finished run of an assessment game (§8.5): `result` is the game's own report, `score` computed from it by the API |
 | `ai_usage` | user_id, day, messages, input_tokens, output_tokens, cost_micros (estimated from list prices, §7), unpriced_tokens (tokens of calls whose model had no known price) — spend guard |
 | `ai_limits` | user_id pk (cascade), daily_cost_micros, daily_tokens, daily_messages (each null or a cap; at least one set), updated_at — a user's own daily caps, replacing the server defaults (§7) |
 
@@ -231,6 +232,11 @@ Every body is validated with the contracts schema named below.
 | `GET /api/drill/runs` | | `DrillHistory` (the latest `DRILL_HISTORY_LIMIT` runs newest first, bests per duration and level, `totalRuns`) |
 | `DELETE /api/drill/runs/:id` | | `DrillHistory` left, bests recomputed (one of the caller's runs; 404 for anyone else's id; 429) |
 | `DELETE /api/drill/runs` | | `DrillHistory` (empty: every run of the caller's, and so every best; 429) |
+| `GET /api/minigames` | | `MinigameOverview`: for each assessment game the caller has played, its run count, last run and bests per mode (§8.5) |
+| `POST /api/minigames/runs` | `RecordMinigameRunRequest` (`game`, `mode`, the game's `result`, `elapsedMs`) | `RecordMinigameRunResponse` (the stored `MinigameRun` with the score the server computed, `newBest`, `previousBest`); 400 for a result the game's spec refuses; 429 |
+| `GET /api/minigames/runs?game=` | | `MinigameHistory` of one game (the latest `MINIGAME_HISTORY_LIMIT` runs newest first, a best per mode, `totalRuns`); 400 without a game |
+| `DELETE /api/minigames/runs/:id` | | `MinigameHistory` of the run's game as it is left (one of the caller's runs; 404 for anyone else's id; 429) |
+| `DELETE /api/minigames/runs?game=` | | `MinigameHistory` (empty: every run of that game of the caller's, and so its bests; 429) |
 | `GET /healthz`, `GET /readyz` | | liveness / dependencies reachable |
 
 Authorization: a pad is visible to its members only. Runs and chat require membership and an active pad.
@@ -1497,6 +1503,71 @@ use it, the quiz guard, no quiz answer, the sweeper, the routes refused and acce
 opinion, the assessment and an empty room, with the model scripted);
 `packages/interviewer/test/quant-room.test.ts` (what the model is shown, people's text kept as
 data, the answers' shaping, no call without a key or over budget).
+
+### 8.5 Assessment games
+
+Short games of the kind trading firms put in their online assessments, on the Quant track's
+Practice (`/quant/practice/games`, one page per game under it): speed tests (an arithmetic
+sprint of fixed length, number sequences), memory (digit span, grid memory), attention (task
+switching, arrows, code compare), planning (tower planning, target number, hidden figure) and
+judgement under uncertainty (balloon risk, interval estimation, likelihood ranking, order book).
+In the code a game is a **minigame**: `QuantGame` is the market-making game of a round (§8.3), a
+different thing. They are generic versions of the well-known tasks under our own names; no
+firm's test is named or copied.
+
+Like the drill (§8.1) a run is generated, played and marked in the browser, and the server keeps
+only the result of each finished run, for the user's own history and bests. There is no
+leaderboard, so a run is the client's word. What differs from the drill is that the games share
+one framework:
+
+- **A game's spec** (`packages/contracts/src/minigame/<game>.ts`, a `MinigameSpec` registered in
+  `minigame/index.ts`) is its half of the contract: its `modes` (bests are per mode, and a mode's
+  id is stored with every run), `result` (the Zod schema of what a finished run reports: the raw
+  events of the run, bounded so a stored result stays small), an optional `check` (what the
+  schema cannot say: the trials are the staircase's, a solved puzzle's moves are legal and reach
+  the target, the answers fit in the time played), `score(result, mode)` and `maxElapsedMs(mode)`.
+  `RecordMinigameRunRequest` looks the spec up, refuses an unknown mode or a run past its longest,
+  parses the result and runs the check; the API then computes the score with `minigameScore`. A
+  score is never sent by the client, and anything a game does not report is stripped.
+- **The API** (`apps/api/src/routes/minigames.ts`, bests in `src/minigame/bests.ts`) records,
+  lists one game at a time, gives the lobby its overview, and deletes one run or a game's whole
+  history, answering a delete with the history left. A best is the highest score of a game and
+  mode, the earliest run on a tie (`isNewMinigameBest`: strictly higher than every earlier run
+  there, above 0 for the first). Every route needs an account (a guest gets `account_required`)
+  and acts on the caller's runs only; recording is limited per user (`limits.minigameRuns`),
+  deleting shares `limits.historyDeletes`. Rows of a game or mode the contract no longer has are
+  kept and ignored by the bests.
+- **The shell** (`apps/web/src/features/minigames/shell/`) is everything around a run: the lobby
+  (`lobby.tsx`), a game's page with its mode choice, rules, best to beat, results and saving
+  (`game-page.tsx`), the history with deleting (`history.tsx`), and `kit.tsx`, the parts every
+  play screen is built from (the frame with clock, status, score and Stop; the 3-2-1; the ticker
+  and key listener; choice buttons, a keypad, the review's stats). A run's seed is random, or
+  `?seed=n` (then n, n+1, … for each run on the page), and the mode last chosen is remembered per
+  game in the browser.
+- **A game's module** (`features/minigames/<game>/`): `logic.ts` is pure (generation from the
+  seed through the drill's `Rng`, the run as a reducer that is handed the time, marking) and
+  unit-tested beside it; `game.tsx` default-exports a `MinigameModule` (`Play`, `Review`,
+  `summarize`, `rules`), loaded on demand through `shell/registry.ts`. `Play` reports the result
+  once through `onOver` (`null` when the run was stopped before anything happened); the shell
+  parses it with the spec before it reaches `Review`, scores it with the same `minigameScore` the
+  server uses, and records it. Rules both sides need (how an answer is marked, a staircase's next
+  step, a puzzle's fewest moves) live in the contract file and are used by the logic, so what the
+  browser plays is what the API accepts.
+
+**Adding a game**: add its id to `MINIGAMES` (`minigame/spec.ts`), write its spec file and
+register it in `minigame/index.ts` (every export of the file carries the game's name: the index
+re-exports them all), add its directory with `logic.ts`, `logic.test.ts` and `game.tsx`, and
+its loader to `shell/registry.ts`. Nothing in the API, the database or the shell changes.
+
+Tests: `packages/contracts/test/minigame.test.ts` (every spec's invariants, the request) and
+`minigame-<game>.test.ts` (each spec's schema, check and score); `apps/api/test/minigames.test.ts`
+(recording, bests, deleting, isolation, guests, the limit) and `minigame-bests.test.ts`; each
+game's `logic.test.ts` (determinism, the generators' soundness over many seeds, whole runs
+through the reducer, every result accepted by its spec); `apps/web/e2e/minigames.spec.ts` (the
+shell) and `minigame-<game>.spec.ts` (a run of each mode played in the browser, every answer
+computed from the game's own logic and the seed). The browser specs pause the page's clock
+(`e2e/minigame-helpers.ts`): an installed Playwright clock still runs in real time, and saving a
+run waits on timers, so `begin` pauses before Start and `finished` resumes at the results.
 
 ## 9. Security checklist
 

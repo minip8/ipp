@@ -159,6 +159,18 @@ browser ── /api/* (Next rewrite, same origin, cookie session) ──▶ apps
 - **The mental math drill** (ARCHITECTURE §8.1) is generated and marked in the browser; the API
   only stores finished runs (`drill_runs`, `POST`/`GET /api/drill/runs`) after the contract's
   consistency checks, computing totals, score and `finishedAt` itself. Bests count full-mix runs only.
+- **Assessment games** (ARCHITECTURE §8.5, `/quant/practice/games`): short cognitive and speed
+  games like those of trading firms' online assessments, called **minigames** in the code
+  (`QuantGame` is the market-making game, a different thing). Like the drill they are generated
+  and marked in the browser and the API only stores finished runs (`minigame_runs`,
+  `/api/minigames…`), but they share one framework: a game's spec in
+  `packages/contracts/src/minigame/<game>.ts` (modes, the schema of what a run reports, a
+  `check`, the `score`) and its module in `apps/web/src/features/minigames/<game>/` (pure
+  `logic.ts`, and `game.tsx` exporting `Play`, `Review`, `summarize`, `rules`), around which
+  `features/minigames/shell/` does everything else. The score is always computed from the
+  result by `minigameScore`, never sent. A new game touches only its two files' directories,
+  `MINIGAMES`, the contract index and `shell/registry.ts`. Its browser spec must pause the clock
+  (`e2e/minigame-helpers.ts`: `begin`, `finished`). Generic names only: no firm's test is named.
 - **Quant rounds** (ARCHITECTURE §8.2): a practice pad of `format: 'quant'` (`POST /api/pads/quant`)
   has no problem, code or runs; the AI interviewer asks quant-track questions one by one while the
   candidate works on the scratchpad. The round's state (`quant_rounds`) is server-only and changes
