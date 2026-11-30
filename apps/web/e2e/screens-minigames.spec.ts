@@ -24,7 +24,7 @@ for (const width of WIDTHS) {
       await page.clock.install();
       await setup(page);
       if (want('mg-lobby')) {
-        await page.goto('/quant/practice/games');
+        await page.goto('/quant/practice?view=games');
         await page.getByTestId('mg-card-digit-span').getByText('Best').waitFor();
         await shoot(page, 'mg-lobby', { fullPage: true });
       }

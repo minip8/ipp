@@ -15,7 +15,7 @@ import { useSearchParams } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
-import { tabHref } from '@/lib/track';
+import { GAMES_HREF } from '@/lib/track';
 import { DrillHistoryPanel } from './history';
 import { bestFor, parseSeed, type RunState, recordRequest, worthRecording } from './logic';
 import { DrillResults, type FinishedRun, type SaveState } from './results';
@@ -36,15 +36,15 @@ function randomSeed(): number {
 
 const PAGE = 'mx-auto max-w-6xl px-4 pt-8 pb-[calc(2rem_+_env(safe-area-inset-bottom))] sm:px-6';
 
-/** Back to the Quant track's Practice, where the drill is. */
-function BackToPractice() {
+/** Back to the Games view of the Quant track's Practice, where the drill is listed. */
+function BackToGames() {
   return (
     <Link
-      href={tabHref('quant', 'practice')}
+      href={GAMES_HREF}
       className="-ml-1 inline-flex items-center gap-0.5 rounded-sm text-sm text-fg-muted transition-colors hover:text-fg"
     >
       <ChevronLeftIcon className="size-4" aria-hidden />
-      Practice
+      Games
     </Link>
   );
 }
@@ -124,7 +124,7 @@ export function DrillPage() {
         />
       ) : phase.name === 'results' && save ? (
         <div className={PAGE}>
-          <BackToPractice />
+          <BackToGames />
           <h1 className="mt-2 text-xl font-semibold tracking-tight">Mental math</h1>
           <div className="mt-5">
             <DrillResults
@@ -151,7 +151,7 @@ export function DrillPage() {
         </div>
       ) : (
         <div className={PAGE}>
-          <BackToPractice />
+          <BackToGames />
           <h1 className="mt-2 text-xl font-semibold tracking-tight">Mental math</h1>
           <p className="mt-1 max-w-2xl text-sm text-fg-muted">
             Arithmetic against the clock, answered from the keyboard: the speed test trading

@@ -378,7 +378,7 @@ const MODE_HINT: Record<SetupMode, string> = {
 /** What else the track offers beside a mode (Quant's drill); nothing in Software. */
 const MODE_ASIDE: Partial<Record<Track, Partial<Record<SetupMode, string>>>> = {
   quant: {
-    practice: 'For speed at arithmetic, try the mental math drill.',
+    practice: 'For speed at arithmetic, try the mental math drill under Games.',
   },
 };
 

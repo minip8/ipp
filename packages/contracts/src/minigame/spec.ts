@@ -14,18 +14,28 @@ import type { z } from 'zod';
 export const MINIGAMES = [
   'arithmetic-sprint',
   'sequences',
+  'fair-stake',
+  'quick-estimates',
   'digit-span',
   'grid-memory',
   'task-switch',
   'flanker',
   'code-compare',
+  'go-or-hold',
+  'stop-the-needle',
+  'intercept',
   'tower',
   'target-number',
   'deduction',
+  'sliding-blocks',
+  'shape-code',
+  'missing-shape',
+  'rotation',
   'balloon',
   'intervals',
   'likelihood',
   'order-book',
+  'best-bet',
 ] as const;
 export type Minigame = (typeof MINIGAMES)[number];
 

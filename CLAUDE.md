@@ -159,7 +159,8 @@ browser ── /api/* (Next rewrite, same origin, cookie session) ──▶ apps
 - **The mental math drill** (ARCHITECTURE §8.1) is generated and marked in the browser; the API
   only stores finished runs (`drill_runs`, `POST`/`GET /api/drill/runs`) after the contract's
   consistency checks, computing totals, score and `finishedAt` itself. Bests count full-mix runs only.
-- **Assessment games** (ARCHITECTURE §8.5, `/quant/practice/games`): short cognitive and speed
+- **Assessment games** (ARCHITECTURE §8.5, the Games view of Quant's Practice,
+  `/quant/practice?view=games`, which also lists the drill): short cognitive and speed
   games like those of trading firms' online assessments, called **minigames** in the code
   (`QuantGame` is the market-making game, a different thing). Like the drill they are generated
   and marked in the browser and the API only stores finished runs (`minigame_runs`,

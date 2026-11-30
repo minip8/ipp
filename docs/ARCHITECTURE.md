@@ -48,8 +48,10 @@ Ports in development: web 3000, api 4000, postgres 5432, redis 6379.
 ### 1.1 Web pages and tracks
 
 The header's switch chooses a site track (`Track`: Software | Quant, §8) and holds the same three
-tabs in each: `/{track}/interviews`, `/{track}/practice` and `/{track}/roadmap` (and
-`/quant/practice/drill`, §8.1, and `/quant/practice/games`, §8.5). Everything below the header is scoped to the track; each tab is one
+tabs in each: `/{track}/interviews`, `/{track}/practice` and `/{track}/roadmap`. Quant's
+Practice has a Games view (`/quant/practice?view=games`) listing the mental math drill
+(`/quant/practice/drill`, §8.1) and the assessment games (`/quant/practice/games/{game}`, §8.5).
+Everything below the header is scoped to the track; each tab is one
 page component taking the track. The switch goes to the same tab of the other track, keeping
 `?view=history`, `?view=maps` and Interviews' `?mode=host` and nothing else. Arriving on a track
 page remembers its track (`PUT /api/me/track`, `user.track`, §3); a page of no track (a pad, its
@@ -1506,11 +1508,14 @@ data, the answers' shaping, no call without a key or over budget).
 
 ### 8.5 Assessment games
 
-Short games of the kind trading firms put in their online assessments, on the Quant track's
-Practice (`/quant/practice/games`, one page per game under it): speed tests (an arithmetic
-sprint of fixed length, number sequences), memory (digit span, grid memory), attention (task
-switching, arrows, code compare), planning (tower planning, target number, hidden figure) and
-judgement under uncertainty (balloon risk, interval estimation, likelihood ranking, order book).
+Short games of the kind trading firms put in their online assessments, listed on the Games view
+of the Quant track's Practice (`/quant/practice?view=games`, one page per game at
+`/quant/practice/games/{game}`): speed tests (an arithmetic sprint of fixed length, number
+sequences, fair stake, quick estimates), memory (digit span, grid memory), attention (task
+switching, arrows, code compare, go or hold, stop the needle, intercept), planning (tower
+planning, target number, hidden figure, sliding blocks, shape code, missing shape, rotation) and
+judgement under uncertainty (balloon risk, interval estimation, likelihood ranking, order book,
+best bet).
 In the code a game is a **minigame**: `QuantGame` is the market-making game of a round (§8.3), a
 different thing. They are generic versions of the well-known tasks under our own names; no
 firm's test is named or copied.
@@ -1538,7 +1543,9 @@ one framework:
   deleting shares `limits.historyDeletes`. Rows of a game or mode the contract no longer has are
   kept and ignored by the bests.
 - **The shell** (`apps/web/src/features/minigames/shell/`) is everything around a run: the lobby
-  (`lobby.tsx`), a game's page with its mode choice, rules, best to beat, results and saving
+  (`lobby.tsx`: the Games view of Quant's Practice, `?view=games`, which lists the games by
+  group with the mental math drill first among the speed tests; the old `/quant/practice/games`
+  redirects to it), a game's page with its mode choice, rules, best to beat, results and saving
   (`game-page.tsx`), the history with deleting (`history.tsx`), and `kit.tsx`, the parts every
   play screen is built from (the frame with clock, status, score and Stop; the 3-2-1; the ticker
   and key listener; choice buttons, a keypad, the review's stats). A run's seed is random, or

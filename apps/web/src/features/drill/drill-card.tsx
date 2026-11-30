@@ -1,5 +1,5 @@
 'use client';
-/** The way into the mental math drill, beside the Quant track's Practice and study path. */
+/** The way into the mental math drill, beside the Quant track's study path. */
 import { DRILL_LEVEL_LABEL, type DrillConfig } from '@ipp/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { TimerIcon, TrophyIcon } from 'lucide-react';

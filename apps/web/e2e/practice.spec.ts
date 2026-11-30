@@ -61,18 +61,15 @@ test('each track lists its own topics first, one flat grid in study order, Pytho
   // No problem library in Quant.
   await expect(page.getByRole('tablist', { name: 'Practice' }).getByRole('tab')).toHaveText([
     'Quizzes',
+    'Games',
     /^History/,
   ]);
   // The track's own totals: Python's 12 count in both.
   await expect(stat(page, 'Answered')).toHaveText('217');
-  // The drill sits under the setup.
-  const setupBox = await page.getByRole('region', { name: 'Mode' }).boundingBox();
-  const drillBox = await page.getByTestId('drill-card').boundingBox();
-  expect(setupBox && drillBox && drillBox.y > setupBox.y + setupBox.height).toBe(true);
-  await expect(page.getByTestId('drill-card').getByRole('link')).toHaveAttribute(
-    'href',
-    '/quant/practice/drill',
-  );
+  // The drill is one of the games now, not a card beside the quiz setup.
+  await expect(page.getByTestId('drill-card')).toHaveCount(0);
+  await page.getByRole('tab', { name: 'Games' }).click();
+  await expect(page.getByTestId('mg-card-drill')).toHaveAttribute('href', '/quant/practice/drill');
 });
 
 test('the mode hint names the drill only in Quant', async ({ page }) => {
@@ -82,7 +79,7 @@ test('the mode hint names the drill only in Quant', async ({ page }) => {
   await expect(setup_).toContainText('You see the answer after each question.');
   await expect(setup_).not.toContainText('drill');
   await page.goto('/quant/practice');
-  await expect(setup_).toContainText('try the mental math drill');
+  await expect(setup_).toContainText('try the mental math drill under Games');
   await page.getByRole('radio', { name: 'Exam' }).click();
   await expect(setup_).not.toContainText('drill');
   // No discussion among the modes: open questions are an interview's, linked from the setup.
