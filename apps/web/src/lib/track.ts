@@ -3,8 +3,8 @@
  * go, and where the old pages (`/dashboard`, `/new`, `/quiz`) send someone. Pure, so tested
  * beside it; the hooks that read the remembered track are in `track-hooks.ts`.
  *
- *   /{track}/interviews   /{track}/practice   /{track}/roadmap   /quant/practice/drill
- *   /quant/practice/games   /quant/practice/games/{game}
+ *   /{track}/interviews   /{track}/practice   /{track}/roadmap
+ *   /quant/practice?view=games   /quant/practice/drill   /quant/practice/games/{game}
  *
  * Leaf pages (a pad, its report, a quiz, a question bank, settings) name no track: the header
  * shows the remembered one there.
@@ -20,12 +20,13 @@ export const TAB_LABEL: Record<Tab, string> = {
   roadmap: 'Roadmap',
 };
 
-/** The mental math drill, on the Quant track's Practice tab. */
+/**
+ * The Games view of the Quant track's Practice tab, which lists the mental math drill and the
+ * assessment games; the drill's page; and one assessment game's page.
+ */
+export const GAMES_HREF = '/quant/practice?view=games';
 export const DRILL_HREF = '/quant/practice/drill';
-
-/** The assessment games, on the Quant track's Practice tab: the lobby, and one game's page. */
-export const GAMES_HREF = '/quant/practice/games';
-export const gameHref = (game: string) => `${GAMES_HREF}/${game}`;
+export const gameHref = (game: string) => `/quant/practice/games/${game}`;
 
 /** The Roadmap tab's views, in `?view=` (the study path is the default and leaves it out). */
 export const ROADMAP_VIEWS = ['path', 'maps'] as const;
@@ -33,11 +34,12 @@ export type RoadmapView = (typeof ROADMAP_VIEWS)[number];
 
 /**
  * The Practice tab's views, in `?view=` (the quizzes are the default and leave it out). Software
- * also lists the problem library there; a session on one problem starts from its row.
+ * also lists the problem library there; a session on one problem starts from its row. Quant has
+ * the games there: the mental math drill and the assessment games.
  */
 export const PRACTICE_VIEWS = {
   software: ['start', 'problems', 'history'],
-  quant: ['start', 'history'],
+  quant: ['start', 'games', 'history'],
 } as const satisfies Record<Track, readonly [string, ...string[]]>;
 export type PracticeView = (typeof PRACTICE_VIEWS)[Track][number];
 

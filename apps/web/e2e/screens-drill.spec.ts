@@ -98,10 +98,10 @@ for (const width of WIDTHS) {
       if (want('drill-results')) await shoot(page, 'drill-results', { fullPage: true });
     });
 
-    test('the card on Quant practice', async ({ page }) => {
+    test('the card on the Quant study path', async ({ page }) => {
       test.skip(!want('drill-card'), 'not asked for');
       await setup(page);
-      await page.goto('/quant/practice');
+      await page.goto('/quant/roadmap');
       await page.getByTestId('drill-card').waitFor();
       await page.waitForTimeout(300);
       await shoot(page, 'drill-card-quant', { fullPage: true });

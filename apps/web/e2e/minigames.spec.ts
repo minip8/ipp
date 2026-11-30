@@ -1,5 +1,5 @@
 /**
- * The assessment games' shell: the lobby, a game's setup, history and bests, recording a run and
+ * The assessment games' shell: the Games tab of Practice, a game's setup, history and bests, recording a run and
  * deleting runs. Digit span stands for every game here; each game's own play is in its spec
  * (minigame-<game>.spec.ts).
  */
@@ -10,20 +10,28 @@ import { setup } from './helpers';
 import { begin, finished, gamePath, MODES_KEY, resultScore } from './minigame-helpers';
 import { digitSpanResult } from './mock-minigames';
 
-test('the Practice tab leads to the lobby, which lists every game with its best', async ({
+test('the Games tab of Practice lists the drill and every game, each with its best', async ({
   page,
 }) => {
   await setup(page);
   await page.goto('/quant/practice');
-  const card = page.getByTestId('games-card');
-  await expect(card.getByTestId('games-card-played')).toHaveText(
+  const tabs = page.getByRole('tablist', { name: 'Practice' });
+  await expect(tabs.getByRole('tab')).toHaveText(['Quizzes', 'Games', /^History/]);
+  // Nothing of the games among the quizzes: they are the tab's.
+  await expect(page.getByTestId('mg-lobby')).toHaveCount(0);
+  await tabs.getByRole('tab', { name: 'Games' }).click();
+  await expect(page).toHaveURL(/\/quant\/practice\?view=games$/);
+  await expect(page.getByTestId('mg-played')).toHaveText(
     `You have played 1 of ${MINIGAMES.length}.`,
   );
-  await card.getByRole('link', { name: 'Open the games' }).click();
-  await expect(page).toHaveURL(/\/quant\/practice\/games$/);
-  await expect(page.getByRole('heading', { level: 1, name: 'Assessment games' })).toBeVisible();
   for (const game of MINIGAMES)
     await expect(page.getByTestId(`mg-card-${game}`)).toContainText(MINIGAME_SPECS[game].title);
+  // Every game is under one of the groups, the drill first among the speed tests.
+  const speed = page.getByRole('region', { name: 'Speed tests' });
+  await expect(speed.getByRole('listitem').first()).toContainText('Mental math drill');
+  await expect(page.getByTestId('mg-lobby').getByRole('listitem')).toHaveCount(
+    MINIGAMES.length + 1,
+  );
   await expect(page.getByTestId('mg-card-digit-span')).toContainText('Best 7 at Forward · 3 runs');
   await expect(page.getByTestId('mg-card-tower')).toContainText('Not played yet');
   await page.getByTestId('mg-card-digit-span').click();
@@ -34,6 +42,31 @@ test('the Practice tab leads to the lobby, which lists every game with its best'
     'aria-current',
     'page',
   );
+  // And the way back is to the tab, which Back also returns to.
+  await page.getByRole('main').getByRole('link', { name: 'Games' }).click();
+  await expect(page).toHaveURL(/\/quant\/practice\?view=games$/);
+  await expect(page.getByRole('tab', { name: 'Games' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('mg-card-digit-span')).toBeVisible();
+});
+
+test('the games are Quant’s: Software has no such tab, and the old lobby address leads to it', async ({
+  page,
+}) => {
+  await setup(page);
+  await page.goto('/software/practice?view=games');
+  await expect(page.getByRole('tablist', { name: 'Practice' }).getByRole('tab')).toHaveText([
+    'Quizzes',
+    'Problems',
+    /^History/,
+  ]);
+  await expect(page.getByRole('tab', { name: 'Quizzes' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('mg-lobby')).toHaveCount(0);
+  await page.goto('/quant/practice/games');
+  await expect(page).toHaveURL(/\/quant\/practice\?view=games$/);
+  await expect(page.getByTestId('mg-card-digit-span')).toBeVisible();
+  // The switch leaves the games behind: Software's Practice opens on its quizzes.
+  await page.getByRole('navigation', { name: 'Track' }).getByRole('link').click();
+  await expect(page).toHaveURL(/\/software\/practice$/);
 });
 
 test('a game page shows the mode, its rules, the best to beat and the history', async ({
@@ -150,12 +183,12 @@ test('a run can be deleted, handing its best on, and the history cleared', async
   expect(backend.minigames.runs).toEqual([]);
 });
 
-test('an unknown game points back to the lobby, and a guest is not let in', async ({ page }) => {
+test('an unknown game points back to the Games tab', async ({ page }) => {
   await setup(page);
   await page.goto('/quant/practice/games/chess');
   await expect(page.getByRole('heading', { name: 'No such game' })).toBeVisible();
   await page.getByRole('link', { name: 'See them all' }).click();
-  await expect(page).toHaveURL(/\/quant\/practice\/games$/);
+  await expect(page).toHaveURL(/\/quant\/practice\?view=games$/);
 });
 
 test('the history of one game is not another game’s', async ({ page }) => {
@@ -164,6 +197,6 @@ test('the history of one game is not another game’s', async ({ page }) => {
   });
   await page.goto(gamePath('digit-span'));
   await expect(page.getByTestId('mg-bests')).toHaveText('Forward7Reverse5Sorted8');
-  await page.goto('/quant/practice/games');
+  await page.goto('/quant/practice?view=games');
   await expect(page.getByTestId('mg-card-digit-span')).toContainText('Best 8 at Sorted · 4 runs');
 });

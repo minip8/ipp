@@ -1,8 +1,7 @@
-import type { Metadata } from 'next';
-import { MinigameLobby } from '@/features/minigames/shell/lobby';
+import { redirect } from 'next/navigation';
+import { GAMES_HREF } from '@/lib/track';
 
-export const metadata: Metadata = { title: 'Assessment games' };
-
+/** The games are a view of Practice (`?view=games`); this was their own page once. */
 export default function GamesRoute() {
-  return <MinigameLobby />;
+  redirect(GAMES_HREF);
 }

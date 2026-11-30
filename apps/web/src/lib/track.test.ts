@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   currentTrack,
+  GAMES_HREF,
+  gameHref,
   homeTarget,
   interviewsHref,
   misplacedTopic,
@@ -60,6 +62,9 @@ describe('links', () => {
     expect(practiceHref('quant', { topic: 'python' })).toBe('/quant/practice?topic=python');
     expect(practiceHref('software', { view: 'history' })).toBe('/software/practice?view=history');
     expect(practiceHref('software', { view: 'problems' })).toBe('/software/practice?view=problems');
+    expect(practiceHref('quant', { view: 'games' })).toBe(GAMES_HREF);
+    expect(gameHref('tower')).toBe('/quant/practice/games/tower');
+    expect(tabFromPath('/quant/practice/games/tower')).toBe('practice');
     expect(interviewsHref('software', { problem: 'two-sum' })).toBe(
       '/software/interviews?problem=two-sum',
     );
@@ -96,6 +101,11 @@ describe('links', () => {
       '/quant/practice',
     );
     expect(switchHref('/quant/practice/drill', 'seed=4', 'software')).toBe('/software/practice');
+    // Nor has Software's any games: a game's page and the Games view lead to its quizzes.
+    expect(switchHref('/quant/practice', 'view=games', 'software')).toBe('/software/practice');
+    expect(switchHref('/quant/practice/games/tower', 'seed=4', 'software')).toBe(
+      '/software/practice',
+    );
   });
 
   it('switches from a leaf page to the tab it belongs to', () => {

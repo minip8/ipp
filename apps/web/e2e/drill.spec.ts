@@ -447,7 +447,7 @@ test('the setup is remembered after a reload', async ({ page }) => {
 });
 
 test.describe('in the Quant track', () => {
-  test('a card on Practice and the study path leads to the drill, with the best', async ({
+  test('the study path’s card and the Games tab lead to the drill, with the best', async ({
     page,
   }) => {
     await setup(page);
@@ -460,9 +460,16 @@ test.describe('in the Quant track', () => {
     );
     await page.getByRole('radio', { name: 'Researcher' }).click();
     await expect(card).toBeVisible();
-    await page.goto('/quant/practice');
-    await expect(card.getByTestId('drill-card-best')).toBeVisible();
     await card.getByRole('link', { name: 'Start a drill' }).click();
+    await expect(page).toHaveURL(/\/quant\/practice\/drill$/);
+    // On Practice the drill is one of the games, the first of the speed tests.
+    await page.goto('/quant/practice');
+    await expect(card).toHaveCount(0);
+    await page.getByRole('tab', { name: 'Games' }).click();
+    const tile = page.getByTestId('mg-card-drill');
+    await expect(tile).toContainText('Mental math drill');
+    await expect(tile).toContainText('Best 31 at 2 min · Standard');
+    await tile.click();
     await expect(page).toHaveURL(/\/quant\/practice\/drill$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Mental math' })).toBeVisible();
     // Under Practice: the tab stays marked, and the way back is there.
@@ -472,18 +479,21 @@ test.describe('in the Quant track', () => {
       'aria-current',
       'page',
     );
-    await page.getByRole('main').getByRole('link', { name: 'Practice' }).click();
-    await expect(page).toHaveURL(/\/quant\/practice$/);
+    await page.getByRole('main').getByRole('link', { name: 'Games' }).click();
+    await expect(page).toHaveURL(/\/quant\/practice\?view=games$/);
+    await expect(page.getByTestId('mg-card-drill')).toBeVisible();
   });
 
-  test('without a best, the card leaves it out', async ({ page }) => {
+  test('without a best, the card and the tile leave it out', async ({ page }) => {
     await setup(page, (b) => {
       b.drillRuns = [];
     });
-    await page.goto('/quant/practice');
+    await page.goto('/quant/roadmap');
     const card = page.getByTestId('drill-card');
     await expect(card.getByRole('link', { name: 'Start a drill' })).toBeVisible();
     await expect(card.getByTestId('drill-card-best')).toHaveCount(0);
+    await page.goto('/quant/practice?view=games');
+    await expect(page.getByTestId('mg-card-drill')).toContainText('Not played yet');
   });
 });
 

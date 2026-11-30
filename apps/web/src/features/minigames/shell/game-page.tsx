@@ -57,7 +57,7 @@ function BackToGames() {
       className="-ml-1 inline-flex items-center gap-0.5 rounded-sm text-sm text-fg-muted transition-colors hover:text-fg"
     >
       <ChevronLeftIcon className="size-4" aria-hidden />
-      Assessment games
+      Games
     </Link>
   );
 }
@@ -370,7 +370,7 @@ export function MinigamePage({ game }: { game: Minigame }) {
   );
 }
 
-/** For a path that names no game: the lobby has them all. */
+/** For a path that names no game: the Games tab has them all. */
 export function UnknownGame() {
   const link = useRef<HTMLAnchorElement>(null);
   useEffect(() => link.current?.focus(), []);

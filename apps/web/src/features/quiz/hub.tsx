@@ -1,10 +1,11 @@
 'use client';
 /**
  * The Practice tab, the same page in both tracks: the track's quiz topics as one grid (its own
- * topics, then those shared into it, each in study order) with the quiz setup beside it (and, in
- * Quant, the mental math drill), and the history of attempts that include a topic of the track.
- * Software also has the problem library (`?view=problems`, problems-view.tsx), where a session on
- * one problem starts. The setup is remembered per track in this browser.
+ * topics, then those shared into it, each in study order) with the quiz setup beside it, and the
+ * history of attempts that include a topic of the track. Software also has the problem library
+ * (`?view=problems`, problems-view.tsx), where a session on one problem starts; Quant has the
+ * games (`?view=games`: the mental math drill and the assessment games, minigames/shell/lobby.tsx).
+ * The setup is remembered per track in this browser.
  *
  * A quiz (practice or exam) draws only questions graded automatically. Open questions are talked
  * through with the AI interviewer in an interview instead: the line under Start leads to the
@@ -48,8 +49,7 @@ import {
   attemptTarget,
   clearQuizHistoryCopy,
 } from '@/features/delete-history/logic';
-import { DrillCard } from '@/features/drill/drill-card';
-import { GamesCard } from '@/features/minigames/shell/games-card';
+import { MinigameLobby } from '@/features/minigames/shell/lobby';
 import { api } from '@/lib/api';
 import { formatPercent, formatRelative, plural } from '@/lib/format';
 import { useOnScreen } from '@/lib/layout-hooks';
@@ -472,7 +472,7 @@ export function QuizHub({ track }: { track: Track }) {
       className={cn(
         'mx-auto max-w-6xl px-4 pt-8 sm:px-6 lg:pb-8',
         // Room for the bar fixed to the bottom of phones (the quizzes and the library).
-        view === 'history'
+        view === 'history' || view === 'games'
           ? 'pb-[calc(2rem_+_env(safe-area-inset-bottom))]'
           : 'pb-[calc(6rem_+_env(safe-area-inset-bottom))]',
       )}
@@ -497,7 +497,9 @@ export function QuizHub({ track }: { track: Track }) {
         onValueChange={setView}
         tabs={[
           { value: 'start', label: 'Quizzes' },
-          ...(track === 'software' ? [{ value: 'problems' as const, label: 'Problems' }] : []),
+          ...(track === 'software'
+            ? [{ value: 'problems' as const, label: 'Problems' }]
+            : [{ value: 'games' as const, label: 'Games' }]),
           { value: 'history', label: 'History', count: history?.length ?? null },
         ]}
       >
@@ -532,14 +534,17 @@ export function QuizHub({ track }: { track: Track }) {
                   topics.isPending && <Skeleton className="h-96 w-full rounded-lg" />
                 )}
               </div>
-              {track === 'quant' && <DrillCard />}
-              {track === 'quant' && <GamesCard />}
             </div>
           </div>
         </PageTabPanel>
         {track === 'software' && (
           <PageTabPanel value="problems" keepMounted={problemsSeen} className="mt-5">
             <ProblemsView />
+          </PageTabPanel>
+        )}
+        {track === 'quant' && (
+          <PageTabPanel value="games" className="mt-5">
+            <MinigameLobby />
           </PageTabPanel>
         )}
         <PageTabPanel value="history" className="mt-5">

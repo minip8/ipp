@@ -114,8 +114,11 @@ test.describe('with classic scrollbars', () => {
     await same('quant roadmap');
 
     await tabs.getByRole('link', { name: 'Practice' }).click();
-    await expect(page.getByTestId('drill-card')).toBeVisible();
+    await expect(page.getByTestId('topic-grid')).toBeVisible();
     await same('quant practice');
+    await page.getByRole('tab', { name: 'Games' }).click();
+    await expect(page.getByTestId('mg-card-drill')).toBeVisible();
+    await same('quant practice games');
     await page.getByRole('tab', { name: /^History/ }).click();
     await same('quant practice history');
 
