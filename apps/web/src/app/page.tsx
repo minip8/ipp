@@ -53,10 +53,7 @@ export default function LandingPage() {
       <main>
         <section className="mx-auto max-w-6xl px-4 pt-14 pb-16 sm:px-6 sm:pt-20">
           <div className="max-w-3xl">
-            <p className="font-mono text-xs font-medium tracking-wide text-accent-text">
-              Coding · Quant · Systems
-            </p>
-            <h1 className="mt-3 max-w-3xl text-3xl font-semibold tracking-tight sm:text-4xl">
+            <h1 className="max-w-3xl text-3xl font-semibold tracking-tight sm:text-4xl">
               Practice the interview, not just the question.
             </h1>
             <p className="mt-4 max-w-2xl text-md text-fg-muted">

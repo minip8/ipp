@@ -35,7 +35,6 @@ test.describe('signed out', () => {
   test('the headline and both previews, side by side in the first screen', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(HEADLINE);
-    await expect(page.getByText('Coding · Quant · Systems')).toBeVisible();
     const pad = page.getByTestId('pad-preview');
     const quant = page.getByTestId('quant-preview');
     await expect(pad).toBeVisible();
