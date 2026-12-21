@@ -5,7 +5,6 @@ import { cn } from '@/lib/utils';
 
 export const RadioRoot = RadioGroup.Root;
 
-/** A selectable row/card inside a RadioGroup.Root. */
 export function RadioCard({
   className,
   children,

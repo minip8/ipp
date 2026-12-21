@@ -1,7 +1,3 @@
-/**
- * Saved interview plans (@ipp/contracts `interview.ts` has the route table): accounts only, and
- * only the owner (anyone else's is 404). The work is in `interviews/templates.ts`.
- */
 import {
   type DeleteInterviewTemplateResponse,
   SaveInterviewTemplateRequest,

@@ -16,10 +16,8 @@ export interface Segment {
   text: string;
 }
 
-/** Inline code, then `$$…$$`, then `$…$`; whichever starts first wins, as in Markdown. */
 const TOKEN = /(`+)[\s\S]*?\1|(?<!\\)\$\$[\s\S]+?\$\$|(?<!\\)\$[^$\n]+\$/g;
 
-/** Text split into code spans, math spans and the rest (adjacent text runs merged). */
 export function splitMath(text: string): Segment[] {
   const out: Segment[] = [];
   const push = (kind: Segment['kind'], s: string) => {
@@ -41,20 +39,12 @@ export function splitMath(text: string): Segment[] {
   return out;
 }
 
-/**
- * Segments as Markdown that renders exactly as written, except for the math: every ASCII
- * punctuation character of a text segment is backslash-escaped, `$` included.
- */
 export function segmentsToMarkdown(segments: Segment[]): string {
   return segments
     .map((s) => (s.kind === 'text' ? s.text.replace(/[!-/:-@[-`{-~]/g, '\\$&') : s.text))
     .join('');
 }
 
-/** Plain text as Markdown that renders as written apart from its `$…$` math. */
-export const escapeOutsideMath = (text: string) => segmentsToMarkdown(splitMath(text));
-
-/** How long an unclosed `$` may hold the rest back before it is taken for a plain dollar. */
 const HOLD_MAX = 200;
 
 /**
@@ -100,7 +90,6 @@ export function settledMath(text: string): string {
       continue;
     }
     if (j < n) {
-      // The line ended first: not math.
       i = j;
       continue;
     }
@@ -111,9 +100,6 @@ export function settledMath(text: string): string {
   return text;
 }
 
-// ---------------------------------------------------------------- the rehype step
-
-/** The few hast fields this step reads (hast's own types are not a dependency of the app). */
 interface HastNode {
   type: string;
   tagName?: string;
@@ -143,7 +129,6 @@ function guard(node: HastNode, source: string) {
     if (start === undefined || end === undefined) continue;
     const raw = source.slice(start, end);
     if (!isMathSpan(raw, source.charAt(end))) {
-      // Not math after all: the text as it was written, dollars and all.
       children[i] = { type: 'text', value: raw };
       continue;
     }
@@ -155,7 +140,6 @@ function guard(node: HastNode, source: string) {
   }
 }
 
-/** Runs before rehype-katex: drops dollar pairs that are not math, promotes lone `$$…$$`. */
 export function rehypeMathGuard() {
   return (tree: object, file: { value?: unknown }) => {
     guard(tree as HastNode, typeof file.value === 'string' ? file.value : '');

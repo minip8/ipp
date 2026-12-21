@@ -53,10 +53,6 @@ export const auth = {
   signUp: (name: string, email: string, password: string) =>
     authPost('/sign-up/email', { name, email, password }),
   signOut: () => authPost('/sign-out', {}),
-  /**
-   * Starts an OAuth flow; the API answers with the provider URL to visit. Failures come back to
-   * the sign-in page as `?error=<code>` (see `socialErrorMessage`).
-   */
   async social(provider: 'github' | 'google', callbackPath: string) {
     const json = (await authPost('/sign-in/social', {
       provider,
@@ -83,12 +79,10 @@ export function safeNext(next: string | null | undefined, fallback = '/dashboard
   } catch {
     return fallback;
   }
-  // `/.//evil.com` normalises to the path `//evil.com`, which is protocol-relative again.
   if (url.origin !== base || url.pathname.startsWith('//')) return fallback;
   return url.pathname + url.search + url.hash;
 }
 
-/** Human-readable text for the `error` query parameter an OAuth provider flow returns with. */
 export function socialErrorMessage(code: string | null): string | null {
   if (!code) return null;
   if (code === 'account_not_linked') {

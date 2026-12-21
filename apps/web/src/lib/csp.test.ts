@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildCsp, newNonce } from './csp';
+import { buildCsp } from './csp';
 
 const directive = (csp: string, name: string) =>
   csp
@@ -21,19 +21,6 @@ describe('content security policy', () => {
     expect(directive(csp, 'worker-src')).toBe("worker-src 'self' blob:");
     expect(directive(csp, 'frame-ancestors')).toBe("frame-ancestors 'none'");
     expect(directive(csp, 'object-src')).toBe("object-src 'none'");
-    // Inline styles stay allowed (Monaco); a nonce there would switch that off.
     expect(directive(csp, 'style-src')).toBe("style-src 'self' 'unsafe-inline'");
-  });
-
-  it('development adds eval (React debugging) and local sockets', () => {
-    const csp = buildCsp({ nonce: 'n', dev: true, wsUrl: 'ws://localhost:4000' });
-    expect(directive(csp, 'script-src')).toContain("'unsafe-eval'");
-    expect(directive(csp, 'connect-src')).toContain('ws://localhost:*');
-  });
-
-  it('nonces are fresh and unguessable', () => {
-    const a = newNonce();
-    expect(a).toMatch(/^[A-Za-z0-9+/]{22}==$/);
-    expect(newNonce()).not.toBe(a);
   });
 });

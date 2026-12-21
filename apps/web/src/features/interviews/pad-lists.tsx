@@ -1,12 +1,4 @@
 'use client';
-/**
- * The Interviews tab's lists, the same in both tracks: what is under way, and the finished ones
- * (cards on a phone, a table from `md` up). A row is a pad started on its own, a staged
- * interview (its stages' kinds, the overall recommendation, opening the interview's page) or a
- * one-stage interview, shown as its pad (opening the pad's report). The columns follow the
- * track: a coding pad has a language and is solved or not; a quant round is scored in its
- * report, a quant room has the host's verdicts.
- */
 import {
   type Interview,
   overallRecommendation,
@@ -45,9 +37,9 @@ import { formatDuration, formatRelative } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { canOpenReport, padLength, padName, type Row, rowKey } from './logic';
 
-export type OnDelete = (t: DeleteTarget) => void;
+type OnDelete = (t: DeleteTarget) => void;
 
-export const deleteTarget = (p: PadSummary): DeleteTarget => ({
+const deleteTarget = (p: PadSummary): DeleteTarget => ({
   id: p.id,
   problemTitle: padName(p),
   status: p.status,
@@ -56,7 +48,6 @@ export const deleteTarget = (p: PadSummary): DeleteTarget => ({
 
 const padHref = (p: PadSummary) => (canOpenReport(p) ? `/pads/${p.id}/report` : `/pads/${p.id}`);
 
-/** What each track's history calls its columns. */
 const COLUMNS: Record<Track, { name: string; kind: string }> = {
   software: { name: 'Problem', kind: 'Language' },
   quant: { name: 'Interview', kind: 'Kind' },
@@ -72,7 +63,6 @@ function RoomBadge({ p }: { p: PadSummary }) {
 }
 
 function PadOutcome({ p }: { p: PadSummary }) {
-  // A quant room: the host's verdicts are in the report; its candidate has no outcome to show.
   if (p.format === 'quant' && p.kind === 'room')
     return p.role === 'owner' ? (
       <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-fg-muted">
@@ -81,7 +71,6 @@ function PadOutcome({ p }: { p: PadSummary }) {
     ) : (
       <span className="text-fg-subtle">—</span>
     );
-  // A quant round is not solved or not: its report scores each question.
   if (p.format === 'quant')
     return (
       <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-fg-muted">
@@ -99,7 +88,6 @@ function PadOutcome({ p }: { p: PadSummary }) {
   );
 }
 
-/** A staged interview's outcome: the stages' recommendations averaged, or why there is none. */
 function InterviewOutcome({ interview }: { interview: Interview }) {
   const overall = overallRecommendation(interview.stages);
   if (overall) return <RecommendationBadge value={overall} prefix="Overall" />;
@@ -116,7 +104,6 @@ function InterviewOutcome({ interview }: { interview: Interview }) {
   );
 }
 
-/** The kinds of a staged interview's stages, in order, as icons, and how many. */
 function StageKinds({ interview, className }: { interview: Interview; className?: string }) {
   const kinds = interview.stages.map((s) => STAGE_KIND_INFO[s.stage.kind].label);
   return (
@@ -136,7 +123,6 @@ function StageKinds({ interview, className }: { interview: Interview; className?
   );
 }
 
-/** A one-stage interview's tag: the language of its coding stage, else what kind of stage it is. */
 function SingleTag({
   row,
   className,
@@ -156,13 +142,10 @@ function SingleTag({
   );
 }
 
-/** Everything a list shows of a row, whatever it is. */
 type RowView = {
   key: string;
   name: string;
-  /** Where the row's name goes. */
   href: string;
-  /** The report (or results) link, when there is one. */
   report: { href: string; label: string } | null;
   target: DeleteTarget;
   tag: (className?: string) => ReactNode;
@@ -215,7 +198,6 @@ function rowView(row: Row): RowView {
   };
 }
 
-/** An interview under way: the stage it is on, or that it is between stages. */
 function ActiveInterviewLine({ interview }: { interview: Interview }) {
   return (
     <>
@@ -245,7 +227,6 @@ export function ActiveRows({ rows, onDelete }: { rows: Row[]; onDelete: OnDelete
             <li
               key={v.key}
               data-testid={staged ? 'active-interview' : 'active-pad'}
-              // Phones: the actions get a row of their own, with full-size tap targets.
               className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-lg border border-accent/40 bg-accent-soft/30 px-4 py-3"
             >
               <span className="relative flex size-2.5 shrink-0" aria-hidden>
@@ -291,7 +272,6 @@ export function ActiveRows({ rows, onDelete }: { rows: Row[]; onDelete: OnDelete
   );
 }
 
-/** Phones: one entry per finished interview, the whole entry opening it. */
 function HistoryCards({ rows, onDelete }: { rows: Row[]; onDelete: OnDelete }) {
   return (
     <ul className="divide-y divide-border md:hidden" aria-label="Finished interviews">
@@ -300,7 +280,6 @@ function HistoryCards({ rows, onDelete }: { rows: Row[]; onDelete: OnDelete }) {
         return (
           <li key={v.key} className="relative flex items-center gap-2 py-3 pr-2 pl-4">
             <div className="min-w-0 flex-1">
-              {/* Stretched over the entry, so all of it is a tap target; the actions sit above. */}
               <Link
                 href={v.href}
                 className="block truncate font-medium after:absolute after:inset-0 focus-visible:outline-offset-2"
@@ -344,7 +323,6 @@ function HistoryCards({ rows, onDelete }: { rows: Row[]; onDelete: OnDelete }) {
   );
 }
 
-/** From `md` up: a table, with fewer columns on smaller screens. */
 function HistoryTable({
   track,
   rows,
@@ -446,7 +424,6 @@ export function History({
           {EMPTY[track]}
         </EmptyState>
       ) : (
-        // Only one of the two is displayed at a time (and so in the accessibility tree).
         <>
           <HistoryCards rows={rows} onDelete={onDelete} />
           <HistoryTable track={track} rows={rows} onDelete={onDelete} />

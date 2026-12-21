@@ -1,7 +1,7 @@
 # judge — interview++ code-execution worker
 
 Consumes `JudgeJob`s from Redis, runs them in a fresh hardened container per job, writes
-`JudgeResult`s. Wire contract: `packages/contracts/src/judge.ts`; design: `docs/ARCHITECTURE.md` §6.
+`JudgeResult`s. Wire contract: `packages/contracts/src/judge.ts`; design: `docs/ARCHITECTURE.md`.
 
 ```
 apps/judge/              binary `judge` (worker + CLI): config, runner (job -> result), Redis worker

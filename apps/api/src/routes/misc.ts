@@ -44,7 +44,6 @@ export function miscRoutes(ctx: Ctx) {
     });
   });
 
-  /** The site track the header switch chose, remembered for the account. */
   r.put('/me/track', async (c) => {
     const user = requireAccount(c);
     const { track } = await parseBody(c, SetTrackRequest);
@@ -57,8 +56,6 @@ export function miscRoutes(ctx: Ctx) {
     return c.json(out);
   });
 
-  // Server facts only. Whether the AI features work is per user (their own key): GET /api/ai-key,
-  // and `interviewerAvailable` on a pad (its owner's key).
   r.get('/config', (c) =>
     c.json({
       githubAuth: ctx.config.github !== null,

@@ -21,11 +21,9 @@ export const Slug = z
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
   .max(80);
 
-/** Any JSON value. Used for test-case arguments and results. */
 export const Json = z.json();
 export type Json = z.infer<typeof Json>;
 
-/** Hard input caps enforced by the API before anything is queued or sent to a model. */
 export const CAPS = {
   sourceBytes: 64 * 1024,
   stdinBytes: 64 * 1024,
@@ -38,7 +36,6 @@ export const ApiError = z.object({
   error: z.object({
     code: z.string(),
     message: z.string(),
-    /** Seconds until retry is allowed, for rate_limited. */
     retryAfter: z.number().optional(),
   }),
 });

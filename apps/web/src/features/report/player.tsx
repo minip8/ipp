@@ -63,7 +63,6 @@ function Marker({
   item: TranscriptItem;
   span: Span;
   onSeek: (t: number) => void;
-  /** In an interview room: the people in it by name. */
   whoSaid?: (m: Message) => string;
 }) {
   const time = formatClock((item.t - span.start) / 1000);
@@ -98,7 +97,6 @@ function Marker({
           onClick={() => onSeek(item.t)}
           style={{ left: pct(item.t, span) }}
           className={cn(
-            // Touch: a larger invisible hit area, kept mostly out of the scrub track below.
             'absolute top-0 flex size-4 -translate-x-1/2 items-center justify-center rounded-[4px] border bg-surface pointer-coarse:before:absolute pointer-coarse:before:-inset-x-2 pointer-coarse:before:-top-2 pointer-coarse:before:-bottom-1 shadow-[0_1px_2px_oklch(0_0_0/0.1)] transition-transform hover:z-10 hover:scale-125 focus-visible:z-10',
             tone === 'ok'
               ? 'border-ok/60'
@@ -197,7 +195,6 @@ function Timeline({
   const total = (span.end - span.start) / 1000;
   return (
     <div className="relative px-2 pt-1 pb-1">
-      {/* run markers lane */}
       <div className="relative h-5">
         {items
           .filter((i) => i.kind === 'event')
@@ -205,7 +202,6 @@ function Timeline({
             <Marker key={i.key} item={i} span={span} onSeek={onSeek} whoSaid={whoSaid} />
           ))}
       </div>
-      {/* track */}
       <div
         ref={trackRef}
         role="slider"
@@ -253,7 +249,6 @@ function Timeline({
           <span className="absolute -top-1 left-1/2 size-2.5 -translate-x-1/2 rounded-full border-2 border-surface bg-accent shadow-sm transition-transform group-active:scale-125 pointer-coarse:-top-1.5 pointer-coarse:size-4" />
         </div>
       </div>
-      {/* message markers lane */}
       <div className="relative mt-1.5 h-3">
         {items
           .filter((i) => i.kind === 'message')
@@ -265,10 +260,6 @@ function Timeline({
   );
 }
 
-/**
- * `room`: the transcript is between the candidate and the host, who is the reader. `quant`: a
- * quant round, whose markers are its questions, not runs.
- */
 function Legend({ room, quant }: { room: boolean; quant: boolean }) {
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-2xs text-fg-subtle">
@@ -316,13 +307,10 @@ export function Player({
   detail: PadDetail;
   playback: Playback;
   selfId?: string;
-  /** Renders interviewer messages in the transcript (a quant report typesets their math). */
   Text?: TranscriptText;
 }) {
-  // A quant pad has no code: the playback is its scratchpad, with no language to follow.
   const quant = detail.pad.format === 'quant';
   const updates = useMemo(() => decodeUpdates(playback.updates), [playback.updates]);
-  // An interview room: the transcript is between people, shown by name.
   const names = useMemo(
     () =>
       detail.pad.kind === 'room'
@@ -368,7 +356,6 @@ export function Player({
     [span],
   );
 
-  // Playback clock.
   useEffect(() => {
     if (!playing) return;
     let last = performance.now();
@@ -425,7 +412,6 @@ export function Player({
     }
   };
 
-  // Keep the latest transcript item in view while playing.
   const currentIndex = items.findLastIndex((i) => i.t <= t);
   const rowRefs = useRef(new Map<number, HTMLLIElement>());
   useEffect(() => {
@@ -449,9 +435,7 @@ export function Player({
         <Legend room={detail.pad.kind === 'room'} quant={quant} />
       </div>
 
-      {/* Desktop: code | transcript, controls underneath. Phone: code, controls, transcript. */}
       <div className="grid lg:grid-cols-[minmax(0,1fr)_380px]">
-        {/* code */}
         <div className="min-w-0 border-border lg:col-start-1 lg:row-start-1 lg:border-r">
           {quant ? (
             <div className="flex min-h-11 items-center border-b border-border px-3 py-2 sm:px-4">
@@ -523,7 +507,6 @@ export function Player({
           </div>
         </div>
 
-        {/* transcript */}
         <div className="order-3 flex min-h-0 flex-col border-t border-border lg:order-none lg:col-start-2 lg:row-start-1 lg:border-t-0">
           <div className="flex h-11 items-center justify-between border-b border-border px-4">
             <h3 className="text-sm font-semibold" id="transcript-heading">
@@ -566,7 +549,6 @@ export function Player({
           )}
         </div>
 
-        {/* controls */}
         <div className="order-2 border-t border-border bg-surface-2/40 px-3 pt-2 pb-3 lg:order-none lg:col-span-2 lg:row-start-2">
           <Timeline
             span={span}

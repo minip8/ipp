@@ -32,8 +32,7 @@ end
 return 0
 `;
 
-export interface LimitRule extends RateLimit {
-  /** e.g. "runs:user:<id>:burst" */
+interface LimitRule extends RateLimit {
   key: string;
 }
 

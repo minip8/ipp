@@ -67,7 +67,6 @@ export function TopicPicker({
         key={t.slug}
         topic={t}
         checked={checked}
-        // The last topic stays (a stage needs one); a full stage takes no more.
         disabled={checked ? value.length === 1 : full}
         onToggle={() => onToggle(t.slug)}
       />

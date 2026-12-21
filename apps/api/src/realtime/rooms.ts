@@ -1,7 +1,3 @@
-/**
- * In-memory pad rooms for the event channel. Everything that broadcasts goes through this one
- * interface so a Redis pub/sub implementation can replace it when the API scales out.
- */
 import type { ServerEvent } from '@ipp/contracts';
 
 export interface RoomClient {
@@ -13,10 +9,8 @@ export interface RoomClient {
 export interface Rooms {
   join(padId: string, client: RoomClient): void;
   leave(padId: string, client: RoomClient): void;
-  /** To everyone in the pad, or only to `toUserId`'s sockets when given. */
   broadcast(padId: string, event: ServerEvent, toUserId?: string): void;
   count(padId: string): number;
-  /** Closes the pad's sockets (only `userId`'s when given); their close handlers leave the room. */
   close(padId: string, code: number, reason: string, userId?: string): void;
   pads(): string[];
   closeAll(): void;
@@ -47,9 +41,7 @@ export function createRooms(): Rooms {
         if (toUserId !== undefined && c.userId !== toUserId) continue;
         try {
           c.send(data);
-        } catch {
-          // a dead socket is cleaned up by its close handler
-        }
+        } catch {}
       }
     },
     count: (padId) => rooms.get(padId)?.size ?? 0,
@@ -60,9 +52,7 @@ export function createRooms(): Rooms {
         if (userId !== undefined && c.userId !== userId) continue;
         try {
           c.close(code, reason);
-        } catch {
-          // already closing
-        }
+        } catch {}
       }
     },
     pads: () => [...rooms.keys()],

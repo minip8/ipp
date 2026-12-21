@@ -1,15 +1,4 @@
 'use client';
-/**
- * Browsing and searching the question bank for a quant room, by site track, topic, subtopic,
- * difficulty, type and text. The same browser serves the room's creation (the public bank,
- * prompts only, before the room exists) and the host mid-interview (the host's bank search, with
- * each question's solution and material, and what is queued or already asked). It only shows a
- * page and reports the filters; what a row can do (queue it, ask it now) is the caller's.
- *
- * The track filter (All | Quant | Software) is by site track, so a topic shared into both
- * (Python) is under both; only the public bank offers it (`trackFilter`), since the host's search
- * on the server filters by a topic's home.
- */
 import {
   homeTrack,
   QuantQuestionType,
@@ -56,7 +45,6 @@ import { InlineMd, MaterialPreview, QuestionMeta } from './material';
 
 const ANY = 'any';
 
-/** The bank's order of the tracks: a quant room's own questions first. */
 const TRACK_ORDER: readonly Track[] = ['quant', 'software'];
 
 function TopicItem({ t }: { t: BankTopic }) {
@@ -150,17 +138,13 @@ export function BankBrowser({
   loading: boolean;
   error: unknown;
   onRetry: () => void;
-  /** What a row can do: queue it, ask it now. */
   actions: (item: BankItem) => ReactNode;
-  /** Shown in an opened row whose material is not known (the public bank). */
   noMaterial?: ReactNode;
   className?: string;
   autoFocus?: boolean;
-  /** Offer the site-track filter (the public bank, which filters itself). */
   trackFilter?: boolean;
 }) {
   const ids = { search: useId() };
-  // The text is sent a moment after typing stops, not on every key.
   const [text, setText] = useState(query.q ?? '');
   const latest = useRef(query);
   latest.current = query;
@@ -172,7 +156,6 @@ export function BankBrowser({
 
   const topics = view?.topics ?? [];
   const shownTopics = topicsForTrack(topics, query.track);
-  // Quant first, as the bank lists its topics; only tracks that have any.
   const tracks = TRACK_ORDER.filter((t) => topics.some((x) => topicInTrack(x, t)));
   const set = (patch: Partial<Omit<BankQuery, 'offset'>>) => onQuery(withFilter(query, patch));
   const page = (delta: number) =>
@@ -226,10 +209,8 @@ export function BankBrowser({
             <SelectContent>
               <SelectItem value={ANY}>All topics</SelectItem>
               {query.track
-                ? // One track: its topics, one flat list.
-                  shownTopics.map((t) => <TopicItem key={t.slug} t={t} />)
-                : // Every topic, once each, under the track it belongs to.
-                  TRACK_ORDER.map((track) => {
+                ? shownTopics.map((t) => <TopicItem key={t.slug} t={t} />)
+                : TRACK_ORDER.map((track) => {
                     const of = shownTopics.filter((t) => homeTrack(t.track) === track);
                     if (of.length === 0) return null;
                     return (
@@ -300,7 +281,6 @@ export function BankBrowser({
               className="max-sm:h-9"
               onClick={() => {
                 setText('');
-                // Everything but the track, which stays as chosen.
                 onQuery(query.track ? { ...NO_BANK_FILTERS, track: query.track } : NO_BANK_FILTERS);
               }}
             >

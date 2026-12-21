@@ -4,10 +4,10 @@
  * type (varUint); sync messages carry a sub-type, awareness messages a list of client states.
  */
 
-export const MSG_SYNC = 0;
+const MSG_SYNC = 0;
 export const MSG_AWARENESS = 1;
-export const SYNC_STEP2 = 1;
-export const SYNC_UPDATE = 2;
+const SYNC_STEP2 = 1;
+const SYNC_UPDATE = 2;
 
 class Reader {
   pos = 0;
@@ -36,14 +36,12 @@ class Reader {
   }
 }
 
-export interface MessageHead {
+interface MessageHead {
   documentName: string;
   type: number;
-  /** Sync sub-type, when type is MSG_SYNC. */
   syncType: number | null;
 }
 
-/** Null when the message is malformed. */
 export function readHead(data: Uint8Array): MessageHead | null {
   try {
     const r = new Reader(data);
@@ -56,7 +54,6 @@ export function readHead(data: Uint8Array): MessageHead | null {
   }
 }
 
-/** Does this message write to the document? (SyncStep2 or Update.) */
 export function isDocWrite(h: MessageHead): boolean {
   return h.type === MSG_SYNC && (h.syncType === SYNC_STEP2 || h.syncType === SYNC_UPDATE);
 }
@@ -64,11 +61,9 @@ export function isDocWrite(h: MessageHead): boolean {
 export interface AwarenessEntry {
   clientID: number;
   clock: number;
-  /** Parsed JSON; null is a removal. */
   state: unknown;
 }
 
-/** The client states in an awareness message. Null when malformed. */
 export function readAwarenessStates(data: Uint8Array): AwarenessEntry[] | null {
   try {
     const r = new Reader(data);
@@ -88,7 +83,6 @@ export function readAwarenessStates(data: Uint8Array): AwarenessEntry[] | null {
   }
 }
 
-/** Raw ws message data as one Uint8Array. */
 export function toBytes(data: Buffer | ArrayBuffer | Buffer[]): Uint8Array {
   if (Array.isArray(data)) return Buffer.concat(data);
   if (data instanceof ArrayBuffer) return new Uint8Array(data);

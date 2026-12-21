@@ -26,10 +26,7 @@ import {
   type RecordDrillRunRequest,
 } from '@ipp/contracts';
 
-// ---------------------------------------------------------------- random numbers
-
-/** mulberry32: a small, fast 32-bit PRNG. Returns floats in [0, 1). */
-export function mulberry32(seed: number): () => number {
+function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;
@@ -48,7 +45,6 @@ export class Rng {
   float(): number {
     return this.next();
   }
-  /** An integer in [lo, hi]. */
   int(lo: number, hi: number): number {
     return lo + Math.floor(this.next() * (hi - lo + 1));
   }
@@ -60,7 +56,6 @@ export class Rng {
     if (x === undefined) throw new Error('pick from an empty list');
     return x;
   }
-  /** An integer in [lo, hi] for which `ok` holds (drawn until one is found). */
   intWhere(lo: number, hi: number, ok: (n: number) => boolean): number {
     for (let i = 0; i < 10_000; i++) {
       const n = this.int(lo, hi);
@@ -68,7 +63,6 @@ export class Rng {
     }
     throw new Error(`no integer in [${lo}, ${hi}] satisfies the condition`);
   }
-  /** Like `intWhere`, but null when a few hundred draws find none. */
   tryIntWhere(lo: number, hi: number, ok: (n: number) => boolean): number | null {
     for (let i = 0; i < 300; i++) {
       const n = this.int(lo, hi);
@@ -76,7 +70,6 @@ export class Rng {
     }
     return null;
   }
-  /** One of `options` by weight. */
   weighted<T extends string>(options: readonly (readonly [T, number])[]): T {
     const total = options.reduce((s, [, w]) => s + w, 0);
     let r = this.next() * total;
@@ -90,16 +83,12 @@ export class Rng {
   }
 }
 
-/** A seed from `?seed=`: a whole number that fits in 32 bits, else null. */
 export function parseSeed(raw: string | null | undefined): number | null {
   if (!raw || !/^\d{1,10}$/.test(raw)) return null;
   const n = Number(raw);
   return n <= 0xffffffff ? n : null;
 }
 
-// ---------------------------------------------------------------- exact rationals
-
-/** `num / den` in lowest terms, `den > 0`. */
 export interface Rational {
   num: bigint;
   den: bigint;
@@ -124,7 +113,6 @@ export function rat(num: bigint | number, den: bigint | number = 1n): Rational {
   return { num: n / g, den: d / g };
 }
 
-/** A decimal with `dp` places, from its digits: `dec(375, 3)` is 0.375. */
 export const dec = (scaled: number, dp: number): Rational => rat(BigInt(scaled), 10n ** BigInt(dp));
 
 export const add = (a: Rational, b: Rational) => rat(a.num * b.den + b.num * a.den, a.den * b.den);
@@ -170,7 +158,6 @@ export function decimalText(r: Rational): string {
   return `${neg ? '-' : ''}${whole}${k > 0 ? `.${frac}` : ''}`;
 }
 
-/** `3/4`, `-7/12`, or the integer. */
 export const fractionText = (r: Rational) => (r.den === 1n ? `${r.num}` : `${r.num}/${r.den}`);
 
 const group = (whole: string) =>
@@ -193,13 +180,11 @@ export const displayFraction = (r: Rational) => {
   return t.startsWith('-') ? `−${t.slice(1)}` : t;
 };
 
-/** A positive number rounded to `sig` significant figures, as a plain decimal (`15400`, `0.0213`). */
 export function roundSig(r: Rational, sig: number): Rational {
   const x = toNumber(r);
   if (x === 0) return rat(0);
   const exp = Math.floor(Math.log10(Math.abs(x)));
   const places = sig - 1 - exp;
-  // Exact: scale by a power of ten, round the integer part, scale back.
   const scale = 10n ** BigInt(Math.abs(places));
   const scaled = places >= 0 ? mul(r, rat(scale)) : div(r, rat(scale));
   const twice = (2n * scaled.num) / scaled.den;
@@ -207,18 +192,7 @@ export function roundSig(r: Rational, sig: number): Rational {
   return places >= 0 ? rat(rounded, scale) : rat(rounded * scale);
 }
 
-// ---------------------------------------------------------------- questions
-
-/** What the typed answer has to be, beyond equal: */
-export type AnswerForm =
-  /** any exact form of the number (`3/4`, `0.75`, `6/8`) */
-  | 'any'
-  /** a fraction (the question gives the decimal) */
-  | 'fraction'
-  /** a decimal (the question gives the fraction) */
-  | 'decimal'
-  /** the percentage figure: `12.5` or `12.5%` */
-  | 'percent';
+export type AnswerForm = 'any' | 'fraction' | 'decimal' | 'percent';
 
 export type QuestionKind =
   | 'add'
@@ -239,28 +213,22 @@ export type QuestionKind =
   | 'est-mul'
   | 'est-div';
 
-/** What the keyboard has to offer: `decimal` is digits and a point; `text` adds `-` and `/`. */
 export type DrillInputMode = 'decimal' | 'text';
 
 export interface DrillQuestion {
-  /** Position in the run, from 0. */
   index: number;
   category: DrillCategory;
   kind: QuestionKind;
-  /** The arithmetic, shown large: `47 + 38`, `2/3 ÷ 4/9`, `15% of 240`, `80 → 60`. */
   text: string;
   /** A short line above it when the arithmetic alone does not say what is asked. */
   ask: string | null;
-  /** The numbers in `text`, in order. */
   operands: Rational[];
   answer: Rational;
   form: AnswerForm;
-  /** Relative tolerance of an estimate; null for an exact answer. */
   tolerance: number | null;
   inputMode: DrillInputMode;
   /** The canonical answer as one would type it; always marked right. */
   answerText: string;
-  /** Identifies the question within a run, so it is not asked twice. */
   key: string;
 }
 
@@ -268,12 +236,10 @@ type Generated = Omit<DrillQuestion, 'index' | 'category' | 'key' | 'answerText'
   answerText?: string;
 };
 
-/** Ends in a non-zero digit: no "round" operands (×10, ×20) where the point is the arithmetic. */
 const unround = (n: number) => n % 10 !== 0;
 
 const OP = { add: '+', sub: '−', mul: '×', div: '÷' } as const;
 
-/** Each estimate is marked right within this share of the exact answer. */
 export const ESTIMATE_TOLERANCE: Record<DrillLevel, number> = {
   warmup: 0.1,
   standard: 0.05,
@@ -299,10 +265,7 @@ function exact(
   };
 }
 
-// ---- addition and subtraction
-
 function genAddSubtract(rng: Rng, level: DrillLevel): Generated {
-  // [first lo, first hi, second lo, second hi] as scaled integers, and decimal places.
   let range: [number, number, number, number];
   let dp = 0;
   if (level === 'warmup') range = [11, 99, 11, 99];
@@ -312,11 +275,9 @@ function genAddSubtract(rng: Rng, level: DrillLevel): Generated {
   } else if (rng.chance(0.5)) range = [1000, 9999, 100, 9999];
   else [range, dp] = [[101, 99_999, 101, 99_999], 2];
   const [lo1, hi1, lo2, hi2] = range;
-  // A decimal operand ends in a non-zero digit, so it shows all its places.
   const shape = (n: number) => dp === 0 || unround(n);
   const isAdd = rng.chance(0.5);
   let a = rng.intWhere(lo1, hi1, shape);
-  // Most sums carry out of the last digit, and most differences borrow into it.
   const last = (n: number) => n % 10;
   const carries = (b: number) =>
     isAdd ? last(a) + last(b) >= 10 : last(Math.max(a, b)) < last(Math.min(a, b));
@@ -343,13 +304,10 @@ function genAddSubtract(rng: Rng, level: DrillLevel): Generated {
   );
 }
 
-// ---- multiplication
-
 function genMultiply(rng: Rng, level: DrillLevel): Generated {
   let x: Rational;
   let y: Rational;
   if (level === 'warmup') {
-    // Times tables, but not the first few rows (2 × 3 is no practice).
     const a = rng.intWhere(2, 12, (n) => n !== 10);
     x = rat(a);
     y = rat(rng.intWhere(a < 5 ? 5 : 2, 12, (n) => n !== 10));
@@ -373,8 +331,6 @@ function genMultiply(rng: Rng, level: DrillLevel): Generated {
   if (rng.chance(0.5)) [x, y] = [y, x];
   return exact('mul', [x, y], mul(x, y), `${displayNumber(x)} ${OP.mul} ${displayNumber(y)}`);
 }
-
-// ---- division: built from the answer, so it is always exact
 
 const TERMINATING_DIVISORS = [4, 8, 16, 20, 25, 40] as const;
 
@@ -407,7 +363,6 @@ function genDivide(rng: Rng, level: DrillLevel): Generated {
       quotient = rat(rng.int(4, 60));
     } else {
       const d = rng.pick(TERMINATING_DIVISORS);
-      // At least two places (7 ÷ 8 = 0.875, not 4 ÷ 20 = 0.2).
       const n = rng.intWhere(3, 99, (k) => (decimalPlaces(rat(k, d)) ?? 0) >= 2);
       divisor = rat(d);
       quotient = rat(n, d);
@@ -422,14 +377,11 @@ function genDivide(rng: Rng, level: DrillLevel): Generated {
   );
 }
 
-// ---- fractions
-
 const FRACTION_DENS: Record<DrillLevel, readonly number[]> = {
   warmup: [2, 3, 4, 5, 6, 8, 10],
   standard: [2, 3, 4, 5, 6, 7, 8, 9, 10, 12],
   hard: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 16],
 };
-/** Denominators of the fraction ⇄ decimal conversions: all terminate. */
 const CONVERSION_DENS: Record<DrillLevel, readonly number[]> = {
   warmup: [2, 4, 5, 8, 20],
   standard: [8, 16, 20, 25, 40],
@@ -438,7 +390,6 @@ const CONVERSION_DENS: Record<DrillLevel, readonly number[]> = {
 
 const coprime = (a: number, b: number) => gcd(BigInt(a), BigInt(b)) === 1n;
 
-/** A reduced fraction over one of `dens`: proper, or (hard) sometimes improper but not whole. */
 function fraction(rng: Rng, dens: readonly number[], improper: boolean): Rational {
   const d = rng.pick(dens);
   const n = rng.intWhere(1, improper ? 2 * d - 1 : d - 1, (k) => k % d !== 0 && coprime(k, d));
@@ -485,18 +436,15 @@ function genFractions(rng: Rng, level: DrillLevel): Generated {
     let x = fraction(rng, dens, improper);
     let y: Rational;
     if (level === 'warmup' && (kind === 'frac-add' || kind === 'frac-sub')) {
-      // Related denominators (one a multiple of the other): one conversion, then add.
       const related = dens.filter((d) => d % Number(x.den) === 0 || Number(x.den) % d === 0);
       y = fraction(rng, related, false);
     } else if (level === 'warmup' && kind === 'frac-div') {
-      // Dividing by a unit fraction: 3/4 ÷ 1/2.
       y = rat(1, rng.pick(dens.filter((d) => d <= 6)));
     } else y = fraction(rng, dens, improper && rng.chance(0.5));
     if (ratEq(x, y)) continue;
     if (kind === 'frac-sub' && ratCmp(x, y) < 0) [x, y] = [y, x];
     const op = { 'frac-add': add, 'frac-sub': sub, 'frac-mul': mul, 'frac-div': div }[kind];
     const answer = op(x, y);
-    // Not degenerate: a sum or difference that is a whole number, or a quotient of 1.
     if ((kind === 'frac-add' || kind === 'frac-sub') && isInteger(answer)) continue;
     const sym = { 'frac-add': OP.add, 'frac-sub': OP.sub, 'frac-mul': OP.mul, 'frac-div': OP.div }[
       kind
@@ -507,12 +455,8 @@ function genFractions(rng: Rng, level: DrillLevel): Generated {
   }
 }
 
-// ---- percentages
-
 const hundred = rat(100);
-/** p% as a factor: 20 → 1/5. */
 const pct = (p: Rational) => div(p, hundred);
-/** Rational p from a percentage given in halves (25 → 12.5). */
 const halves = (n: number) => rat(n, 2);
 const placesAtMost = (r: Rational, k: number) => {
   const p = decimalPlaces(r);
@@ -545,7 +489,6 @@ function genPercentages(rng: Rng, level: DrillLevel): Generated {
   }
   const rise = level === 'warmup' && kind === 'before' ? true : rng.chance(0.5);
   if (kind === 'change') {
-    // From a to b, a rise or a fall of p%; b a whole number.
     let p: Rational;
     let a: number;
     if (level === 'warmup') {
@@ -571,7 +514,6 @@ function genPercentages(rng: Rng, level: DrillLevel): Generated {
       { ask: rise ? 'Percentage rise, in %' : 'Percentage fall, in %', form: 'percent' },
     );
   }
-  // Reversing a percentage: after a rise (fall) of p% it is v; what was it before?
   const p =
     level === 'warmup'
       ? rat(rng.pick([10, 20, 25, 50]))
@@ -593,8 +535,6 @@ function genPercentages(rng: Rng, level: DrillLevel): Generated {
     { ask: 'Find the number before' },
   );
 }
-
-// ---- estimation
 
 function genEstimation(rng: Rng, level: DrillLevel): Generated {
   const isMul = rng.chance(0.5);
@@ -660,7 +600,6 @@ const GENERATORS: Record<DrillCategory, (rng: Rng, level: DrillLevel) => Generat
   estimation: genEstimation,
 };
 
-/** The canonical typed answer: the exact decimal when there is one, else the fraction. */
 function canonical(g: Generated): string {
   if (g.answerText) return g.answerText;
   if (g.form === 'fraction') return fractionText(g.answer);
@@ -668,7 +607,6 @@ function canonical(g: Generated): string {
   return g.form === 'percent' ? `${t}%` : t;
 }
 
-/** Same question whichever way round a sum or product is written. */
 function questionKey(g: Generated): string {
   const ops = g.operands.map(fractionText);
   if (g.kind === 'add' || g.kind === 'mul' || g.kind === 'frac-add' || g.kind === 'frac-mul')
@@ -676,16 +614,9 @@ function questionKey(g: Generated): string {
   return `${g.kind}:${ops.join(',')}`;
 }
 
-/** How many questions back a repeat is avoided once a category's questions run short. */
 const REPEAT_WINDOW = 25;
-/** A category is not asked more than this many times in a row when others are on. */
-export const MAX_CATEGORY_STREAK = 2;
+const MAX_CATEGORY_STREAK = 2;
 
-/**
- * The questions of one run, generated on demand and kept, so `at(i)` is the same question however
- * often it is asked for (React may call things twice). Deterministic for `(seed, level,
- * categories)`: a run is the same run whatever was answered.
- */
 export class DrillDeck {
   private readonly rng: Rng;
   private readonly questions: DrillQuestion[] = [];
@@ -726,8 +657,6 @@ export class DrillDeck {
       if (!this.seen.has(key)) return this.finish(g, index, category, key);
       if (!fallback && !recent.has(key)) fallback = g;
     }
-    // The category has run out of new questions (a long run of times tables): repeat one that
-    // was not asked recently.
     const g = fallback ?? GENERATORS[category](this.rng, this.level);
     return this.finish(g, index, category, questionKey(g));
   }
@@ -738,14 +667,10 @@ export class DrillDeck {
   }
 }
 
-// ---------------------------------------------------------------- marking
-
 export type Verdict =
   | { outcome: 'right' }
   | { outcome: 'wrong' }
-  /** Not sent: the text is not an answer of the kind asked for. The field says why. */
   | { outcome: 'invalid'; note: string }
-  /** Nothing typed: Enter does nothing. */
   | { outcome: 'empty' };
 
 export const NOT_A_NUMBER = 'Not a number';
@@ -778,7 +703,6 @@ export function markAnswer(q: DrillQuestion, typed: string): Verdict {
   return { outcome: ok ? 'right' : 'wrong' };
 }
 
-/** The answer as the review shows it: `7/12`, `3/4 = 0.75`, `12.5%`, `≈ 15,370`. */
 export function answerDisplay(q: DrillQuestion): string {
   if (q.tolerance !== null) return `≈ ${displayNumber(roundSig(q.answer, 4))}`;
   if (q.form === 'percent') return `${displayNumber(q.answer)}%`;
@@ -791,13 +715,11 @@ export function answerDisplay(q: DrillQuestion): string {
   return displayNumber(q.answer);
 }
 
-/** The question with its answer, for the mark under the field and the review: `6 × 7 = 42`. */
 export function worked(q: DrillQuestion): string {
   const a = answerDisplay(q);
   return a.startsWith('≈') ? `${q.text} ${a}` : `${q.text} = ${a}`;
 }
 
-/** The range an estimate accepts, for the review: [low, high] to 3 significant figures. */
 export function estimateRange(q: DrillQuestion): [string, string] | null {
   if (q.tolerance === null) return null;
   const t = rat(Math.round(q.tolerance * 1000), 1000);
@@ -807,7 +729,6 @@ export function estimateRange(q: DrillQuestion): [string, string] | null {
   ];
 }
 
-/** The question as a screen reader should say it. */
 export function spokenQuestion(q: DrillQuestion): string {
   const text = q.text
     .replace(/ × /g, ' times ')
@@ -820,18 +741,14 @@ export function spokenQuestion(q: DrillQuestion): string {
   return q.ask ? `${q.ask}: ${text}` : text;
 }
 
-// ---------------------------------------------------------------- a run
-
 export const COUNTDOWN_MS = 3000;
 
 export type Outcome = 'right' | 'wrong' | 'skipped';
 
 export interface Answered {
   question: DrillQuestion;
-  /** What was typed; null when skipped. */
   typed: string | null;
   outcome: Outcome;
-  /** Time on the question, ms. */
   ms: number;
 }
 
@@ -839,25 +756,19 @@ export interface RunState {
   phase: 'countdown' | 'running' | 'over';
   deck: DrillDeck;
   durationMs: number;
-  /** `performance.now()` when the countdown began. */
   createdAt: number;
-  /** When the first question was shown; null during the countdown. */
   startedAt: number | null;
-  /** When the current question was shown. */
   shownAt: number;
-  /** The last time seen (for the clock). Updated only when what the clock shows changes. */
   now: number;
   index: number;
   draft: string;
-  /** Why the last Enter was not taken; `count` grows so the field shakes again each time. */
   invalid: { note: string; count: number } | null;
   answers: Answered[];
   endedBy: 'time' | 'stop' | null;
-  /** Time actually played, once over. */
   elapsedMs: number;
 }
 
-export type RunAction =
+type RunAction =
   | { type: 'tick'; now: number }
   | { type: 'edit'; text: string }
   | { type: 'submit'; now: number }
@@ -884,17 +795,14 @@ export function initRun(deck: DrillDeck, durationSec: DrillDuration, now: number
 
 export const currentQuestion = (s: RunState) => s.deck.at(s.index);
 
-/** Milliseconds left on the clock. */
 export function remainingMs(s: RunState, now = s.now): number {
   if (s.phase === 'over') return Math.max(0, s.durationMs - s.elapsedMs);
   if (s.startedAt === null) return s.durationMs;
   return Math.max(0, s.startedAt + s.durationMs - now);
 }
 
-/** The clock's whole seconds, rounded up (a run of 60 s shows 1:00 until a second has gone). */
 export const clockSeconds = (s: RunState, now = s.now) => Math.ceil(remainingMs(s, now) / 1000);
 
-/** 3, 2, 1 during the countdown. */
 export const countdownDigit = (s: RunState, now = s.now) =>
   Math.min(3, Math.max(1, 3 - Math.floor((now - s.createdAt) / 1000)));
 
@@ -944,7 +852,6 @@ export function runReducer(s: RunState, a: RunAction): RunState {
       if (a.type === 'tick' && countdownDigit(s, now) !== countdownDigit(s)) return { ...s, now };
       return s;
     }
-    // The countdown is over: the clock starts now, whenever this tick came.
     s = { ...s, phase: 'running', startedAt: now, shownAt: now, now };
     if (a.type === 'tick') return s;
   }
@@ -973,32 +880,21 @@ export const runScore = (answers: readonly Answered[]) =>
     wrong: answers.filter((x) => x.outcome === 'wrong').length,
   });
 
-// ---------------------------------------------------------------- results
-
 export interface CategorySummary extends DrillCategoryResult {
-  /** Questions shown (answered or skipped). */
   total: number;
-  /** Mean time on a question of this category, ms. */
   meanMs: number;
-  /** correct / (correct + wrong); null when none was answered. */
   accuracy: number | null;
 }
 
-export interface RunSummary {
+interface RunSummary {
   correct: number;
   wrong: number;
   skipped: number;
-  /** `drillScore`: correct minus wrong. */
   score: number;
-  /** correct / (correct + wrong): skipping is not a mistake. Null when nothing was answered. */
   accuracy: number | null;
-  /** Answers (right or wrong) per minute of play; null for a run under a second. */
   perMinute: number | null;
-  /** Categories that came up, in setup order. */
   byCategory: CategorySummary[];
-  /** The category with the longest mean time per question, when more than one came up. */
   slowest: DrillCategory | null;
-  /** Questions answered wrong or skipped, in order. */
   review: Answered[];
 }
 
@@ -1040,7 +936,6 @@ export function summarize(answers: readonly Answered[], elapsedMs: number): RunS
   };
 }
 
-/** `POST /api/drill/runs` for a finished run. */
 export function recordRequest(
   config: DrillConfig,
   answers: readonly Answered[],
@@ -1059,18 +954,14 @@ export function recordRequest(
   };
 }
 
-/** A run with no answer at all (stopped at once) is shown but not recorded. */
 export const worthRecording = (answers: readonly Answered[]) => answers.length > 0;
 
-// ---------------------------------------------------------------- setup and history
-
-export const DEFAULT_CONFIG: DrillConfig = {
+const DEFAULT_CONFIG: DrillConfig = {
   durationSec: 120,
   level: 'standard',
   categories: [...DRILL_CATEGORIES],
 };
 
-/** The setup remembered in this browser, read defensively: anything unusable is the default. */
 export function parseSetup(raw: unknown): DrillConfig {
   const r = DrillConfig.safeParse(raw);
   return r.success ? r.data : DEFAULT_CONFIG;
@@ -1093,7 +984,6 @@ export const bestFor = (
 export const runAccuracy = (r: Pick<DrillRun, 'correct' | 'wrong'>) =>
   ratio(r.correct, r.correct + r.wrong);
 
-/** `2 min · Standard · All categories`, `1 min · Hard · Fractions`, `5 min · Warm-up · 3 categories`. */
 export function setupLabel(c: Pick<DrillConfig, 'durationSec' | 'level' | 'categories'>): string {
   const cats =
     c.categories.length === DRILL_CATEGORIES.length
@@ -1104,11 +994,9 @@ export function setupLabel(c: Pick<DrillConfig, 'durationSec' | 'level' | 'categ
   return `${DURATION_LABEL[c.durationSec]} · ${DRILL_LEVEL_LABEL[c.level]} · ${cats}`;
 }
 
-/** Answers a minute: one decimal under ten, whole above. */
 export const formatPace = (perMinute: number) =>
   perMinute < 10 ? perMinute.toFixed(1) : String(Math.round(perMinute));
 
-/** Seconds per question: `2.4 s`. */
 export const formatSeconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
 
 export const DURATION_LABEL: Record<DrillDuration, string> = {
@@ -1117,7 +1005,6 @@ export const DURATION_LABEL: Record<DrillDuration, string> = {
   300: '5 min',
 };
 
-/** What each level asks, for the setup. */
 export const LEVEL_HINT: Record<DrillLevel, string> = {
   warmup: 'Times tables, two-digit sums, simple fractions, round percentages.',
   standard: 'Three-digit sums, two-digit products, one-place decimals, any whole percentage.',

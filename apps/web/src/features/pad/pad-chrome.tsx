@@ -1,5 +1,4 @@
 'use client';
-/** Pieces of the pad's frame shared by the coding and the quant workspace. */
 import { LockIcon } from 'lucide-react';
 import Link from 'next/link';
 import { Separator } from 'react-resizable-panels';
@@ -23,10 +22,6 @@ export function ResizeHandle({ vertical }: { vertical?: boolean }) {
   );
 }
 
-/**
- * Once the pad has ended: it is read-only, and the report is a click away. A stage of an
- * interview says so, with the way on to the next stage (or to the interview's results).
- */
 export function EndedBanner() {
   const pad = usePad();
   const stage = useStage();
@@ -76,7 +71,6 @@ export function EndedBanner() {
     >
       <LockIcon className="size-4 text-accent-text" aria-hidden />
       <span>This interview has ended. The pad is read-only.</span>
-      {/* A room's report belongs to its host. */}
       {(!pad.isRoom || pad.isHost) && report}
     </div>
   );

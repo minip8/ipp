@@ -1,9 +1,4 @@
 'use client';
-/**
- * The Roadmap tab, the same page in both tracks: the study path (the default view: the track's
- * topics in order, see study-path.tsx) and the topic maps (`?view=maps`: each topic's areas as a
- * graph, see features/quiz/roadmap.tsx), both scoped to the track.
- */
 import type { Track } from '@ipp/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';

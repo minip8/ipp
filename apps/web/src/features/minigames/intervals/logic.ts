@@ -1,9 +1,3 @@
-/**
- * Interval estimation, in the browser: the run's fifteen questions (from the seed, `deckFor`),
- * the run as a pure reducer driven by the clock and the two fields, the parsing of a typed bound,
- * and what the review shows. Points are the contract's (`intervalsPoints`), so what the screen
- * shows is what the API scores.
- */
 import {
   INTERVALS_KINDS,
   INTERVALS_MARK_MS,
@@ -26,13 +20,11 @@ import { type IntervalsQuestion, type IntervalsUnit, questionFrom, TEMPLATES } f
 
 export type { IntervalsQuestion } from './questions';
 
-// ---------------------------------------------------------------- the deck
-
 /**
  * The order of kinds in a run: in the mixed mode each kind three to six times, in the
  * probability mode six to nine probabilities; never a kind more than twice running.
  */
-export function kindsFor(mode: string, rng: Rng): IntervalsKind[] {
+function kindsFor(mode: string, rng: Rng): IntervalsKind[] {
   const kinds = intervalsKindsFor(mode);
   const counts = new Map<IntervalsKind, number>();
   if (kinds.length === INTERVALS_KINDS.length) {
@@ -75,10 +67,6 @@ export function kindsFor(mode: string, rng: Rng): IntervalsKind[] {
 const questionRng = (seed: number, index: number) =>
   new Rng((seed ^ Math.imul(index + 1, 0x9e3779b1)) >>> 0);
 
-/**
- * The run's questions, from the seed: the kinds in order, and each kind's templates in a
- * shuffled order, cycled, so a kind repeats a template only when it has used them all.
- */
 export function deckFor(mode: string, seed: number): IntervalsQuestion[] {
   const rng = new Rng(seed >>> 0);
   const kinds = kindsFor(mode, rng);
@@ -94,20 +82,12 @@ export function deckFor(mode: string, seed: number): IntervalsQuestion[] {
   });
 }
 
-// ---------------------------------------------------------------- typed numbers
-
-export type Parsed =
-  | { ok: true; value: number }
-  | { ok: false; reason: 'empty' | 'negative' | 'junk' };
+type Parsed = { ok: true; value: number } | { ok: false; reason: 'empty' | 'negative' | 'junk' };
 
 const GROUPED = /^\d{1,3}([, \u00a0\u202f])\d{3}(?:\1\d{3})*(?:\.\d*)?$/;
 const PLAIN = /^(?:\d+\.?\d*|\.\d+)$/;
 
-/**
- * A typed bound: a plain number, decimals allowed, thousands separated by commas or spaces (or
- * not at all), a trailing % ignored. Negative numbers are refused: nothing asked is below zero.
- */
-export function parseBound(text: string): Parsed {
+function parseBound(text: string): Parsed {
   let t = text.trim().replace(/%$/, '').trim();
   if (!t) return { ok: false, reason: 'empty' };
   let negative = false;
@@ -123,19 +103,15 @@ export function parseBound(text: string): Parsed {
   return { ok: true, value };
 }
 
-// ---------------------------------------------------------------- display
-
-/** 3,901 · 13.89% · 0.5 */
-export function formatValue(v: number, unit: IntervalsUnit, decimals: number): string {
+function formatValue(v: number, unit: IntervalsUnit, decimals: number): string {
   const s = v.toLocaleString('en-US', { maximumFractionDigits: decimals });
   return unit === 'percent' ? `${s}%` : s;
 }
 
-/** A bound as typed, shown back: up to four places past the truth's. */
 const formatBound = (v: number, unit: IntervalsUnit, decimals: number) =>
   formatValue(v, unit, Math.min(6, decimals + 2));
 
-export const formatInterval = (lo: number, hi: number, unit: IntervalsUnit, decimals: number) =>
+const formatInterval = (lo: number, hi: number, unit: IntervalsUnit, decimals: number) =>
   `${formatBound(lo, unit, decimals)} to ${formatBound(hi, unit, decimals)}`;
 
 export const KIND_LABEL: Record<IntervalsKind, string> = {
@@ -151,11 +127,8 @@ const KIND_PLURAL: Record<IntervalsKind, string> = {
   dots: 'counting dots',
 };
 
-// ---------------------------------------------------------------- the run
-
 export type Phase = 'countdown' | 'asking' | 'mark' | 'over';
 export type BoundField = 'lo' | 'hi';
-/** The longest text a field takes. */
 export const FIELD_MAX = 24;
 
 export interface RunState {
@@ -163,15 +136,11 @@ export interface RunState {
   seed: number;
   deck: IntervalsQuestion[];
   phase: Phase;
-  /** When the phase began (`performance.now()`). */
   phaseAt: number;
-  /** The countdown's digit, or the whole seconds left on the question (as answered, in a mark). */
   frame: number;
-  /** The question being asked, or marked. */
   index: number;
   lo: string;
   hi: string;
-  /** Why the last submit was not taken; `notes` counts them, so a repeat is said again. */
   note: string | null;
   notes: number;
   entries: IntervalsEntry[];
@@ -204,9 +173,6 @@ export const currentQuestion = (s: RunState): IntervalsQuestion | null =>
 
 const secondsLeft = (elapsed: number) =>
   Math.max(0, Math.ceil((INTERVALS_QUESTION_MS - elapsed) / 1000));
-
-export const remainingMs = (s: RunState, now: number) =>
-  s.phase === 'asking' ? Math.max(0, INTERVALS_QUESTION_MS - (now - s.phaseAt)) : 0;
 
 function ask(s: RunState, index: number, at: number): RunState {
   return {
@@ -302,13 +268,11 @@ export function runReducer(s: RunState, a: RunAction): RunState {
   }
 }
 
-/** What the run reports: null when it was stopped before a question was answered or passed. */
 export const resultOf = (s: RunState): IntervalsResult | null =>
   s.entries.length > 0 ? { questions: s.entries } : null;
 
 export const runScore = (s: RunState) => intervalsScore({ questions: s.entries });
 
-/** The mark of an answer: the true value and what it scored. */
 export function markOf(e: IntervalsEntry): {
   outcome: 'right' | 'wrong' | 'skipped';
   text: string;
@@ -325,41 +289,37 @@ export function markOf(e: IntervalsEntry): {
     : { outcome: 'wrong', text: `${truth}. Outside your interval: 0 points` };
 }
 
-// ---------------------------------------------------------------- the review
+type RowOutcome = 'hit' | 'miss' | 'skipped' | 'timeout';
 
-export type RowOutcome = 'hit' | 'miss' | 'skipped' | 'timeout';
-
-export interface ReviewRow {
+interface ReviewRow {
   kind: IntervalsKind;
   text: string;
   truth: string;
   interval: string | null;
   points: number;
   outcome: RowOutcome;
-  /** The interval's width as a share of the truth, when one was given. */
   width: number | null;
 }
 
-export interface KindStats {
+interface KindStats {
   kind: IntervalsKind;
   answered: number;
   hits: number;
 }
 
-export interface IntervalsReview {
+interface IntervalsReview {
   score: number;
   max: number;
   rows: ReviewRow[];
   answered: number;
   hits: number;
-  /** Hits among the intervals given, 0 to 1 (null when none was). */
   hitRate: number | null;
   medianWidth: number | null;
   passed: number;
   byKind: KindStats[];
 }
 
-export function median(xs: readonly number[]): number | null {
+function median(xs: readonly number[]): number | null {
   if (xs.length === 0) return null;
   const s = [...xs].sort((a, b) => a - b);
   const mid = Math.floor(s.length / 2);
@@ -402,7 +362,6 @@ export function reviewOf(r: IntervalsResult): IntervalsReview {
 
 export const formatPercent = (x: number) => `${Math.round(x * 100).toLocaleString('en-US')}%`;
 
-/** What to learn from the run, a paragraph each: the target, the verdict, where it went wrong. */
 export function lessonOf(r: IntervalsResult): string[] {
   const v = reviewOf(r);
   const out = [
@@ -453,5 +412,3 @@ export function lessonOf(r: IntervalsResult): string[] {
     );
   return out;
 }
-
-export { KIND_PLURAL };

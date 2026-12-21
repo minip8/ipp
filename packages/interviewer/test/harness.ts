@@ -1,4 +1,3 @@
-/** Fake platform + fake model + fake clock for orchestration tests. */
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -48,13 +47,8 @@ export type Reply =
   | string
   | { text: string; refused?: boolean }
   | { error: 'transient' | 'permanent'; keyFailure?: KeyFailure; status?: number }
-  /**
-   * Waits for the text. `partial` is streamed before the wait (then the rest of the text, if it
-   * goes on from there), as a model that is cut off, fails or is refused mid-stream would.
-   */
   | { wait: Promise<string>; ignoreAbort?: boolean; partial?: string; refused?: boolean };
 
-/** Scripted model: `respond` decides per request; records every request. */
 export class FakeModel implements ModelClient {
   readonly model = 'fake-model';
   readonly calls: ModelRequest[] = [];
@@ -113,7 +107,6 @@ export class FakeModel implements ModelClient {
   byPurpose(p: ModelRequest['purpose']) {
     return this.calls.filter((c) => c.purpose === p);
   }
-  /** Moment kind of each decision call (parsed from the task text). */
   decisionKinds(): string[] {
     return this.byPurpose('decision').map((c) => {
       const last = c.messages[c.messages.length - 1];
@@ -135,14 +128,11 @@ function defaultRespond(req: ModelRequest): Reply {
 
 export interface HarnessOptions {
   settings?: Partial<InterviewerSettings>;
-  /** null: no time limit. */
   durationMin?: number | null;
   model?: FakeModel;
   budget?: () => { ok: true } | { ok: false; reason: string };
   greeted?: boolean;
-  /** The pad owner's key; defaults to a usable test key. Mutable through `h.key`. */
   key?: ResolvedKey;
-  /** Model-aware clients instead of the single fake `model`. */
   clientFor?: InterviewerOptions['clientFor'];
   modelUnavailable?: (padId: string, model: AiModelChoice) => void;
 }
@@ -292,7 +282,6 @@ export function harness(opts: HarnessOptions = {}) {
       iv.handle(padId, t);
       await iv.idle(padId);
     },
-    /** Advance the clock, ticking every 5 s. */
     async advance(seconds: number) {
       const end = state.clock + seconds * 1000;
       while (state.clock < end) {
@@ -314,7 +303,6 @@ export function harness(opts: HarnessOptions = {}) {
       });
       await h.send({ type: 'candidate_message', text, via, userId: 'u1' });
     },
-    /** Candidate types for `seconds` (code_changed every second, ticks every 5 s), ending with `final`. */
     async type(seconds: number, final?: string) {
       for (let i = 1; i <= seconds; i++) {
         state.clock += 1000;
@@ -364,7 +352,6 @@ export function harness(opts: HarnessOptions = {}) {
     },
     proactive: () => saved.filter((m) => m.kind === 'proactive' && m.intent !== 'greeting'),
     replies: () => saved.filter((m) => m.kind === 'chat'),
-    /** Start the session and let the greeting happen. */
     async start() {
       await h.send({ type: 'session_started' });
     },

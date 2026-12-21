@@ -1,13 +1,11 @@
 'use client';
-import { CheckIcon, ChevronRightIcon } from 'lucide-react';
+import { CheckIcon } from 'lucide-react';
 import { DropdownMenu as M } from 'radix-ui';
 import type * as React from 'react';
 import { cn } from '@/lib/utils';
 
 export const Menu = M.Root;
 export const MenuTrigger = M.Trigger;
-export const MenuGroup = M.Group;
-export const MenuSub = M.Sub;
 export const MenuRadioGroup = M.RadioGroup;
 
 const panel =
@@ -85,34 +83,4 @@ export function MenuLabel({ className, ...props }: React.ComponentProps<typeof M
 }
 export function MenuSeparator({ className, ...props }: React.ComponentProps<typeof M.Separator>) {
   return <M.Separator className={cn('-mx-1 my-1 h-px bg-border', className)} {...props} />;
-}
-export function MenuSubTrigger({
-  className,
-  children,
-  ...props
-}: React.ComponentProps<typeof M.SubTrigger>) {
-  return (
-    <M.SubTrigger className={cn(item, 'data-[state=open]:bg-surface-3', className)} {...props}>
-      {children}
-      <ChevronRightIcon className="ml-auto" />
-    </M.SubTrigger>
-  );
-}
-export function MenuSubContent({
-  className,
-  collisionPadding = 8,
-  ...props
-}: React.ComponentProps<typeof M.SubContent>) {
-  return (
-    <M.Portal>
-      <M.SubContent
-        collisionPadding={collisionPadding}
-        className={cn(panel, className)}
-        {...props}
-      />
-    </M.Portal>
-  );
-}
-export function MenuShortcut({ className, ...props }: React.ComponentProps<'span'>) {
-  return <span className={cn('ml-auto pl-4 text-xs text-fg-subtle', className)} {...props} />;
 }

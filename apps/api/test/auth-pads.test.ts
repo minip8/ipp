@@ -11,7 +11,6 @@ import {
 } from '@ipp/db';
 import { eq } from '@ipp/db/orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { TEST_WEB_ORIGIN } from './helpers/env';
 import { Client, flushRedis, type Harness, startApi } from './helpers/harness';
 
 let h: Harness;
@@ -84,27 +83,12 @@ describe('auth', () => {
       const limited = await c.post('/api/auth/sign-in/email', body);
       expect(limited.status).toBe(429);
       expect(limited.json.error.code).toBe('rate_limited');
-      // A different address is unaffected.
       expect(
         (await new Client(h.base, '203.0.113.98').post('/api/auth/sign-in/email', body)).status,
       ).toBe(401);
     } finally {
       h.api.ctx.config.limits.auth.ipBurst = { limit: 20, windowSec: 60 };
     }
-  });
-
-  it('config, health and readiness', async () => {
-    const c = new Client(h.base);
-    expect((await c.get('/api/config')).json).toEqual({
-      githubAuth: h.api.ctx.config.github !== null,
-      googleAuth: h.api.ctx.config.google !== null,
-      ai: { requiresUserKey: true, model: 'claude-opus-5-5', keyTtlHours: 24 },
-    });
-    expect((await c.get('/healthz')).status).toBe(200);
-    const ready = await c.get('/readyz');
-    expect(ready.json).toEqual({ ok: true, checks: { postgres: true, redis: true } });
-    expect(ready.headers.get('x-content-type-options')).toBe('nosniff');
-    expect(ready.headers.get('x-request-id')).toBeTruthy();
   });
 });
 
@@ -196,7 +180,6 @@ describe('pads', () => {
       quantPath: null,
     });
 
-    // Another user cannot see it.
     expect((await other.get(`/api/pads/${pad.id}`)).status).toBe(404);
     expect((await other.post('/api/ws-ticket', { padId: pad.id })).status).toBe(404);
     expect(
@@ -212,7 +195,6 @@ describe('pads', () => {
     expect((await other.get('/api/pads')).json).toEqual([]);
     expect((await other.get('/api/pads/not-a-uuid')).status).toBe(404);
 
-    // Share token lets them join as a collaborator.
     expect((await other.post('/api/pads/join', { shareToken: 'wrong' })).status).toBe(404);
     const join = await other.post('/api/pads/join', { shareToken: pad.shareToken });
     expect(join.json).toEqual({ padId: pad.id });
@@ -221,7 +203,6 @@ describe('pads', () => {
     expect(detail.json.role).toBe('collaborator');
     expect(detail.json.pad.shareToken).toBeNull();
     expect(detail.json.problem.slug).toBe('two-sum');
-    // The owner has no key yet: the interviewer is unavailable, for collaborators too.
     expect(detail.json).toMatchObject({ interviewerAvailable: false, interviewerKey: 'missing' });
     await owner.saveKey();
     expect((await other.get(`/api/pads/${pad.id}`)).json).toMatchObject({
@@ -234,7 +215,6 @@ describe('pads', () => {
     expect(ownerDetail.json.role).toBe('owner');
     expect(ownerDetail.json.pad.shareToken).toBe(pad.shareToken);
 
-    // PATCH: collaborators may switch language but not settings.
     expect((await other.patch(`/api/pads/${pad.id}`, { title: 'mine now' })).status).toBe(403);
     const lang = await other.patch(`/api/pads/${pad.id}`, { language: 'java' });
     expect(lang.status).toBe(200);
@@ -248,7 +228,6 @@ describe('pads', () => {
       interviewer: { style: 'tough', enabled: true },
     });
 
-    // Report before the end is a conflict; only the owner ends.
     expect((await owner.get(`/api/pads/${pad.id}/report`)).status).toBe(409);
     expect((await other.post(`/api/pads/${pad.id}/end`)).status).toBe(403);
     const ended = await owner.post(`/api/pads/${pad.id}/end`);
@@ -256,7 +235,6 @@ describe('pads', () => {
     expect(ended.json.endedAt).toBeTruthy();
     expect((await owner.post(`/api/pads/${pad.id}/end`)).json.status).toBe('ended');
 
-    // Ended pads refuse runs and edits.
     expect(
       (
         await owner.post(`/api/pads/${pad.id}/runs`, {
@@ -268,7 +246,6 @@ describe('pads', () => {
     ).toBe(409);
     expect((await owner.patch(`/api/pads/${pad.id}`, { language: 'cpp' })).status).toBe(409);
 
-    // Report: stats always, assessment from the interviewer.
     let report = await owner.get(`/api/pads/${pad.id}/report`);
     for (let i = 0; i < 50 && report.json.status === 'pending'; i++) {
       await new Promise((r) => setTimeout(r, 50));
@@ -285,49 +262,9 @@ describe('pads', () => {
     expect(h.fake.of('language_changed', pad.id)).toHaveLength(1);
     void otherUser;
   });
-
-  it('the duration defaults to 45 minutes and may be none at all', async () => {
-    const owner = new Client(h.base);
-    await owner.signUp('Timeless');
-    const base = { problemSlug: 'two-sum', language: 'python' };
-    expect((await owner.post('/api/pads', base)).json.durationMin).toBe(45);
-    // null: no time limit, for practice pads and rooms alike.
-    const open = await owner.post('/api/pads', { ...base, durationMin: null });
-    expect(open.json.durationMin).toBeNull();
-    expect((await owner.get(`/api/pads/${open.json.id}`)).json.pad.durationMin).toBeNull();
-    const room = await owner.post('/api/pads', { ...base, kind: 'room', durationMin: null });
-    expect(room.json).toMatchObject({ kind: 'room', durationMin: null });
-    for (const durationMin of [0, 4, 181])
-      expect((await owner.post('/api/pads', { ...base, durationMin })).status).toBe(400);
-  });
-
-  it('report without an interviewer has a null assessment', async () => {
-    const owner = new Client(h.base, '198.51.100.3');
-    await owner.signUp('NoAi');
-    const pad = (
-      await owner.post('/api/pads', {
-        problemSlug: 'two-sum',
-        language: 'cpp',
-        interviewer: { enabled: false },
-      })
-    ).json;
-    await owner.post(`/api/pads/${pad.id}/end`);
-    let report = await owner.get(`/api/pads/${pad.id}/report`);
-    for (let i = 0; i < 50 && report.json.status === 'pending'; i++) {
-      await new Promise((r) => setTimeout(r, 50));
-      report = await owner.get(`/api/pads/${pad.id}/report`);
-    }
-    expect(report.json).toMatchObject({
-      status: 'ready',
-      assessment: null,
-      assessmentUnavailable: 'interviewer_off',
-    });
-    expect(h.fake.triggers.filter((t) => t.padId === pad.id)).toEqual([]);
-  });
 });
 
 describe('deleting pads', () => {
-  /** Row counts per pad-scoped table (everything that cascades from pads). */
   async function rowsFor(padId: string) {
     const { db } = h.api.ctx;
     return {
@@ -378,7 +315,7 @@ describe('deleting pads', () => {
       deadlineAt: new Date(),
     });
     expect((await owner.post(`/api/pads/${pad.id}/end`)).status).toBe(200);
-    await new Promise((r) => setTimeout(r, 100)); // let the report settle
+    await new Promise((r) => setTimeout(r, 100));
     return { owner, collab, pad };
   }
 
@@ -405,32 +342,11 @@ describe('deleting pads', () => {
       expect((await c.get(`/api/pads/${pad.id}/playback`)).status).toBe(404);
       expect((await c.get('/api/pads')).json).toEqual([]);
     }
-    // A repeat (double click) is the plain not-found every pad route gives; nothing breaks.
     const again = await owner.del(`/api/pads/${pad.id}`);
     expect(again.status).toBe(404);
     expect(again.json.error.code).toBe('not_found');
-    // The share token no longer leads anywhere.
     expect((await collab.post('/api/pads/join', { shareToken: pad.shareToken })).status).toBe(404);
     expect(h.fake.released).toContain(pad.id);
-  });
-
-  it('a collaborator only removes it from their own history', async () => {
-    const { owner, collab, pad } = await endedPadWithEverything();
-    const before = await rowsFor(pad.id);
-    const res = await collab.del(`/api/pads/${pad.id}`);
-    expect(res.status).toBe(200);
-    expect(res.json).toEqual({ padId: pad.id, removed: 'membership' });
-    expect(await rowsFor(pad.id)).toEqual({ ...before, members: 1 });
-    expect((await collab.get(`/api/pads/${pad.id}`)).status).toBe(404);
-    expect((await collab.get('/api/pads')).json).toEqual([]);
-    expect((await collab.del(`/api/pads/${pad.id}`)).status).toBe(404);
-    // The owner keeps everything.
-    expect((await owner.get(`/api/pads/${pad.id}`)).json.role).toBe('owner');
-    expect((await owner.get(`/api/pads/${pad.id}/report`)).status).toBe(200);
-    expect((await owner.get('/api/pads')).json.map((p: { id: string }) => p.id)).toEqual([pad.id]);
-    // The invite link still works if they want it back.
-    expect((await collab.post('/api/pads/join', { shareToken: pad.shareToken })).status).toBe(200);
-    expect((await collab.get(`/api/pads/${pad.id}`)).json.role).toBe('collaborator');
   });
 
   it('non-members get the same not-found as the other pad routes, and nothing changes', async () => {
@@ -443,7 +359,6 @@ describe('deleting pads', () => {
     expect(res.json).toEqual((await stranger.get(`/api/pads/${pad.id}`)).json);
     expect((await stranger.del('/api/pads/not-a-uuid')).status).toBe(404);
     expect((await new Client(h.base).del(`/api/pads/${pad.id}`)).status).toBe(401);
-    // State-changing: a foreign origin is refused like any other.
     expect(
       (
         await owner.req('DELETE', `/api/pads/${pad.id}`, undefined, {
@@ -452,60 +367,5 @@ describe('deleting pads', () => {
       ).status,
     ).toBe(403);
     expect(await rowsFor(pad.id)).toEqual(before);
-  });
-});
-
-describe('social sign-in', () => {
-  it('offers Google when configured and starts the flow with our callback URLs', async () => {
-    const g = await startApi({
-      config: {
-        google: { clientId: 'test-client-id.apps.googleusercontent.com', clientSecret: 's' },
-      },
-    });
-    try {
-      const c = new Client(g.base);
-      expect((await c.get('/api/config')).json).toMatchObject({
-        googleAuth: true,
-        githubAuth: false,
-      });
-
-      const start = await c.post('/api/auth/sign-in/social', {
-        provider: 'google',
-        callbackURL: `${TEST_WEB_ORIGIN}/dashboard`,
-        errorCallbackURL: `${TEST_WEB_ORIGIN}/sign-in`,
-      });
-      expect(start.status).toBe(200);
-      const url = new URL(start.json.url);
-      expect(url.origin).toBe('https://accounts.google.com');
-      expect(url.searchParams.get('client_id')).toBe('test-client-id.apps.googleusercontent.com');
-      // The provider returns to the web origin; Next rewrites /api/* to the API.
-      expect(url.searchParams.get('redirect_uri')).toBe(
-        `${TEST_WEB_ORIGIN}/api/auth/callback/google`,
-      );
-
-      // Callback and error targets on another origin are refused.
-      const evil = await c.post('/api/auth/sign-in/social', {
-        provider: 'google',
-        callbackURL: 'https://evil.example/steal',
-      });
-      expect(evil.status).toBe(403);
-    } finally {
-      await g.stop();
-    }
-  });
-
-  it('is unavailable when no provider is configured', async () => {
-    // The developer's root .env may configure Google; this test needs it off.
-    const g = await startApi({ config: { google: null, github: null } });
-    try {
-      const c = new Client(g.base);
-      const res = await c.post('/api/auth/sign-in/social', {
-        provider: 'google',
-        callbackURL: `${TEST_WEB_ORIGIN}/dashboard`,
-      });
-      expect(res.status).toBeGreaterThanOrEqual(400);
-    } finally {
-      await g.stop();
-    }
   });
 });

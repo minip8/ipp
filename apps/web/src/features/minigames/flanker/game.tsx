@@ -1,11 +1,4 @@
 'use client';
-/**
- * Arrows (the flanker task): the play screen and the review. The stage has a fixed size (the
- * countdown, the fixation dot, the row of five arrows), with the mark of the last answer in a
- * reserved line under it and the two answer buttons below, so nothing moves from row to row.
- * The arrows are drawn in one SVG: solid ones filled in the accent colour, outlined ones as a
- * warn-coloured outline, so the two styles also differ in greyscale.
- */
 import {
   FLANKER_CLOCK_MS,
   FLANKER_OUTLINED,
@@ -14,7 +7,7 @@ import {
   flanker,
 } from '@ipp/contracts';
 import { ArrowLeftIcon, ArrowRightIcon } from 'lucide-react';
-import { useCallback, useEffect, useReducer, useRef } from 'react';
+import { useCallback, useReducer } from 'react';
 import {
   ChoiceButton,
   Countdown,
@@ -25,6 +18,7 @@ import {
   ReviewSection,
   ReviewStats,
   useGameKeys,
+  useReportOver,
   useTicker,
 } from '../shell/kit';
 import { defineMinigameModule, type PlayProps } from '../shell/types';
@@ -42,7 +36,6 @@ import {
   TYPICAL,
 } from './logic';
 
-/** Five cells of 100 units; each arrow is 80 wide and 60 tall, centred in its cell. */
 const VIEW_W = 500;
 const VIEW_H = 100;
 const ARROW_RIGHT = '-38,-11 4,-11 4,-28 38,0 4,28 4,11 -38,11';
@@ -85,7 +78,6 @@ function ArrowRow({ row }: { row: FlankerRow | null }) {
   );
 }
 
-/** A small arrow for the legend of the rule. */
 function LegendArrow({ outlined }: { outlined: boolean }) {
   return (
     <svg viewBox="-42 -32 84 64" className="h-3.5 w-5 shrink-0" aria-hidden>
@@ -120,12 +112,7 @@ function Play({ mode, seed, onOver }: PlayProps<FlankerResult>) {
   const [state, dispatch] = useReducer(runReducer, null, () => initRun(mode, seed, now()));
   useTicker(useCallback((t: number) => dispatch({ type: 'tick', now: t }), []));
 
-  const reported = useRef(false);
-  useEffect(() => {
-    if (state.phase !== 'over' || reported.current) return;
-    reported.current = true;
-    onOver(resultOf(state));
-  }, [state, onOver]);
+  useReportOver(state, resultOf, onOver);
 
   const answer = (dir: FlankerDir) => dispatch({ type: 'press', dir, now: now() });
   useGameKeys((key) => {
@@ -198,7 +185,6 @@ function Play({ mode, seed, onOver }: PlayProps<FlankerResult>) {
   );
 }
 
-/** Milliseconds, with a true minus sign for a negative difference. */
 const ms = (v: number | null) => (v === null ? '–' : `${v < 0 ? '−' : ''}${Math.abs(v)} ms`);
 const pct = (t: Tally) => {
   const p = accuracyPct(t);

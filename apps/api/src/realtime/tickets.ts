@@ -1,10 +1,9 @@
-/** Single-use WebSocket tickets: 30 s, stored in Redis, bound to a user and a pad. */
 import { randomBytes } from 'node:crypto';
 import type { Redis } from 'ioredis';
 
-export const TICKET_TTL_SEC = 30;
+const TICKET_TTL_SEC = 30;
 
-export interface TicketClaims {
+interface TicketClaims {
   userId: string;
   padId: string;
 }

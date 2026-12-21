@@ -1,12 +1,3 @@
-/**
- * Arrows (the flanker task), in the browser: the rows of a run (from its seed), the run as a
- * pure reducer driven by the clock and the presses, and what the review shows. Which way is
- * right is the contract's (`flankerAnswer`), so what this plays is what the API accepts.
- *
- * Every phase change happens at its own scheduled time (a fixation ends `fixationMs` after it
- * began, a row times out `FLANKER_WINDOW_MS` after it appeared, the run ends 60 s after the
- * countdown), not at the tick that notices it, so timing does not depend on tick granularity.
- */
 import {
   FLANKER_CLOCK_MS,
   FLANKER_FIXATION_MAX_MS,
@@ -26,27 +17,19 @@ import {
 import { COUNTDOWN_MS, countdownDigit } from '../shell/logic';
 import { Rng, shuffled } from '../shell/rng';
 
-/** The longest run of rows of one style in `rule`. */
 export const MAX_STYLE_RUN = 3;
-/** Rows generated for a run: more than 60 seconds can use. */
-export const ROW_COUNT = FLANKER_MAX_TRIALS + 1;
+const ROW_COUNT = FLANKER_MAX_TRIALS + 1;
 
 export interface FlankerRow {
   middle: FlankerDir;
   congruent: boolean;
   style: 0 | 1;
-  /** The fixation dot before this row. */
   fixationMs: number;
 }
 
 export const rowAnswer = (r: Pick<FlankerRow, 'middle' | 'congruent' | 'style'>) =>
   flankerAnswer(r.middle, r.congruent, r.style);
 
-/**
- * The rows of a run, a function of the seed and mode alone. Congruence and the right answer are
- * dealt from shuffled blocks of the four combinations, so both stay balanced through the run;
- * in `rule` the style is a coin flip, except that a fourth row of one style in a row is turned.
- */
 export function flankerRows(seed: number, mode: string): FlankerRow[] {
   const rng = new Rng((seed ^ 0x2f6b_a1c3) >>> 0);
   const combos: [boolean, FlankerDir][] = [
@@ -75,7 +58,6 @@ export function flankerRows(seed: number, mode: string): FlankerRow[] {
             : FLANKER_SOLID;
       run = style === prev ? run + 1 : 1;
     }
-    // An outlined row's answer is its outer arrows: the middle one follows from them.
     const middle = style === FLANKER_OUTLINED ? flankerOuterDir(answer, congruent) : answer;
     const fixationMs = rng.int(FLANKER_FIXATION_MIN_MS, FLANKER_FIXATION_MAX_MS);
     rows.push({ middle, congruent, style, fixationMs });
@@ -90,20 +72,15 @@ export interface RunState {
   seed: number;
   rows: FlankerRow[];
   phase: Phase;
-  /** When the phase began: the countdown, the fixation, or the row appearing. */
   phaseAt: number;
-  /** The countdown's digit. */
   frame: number;
-  /** When the clock started (the end of the countdown). */
   startAt: number;
-  /** What the clock shows, whole seconds. */
   secondsLeft: number;
-  /** The row being waited for or shown. */
   index: number;
   trials: FlankerTrial[];
 }
 
-export type RunAction =
+type RunAction =
   | { type: 'tick'; now: number }
   | { type: 'press'; dir: FlankerDir; now: number }
   | { type: 'stop' };
@@ -143,13 +120,11 @@ function tick(s0: RunState, now: number): RunState {
     s = { ...s, phase: 'fixation', phaseAt: s.startAt, index: 0 };
   }
   const endAt = s.startAt + FLANKER_CLOCK_MS;
-  // Catch up with every scheduled change up to `now`, in order.
   for (;;) {
     if (s.phase === 'over') return s;
     const row = s.rows[s.index];
     if (!row) return { ...s, phase: 'over' };
     const due = s.phase === 'fixation' ? s.phaseAt + row.fixationMs : s.phaseAt + FLANKER_WINDOW_MS;
-    // The clock runs out first: a row on screen (or still to come) is not recorded.
     if (now >= endAt && endAt <= due) return { ...s, phase: 'over', phaseAt: endAt };
     if (now < due) break;
     if (s.phase === 'fixation') s = { ...s, phase: 'row', phaseAt: due };
@@ -173,7 +148,6 @@ export function runReducer(s: RunState, a: RunAction): RunState {
     case 'press': {
       const at = tick(s, a.now);
       const row = currentRow(at);
-      // During the countdown or the fixation, or too soon to have seen the row: ignored.
       if (!row) return at;
       const ms = Math.floor(a.now - at.phaseAt);
       if (ms < FLANKER_MIN_RESPONSE_MS) return at;
@@ -193,11 +167,8 @@ export function runReducer(s: RunState, a: RunAction): RunState {
   }
 }
 
-/** What the run reports: null when it was stopped before a row was answered or timed out. */
 export const resultOf = (s: RunState): FlankerResult | null =>
   s.trials.length > 0 ? { trials: s.trials } : null;
-
-// ---------------------------------------------------------------- the review
 
 const mean = (xs: number[]) =>
   xs.length > 0 ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : null;
@@ -207,7 +178,6 @@ export interface Tally {
   right: number;
   wrong: number;
   timeouts: number;
-  /** Mean response time of the right answers, null without any. */
   meanMs: number | null;
 }
 
@@ -222,20 +192,16 @@ function tally(trials: readonly FlankerTrial[]): Tally {
   };
 }
 
-export const missed = (t: Tally) => t.wrong + t.timeouts;
-/** Right answers as a whole percentage of the rows, null for none. */
+const missed = (t: Tally) => t.wrong + t.timeouts;
 export const accuracyPct = (t: Tally) =>
   t.total > 0 ? Math.round((100 * t.right) / t.total) : null;
 
-export interface FlankerSummary {
+interface FlankerSummary {
   all: Tally;
   congruent: Tally;
   incongruent: Tally;
-  /** Incongruent less congruent mean time on right answers, null without both. */
   interferenceMs: number | null;
-  /** By style, solid then outlined (in `rule`). */
   styles: [Tally, Tally];
-  /** Rows of `rule` whose style differs from the row before, and rows that repeat it. */
   afterChange: Tally;
   afterRepeat: Tally;
 }
@@ -261,12 +227,10 @@ export function summarize(r: FlankerResult): FlankerSummary {
   };
 }
 
-/** Interference above this is worth working on. */
-export const LARGE_INTERFERENCE_MS = 90;
+const LARGE_INTERFERENCE_MS = 90;
 
 const rate = (t: Tally) => (t.total > 0 ? missed(t) / t.total : 0);
 
-/** Advice that depends on how the run went, most useful first. */
 export function advice(s: FlankerSummary, mode: string): string[] {
   const out: string[] = [];
   const misses = missed(s.all);

@@ -1,4 +1,3 @@
-/** Pure quiz helpers: public projection, auto-grading, answer reveal. */
 import {
   type AnswerFeedback,
   numericMatches,
@@ -9,7 +8,6 @@ import {
   type QuizResponse,
 } from '@ipp/contracts';
 
-/** Score at or above which a partially-credited answer counts as correct. */
 export const CORRECT_THRESHOLD = 0.7;
 
 /**
@@ -49,10 +47,9 @@ export function correctAnswer(q: QuizQuestion): AnswerFeedback['correctAnswer'] 
   }
 }
 
-/** Trim and collapse all whitespace runs to a single space. */
-export const normalizeOutput = (s: string) => s.trim().replace(/\s+/g, ' ');
+const normalizeOutput = (s: string) => s.trim().replace(/\s+/g, ' ');
 
-export function outputAnswersMatch(expected: OutputAnswer, given: OutputAnswer): boolean {
+function outputAnswersMatch(expected: OutputAnswer, given: OutputAnswer): boolean {
   if (expected.kind !== given.kind) return false;
   if (expected.kind === 'output' && given.kind === 'output') {
     return normalizeOutput(expected.output) === normalizeOutput(given.output);
@@ -60,17 +57,11 @@ export function outputAnswersMatch(expected: OutputAnswer, given: OutputAnswer):
   return true;
 }
 
-export interface AutoGrade {
+interface AutoGrade {
   score: number;
   correct: boolean;
 }
 
-/**
- * Grades single, multiple, output and numeric questions. Multiple choice gets partial credit:
- * (right picks - wrong picks) / number of right answers, floored at 0; correct only on an exact match.
- * Numeric is right or wrong by `numericMatches` (exact, or within the question's tolerance, or a
- * decimal to three significant figures).
- */
 export function gradeAuto(q: QuizQuestion, r: QuizResponse): AutoGrade | null {
   if (q.type === 'single' && r.type === 'single') {
     const correct = r.choice === q.answer;
@@ -90,7 +81,6 @@ export function gradeAuto(q: QuizQuestion, r: QuizResponse): AutoGrade | null {
     return { score: correct ? 1 : 0, correct };
   }
   if (q.type === 'numeric' && r.type === 'numeric') {
-    // The seed only stores answers that parse; a value the contract let through always does.
     const expected = parseNumeric(String(q.answer));
     const given = parseNumeric(r.value);
     const correct = !!expected && !!given && numericMatches(expected, given, q.tolerance);

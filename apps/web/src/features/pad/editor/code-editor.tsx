@@ -16,9 +16,7 @@ type Editor = MonacoNS.editor.IStandaloneCodeEditor;
 export type EditorHandle = {
   focus(): void;
   revealLine(line: number, column?: number): void;
-  /** Replace the whole buffer as one undoable edit (used by "reset to starter code"). */
   replaceAll(text: string): void;
-  /** Measure the container again (after it was hidden, e.g. on another phone pane). */
   layout(): void;
 };
 
@@ -181,7 +179,6 @@ export const CodeEditor = forwardRef<
     layout: () => editor?.layout(),
   }));
 
-  // Create the editor once.
   useEffect(() => {
     let disposed = false;
     let ed: Editor | null = null;
@@ -197,8 +194,6 @@ export const CodeEditor = forwardRef<
           lineHeight: 1.6,
           padding: { top: 12, bottom: 12 },
           scrollBeyondLastLine: false,
-          // The caret jumps straight to where it goes and blinks normally: gliding to each new
-          // position (and easing the scroll that follows it) made the editor feel slow.
           smoothScrolling: false,
           cursorBlinking: 'blink',
           cursorSmoothCaretAnimation: 'off',
@@ -237,12 +232,10 @@ export const CodeEditor = forwardRef<
     };
   }, []);
 
-  // Theme.
   useEffect(() => {
     monaco?.editor.setTheme(resolvedTheme === 'dark' ? 'ipp-dark' : 'ipp-light');
   }, [monaco, resolvedTheme]);
 
-  // Settings.
   useEffect(() => {
     if (!editor) return;
     editor.updateOptions({
@@ -262,7 +255,6 @@ export const CodeEditor = forwardRef<
       model.updateOptions({ tabSize: settings.tabSize, insertSpaces: true });
   }, [editor, settings]);
 
-  // A narrow touch screen: every column counts, and there is no mouse to hover the gutter.
   useEffect(() => {
     editor?.updateOptions(
       compact
@@ -301,7 +293,6 @@ export const CodeEditor = forwardRef<
     });
   }, [editor, readOnly]);
 
-  // Keymaps (Vim / Emacs) loaded on demand.
   useEffect(() => {
     if (!editor || settings.keymap === 'standard') {
       setKeymapStatus(false);
@@ -331,7 +322,6 @@ export const CodeEditor = forwardRef<
     };
   }, [editor, settings.keymap]);
 
-  // Bind the active language's Y.Text to its model.
   useEffect(() => {
     if (!monaco || !editor || !collab || !synced) return;
     let model = models.current.get(language);
@@ -379,7 +369,6 @@ export const CodeEditor = forwardRef<
     };
   }, [monaco, editor, collab, synced, language, settings.tabSize]);
 
-  // App shortcuts work while the editor has focus.
   // biome-ignore lint/correctness/useExhaustiveDependencies: re-register when the command list changes
   useEffect(() => {
     if (!monaco || !editor) return;
@@ -412,7 +401,6 @@ export const CodeEditor = forwardRef<
     };
   }, [monaco, editor, commands.length]);
 
-  // Compiler diagnostics from the latest compile error, mapped onto the model as markers.
   // biome-ignore lint/correctness/useExhaustiveDependencies: markers are re-applied once the model exists (after sync)
   useEffect(() => {
     if (!monaco || !editor) return;

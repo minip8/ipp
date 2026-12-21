@@ -1,11 +1,4 @@
 'use client';
-/**
- * The figures of hidden figure, drawn in SVG: the shape, in its colour and fill, one to four
- * times, inside its frame, with its mark in the corner. Attributes a round does not use are
- * drawn at their first value, except the mark, which is left out until a round has it (a dot
- * no one can change would only puzzle). Colours are the design tokens; every figure also differs
- * in shape, fill or pattern, so it reads without colour.
- */
 import type { DeductionAttribute } from '@ipp/contracts';
 import { type ReactNode, useId } from 'react';
 import { cn } from '@/lib/utils';
@@ -31,7 +24,6 @@ const SPOTS: readonly (readonly [number, number])[][] = [
   ],
 ];
 const RADIUS = [21, 13, 11.5, 11.5];
-/** Larger shapes for a small drawing, filling more of it. */
 const RADIUS_COMPACT = [27, 17, 15, 15];
 
 function Shape({
@@ -73,7 +65,6 @@ function Shape({
   return <circle cx={x} cy={y} r={r * 0.9} {...common} />;
 }
 
-/** The stripes and dots of the fills, under ids unique to one drawing. */
 function Patterns({ id, scale = 1 }: { id: string; scale?: number }) {
   const w = 7 * scale;
   return (
@@ -138,7 +129,6 @@ function MarkGlyph({ mark, x, y, s }: { mark: number; x: number; y: number; s: n
   return <circle cx={x} cy={y} r={s * 0.62} fill="currentColor" />;
 }
 
-/** A whole figure. `figure` has a value per attribute of its round. */
 export function FigureSvg({
   figure,
   className,
@@ -147,12 +137,7 @@ export function FigureSvg({
 }: {
   figure: readonly number[];
   className?: string;
-  /** Its name for a screen reader; none hides it (the text beside it says it). */
   label?: string;
-  /**
-   * Drawn small (a guess in a list): heavier lines, a coarser pattern and a larger corner mark,
-   * so fill, count, frame and mark still read at 40 px.
-   */
   compact?: boolean;
 }) {
   const id = useId().replace(/:/g, '');
@@ -188,7 +173,6 @@ export function FigureSvg({
         <g className="text-fg">
           {compact ? (
             <>
-              {/* A patch of the surface behind it, so it reads over a frame line. */}
               <circle cx={83} cy={17} r={14} className="fill-surface" />
               <MarkGlyph mark={mark} x={83} y={17} s={10} />
             </>
@@ -201,7 +185,6 @@ export function FigureSvg({
   );
 }
 
-/** The picture on an option button: the one attribute, on its own. */
 export function ValueIcon({
   attribute,
   value,

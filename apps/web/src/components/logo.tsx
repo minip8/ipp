@@ -31,7 +31,6 @@ export function Logo({
 }: {
   href?: string;
   className?: string;
-  /** For the "interview++" text, e.g. to hide it visually on narrow screens. */
   wordmarkClassName?: string;
 }) {
   return (

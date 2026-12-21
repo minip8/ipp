@@ -19,18 +19,15 @@ export interface IntervalsQuestion {
   template: string;
   params: Record<string, number | string>;
   text: string;
-  /** The true value, rounded to `decimals` places (what is shown is what is marked). */
   truth: number;
   unit: IntervalsUnit;
   decimals: number;
-  /** The picture of a dots question. */
   dots?: Dot[];
 }
 
 interface Made {
   params: Record<string, number | string>;
   text: string;
-  /** The exact value, before rounding for display. */
   value: number;
   unit: IntervalsUnit;
   dots?: Dot[];
@@ -41,8 +38,6 @@ export interface Template {
   kind: IntervalsKind;
   make(rng: Rng): Made;
 }
-
-// ---------------------------------------------------------------- arithmetic
 
 const WORDS = [
   'zero',
@@ -62,11 +57,9 @@ const WORDS = [
 const word = (n: number) => WORDS[n] ?? String(n);
 const SUPERSCRIPT = '⁰¹²³⁴⁵⁶⁷⁸⁹';
 const sup = (n: number) => [...String(n)].map((d) => SUPERSCRIPT[Number(d)]).join('');
-/** 7,310 */
-export const grouped = (n: number) => n.toLocaleString('en-US');
+const grouped = (n: number) => n.toLocaleString('en-US');
 
-/** n choose k, exact for every value used here (all below 2^53). */
-export function choose(n: number, k: number): number {
+function choose(n: number, k: number): number {
   if (k < 0 || k > n) return 0;
   const kk = Math.min(k, n - k);
   let r = 1;
@@ -74,14 +67,13 @@ export function choose(n: number, k: number): number {
   return Math.round(r);
 }
 
-export const factorial = (n: number) => {
+const factorial = (n: number) => {
   let r = 1;
   for (let i = 2; i <= n; i++) r *= i;
   return r;
 };
 
-/** The chance of each total of `k` dice of `s` sides (index = total). */
-export function diceSumChances(k: number, s: number): number[] {
+function diceSumChances(k: number, s: number): number[] {
   let dist = [1];
   for (let i = 0; i < k; i++) {
     const next = new Array<number>(dist.length + s).fill(0);
@@ -93,40 +85,34 @@ export function diceSumChances(k: number, s: number): number[] {
   return dist;
 }
 
-/** Strings of n flips with no run of r heads (the recurrence on the length of the last run). */
 function noRunCount(n: number, r: number): number {
-  // ways[j]: strings so far ending in exactly j heads (j < r).
   let ways = new Array<number>(r).fill(0);
   ways[0] = 1;
   for (let i = 0; i < n; i++) {
     const next = new Array<number>(r).fill(0);
     const all = ways.reduce((a, b) => a + b, 0);
-    next[0] = all; // a tail
-    for (let j = 0; j + 1 < r; j++) next[j + 1] = ways[j] ?? 0; // a head
+    next[0] = all;
+    for (let j = 0; j + 1 < r; j++) next[j + 1] = ways[j] ?? 0;
     ways = next;
   }
   return ways.reduce((a, b) => a + b, 0);
 }
 
-/** The chance of a run of at least r heads in n fair flips. */
-export const headsRunChance = (n: number, r: number) => 1 - noRunCount(n, r) / 2 ** n;
+const headsRunChance = (n: number, r: number) => 1 - noRunCount(n, r) / 2 ** n;
 
-/** The expected longest run of heads in n fair flips: the sum over L of P(longest ≥ L). */
-export const expectedLongestRun = (n: number) => {
+const expectedLongestRun = (n: number) => {
   let e = 0;
   for (let L = 1; L <= n; L++) e += headsRunChance(n, L);
   return e;
 };
 
-/** Expected flips until a pattern of H and T first appears (Conway's correlation). */
-export function patternWait(pattern: string): number {
+function patternWait(pattern: string): number {
   let e = 0;
   for (let k = 1; k <= pattern.length; k++)
     if (pattern.slice(0, k) === pattern.slice(pattern.length - k)) e += 2 ** k;
   return e;
 }
 
-/** Expected rolls until r sixes in a row: (6^r − 1) / (6 − 1) × 6. */
 const sixesInARowWait = (r: number) => ((6 ** r - 1) / 5) * 6;
 
 const harmonic = (n: number) => {
@@ -135,7 +121,6 @@ const harmonic = (n: number) => {
   return h;
 };
 
-/** The rolls of an s-sided die up to and including the first repeat: Σ_k P(no repeat in k). */
 function firstRepeatWait(s: number): number {
   let e = 0;
   let p = 1;
@@ -145,8 +130,6 @@ function firstRepeatWait(s: number): number {
   }
   return e;
 }
-
-// ---------------------------------------------------------------- templates
 
 const percent = (params: Made['params'], text: string, p: number): Made => ({
   params,
@@ -161,7 +144,6 @@ const num = (params: Made['params'], text: string, value: number): Made => ({
   unit: 'number',
 });
 
-/** Draw until the made question is in range (`ok` on the value). */
 function until(rng: Rng, make: (rng: Rng) => Made, ok: (v: number) => boolean): Made {
   for (let i = 0; i < 500; i++) {
     const m = make(rng);
@@ -170,10 +152,8 @@ function until(rng: Rng, make: (rng: Rng) => Made, ok: (v: number) => boolean): 
   throw new Error('no parameters in range');
 }
 
-/** Probabilities are asked only between 1% and 99%. */
 const inRange = (v: number) => v >= 1 && v <= 99;
 const dieName = (s: number) => (s === 6 ? 'die' : `${s}-sided die`);
-/** 'a die', 'an 8-sided die'. */
 const aDie = (s: number) => `${s === 8 ? 'an' : 'a'} ${dieName(s)}`;
 const diceName = (k: number, s: number) =>
   s === 6 ? `${word(k)} dice` : `${word(k)} ${s}-sided dice`;
@@ -188,7 +168,7 @@ const TWO_CARDS: readonly { id: string; says: string; p: number }[] = [
   { id: 'ace-king', says: 'an ace and a king', p: (2 * 4 * 4) / (52 * 51) },
 ];
 
-export const PROBABILITY_TEMPLATES: Template[] = [
+const PROBABILITY_TEMPLATES: Template[] = [
   {
     id: 'dice-sum-at-least',
     kind: 'probability',
@@ -401,7 +381,7 @@ export const PROBABILITY_TEMPLATES: Template[] = [
 
 const PATTERNS = ['HH', 'HT', 'HHH', 'HTH', 'HHT', 'HTT', 'HHHH', 'HTHT', 'HHTT', 'HTHH'];
 
-export const EXPECTATION_TEMPLATES: Template[] = [
+const EXPECTATION_TEMPLATES: Template[] = [
   {
     id: 'dice-sum',
     kind: 'expectation',
@@ -550,7 +530,7 @@ const UNITS: readonly {
   },
 ];
 
-export const NUMERIC_TEMPLATES: Template[] = [
+const NUMERIC_TEMPLATES: Template[] = [
   {
     id: 'product',
     kind: 'numeric',
@@ -676,20 +656,16 @@ export const NUMERIC_TEMPLATES: Template[] = [
   },
 ];
 
-// ---------------------------------------------------------------- dots
-
-export const DOTS_MIN = 40;
-export const DOTS_MAX = 400;
+const DOTS_MIN = 40;
+const DOTS_MAX = 400;
 export const DOTS_WIDTH = 320;
 export const DOTS_HEIGHT = 200;
 export const DOT_RADIUS = 3;
-/** Dots are spread at least this far apart where they can be … */
 const DOT_SPACING = 9;
 /** … and never closer than this (they never overlap). */
-export const DOT_MIN_GAP = 2 * DOT_RADIUS + 0.5;
+const DOT_MIN_GAP = 2 * DOT_RADIUS + 0.5;
 
-/** `n` dots in the box, none overlapping, spread out where there is room. */
-export function scatterDots(rng: Rng, n: number): Dot[] {
+function scatterDots(rng: Rng, n: number): Dot[] {
   const dots: Dot[] = [];
   const m = DOT_RADIUS + 1;
   const fits = (x: number, y: number, gap: number) =>
@@ -709,7 +685,7 @@ export function scatterDots(rng: Rng, n: number): Dot[] {
   return dots;
 }
 
-export const DOTS_TEMPLATES: Template[] = [
+const DOTS_TEMPLATES: Template[] = [
   {
     id: 'dots',
     kind: 'dots',
@@ -733,24 +709,17 @@ export const TEMPLATES: Record<IntervalsKind, Template[]> = {
   dots: DOTS_TEMPLATES,
 };
 
-// ---------------------------------------------------------------- rounding
-
-/**
- * The places a value is shown with: none for a whole number, else five significant figures (at
- * most two places for a percentage, at most four in all).
- */
-export function decimalsFor(value: number, unit: IntervalsUnit): number {
+function decimalsFor(value: number, unit: IntervalsUnit): number {
   if (Number.isInteger(value)) return 0;
   const sig = Math.max(0, Math.min(4, 4 - Math.floor(Math.log10(Math.abs(value)))));
   return unit === 'percent' ? Math.min(2, sig) : sig;
 }
 
-export const roundTo = (v: number, decimals: number) => {
+const roundTo = (v: number, decimals: number) => {
   const f = 10 ** decimals;
   return Math.round(v * f) / f;
 };
 
-/** A template's question, its truth rounded to what is shown. */
 export function questionFrom(t: Template, rng: Rng): IntervalsQuestion {
   const m = t.make(rng);
   const decimals = decimalsFor(m.value, m.unit);

@@ -1,14 +1,6 @@
-/**
- * The patterns of the sequences test: one generator per family (terms from a few parameters
- * drawn from the run's seed, with the rule in words) and one predictor per family (from the terms
- * so far, the next terms the family allows). The predictors are the solver: a sequence is used
- * only when every family that fits the terms shown gives the same missing term
- * (`fittingAnswers`), so the answer is unambiguous within the families the game generates.
- */
 import type { SequencesFamily } from '@ipp/contracts';
 import type { Rng } from '../shell/rng';
 
-/** A term as shown: `n/d`, not reduced (a whole number has `d` 1). `d` is always positive. */
 export interface Term {
   n: number;
   d: number;
@@ -17,8 +9,6 @@ export const int = (n: number): Term => ({ n, d: 1 });
 export const sameValue = (a: Term, b: Term) => a.n * b.d === b.n * a.d;
 export const termText = (t: Term) => (t.d === 1 ? String(t.n) : `${t.n}/${t.d}`);
 export const termValue = (t: Term) => t.n / t.d;
-
-// ---------------------------------------------------------------- number helpers
 
 const diffs = (xs: readonly number[]) => xs.slice(1).map((x, i) => x - (xs[i] as number));
 const allEqual = (xs: readonly number[]) => xs.every((x) => x === xs[0]);
@@ -30,12 +20,12 @@ const gcd = (a: number, b: number): number => {
 };
 const last = (xs: readonly number[], k = 1) => xs[xs.length - k] as number;
 
-export function isPrime(n: number): boolean {
+function isPrime(n: number): boolean {
   if (n < 2 || !Number.isInteger(n)) return false;
   for (let p = 2; p * p <= n; p++) if (n % p === 0) return false;
   return true;
 }
-export function nextPrime(n: number): number {
+function nextPrime(n: number): number {
   let p = Math.max(2, Math.floor(n) + 1);
   while (!isPrime(p)) p++;
   return p;
@@ -46,8 +36,6 @@ const cube = (n: number) => n * n * n;
 const triangular = (n: number) => (n * (n + 1)) / 2;
 const POWER_FNS = { square, cube, triangular } as const;
 type PowerFn = keyof typeof POWER_FNS;
-
-// ---------------------------------------------------------------- predictors
 
 /**
  * Each takes the terms so far (whole numbers) and returns the next terms the family allows:
@@ -111,7 +99,6 @@ const alternatingOps: Predict = (xs) => {
   return out;
 };
 
-/** A strand of an interleaved sequence is arithmetic or geometric. */
 const simple: Predict = (xs) => [...arithmetic(xs), ...geometric(xs)];
 
 const interleaved: Predict = (xs) => {
@@ -130,7 +117,6 @@ const fibonacci: Predict = (xs) => {
   return [last(xs) + last(xs, 2)];
 };
 
-/** a(n) = p·a(n−1) + q·a(n−2) for small whole p and q (q not 0). */
 const linearRecurrence: Predict = (xs) => {
   if (xs.length < 5) return [];
   const out: number[] = [];
@@ -152,7 +138,6 @@ const tribonacci: Predict = (xs) => {
   return [last(xs) + last(xs, 2) + last(xs, 3)];
 };
 
-/** k·f(n) + c for f the squares, cubes or triangular numbers, from some n. */
 const powers: Predict = (xs) => {
   if (xs.length < 4) return [];
   const out: number[] = [];
@@ -177,7 +162,6 @@ const primeDifferences: Predict = (xs) => {
   return primes(diffs(xs)).map((d) => last(xs) + d);
 };
 
-/** b^n + c, b^n + n or b^n − n for b 2 or 3, from some n. */
 const powerPlus: Predict = (xs) => {
   if (xs.length < 4) return [];
   const out: number[] = [];
@@ -197,7 +181,6 @@ const powerPlus: Predict = (xs) => {
   return out;
 };
 
-/** Signs alternating on terms whose sizes are arithmetic or quadratic. */
 const alternatingSigns: Predict = (xs) => {
   if (xs.length < 4) return [];
   const out: number[] = [];
@@ -209,7 +192,6 @@ const alternatingSigns: Predict = (xs) => {
   return out;
 };
 
-/** Rules on the position: add m, m+1, m+2, …; add m², (m+1)², …; multiply by m, m+1, …. */
 const indexRule: Predict = (xs) => {
   if (xs.length < 4) return [];
   const out: number[] = [];
@@ -230,7 +212,6 @@ const indexRule: Predict = (xs) => {
   return out;
 };
 
-/** The differences repeat a cycle of two or three, shown twice through. */
 const cycleDifferences: Predict = (xs) => {
   const d = diffs(xs);
   const out: number[] = [];
@@ -261,14 +242,12 @@ const INT_PREDICTORS: Record<Exclude<SequencesFamily, 'fractions'>, Predict> = {
   'cycle-differences': cycleDifferences,
 };
 
-/** Every next term any whole-number family allows (the strands of a fraction sequence). */
-export function wholeAnswers(xs: readonly number[]): number[] {
+function wholeAnswers(xs: readonly number[]): number[] {
   const out = new Set<number>();
   for (const p of Object.values(INT_PREDICTORS)) for (const x of p(xs)) out.add(x);
   return [...out];
 }
 
-/** The next terms a family allows after `terms`. */
 export function predict(family: SequencesFamily, terms: readonly Term[]): Term[] {
   const whole = terms.every((t) => t.d === 1);
   if (family === 'fractions') {
@@ -283,13 +262,6 @@ export function predict(family: SequencesFamily, terms: readonly Term[]): Term[]
 
 const FAMILIES = [...Object.keys(INT_PREDICTORS), 'fractions'] as SequencesFamily[];
 
-/**
- * For each family that fits the terms shown (`null` at the missing one), the values of the
- * missing term with which it fits. The next term comes from each family's prediction. For a
- * missing term inside, the candidates are what each family predicts from the terms before it,
- * and `pool` (the choices shown): a family fits with a candidate when it predicts the last term
- * shown from the terms before it, every one of them checked.
- */
 export function fittingAnswers(
   shown: readonly (Term | null)[],
   pool: readonly Term[] = [],
@@ -320,7 +292,6 @@ export function fittingAnswers(
   return out;
 }
 
-/** Whether the missing term is `answer` for every family that fits, its own family among them. */
 export function unambiguous(
   shown: readonly (Term | null)[],
   answer: Term,
@@ -333,17 +304,12 @@ export function unambiguous(
   return true;
 }
 
-// ---------------------------------------------------------------- generators
-
-/** 0 easiest, 2 hardest. */
 export type Level = 0 | 1 | 2;
 
-export interface Generated {
+interface Generated {
   family: SequencesFamily;
-  /** Every term, the missing one included (the next one unless the deck takes one inside). */
   full: Term[];
   rule: string;
-  /** What the terms were built from, so a test can rebuild them by its own reckoning. */
   params: Record<string, number | string>;
 }
 
@@ -549,7 +515,6 @@ const genPowers: Gen = (rng, level, L) => {
         : rng.pick(['cube', 'cube', 'square']);
   const k = level === 0 ? 1 : rng.pick([1, 1, 2, 3]);
   const s = rng.int(1, level === 0 ? 8 : f === 'cube' ? 10 : 20);
-  // At the top level a plain run of squares is too easy: it is shifted or scaled.
   const c =
     level === 0
       ? rng.pick([0, 0, 1, -1, 2])
@@ -713,7 +678,6 @@ export const GENERATORS: Record<SequencesFamily, Gen> = {
   'cycle-differences': genCycleDifferences,
 };
 
-/** The fewest terms each family shows before the missing one (enough to pin its rule down). */
 export const MIN_SHOWN: Record<SequencesFamily, number> = {
   arithmetic: 5,
   geometric: 5,
@@ -769,7 +733,6 @@ export function ruleKey(g: Pick<Generated, 'family' | 'params'>): string {
       return pick('dn', 'dd', 'den');
     case 'cycle-differences':
       return pick('d1', 'd2', 'd3');
-    // Sums of the terms before, and runs of primes: one rule each, wherever they start.
     case 'fibonacci':
     case 'tribonacci':
     case 'primes':
@@ -778,7 +741,6 @@ export function ruleKey(g: Pick<Generated, 'family' | 'params'>): string {
   }
 }
 
-/** Families whose missing term may be one inside the sequence (multiple choice only). */
 export const INSIDE_OK: ReadonlySet<SequencesFamily> = new Set([
   'arithmetic',
   'geometric',

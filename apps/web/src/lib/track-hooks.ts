@@ -19,7 +19,6 @@ import { currentTrack, trackFromPath } from './track';
 export function useTrack(): Track {
   const pathname = usePathname();
   const me = useMe();
-  // As the server rendered it (no session, so no remembered track) until hydration is over.
   const hydrated = useHydrated();
   return currentTrack(pathname, hydrated ? me.data?.track : undefined);
 }
@@ -36,7 +35,6 @@ export function useChosenTrack(): Track | null {
   const hydrated = useHydrated();
   const here = trackFromPath(pathname);
   if (here) return here;
-  // The server rendered no track here; neither does the first render over its HTML.
   if (!hydrated || !me.data) return null;
   return me.data.guest ? 'software' : me.data.track;
 }
@@ -55,7 +53,6 @@ export function useUndecided(): boolean {
   );
 }
 
-/** Save `track` as the user's remembered one (cache first, then the request). */
 export function useSaveTrack() {
   const qc = useQueryClient();
   return useCallback(
@@ -64,14 +61,12 @@ export function useSaveTrack() {
       if (!me || me.guest || me.track === track) return;
       const next: Me = { ...me, track };
       qc.setQueryData<Me | null>(qk.me, next);
-      // Best effort: the page works without it, and the next visit's /api/me says what stuck.
       api.setTrack(track).catch(() => {});
     },
     [qc],
   );
 }
 
-/** On a track page: remember its track once the session is known. */
 export function useRememberTrack(track: Track) {
   const me = useMe();
   const save = useSaveTrack();

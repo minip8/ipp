@@ -1,7 +1,3 @@
-/**
- * Reference semantics for comparing a method's return value with the expected value.
- * The Rust judge implements the same rules (crates: see apps/judge); keep them in step.
- */
 import type { Compare, Json } from '@ipp/contracts';
 
 const EPS = 1e-6;

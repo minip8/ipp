@@ -1,10 +1,4 @@
 'use client';
-/**
- * Best bet: the play screen and the review. The round's wagers sit side by side (stacked on a
- * phone) in a stage of fixed height, with Pass under them; a tap, or 1 to 4 and P, takes one.
- * While the mark is up every card shows its expected value in a line kept for it, so nothing
- * moves between rounds.
- */
 import {
   type BestBetResult,
   type BestBetRound,
@@ -16,7 +10,7 @@ import {
   bestBetRoundPoints,
   bestBetWagerCount,
 } from '@ipp/contracts';
-import { useCallback, useEffect, useReducer, useRef } from 'react';
+import { useCallback, useReducer } from 'react';
 import { Kbd } from '@/components/ui/kbd';
 import { cn } from '@/lib/utils';
 import {
@@ -30,6 +24,7 @@ import {
   ReviewSection,
   ReviewStats,
   useGameKeys,
+  useReportOver,
   useTicker,
 } from '../shell/kit';
 import { defineMinigameModule, type PlayProps } from '../shell/types';
@@ -59,7 +54,6 @@ const KEY_CHOICE: Record<string, number | 'pass'> = {
   '0': 'pass',
 };
 
-/** The stage's height by the number of wagers: the countdown takes the same. */
 const stageHeight = (count: number) =>
   count === 4 ? 'h-[21.5rem] sm:h-[13.75rem]' : 'h-[16.5rem] sm:h-[13.75rem]';
 
@@ -90,7 +84,6 @@ function WagerCard({
 }: {
   index: number;
   wager: BestBetWager;
-  /** Its EV, shown once the round is marked. */
   reveal: boolean;
   tone?: 'right' | 'wrong';
   disabled: boolean;
@@ -148,12 +141,7 @@ function Play({ mode, seed, onOver }: PlayProps<BestBetResult>) {
   const [state, dispatch] = useReducer(runReducer, null, () => initRun(mode, seed, now()));
   useTicker(useCallback((t: number) => dispatch({ type: 'tick', now: t }), []));
 
-  const reported = useRef(false);
-  useEffect(() => {
-    if (state.phase !== 'over' || reported.current) return;
-    reported.current = true;
-    onOver(resultOf(state));
-  }, [state, onOver]);
+  useReportOver(state, resultOf, onOver);
 
   const choose = (choice: number | 'pass') => dispatch({ type: 'choose', choice, now: now() });
   useGameKeys((key) => {

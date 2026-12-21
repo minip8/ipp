@@ -1,21 +1,3 @@
-/**
- * Machine-verifies every C++ `output` question in the quiz bank.
- *
- *   pnpm --filter @ipp/content exec tsx scripts/verify-cpp-quiz.ts [quiz/cpp/a.yaml ...] [--only id,id] [--no-cache] [--verbose]
- *
- * For each question the program is compiled with g++ and clang++ at the question's `standard`
- * with -Wall -Wextra -pedantic-errors, one compile at a time, and checked against the answer kind:
- *   output         both compilers accept it, both binaries exit 0 and print exactly the stated
- *                  output (after trimming and collapsing whitespace), and a clang
- *                  -fsanitize=undefined,address build prints the same with no sanitizer report
- *   compile_error  both compilers reject it (the first error line is shown with --verbose)
- *   undefined      both compilers accept it; it is then run under UBSan+ASan (or TSan when it
- *                  uses <thread>) with both compilers and the report says whether a sanitizer
- *                  demonstrated the UB (informational: not every UB is detectable)
- *   unspecified    both compilers accept it; outputs are shown with --verbose
- *
- * Results are cached by a hash of the program, standard, answer and compiler versions.
- */
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -98,7 +80,6 @@ const sanitizerFired = (stderr: string) =>
     stderr,
   );
 
-/** Returns an error message, or null when the question checks out. Notes go to `notes`. */
 function verify(q: Question, notes: string[]): string | null {
   const answer = q.answer as Answer;
   const std = stdFlag(q.standard ?? '');

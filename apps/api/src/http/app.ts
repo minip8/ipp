@@ -34,7 +34,6 @@ export function requireUser(c: C): SessionUser {
   return user;
 }
 
-/** A real account: guests (who joined a room by its link) may only use that room. */
 export function requireAccount(c: C): SessionUser {
   const user = requireUser(c);
   if (user.guest)
@@ -42,7 +41,7 @@ export function requireAccount(c: C): SessionUser {
   return user;
 }
 
-export const MAX_JSON_DEPTH = 64;
+const MAX_JSON_DEPTH = 64;
 
 /** Iterative, so it cannot overflow the stack itself. */
 export function jsonDeeperThan(value: unknown, max: number): boolean {
@@ -94,7 +93,6 @@ export function clientIp(
     .split(',')
     .map((s) => normalizeIp(s))
     .filter(Boolean);
-  // Rightmost entry that is not one of our own proxies = the address the first trusted hop saw.
   for (let i = chain.length - 1; i >= 0; i--) {
     const ip = chain[i] as string;
     if (!trusted.has(ip)) return ip.slice(0, 64);
@@ -102,7 +100,6 @@ export function clientIp(
   return peer;
 }
 
-/** Allowed origins for browser requests: the web app (normal path) and the API itself. */
 export function originAllowed(
   ctx: Ctx,
   origin: string | null | undefined,
@@ -184,7 +181,6 @@ export function createHttpApp(ctx: Ctx): Hono<Env> {
   const tooLarge = (c: C) =>
     c.json(new HttpError(413, 'too_large', 'Request body too large').toBody(), 413);
   app.use('/api/pads/:id/runs', bodyLimit({ maxSize: 512 * 1024, onError: tooLarge }));
-  // An API key is ~110 characters; nothing bigger needs to reach the parser.
   app.use('/api/ai-key', bodyLimit({ maxSize: 2 * 1024, onError: tooLarge }));
   app.use('/api/*', async (c, next) => {
     if (/^\/api\/pads\/[^/]+\/runs$/.test(c.req.path)) return next();
@@ -206,7 +202,6 @@ export function createHttpApp(ctx: Ctx): Hono<Env> {
       if (wait > 0) throw rateLimited(wait);
     }
     if (c.req.method === 'POST' && c.req.path === '/api/auth/sign-out') {
-      // Signing out also removes the user's stored AI provider API key.
       const session = await ctx.auth.api
         .getSession({ headers: c.req.raw.headers })
         .catch(() => null);

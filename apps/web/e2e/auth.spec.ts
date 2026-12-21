@@ -20,7 +20,6 @@ test('signed-out visitors are sent to sign-in and come back after signing in', a
 
   await page.getByLabel('Password').fill('correct-horse');
   await page.getByRole('button', { name: 'Sign in' }).click();
-  // The home sends a remembered track on to its Interviews.
   await expect(page).toHaveURL(/\/software\/interviews$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Interviews' })).toBeVisible();
   expect(
@@ -49,7 +48,6 @@ test('sign-in shows a countdown when rate limited', async ({ page }) => {
 test('sign-up creates the account and asks which track it is for', async ({ page }) => {
   const backend = await setup(page, (b) => {
     b.signedIn = false;
-    // A new account has no track yet.
     b.track = null;
   });
   await page.goto('/sign-up');
@@ -70,9 +68,7 @@ test('Google sign-in starts the provider flow, and a linking failure is explaine
   const backend = await setup(page, (b) => {
     b.signedIn = false;
   });
-  // The provider returned with an error: the email already belongs to a password account.
   await page.goto('/sign-in?error=account_not_linked');
-  // Not the route announcer (also role=alert in production builds).
   await expect(page.getByRole('alert').filter({ hasText: 'already exists' })).toBeVisible();
 
   await page.route('**/api/auth/sign-in/social', (route) =>
@@ -90,7 +86,6 @@ test('the home page is reachable when signed in and leads into the app', async (
   await expect(page).toHaveURL('/');
   await expect(page.getByRole('link', { name: 'Sign in' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Account menu' })).toBeVisible();
-  // One way into each side of the app.
   await expect(
     page.getByRole('main').getByRole('link', { name: 'Quant questions' }),
   ).toHaveAttribute('href', '/quant/practice');
@@ -103,7 +98,6 @@ test('the account pages send a signed-in visitor on instead of asking again', as
   await setup(page);
   await page.goto('/sign-in');
   await expect(page).toHaveURL(/\/software\/interviews$/);
-  // An old link still lands where it meant.
   await page.goto('/sign-up?next=/quiz');
   await expect(page).toHaveURL(/\/software\/practice$/);
 });

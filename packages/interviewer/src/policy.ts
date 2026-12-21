@@ -1,44 +1,25 @@
-/**
- * When is a moment worth asking the model about? Plain deterministic code: no timers, no I/O.
- * The orchestrator feeds every trigger to `observe`, then asks `poll` for the next ready moment
- * (ticks arrive every ~5 s, so deferred moments are re-evaluated without timers of our own).
- *
- * Stage 1 (`poll`) works from timing alone. Stage 2 (`refine`) runs after the context is
- * loaded and can still drop a moment on content (e.g. too little code for an approach check).
- * Only then is the model asked for a speak / stay-silent decision.
- */
 import type { InterviewerSettings, Run } from '@ipp/contracts';
 import type { Trigger } from './types';
 
-export type Proactivity = InterviewerSettings['proactivity'];
-export type Style = InterviewerSettings['style'];
+type Proactivity = InterviewerSettings['proactivity'];
+type Style = InterviewerSettings['style'];
 
-export interface Tuning {
-  /** Minimum gap after any interviewer message before an unprompted one. */
+interface Tuning {
   minGapMs: number;
-  /** Minimum gap between two model consultations for ordinary moments. */
   considerGapMs: number;
-  /** Idle time (no edits, no chat, no runs) before a stall is considered. */
   stallMs: number;
-  /** Proactive messages in a row without a candidate reply before going quiet. */
   maxUnanswered: number;
-  /** Failed judged runs in a row that count as "going in circles". */
   repeatFailures: number;
   /** React to a single failed submission (hidden tests the candidate cannot see). */
   reactToSubmitFailure: boolean;
-  /** React to a single failed sample run. */
   reactToSampleFailure: boolean;
-  /** Ask about edge cases when samples pass but nothing is submitted yet. */
   reactToSamplesPass: boolean;
-  /** Periodic silent-by-default code reviews (mostly to take notes). */
   checkpointReviews: boolean;
-  /** Paste size that is worth a question. */
   pasteMinChars: number;
-  /** Which time checkpoints to consider. */
   timeChecks: ReadonlyArray<'half' | 'ten' | 'five'>;
 }
 
-export const TUNING: Record<Proactivity, Tuning> = {
+const TUNING: Record<Proactivity, Tuning> = {
   low: {
     minGapMs: 180_000,
     considerGapMs: 120_000,
@@ -80,40 +61,30 @@ export const TUNING: Record<Proactivity, Tuning> = {
   },
 };
 
-/** Supportive interviewers check in on a stall sooner, tough ones let the candidate sweat. */
-export const STYLE_STALL_FACTOR: Record<Style, number> = {
+const STYLE_STALL_FACTOR: Record<Style, number> = {
   supportive: 0.8,
   neutral: 1,
   tough: 1.3,
 };
 
 export const CONST = {
-  /** No edit for this long = the candidate paused typing. code_changed arrives at most 1/s. */
   typingQuietMs: 8_000,
   /** A just-sent candidate message may be followed by another; don't jump in. */
   candidateTalkingMs: 10_000,
-  /** Floor gap for moments that bypass the normal gap (run results, time). */
   floorGapMs: 20_000,
   floorConsiderGapMs: 10_000,
-  /** Second (escalated) stall consideration at this multiple of the stall threshold. */
   stallEscalation: 2.5,
   checkpointIntervalMs: 45_000,
-  /** A moment that waited this long for a typing pause is considered anyway (time checks only). */
   maxDeferMs: 60_000,
-  /** If the candidate typed this recently when a speak decision returns, drop it (unless forced). */
   staleTypingMs: 4_000,
-  /** Hard per-pad caps. */
   maxConsiderations: 80,
   maxProactiveMessages: 30,
-  /** Lines beyond the scaffold before asking for the approach. */
   approachMinLines: 3,
-  /** Candidate words in chat that probably mean the approach has been talked through. */
   approachExplainedWords: 30,
-  /** New lines since the last review before another checkpoint review (high proactivity). */
   checkpointMinNewLines: 8,
 } as const;
 
-export type MomentKind =
+type MomentKind =
   | 'greeting'
   | 'time_up'
   | 'run_accepted'
@@ -126,7 +97,6 @@ export type MomentKind =
   | 'checkpoint'
   | 'approach_check';
 
-/** Higher wins when several moments are ready at once. */
 const PRIORITY: Record<MomentKind, number> = {
   greeting: 100,
   time_up: 90,
@@ -145,21 +115,16 @@ export interface Moment {
   kind: MomentKind;
   createdAt: number;
   expiresAt: number;
-  /** Earliest time to consider it (e.g. let the candidate read a run result first). */
   notBefore?: number;
-  /** Required time since the last edit. */
   quietMs: number;
   /** Use the floor gaps instead of the proactivity gaps. */
   bypassGap?: boolean;
-  /** Ignore the consecutive-unanswered cap. */
   bypassCap?: boolean;
   /** The model is told it must speak (greeting, time up). */
   mustSpeak?: boolean;
   /** Typing cancels it: the candidate is acting on the thing we would comment on. */
   cancelOnEdit?: boolean;
-  /** Operator-facing description for the prompt. */
   detail: string;
-  /** Free-form data for stage 2 / prompts. */
   data?: Record<string, number | string | boolean>;
 }
 
@@ -177,7 +142,6 @@ export interface PolicyState {
   lastInterviewerMsgAt: number | null;
   lastConsideredAt: number | null;
   lastActivityAt: number | null;
-  /** 0 = not considered for the current idle stretch, 1 = once, 2 = escalated. */
   stallLevel: number;
   unanswered: number;
   consecutiveFailures: number;
@@ -187,13 +151,8 @@ export interface PolicyState {
   firedTimeChecks: string[];
   considerations: number;
   proactiveMessages: number;
-  /** Set by the orchestrator after model errors (circuit breaker). */
   backoffUntil: number | null;
   pending: Moment[];
-  /**
-   * A quant pad: the round keeps its own clock and there is no code, so no clock checkpoints,
-   * no checkpoint reviews and no approach checks; stalls and the greeting work as usual.
-   */
   quant: boolean;
 }
 
@@ -234,7 +193,7 @@ export function initialPolicyState(): PolicyState {
   };
 }
 
-export function tuningFor(s: PolicyState): Tuning {
+function tuningFor(s: PolicyState): Tuning {
   return TUNING[s.settings.proactivity];
 }
 
@@ -249,7 +208,6 @@ const FAILURE_VERDICTS = new Set([
 ]);
 
 function push(s: PolicyState, m: Moment): void {
-  // One pending moment per kind; the newer one replaces the older.
   s.pending = s.pending.filter((p) => p.kind !== m.kind);
   s.pending.push(m);
 }
@@ -286,7 +244,6 @@ export function observe(s: PolicyState, trigger: Trigger, now: number): void {
       s.lastActivityAt = now;
       s.unanswered = 0;
       s.stallLevel = 0;
-      // The reply covers whatever we were about to bring up; keep only clock-driven moments.
       s.pending = s.pending.filter((p) => p.kind === 'time_check' || p.kind === 'time_up');
       return;
 
@@ -299,7 +256,6 @@ export function observe(s: PolicyState, trigger: Trigger, now: number): void {
       return;
 
     case 'scratch_changed':
-      // Typing activity on a quant pad's scratchpad: like code_changed, but nothing to review.
       s.lastCodeChangeAt = now;
       s.lastActivityAt = now;
       s.stallLevel = 0;
@@ -396,7 +352,6 @@ function onRun(s: PolicyState, t: Tuning, run: Run, hiddenFailures: number, now:
       kind: 'run_failed',
       createdAt: now,
       expiresAt: now + 120_000,
-      // Give them time to read the result; if they start fixing it, the moment is cancelled.
       notBefore: now + 15_000,
       quietMs: CONST.typingQuietMs,
       bypassGap: true,
@@ -406,7 +361,6 @@ function onRun(s: PolicyState, t: Tuning, run: Run, hiddenFailures: number, now:
   }
 }
 
-/** Time-derived moments (stall, clock); appended to `pending` once each. */
 function derive(s: PolicyState, now: number): void {
   const t = tuningFor(s);
   if (!s.quant && s.startedAt !== null && s.durationMs !== null) {
@@ -418,7 +372,6 @@ function derive(s: PolicyState, now: number): void {
         push(s, m());
       }
     };
-    // A check is only relevant close to its threshold (e.g. not after a restart much later).
     const near = (thresholdRemaining: number) =>
       remaining <= thresholdRemaining && remaining > thresholdRemaining - 120_000;
     const clock = (label: string, mustSpeak = false, kind: MomentKind = 'time_check'): Moment => ({
@@ -447,7 +400,6 @@ function derive(s: PolicyState, now: number): void {
     fire('up', remaining <= 0, () => clock('Time is up for this session.', true, 'time_up'));
   }
 
-  // Stall: nothing from the candidate (edits, chat, runs) since the last thing anyone did.
   if (s.greeted) {
     const base = Math.max(s.lastActivityAt ?? 0, s.lastInterviewerMsgAt ?? 0, s.startedAt ?? 0);
     const idle = now - base;
@@ -465,8 +417,6 @@ function derive(s: PolicyState, now: number): void {
         createdAt: now,
         expiresAt: now + 60_000,
         quietMs: 0,
-        // Idle time is already measured from the last interviewer message, so the stall
-        // threshold (which style scales) governs rather than the generic gap.
         bypassGap: true,
         cancelOnEdit: true,
         detail: `No edits, runs or messages from the candidate for ${mmss(idle)}.`,
@@ -475,7 +425,6 @@ function derive(s: PolicyState, now: number): void {
     }
   }
 
-  // Checkpoint: the candidate wrote something and has paused typing.
   if (
     !s.quant &&
     s.codeChangesSinceCheckpoint > 0 &&
@@ -490,8 +439,6 @@ function derive(s: PolicyState, now: number): void {
       createdAt: now,
       expiresAt: now + 60_000,
       quietMs: CONST.typingQuietMs,
-      // Cheap in stage 1 (no model call unless stage 2 finds something), so only the floor gap
-      // applies here; stage 2 applies the normal gap to plain reviews.
       bypassGap: true,
       cancelOnEdit: true,
       detail: 'The candidate paused typing.',
@@ -499,7 +446,7 @@ function derive(s: PolicyState, now: number): void {
   }
 }
 
-export type BlockReason =
+type BlockReason =
   | 'waiting'
   | 'ended'
   | 'disabled'
@@ -511,7 +458,6 @@ export type BlockReason =
   | 'backoff'
   | 'session_cap';
 
-/** Why a moment is not ready now (null = ready). Exposed for tests and traces. */
 export function blocked(s: PolicyState, m: Moment, now: number): BlockReason | null {
   const t = tuningFor(s);
   if (s.ended) return 'ended';
@@ -539,10 +485,6 @@ export function blocked(s: PolicyState, m: Moment, now: number): BlockReason | n
   return null;
 }
 
-/**
- * Derive time-based moments, drop expired ones and return the highest-priority ready moment
- * (still pending; call `take` before working on it).
- */
 export function poll(s: PolicyState, now: number): Moment | null {
   if (s.ended) return null;
   derive(s, now);
@@ -559,7 +501,6 @@ export function take(s: PolicyState, m: Moment): void {
   s.pending = s.pending.filter((p) => p !== m);
 }
 
-/** The model is being consulted for this moment. */
 export function markConsidered(s: PolicyState, m: Moment, now: number): void {
   s.lastConsideredAt = now;
   s.considerations += 1;
@@ -577,7 +518,6 @@ export function onInterviewerMessage(s: PolicyState, now: number, proactive: boo
   }
 }
 
-/** A speak decision came back; is it still a good moment (the model call took a while)? */
 export function stillAppropriate(
   s: PolicyState,
   m: Moment,
@@ -591,12 +531,8 @@ export function stillAppropriate(
   return true;
 }
 
-// ---------------------------------------------------------------- stage 2 (content-based)
-
-export interface CodeFacts {
-  /** Non-empty, non-comment lines that are not part of the scaffold. */
+interface CodeFacts {
   newLines: number;
-  /** Total words the candidate has written in chat. */
   candidateWords: number;
 }
 
@@ -616,10 +552,6 @@ export function codeFacts(code: string, scaffold: string, candidateTexts: string
   return { newLines: meaningful.length, candidateWords };
 }
 
-/**
- * Decide on content whether a moment goes to the model. Returns the (possibly re-labelled)
- * moment, or null to drop it without a model call.
- */
 export function refine(
   s: PolicyState,
   m: Moment,

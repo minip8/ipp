@@ -1,60 +1,33 @@
 /**
  * Sliding blocks: a six by six board of blocks two or three cells long, each sliding only along
- * its own axis, and one key block that must reach the exit on the right edge of its row. A move
- * is one block slid any number of free cells. Each puzzle has a clock and a cap on moves; points
- * go to solving it in the fewest moves or close to them, as in tower planning.
- *
- * A board is written as 36 characters, row by row: `.` an empty cell, a letter the block that
- * covers it. `A` is the key block, two cells across on the exit row; the other blocks are
- * lettered B, C, … in the order their first cells come in reading order, so a board has one
- * spelling and two puzzles are the same exactly when their strings are.
- *
- * The rules live here as pure functions (a slide, its legality, solved, the fewest moves by a
- * breadth-first search over the blocks' positions), so the browser plays what the API replays:
- * `check` walks every move of every puzzle and searches each start again, within a bound on the
- * states it visits that every generated puzzle is checked to fit, and `score` is computed from
- * that replay, never reported.
+ * its own axis, and one key block that must reach the exit on the right edge of its row.
  */
 import { z } from 'zod';
 import { defineMinigame, MINIGAME_GRACE_MS } from './spec';
 
-export const SLIDING_BLOCKS_MODES = ['standard', 'expert'] as const;
-export type SlidingBlocksMode = (typeof SLIDING_BLOCKS_MODES)[number];
+const SLIDING_BLOCKS_MODES = ['standard', 'expert'] as const;
+type SlidingBlocksMode = (typeof SLIDING_BLOCKS_MODES)[number];
 
-/** The board's side, in cells. */
 export const SLIDING_BLOCKS_SIZE = 6;
-/** The row of the key block and the exit (the third from the top), whose right edge is open. */
 export const SLIDING_BLOCKS_EXIT_ROW = 2;
 export const SLIDING_BLOCKS_KEY = 'A';
-/** At most this many blocks on a board, the key included (A to M). */
-export const SLIDING_BLOCKS_MAX_BLOCKS = 13;
+const SLIDING_BLOCKS_MAX_BLOCKS = 13;
 
-/** Puzzles in a run. */
 export const SLIDING_BLOCKS_PUZZLES = 8;
-/** Each puzzle's clock, by mode: the deeper puzzles get twice as long. */
 export const SLIDING_BLOCKS_CLOCK_MS: Record<SlidingBlocksMode, number> = {
   standard: 60_000,
   expert: 120_000,
 };
-/** A puzzle's moves are capped at this many times its fewest. */
-export const SLIDING_BLOCKS_CAP_FACTOR = 3;
-/** The pause between puzzles, while the last one's mark shows. */
+const SLIDING_BLOCKS_CAP_FACTOR = 3;
 export const SLIDING_BLOCKS_FEEDBACK_MS = 1200;
-/** The countdown every run opens with (the shell's). */
 const COUNTDOWN_MS = 3000;
 
-/** The fewest moves of the first and last puzzles of a run, rising evenly between. */
 export const SLIDING_BLOCKS_DEPTHS: Record<SlidingBlocksMode, readonly [number, number]> = {
   standard: [4, 8],
   expert: [9, 13],
 };
 const SLIDING_BLOCKS_MAX_DEPTH = 13;
 
-/**
- * The most positions a search may reach before it gives up. A puzzle's start is only dealt when
- * its search to the fewest moves stays inside this (the generator asks the same function the
- * API does), so checking a run costs at most eight searches of this size.
- */
 export const SLIDING_BLOCKS_SEARCH_STATES = 5000;
 
 export const slidingBlocksModeOf = (mode: string): SlidingBlocksMode =>
@@ -63,9 +36,7 @@ export const slidingBlocksModeOf = (mode: string): SlidingBlocksMode =>
 const CELLS = SLIDING_BLOCKS_SIZE * SLIDING_BLOCKS_SIZE;
 const LETTERS = 'ABCDEFGHIJKLM';
 
-/** A board: 36 cells row by row, `.` empty or the letter of the block on it. */
-export const SlidingBlocksBoard = z.string().regex(/^[.A-M]{36}$/);
-export type SlidingBlocksBoard = z.infer<typeof SlidingBlocksBoard>;
+const SlidingBlocksBoard = z.string().regex(/^[.A-M]{36}$/);
 
 /**
  * A move: a block, by letter, slid this many cells along its axis (positive is right or down).
@@ -82,7 +53,7 @@ export const SlidingBlocksMove = z.tuple([
 ]);
 export type SlidingBlocksMove = z.infer<typeof SlidingBlocksMove>;
 
-export const SLIDING_BLOCKS_ENDINGS = ['solved', 'out-of-moves', 'out-of-time', 'skipped'] as const;
+const SLIDING_BLOCKS_ENDINGS = ['solved', 'out-of-moves', 'out-of-time', 'skipped'] as const;
 export const SlidingBlocksEnding = z.enum(SLIDING_BLOCKS_ENDINGS);
 export type SlidingBlocksEnding = z.infer<typeof SlidingBlocksEnding>;
 
@@ -90,12 +61,9 @@ const LONGEST_CLOCK = Math.max(...Object.values(SLIDING_BLOCKS_CLOCK_MS));
 
 export const SlidingBlocksPuzzle = z.object({
   start: SlidingBlocksBoard,
-  /** The fewest moves from start to solved (the API checks it by search). */
   optimum: z.int().min(1).max(SLIDING_BLOCKS_MAX_DEPTH),
   moves: z.array(SlidingBlocksMove).max(SLIDING_BLOCKS_CAP_FACTOR * SLIDING_BLOCKS_MAX_DEPTH),
-  /** From the puzzle appearing to its first slide; null when nothing was slid. */
   planMs: z.int().min(0).max(LONGEST_CLOCK).nullable(),
-  /** From the puzzle appearing to its end. */
   totalMs: z.int().min(0).max(LONGEST_CLOCK),
   end: SlidingBlocksEnding,
 });
@@ -106,26 +74,18 @@ export const SlidingBlocksResult = z.object({
 });
 export type SlidingBlocksResult = z.infer<typeof SlidingBlocksResult>;
 
-// ---------------------------------------------------------------- the board
-
 export interface SlidingBlocksBlock {
   letter: string;
   vertical: boolean;
   length: number;
   /** The row of a block across, or the column of a block down: it never changes. */
   line: number;
-  /** The column of a block across's left cell, or the row of a block down's top cell. */
   at: number;
 }
 
-/** The cell index of the `k`-th cell of a block on `line` whose first cell is at `at`. */
 const cellOf = (vertical: boolean, line: number, at: number, k: number) =>
   vertical ? (at + k) * SLIDING_BLOCKS_SIZE + line : line * SLIDING_BLOCKS_SIZE + at + k;
 
-/**
- * The blocks of a board, by letter in alphabetical order; null when the string is not 36 cells
- * or a letter's cells are not one straight run of two or three.
- */
 export function slidingBlocksBlocks(board: string): SlidingBlocksBlock[] | null {
   if (board.length !== CELLS) return null;
   const cells = new Map<string, number[]>();
@@ -157,7 +117,6 @@ export function slidingBlocksBlocks(board: string): SlidingBlocksBlock[] | null 
   return out;
 }
 
-/** The board the blocks make. */
 export function slidingBlocksDraw(blocks: readonly SlidingBlocksBlock[]): string {
   const out: string[] = Array(CELLS).fill('.');
   for (const b of blocks)
@@ -165,7 +124,6 @@ export function slidingBlocksDraw(blocks: readonly SlidingBlocksBlock[]): string
   return out.join('');
 }
 
-/** The board lettered the one way: the key A, the others B, C, … by their first cells. */
 export function slidingBlocksCanonical(board: string): string {
   const names = new Map<string, string>([[SLIDING_BLOCKS_KEY, SLIDING_BLOCKS_KEY]]);
   let out = '';
@@ -179,15 +137,10 @@ export function slidingBlocksCanonical(board: string): string {
 const keyOf = (blocks: readonly SlidingBlocksBlock[]) =>
   blocks.find((b) => b.letter === SLIDING_BLOCKS_KEY);
 
-/** Whether the key block's right end is at the exit. */
 export const slidingBlocksSolved = (board: string) =>
   board[SLIDING_BLOCKS_EXIT_ROW * SLIDING_BLOCKS_SIZE + SLIDING_BLOCKS_SIZE - 1] ===
   SLIDING_BLOCKS_KEY;
 
-/**
- * Whether a board can start a puzzle: well formed, lettered the one way, at most thirteen
- * blocks, the key two cells across on the exit row, and not already solved.
- */
 export function slidingBlocksIsStart(board: string): boolean {
   if (!SlidingBlocksBoard.safeParse(board).success) return false;
   const blocks = slidingBlocksBlocks(board);
@@ -198,10 +151,6 @@ export function slidingBlocksIsStart(board: string): boolean {
   return slidingBlocksCanonical(board) === board && !slidingBlocksSolved(board);
 }
 
-/**
- * How far a block can slide back and forward from where it is: `[-3, 1]` means up to three
- * cells left (or up) and one right (or down). Null when the board has no such block.
- */
 export function slidingBlocksRange(board: string, letter: string): [number, number] | null {
   const b = slidingBlocksBlocks(board)?.find((x) => x.letter === letter);
   if (!b) return null;
@@ -216,8 +165,7 @@ export function slidingBlocksRange(board: string, letter: string): [number, numb
   return [lo, hi];
 }
 
-/** Whether the block can slide that far: it is on the board and every cell on the way is free. */
-export function slidingBlocksMoveLegal(board: string, move: readonly [string, number]): boolean {
+function slidingBlocksMoveLegal(board: string, move: readonly [string, number]): boolean {
   const [letter, by] = move;
   const range = slidingBlocksRange(board, letter);
   return range !== null && by !== 0 && by >= range[0] && by <= range[1];
@@ -230,17 +178,9 @@ export function slidingBlocksApply(board: string, move: readonly [string, number
   return slidingBlocksDraw(blocks.map((b) => (b.letter === letter ? { ...b, at: b.at + by } : b)));
 }
 
-// ---------------------------------------------------------------- search
-
-/**
- * A board taken apart for search: the blocks' fixed parts, and a position as one number per
- * block (`at`), coded as one number in base 5 (a block two long has five places).
- */
 interface Frame {
   blocks: SlidingBlocksBlock[];
-  /** The index of the key block in `blocks`. */
   key: number;
-  /** Where every block starts. */
   start: number[];
 }
 
@@ -258,14 +198,9 @@ const codeOf = (pos: readonly number[]) => {
   return code;
 };
 
-/** Whether the key block of a position is at the exit. */
 const atExit = (frame: Frame, pos: readonly number[]) =>
   pos[frame.key] === SLIDING_BLOCKS_SIZE - (frame.blocks[frame.key]?.length ?? 2);
 
-/**
- * Calls `visit(block, by)` for every slide from a position (by is the signed distance), with
- * `pos` changed to the position after it for the length of the call, then restored.
- */
 function slides(frame: Frame, pos: number[], visit: (block: number, by: number) => void) {
   const occupied = new Uint8Array(CELLS);
   const { blocks } = frame;
@@ -294,12 +229,6 @@ function slides(frame: Frame, pos: number[], visit: (block: number, by: number) 
   }
 }
 
-/**
- * A shortest solution of a board by breadth-first search over the blocks' positions: the moves,
- * `[]` for a solved board. Null when no solution is at most `maxDepth` moves long, or when the
- * search reaches more than `maxStates` positions before it finds one (it gives up rather than
- * run long).
- */
 export function slidingBlocksSolution(
   board: string,
   maxDepth = SLIDING_BLOCKS_MAX_DEPTH,
@@ -310,7 +239,6 @@ export function slidingBlocksSolution(
   if (atExit(frame, frame.start)) return [];
   const n = frame.blocks.length;
   const seen = new Set<number>([codeOf(frame.start)]);
-  // Positions in the order found, flat; with each one's parent, move and depth.
   const flat: number[] = [...frame.start];
   const parent: number[] = [-1];
   const block: number[] = [-1];
@@ -349,16 +277,12 @@ export function slidingBlocksSolution(
   return null;
 }
 
-/** The fewest moves that solve a board, within the search's bounds (see `slidingBlocksSolution`). */
 export const slidingBlocksOptimal = (
   board: string,
   maxDepth = SLIDING_BLOCKS_MAX_DEPTH,
   maxStates = SLIDING_BLOCKS_SEARCH_STATES,
 ) => slidingBlocksSolution(board, maxDepth, maxStates)?.length ?? null;
 
-// ---------------------------------------------------------------- a run
-
-/** The fewest moves of the `index`-th puzzle of a run: rising evenly from the first to the last. */
 export function slidingBlocksDepthAt(mode: string, index: number): number {
   const [lo, hi] = SLIDING_BLOCKS_DEPTHS[slidingBlocksModeOf(mode)];
   const i = Math.max(0, Math.min(SLIDING_BLOCKS_PUZZLES - 1, index));
@@ -370,25 +294,17 @@ export const slidingBlocksClockMs = (mode: string) =>
 
 export const slidingBlocksCap = (optimum: number) => SLIDING_BLOCKS_CAP_FACTOR * optimum;
 
-/** Points for a puzzle solved in `moves` whose fewest is `optimum`. */
-export const slidingBlocksPointsFor = (moves: number, optimum: number) =>
+const slidingBlocksPointsFor = (moves: number, optimum: number) =>
   moves <= optimum ? 3 : moves <= optimum + 2 ? 2 : 1;
 
-export interface SlidingBlocksReplay {
-  /** The first move that is not legal where it is made (its index), or null. */
+interface SlidingBlocksReplay {
   illegalAt: number | null;
-  /** The first move that slides the block the move before it slid (its index), or null. */
   repeatAt: number | null;
-  /** The index of the first move after which the board is solved, or null. */
   solvedAt: number | null;
-  /** Where the moves lead (up to the first illegal one). */
   final: string;
 }
 
-/** Walk a puzzle's moves from its start. */
-export function slidingBlocksReplay(
-  p: Pick<SlidingBlocksPuzzle, 'start' | 'moves'>,
-): SlidingBlocksReplay {
+function slidingBlocksReplay(p: Pick<SlidingBlocksPuzzle, 'start' | 'moves'>): SlidingBlocksReplay {
   let board = p.start;
   let solvedAt: number | null = null;
   let repeatAt: number | null = null;
@@ -402,8 +318,7 @@ export function slidingBlocksReplay(
   return { illegalAt: null, repeatAt, solvedAt, final: board };
 }
 
-/** Whether the puzzle's moves solve it (legally, ending as the key reaches the exit). */
-export function slidingBlocksPuzzleSolved(p: Pick<SlidingBlocksPuzzle, 'start' | 'moves'>) {
+function slidingBlocksPuzzleSolved(p: Pick<SlidingBlocksPuzzle, 'start' | 'moves'>) {
   const r = slidingBlocksReplay(p);
   return r.illegalAt === null && r.solvedAt !== null && r.solvedAt === p.moves.length - 1;
 }
@@ -420,7 +335,6 @@ export function slidingBlocksPoints(p: SlidingBlocksPuzzle): number {
 export const slidingBlocksScore = (r: SlidingBlocksResult) =>
   r.puzzles.reduce((s, p) => s + slidingBlocksPoints(p), 0);
 
-/** What is wrong with one puzzle of a result, the `index`-th of its run. */
 function puzzleProblems(
   p: SlidingBlocksPuzzle,
   index: number,
@@ -432,7 +346,6 @@ function puzzleProblems(
   if (earlier.has(p.start)) return [`${n} repeats an earlier puzzle`];
   const depth = slidingBlocksDepthAt(mode, index);
   if (p.optimum !== depth) return [`${n} is ${p.optimum} moves deep, not the run's ${depth}`];
-  // The search goes no deeper than the stated fewest: a shorter solution is found on the way.
   const optimum = slidingBlocksOptimal(p.start, p.optimum);
   if (optimum !== p.optimum) return [`${n} is not solved in ${p.optimum} moves at the fewest`];
   const out: string[] = [];
@@ -479,7 +392,6 @@ export const slidingBlocks = defineMinigame<SlidingBlocksResult>({
     for (const [i, p] of result.puzzles.entries()) {
       problems.push(...puzzleProblems(p, i, mode, earlier));
       earlier.add(p.start);
-      // A bad run is refused on its first problems, without searching the rest.
       if (problems.length >= 3) break;
     }
     const played = result.puzzles.reduce((s, p) => s + p.totalMs, 0);

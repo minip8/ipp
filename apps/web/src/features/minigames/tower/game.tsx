@@ -1,10 +1,4 @@
 'use client';
-/**
- * Tower planning: the play screen and the review. The target sits above your pegs, smaller; the
- * pegs are large buttons (tap one to lift its top disc, another to drop it, the same to put it
- * back; keys 1, 2, 3 do the same). The stage has a fixed height for the mode, and the line under
- * the target holds the moves, a refused drop's note or the mark, so nothing moves as the run goes.
- */
 import {
   TOWER_CLOCK_MS,
   TOWER_PUZZLES,
@@ -12,7 +6,7 @@ import {
   type TowerResult,
   tower,
 } from '@ipp/contracts';
-import { useCallback, useEffect, useReducer, useRef } from 'react';
+import { useCallback, useReducer } from 'react';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
 import { cn } from '@/lib/utils';
@@ -25,6 +19,7 @@ import {
   ReviewSection,
   ReviewStats,
   useGameKeys,
+  useReportOver,
   useTicker,
 } from '../shell/kit';
 import { defineMinigameModule, type PlayProps } from '../shell/types';
@@ -40,7 +35,6 @@ import {
   summarize,
 } from './logic';
 
-/** Each disc's colour, with its letter on it so it reads without colour. */
 const DISC_TONE: Record<string, string> = {
   A: 'bg-accent text-accent-fg',
   B: 'bg-ok text-accent-fg',
@@ -63,7 +57,6 @@ function Disc({ letter, small }: { letter: string; small?: boolean }) {
   );
 }
 
-/** One peg's rod and discs (bottom up), drawn to its capacity inside a column of `tallest`. */
 function Rod({
   discs,
   capacity,
@@ -75,7 +68,6 @@ function Rod({
   tallest: number;
   small?: boolean;
 }) {
-  // A disc and its gap: h-6 + 2px, or h-11 + 4px.
   const unit = small ? 26 : 48;
   return (
     <span
@@ -135,12 +127,7 @@ function Play({ mode, seed, onOver }: PlayProps<TowerResult>) {
   const [state, dispatch] = useReducer(runReducer, null, () => initRun(mode, seed, now()));
   useTicker(useCallback((t: number) => dispatch({ type: 'tick', now: t }), []));
 
-  const reported = useRef(false);
-  useEffect(() => {
-    if (state.phase !== 'over' || reported.current) return;
-    reported.current = true;
-    onOver(resultOf(state));
-  }, [state, onOver]);
+  useReportOver(state, resultOf, onOver);
 
   const tap = (peg: number) => dispatch({ type: 'peg', peg, now: now() });
   const skip = () => dispatch({ type: 'skip', now: now() });

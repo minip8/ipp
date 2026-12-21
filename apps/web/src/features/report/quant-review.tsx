@@ -1,16 +1,4 @@
 'use client';
-/**
- * A quant round's questions in its report, one by one: the prompt, how it ended, the
- * interviewer's verdict, and the solution with its key points and explanation. Loaded with
- * `next/dynamic` from the report page, so KaTeX loads only with a quant pad's report. Hints are
- * counts only; the hints actually given are in the transcript, in the interviewer's words. A
- * market-making game adds its review (game-review.tsx), and its solution is a plain line of
- * figures.
- *
- * A quant room's report (`mode: 'hosted'`) is the same list of the questions its host asked,
- * with the host's own verdicts (a missing one can still be given here), the time each was open,
- * the hints recorded and whether the follow-up was asked; there are no budgets.
- */
 import type { QuantQuestionReview, QuantReport } from '@ipp/contracts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -251,7 +239,6 @@ export function QuantReview({
 }: {
   quant: QuantReport;
   padId?: string;
-  /** A quant room's host may give a verdict that is missing (the API allows it after the end). */
   canGiveVerdicts?: boolean;
 }) {
   const hosted = quant.mode === 'hosted';

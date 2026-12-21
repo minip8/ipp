@@ -14,21 +14,16 @@
  */
 import type { QuizProgress, Track } from '@ipp/contracts';
 
-// ---------------------------------------------------------------- layout
-
 export interface LayoutNodeInput {
   id: string;
   requires: readonly string[];
 }
 
-export interface LayoutOptions {
+interface LayoutOptions {
   nodeWidth: number;
   nodeHeight: number;
-  /** horizontal gap between two nodes of a layer */
   columnGap: number;
-  /** vertical gap between layers, where the edges curve */
   rowGap: number;
-  /** the width an edge passing through a layer takes up */
   laneWidth?: number;
   maxLayerWidth?: number;
   sweeps?: number;
@@ -39,37 +34,30 @@ export interface LayoutOptions {
   gravity?: number;
 }
 
-export interface PlacedNode {
+interface PlacedNode {
   id: string;
   layer: number;
-  /** left and top edge */
   x: number;
   y: number;
 }
 
-export interface PlacedEdge {
-  /** the prerequisite */
+interface PlacedEdge {
   from: string;
-  /** the node that builds on it */
   to: string;
-  /** SVG path data, from the bottom of `from` to the top of `to` */
   d: string;
-  /** where the path starts and ends */
   start: { x: number; y: number };
   end: { x: number; y: number };
 }
 
-export interface RoadmapLayout {
+interface RoadmapLayout {
   width: number;
   height: number;
   nodes: PlacedNode[];
   edges: PlacedEdge[];
   layers: number;
-  /** edge crossings between adjacent layers (for tests and tuning) */
   crossings: number;
 }
 
-/** One position in a layer: a node, or a lane for an edge passing through. */
 interface Slot {
   key: string;
   node: string | null;
@@ -80,7 +68,6 @@ interface Slot {
   x: number;
 }
 
-/** Layer per node; see the module comment. `requires` entries that are not nodes are ignored. */
 export function assignLayers(nodes: readonly LayoutNodeInput[], maxLayerWidth = 3) {
   const ids = new Set(nodes.map((n) => n.id));
   const parents = new Map(nodes.map((n) => [n.id, n.requires.filter((r) => ids.has(r))]));
@@ -92,7 +79,6 @@ export function assignLayers(nodes: readonly LayoutNodeInput[], maxLayerWidth = 
   const depth = (id: string): number => {
     const known = layer.get(id);
     if (known !== undefined) return known;
-    // A cycle (content validation rejects them) is cut rather than recursing forever.
     if (visiting.has(id)) return 0;
     visiting.add(id);
     const ps = parents.get(id) ?? [];
@@ -103,15 +89,12 @@ export function assignLayers(nodes: readonly LayoutNodeInput[], maxLayerWidth = 
   };
   for (const n of nodes) depth(n.id);
 
-  // A root sits just above the first node that builds on it, not at the top of a long chain.
   for (const n of nodes) {
     const cs = children.get(n.id) ?? [];
     if ((parents.get(n.id) ?? []).length === 0 && cs.length)
       layer.set(n.id, Math.max(0, Math.min(...cs.map((c) => layer.get(c) ?? 0)) - 1));
   }
 
-  // Too many nodes in a layer: move one with room below (all dependants at least two layers
-  // further down, or none) one layer down; sinks first, the last authored first.
   const order = new Map(nodes.map((n, i) => [n.id, i]));
   for (let l = 0; l <= Math.max(0, ...layer.values()); l++) {
     for (;;) {
@@ -132,7 +115,6 @@ export function assignLayers(nodes: readonly LayoutNodeInput[], maxLayerWidth = 
   return { layer, parents, children };
 }
 
-/** Pool-adjacent-violators: the non-decreasing sequence closest to `target` (weighted). */
 function isotonic(target: number[], weight: number[]): number[] {
   const blocks: { sum: number; w: number; n: number }[] = [];
   for (let i = 0; i < target.length; i++) {
@@ -177,7 +159,6 @@ export function layoutRoadmap(
   if (input.length === 0)
     return { width: 0, height: 0, nodes: [], edges: [], layers: 0, crossings: 0 };
 
-  // Slots: one per node, plus a lane per layer that an edge passes through.
   const depth = Math.max(...layer.values()) + 1;
   const layers: Slot[][] = Array.from({ length: depth }, () => []);
   const slotOf = new Map<string, Slot>();
@@ -194,7 +175,6 @@ export function layoutRoadmap(
     slotOf.set(n.id, s);
     layers[s.layer]?.push(s);
   }
-  /** Per edge, its slots from the prerequisite down to the dependant. */
   const chains: { from: string; to: string; slots: Slot[] }[] = [];
   for (const n of input) {
     for (const p of parents.get(n.id) ?? []) {
@@ -224,8 +204,6 @@ export function layoutRoadmap(
     }
   }
 
-  // Order: barycentre sweeps. Positions are indices; a slot with no neighbours on the side being
-  // looked at keeps its place.
   const total = () =>
     layers.reduce(
       (s, l, i) => s + (i + 1 < layers.length ? countCrossings(l, layers[i + 1] ?? []) : 0),
@@ -258,7 +236,6 @@ export function layoutRoadmap(
     layers[i] = l;
   });
 
-  // x: centres, kept apart by half of each neighbour's width plus a gap.
   const gapBetween = (a: Slot, b: Slot) =>
     a.width / 2 + b.width / 2 + (a.node && b.node ? opts.columnGap : Math.min(12, opts.columnGap));
   const g = Math.min(1, Math.max(0, opts.gravity ?? 0));
@@ -266,12 +243,10 @@ export function layoutRoadmap(
     const offsets = [0];
     for (let i = 1; i < l.length; i++)
       offsets.push((offsets[i - 1] ?? 0) + gapBetween(l[i - 1] as Slot, l[i] as Slot));
-    // Gravity pulls towards the layer packed tight and centred on 0 (always a feasible answer).
     const first = l[0];
     const last = l.at(-1);
     const shift = -((offsets.at(-1) ?? 0) + ((last?.width ?? 0) - (first?.width ?? 0)) / 2) / 2;
     const desired = wanted.map((d, i) => (1 - g) * d + g * ((offsets[i] ?? 0) + shift));
-    // Lanes weigh more: a long edge should run straight.
     const fit = isotonic(
       desired.map((d, i) => d - (offsets[i] ?? 0)),
       l.map((s) => (s.node ? 1 : 2)),
@@ -281,7 +256,6 @@ export function layoutRoadmap(
     });
   };
   for (const l of layers) {
-    // Start packed and centred on 0.
     place(
       l,
       l.map(() => 0),
@@ -334,7 +308,6 @@ export function layoutRoadmap(
   const r = (v: number) => Math.round(v * 10) / 10;
   const edges: PlacedEdge[] = chains.map((c) => {
     const key = `${c.from}>${c.to}`;
-    // Points where the path enters and leaves each layer band.
     const pts: { x: number; y: number }[] = [];
     c.slots.forEach((s, i) => {
       const top = rowY(s.layer);
@@ -347,7 +320,6 @@ export function layoutRoadmap(
       const a = pts[i - 1] as { x: number; y: number };
       const b = pts[i] as { x: number; y: number };
       if (i % 2 === 0) {
-        // Through a layer band: straight down.
         d += ` L${r(b.x)} ${r(b.y)}`;
       } else {
         const my = (b.y - a.y) / 2;
@@ -373,14 +345,12 @@ export function layoutRoadmap(
   };
 }
 
-/** Below this container width the graph uses compact nodes (phones). */
-export const COMPACT_BELOW = 640;
+const COMPACT_BELOW = 640;
 
-export interface FittedLayout {
+interface FittedLayout {
   layout: RoadmapLayout;
   options: LayoutOptions;
   compact: boolean;
-  /** false: even the narrowest nodes are wider than the container, which then scrolls */
   fits: boolean;
 }
 
@@ -420,17 +390,12 @@ export function fitLayout(nodes: readonly LayoutNodeInput[], width: number): Fit
   return last as FittedLayout;
 }
 
-/** Node ids in reading order: layer by layer, left to right (the keyboard order). */
 export function readingOrder(layout: Pick<RoadmapLayout, 'nodes'>): string[] {
   return [...layout.nodes].sort((a, b) => a.layer - b.layer || a.x - b.x).map((n) => n.id);
 }
 
 export type Step = 'left' | 'right' | 'up' | 'down';
 
-/**
- * The node an arrow key moves to from `id`: the neighbour in the same layer, or the nearest node
- * (by centre) in the closest layer above or below that has one. Null at an edge of the graph.
- */
 export function stepFrom(
   layout: Pick<RoadmapLayout, 'nodes'>,
   id: string,
@@ -457,16 +422,6 @@ export function stepFrom(
   return candidates[0]?.id ?? null;
 }
 
-/** The widest layer of a layout, in nodes. */
-export function widestLayer(layout: Pick<RoadmapLayout, 'nodes'>): number {
-  const per = new Map<number, number>();
-  for (const n of layout.nodes) per.set(n.layer, (per.get(n.layer) ?? 0) + 1);
-  return Math.max(0, ...per.values());
-}
-
-// ---------------------------------------------------------------- progress and states
-
-/** Accuracy at or above which a fully answered area counts as complete (the API's threshold). */
 export const COMPLETE_ACCURACY = 0.7;
 
 export type NodeState = 'not_started' | 'in_progress' | 'complete';
@@ -485,7 +440,6 @@ export function nodeState(
 
 export interface NodeStatus {
   state: NodeState;
-  /** not complete, and everything it builds on is: a good thing to study next */
   next: boolean;
 }
 
@@ -505,7 +459,6 @@ export function roadmapStatuses(nodes: readonly ProgressNode[]): Map<string, Nod
   );
 }
 
-/** What builds on what, both ways. */
 export function relations(nodes: readonly { id: string; requires: readonly string[] }[]) {
   const ids = new Set(nodes.map((n) => n.id));
   const requires = new Map(nodes.map((n) => [n.id, n.requires.filter((r) => ids.has(r))]));
@@ -516,10 +469,6 @@ export function relations(nodes: readonly { id: string; requires: readonly strin
 
 type RelatedNode = { id: string; related: readonly string[] };
 
-/**
- * The areas of other topics linked with `id` through `related`, whichever side the link is
- * written on, in topic order and then roadmap order. Unknown ids and same-topic links are left out.
- */
 export function relatedAreas<T extends { slug: string; nodes: readonly RelatedNode[] }>(
   topics: readonly T[],
   id: string,
@@ -535,11 +484,10 @@ export function relatedAreas<T extends { slug: string; nodes: readonly RelatedNo
   return out;
 }
 
-export interface RoadmapSummary {
+interface RoadmapSummary {
   total: number;
   complete: number;
   inProgress: number;
-  /** ids of the next-up nodes, in reading order when one is given */
   next: string[];
 }
 
@@ -567,7 +515,6 @@ export const STATE_LABEL: Record<NodeState, string> = {
   complete: 'Complete',
 };
 
-/** What a node says about itself, for its accessible name. */
 export function nodeLabel(
   n: { title: string } & Pick<QuizProgress, 'questionCount' | 'answered' | 'correct'>,
   s: NodeStatus,
@@ -581,15 +528,11 @@ export function nodeLabel(
   return `${parts.join('. ')}.`;
 }
 
-/** Where the selected node and topic live in the URL (on the Roadmap's topic maps). */
 export { ROADMAP_NODE_PARAM, ROADMAP_TOPIC_PARAM } from '@/lib/track';
 
-/** The topic last shown on each track's topic maps, in this browser. */
 export const roadmapStorageKey = (track: Track) => `ipp.quiz.roadmap.${track}`;
-/** Before tracks: one topic for the whole roadmap, still read when a track has none yet. */
 export const LEGACY_ROADMAP_STORAGE_KEY = 'ipp.quiz.roadmap';
 
-/** The topic to show: the URL's when it is one, else the remembered one, else the first. */
 export function pickTopic(
   slugs: readonly string[],
   fromUrl: string | null,
@@ -600,10 +543,6 @@ export function pickTopic(
   return slugs[0] ?? null;
 }
 
-/**
- * The subtopic to open the question bank on from a node: the first with a question still to get
- * right, else the first.
- */
 export function browseSubtopic(
   subtopics: readonly (Pick<QuizProgress, 'questionCount' | 'correct'> & { subtopic: string })[],
 ): string | null {

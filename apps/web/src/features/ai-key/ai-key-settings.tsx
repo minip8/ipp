@@ -13,7 +13,6 @@ import { AiKeyForm, ConsoleLink } from './ai-key-form';
 import { PROVIDER_ORDER, providerLabel } from './logic';
 import { ModelPicker } from './model-picker';
 
-/** The model new interviews start with (the start preferences; each pad can change it). */
 function NewInterviewModel() {
   const [prefs, setPrefs] = useState<ReturnType<typeof loadStartPrefs> | null>(null);
   useEffect(() => setPrefs(loadStartPrefs()), []);

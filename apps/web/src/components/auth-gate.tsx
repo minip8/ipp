@@ -5,11 +5,6 @@ import { useHydrated } from '@/lib/hydration';
 import { useMe } from '@/lib/queries';
 import { ErrorState } from './states';
 
-/**
- * Client-side gate: renders children once /api/me confirms a session, else sends to sign-in.
- * A guest (someone who joined an interview room by its link, with just a name) counts as signed
- * in only where `allowGuest` says so: the room itself. Everywhere else they are asked to sign in.
- */
 export function AuthGate({
   children,
   fallback,

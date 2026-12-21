@@ -1,12 +1,3 @@
-/**
- * Network interception for browser tests: a small stateful stand-in for apps/api, built only
- * from contract fixtures. It lives in the test suite, never in the app.
- *
- *   HTTP  /api/*            page.route
- *   WS    /ws/pads/:id      page.routeWebSocket (events are pushed by the test)
- *   WS    /collab           a real Hocuspocus server started by global-setup (see collab-server.ts)
- */
-
 import {
   AI_PROVIDERS,
   type AiKeyStatus,
@@ -98,78 +89,46 @@ type RunScript = (id: string, mode: Run['mode']) => Run;
 
 export class MockBackend {
   signedIn = true;
-  /** Who /api/me says is signed in (a guest after joining a room by its link). */
   me: { id: string; name: string; email: string; image?: string | null; guest?: boolean } = USER;
-  /** The account's remembered site track on /api/me (null: never chosen, so the home asks). */
   track: Track | null = 'software';
-  /** Bodies of PUT /api/me/track, in order. */
   trackSaves: Track[] = [];
-  /** Room hosts' private notes, by pad. */
   hostNotes = new Map<string, string>();
-  /** Questions sent with second-opinion requests (undefined = none). */
   reviews: (string | undefined)[] = [];
   githubAuth = true;
   googleAuth = true;
-  /** The signed-in user's own provider key. Pads they own run on it. */
   aiKey: AiKeyStatus = aiKeyStatus('active');
-  /** Bodies of PUT /api/ai-key (the tests assert the UI sent exactly what was pasted). */
   savedKeys: string[] = [];
-  /** The provider sent with each PUT /api/ai-key. */
   savedProviders: (AiProvider | undefined)[] = [];
-  /** GET /api/ai-key/models: the provider could not list them (a built-in list comes back). */
   modelsFail = false;
   modelListCalls = 0;
-  /** GET /api/ai-usage and PUT/DELETE /api/ai-limits (mock-ai-usage.ts). */
   aiUsage = new MockAiUsage();
   pads = new Map<string, PadDetail>();
   attempts = new Map<string, QuizAttempt>();
   runs = new Map<string, Run>();
-  /** What the next run returns; defaults depend on the mode. */
   nextRun: RunScript | null = null;
-  /** Delay between run.created and run.finished, in ms. */
   runDelayMs = 600;
-  /** Fail the next request matching this path fragment with the given status/body. */
   failures: { match: RegExp; status: number; body: unknown; times: number }[] = [];
-  /** Interviewer reply streamed back for each chat.send. */
   replyText =
     'Good instinct. A hash map from value to index gives you O(n) time. What would you store as the key, and when would you check for the complement?';
   sockets: WebSocketRoute[] = [];
   received: ClientEvent[] = [];
   requests: { method: string; path: string; body: unknown }[] = [];
   report = REPORT_READY;
-  /** GET /api/pads; DELETE /api/pads/:id removes from it. */
   summaries: PadSummary[] = structuredClone(PAD_SUMMARIES);
-  /** Pad ids deleted (owner) or left (collaborator), in order. */
   deleted: string[] = [];
-  /** GET /api/quiz/attempts; DELETE /api/quiz/attempts/:id and /api/quiz/history remove from it. */
   quizHistory: QuizAttemptSummary[] = structuredClone(QUIZ_HISTORY);
-  /** Attempt ids deleted, in order (a deleted attempt is a 404 from then on). */
   deletedAttempts: string[] = [];
-  /** How many times the whole quiz or drill history was cleared. */
   cleared = { quiz: 0, drill: 0 };
-  /** GET /api/progress/problems: the user's solved and attempted problems (`[]` for a newcomer). */
   problemProgress: ProblemProgress = structuredClone(PROBLEM_PROGRESS);
   quizMode: 'practice' | 'exam' = 'practice';
-  /** Question bank state (answers given outside attempts). */
   quizBank = new MockQuizBank();
-  /** GET /api/quiz/roadmap (QUIZ_ROADMAP_FRESH for a first visit). */
   quizRoadmap: QuizRoadmapTopic[] = QUIZ_ROADMAP;
-  /** GET /api/quiz/topics (QUIZ_TOPICS_FUNDAMENTALS for the site before any quant content). */
   quizTopics: QuizTopicStats[] = QUIZ_TOPICS;
-  /** Mental math drill runs, newest first (`[]` for a first visit). */
   drillRuns: DrillRun[] = structuredClone(DRILL_RUNS);
-  /** Live quant rounds: their pads, the scripted interviewer and their reports. */
   quant: MockQuantRounds;
-  /** Quant rooms (§8.4): their hosted rounds, the host's routes and their reports. */
   quantRooms: MockQuantRooms;
-  /** Staged interviews: their stages' pads (coding pads, and quant rounds of `quant`). */
   interviews: MockInterviews;
-  /** Assessment games: runs, bests and what the page recorded. */
   minigames: MockMinigames;
-  /**
-   * The signed-in user is a candidate in a quant room that is still going: the quiz routes that
-   * reveal answers refuse them (`in_quant_interview`), as the API's guard does.
-   */
   inQuantInterview(): boolean {
     return [...this.pads.values()].some(
       (d) =>
@@ -186,7 +145,6 @@ export class MockBackend {
     this.pads.set(
       ENDED_PAD_ID,
       makePadDetail({
-        // Same times as the playback fixture (makePlayback) so the report's timeline lines up.
         pad: {
           id: ENDED_PAD_ID,
           problemSlug: 'lru-cache',
@@ -204,7 +162,6 @@ export class MockBackend {
     this.minigames = new MockMinigames(this);
   }
 
-  /** Ends a pad as POST /api/pads/:id/end does: pad.updated, then a quant round's end. */
   endPadNow(id: string, at: Date) {
     const pad = this.pads.get(id);
     if (!pad) return;
@@ -213,7 +170,6 @@ export class MockBackend {
     if (pad.pad.format === 'quant') this.quant.end(id, at);
   }
 
-  /** The quant room specs: the public question bank is the room's bank (prompts only). */
   useRoomBank() {
     this.quizBank.questions = [];
     this.quizBank.quant = [];
@@ -224,7 +180,6 @@ export class MockBackend {
     this.failures.push({ match, status, body, times });
   }
 
-  /** Push a server event to every open pad socket (validated against the contract). */
   push(event: ServerEvent) {
     const e = ServerEvent.parse(event);
     for (const ws of this.sockets) ws.send(JSON.stringify(e));
@@ -325,11 +280,9 @@ export class MockBackend {
           return;
         }
         if (ev.type === 'chat.send') {
-          // Like the real interviewer: silent without the pad owner's key.
           const padId = /\/ws\/pads\/([0-9a-f-]{36})/.exec(ws.url())?.[1] ?? '';
           const d = this.pads.get(padId);
           if (d?.pad.kind === 'room') {
-            // A room is people talking: the message comes back to everyone, and no AI answers.
             this.push({
               type: 'message.created',
               message: makeMessage({
@@ -352,14 +305,11 @@ export class MockBackend {
     });
   }
 
-  /** Pad detail as GET returns it: an owned pad follows the user's own key. */
   detail(d: PadDetail): PadDetail {
     if (d.role !== 'owner') return { ...d, interview: null };
-    // A room has no AI in the conversation; the host's own key is read from /api/ai-key.
     const provider = this.aiKey.state === 'active' ? this.aiKey.provider : null;
     return {
       ...d,
-      // A stage's pad: where it sits in its interview (the owner's alone).
       interview: this.interviews.padInterview(d.pad.id),
       interviewerKey: this.aiKey.state,
       interviewerAvailable: this.aiKey.state === 'active',
@@ -369,7 +319,6 @@ export class MockBackend {
     };
   }
 
-  /** A room's host asked for the AI assessment (until then its report offers one). */
   roomAssessed = false;
 
   private padByToken(token: string): PadDetail | undefined {
@@ -378,10 +327,8 @@ export class MockBackend {
     );
   }
 
-  /** Invite tokens of rooms the signed-in user does not host (their pad carries no token). */
   tokens = new Map<string, string>();
 
-  /** The current user enters a room as a candidate, and everyone in it is told. */
   private joinRoom(pad: PadDetail) {
     if (pad.members.some((x) => x.userId === this.me.id)) return;
     const member = {
@@ -395,10 +342,6 @@ export class MockBackend {
     if (pad.pad.format === 'quant') this.quantRooms.joined(this, pad.pad.id, member);
   }
 
-  /**
-   * The pad is gone for this user (deleted, or left as a collaborator): out of the list, its
-   * detail 404s, and its open event sockets close with 4404 like the API's. Null if unknown.
-   */
   removePad(id: string): PadSummary['role'] | null {
     const summary = this.summaries.find((p) => p.id === id);
     const detail = this.pads.get(id);
@@ -423,7 +366,6 @@ export class MockBackend {
     );
   }
 
-  /** Like the API's `language_unavailable`: a problem refuses languages it does not offer. */
   private languageRefusal(slug: string, language: Language) {
     const p = PROBLEMS.find((x) => x.slug === slug);
     if (!p || p.languages.includes(language)) return null;
@@ -441,7 +383,6 @@ export class MockBackend {
     body: unknown,
   ): Promise<unknown> {
     const m = (re: RegExp) => path.match(re);
-    // auth
     if (path === '/api/auth/sign-in/email' && method === 'POST') {
       const b = body as { email: string; password: string };
       if (b.password !== 'correct-horse')
@@ -469,7 +410,6 @@ export class MockBackend {
         googleAuth: this.googleAuth,
         ai: { requiresUserKey: true, model: 'claude-opus-5-5', keyTtlHours: 24 },
       };
-    // Invite links work without a session.
     let inv = m(/^\/api\/pads\/invite\/([^/]+)$/);
     if (inv) {
       const pad = this.padByToken(decodeURIComponent(inv[1] ?? ''));
@@ -540,7 +480,7 @@ export class MockBackend {
             'ai_key_rejected',
             `${AI_PROVIDERS[provider].label} did not accept this key. Check that you copied all of it and that it has not been revoked.`,
           );
-        await sleep(250); // the real API makes one call to the provider here
+        await sleep(250);
         this.setKey(aiKeyStatus('active', { last4: apiKey.slice(-4), provider }));
         return this.aiKey;
       }
@@ -609,7 +549,6 @@ export class MockBackend {
         this.pads.set(id, detail);
         return detail.pad;
       }
-      // A random pick (API compatibility; the web UI always sends a slug) takes the first match.
       const slug =
         req.problemSlug ??
         PROBLEMS.find(
@@ -639,7 +578,6 @@ export class MockBackend {
     }
     if (path === '/api/pads/quant' && method === 'POST') return this.quant.create(body);
     if (path === '/api/pads' && method === 'GET')
-      // A stage's pad is listed as it now is (the others are fixtures, as they were).
       return this.summaries.map((s) => {
         const d = s.interviewId ? this.pads.get(s.id) : undefined;
         return d ? { ...s, status: d.pad.status, endedAt: d.pad.endedAt } : s;
@@ -660,15 +598,12 @@ export class MockBackend {
       const rest = r[2] ?? '';
       const pad = this.pads.get(id);
       if (rest === '' && method === 'DELETE') {
-        // A stage's pad goes with its interview, never alone.
         if (pad?.role === 'owner' && this.interviews.isStagePad(id))
           return this.status(
             409,
             'in_interview',
             'This pad is a stage of an interview: delete the interview instead.',
           );
-        // Like the API: owner deletes, collaborator leaves; either way it is gone for this user,
-        // and a repeat is a 404. Open pad sockets are closed as deleted.
         const role = this.removePad(id);
         if (!role)
           return this.status(404, 'not_found', 'This pad does not exist or you are not a member.');
@@ -681,7 +616,6 @@ export class MockBackend {
         const out = await this.quantRooms.handle(this, pad, rest, method, q, body);
         if (out !== undefined) return out;
       } else if (rest.startsWith('/host/round/')) {
-        // As the API's `quantRoomForHost`: the host first, then the format.
         if (this.me.guest)
           return this.status(403, 'account_required', 'Sign in with an account to do this');
         if (pad.pad.kind !== 'room' || pad.role !== 'owner')
@@ -691,7 +625,6 @@ export class MockBackend {
       const quant = pad.pad.format === 'quant';
       if (rest === '' && method === 'PATCH') {
         const upd = UpdatePadRequest.parse(body);
-        // As on the API: a quant pad has no language, and its interviewer is always on.
         if (quant && upd.language)
           return this.status(409, 'wrong_format', 'A quant pad has no language');
         if (quant && upd.interviewer) upd.interviewer = { ...upd.interviewer, enabled: true };
@@ -712,7 +645,6 @@ export class MockBackend {
       if (rest === '/end' && method === 'POST') {
         const at = new Date();
         this.endPadNow(id, at);
-        // Ending the last stage's pad ends its interview.
         this.interviews.padEnded(id, at);
         return pad.pad;
       }
@@ -749,7 +681,7 @@ export class MockBackend {
           if (this.aiKey.state !== 'active')
             return this.status(409, 'ai_key_missing', 'Add your AI API key first');
           this.reviews.push(question);
-          await sleep(300); // one model call
+          await sleep(300);
           return makeReview(question);
         }
         if (rest === '/problem' && method === 'POST') {
@@ -811,14 +743,12 @@ export class MockBackend {
     if (path === '/api/ws-ticket')
       return { ticket: `t_${Math.random().toString(36).slice(2)}`, expiresInSec: 30 };
 
-    // mental math drill
     const drillHistory = (): DrillHistory => ({
       runs: this.drillRuns.slice(0, DRILL_HISTORY_LIMIT),
       bests: drillBests(this.drillRuns),
       totalRuns: this.drillRuns.length,
     });
     if (path === '/api/drill/runs' && method === 'GET') return drillHistory();
-    // As on the server: the history left comes back, bests recomputed; another id is a 404.
     if (path === '/api/drill/runs' && method === 'DELETE') {
       this.drillRuns = [];
       this.cleared.drill++;
@@ -833,7 +763,6 @@ export class MockBackend {
       return drillHistory();
     }
     if (path === '/api/drill/runs' && method === 'POST') {
-      // As on the server: the body must pass the contract (self-consistent, humanly possible).
       const parsed = RecordDrillRunRequest.safeParse(body);
       if (!parsed.success)
         return this.status(400, 'invalid_body', parsed.error.issues[0]?.message ?? 'Invalid run');
@@ -862,8 +791,6 @@ export class MockBackend {
       return new Response(JSON.stringify(res), { status: 201 });
     }
 
-    // quizzes
-    // As the API's `refuseDuringQuantInterview`: the routes that reveal answers or explanations.
     if (
       this.inQuantInterview() &&
       (/^\/api\/quiz\/questions\/[^/]+(\/answers)?$/.test(path) ||
@@ -897,7 +824,6 @@ export class MockBackend {
     }
     if (path === '/api/quiz/attempts' && method === 'POST') {
       const req = CreateAttemptRequest.parse(body);
-      // As on the server: every node must be on the roadmap of one of the topics.
       const onTopics = new Set(
         this.quizRoadmap
           .filter((t) => req.topics.includes(t.slug))
@@ -905,8 +831,6 @@ export class MockBackend {
       );
       if (req.nodes?.some((id) => !onTopics.has(id)))
         return this.status(400, 'unknown_node', 'Unknown roadmap node for these topics');
-      // The fundamentals fixtures stand in for any fundamentals topics, and probability's questions
-      // (the one quant bank with questions) for any quant topics.
       const isQuant = (slug: string) =>
         slug === QUANT_TOPIC || this.quizTopics.some((t) => t.slug === slug && t.track === 'quant');
       const pool = [
@@ -917,7 +841,6 @@ export class MockBackend {
         id: uuid(),
         mode: req.mode,
         topics: req.topics,
-        // As on the server: open questions only in a discussion, never otherwise.
         questions: pool.filter(
           (q) => (q.type === 'short') === (req.mode === 'discussion'),
         ) as unknown as QuizAttempt['questions'],
@@ -982,7 +905,6 @@ export class MockBackend {
           { role: 'candidate', text: req.text },
         ];
         const said = turns.filter((t) => t.role === 'candidate');
-        // One follow-up, then the question is closed and graded.
         const closed = said.length >= 2;
         const topic = a.questions.find((qq) => qq.id === req.questionId)?.topic;
         if (!closed)

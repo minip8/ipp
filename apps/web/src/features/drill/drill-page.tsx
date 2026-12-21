@@ -1,12 +1,4 @@
 'use client';
-/**
- * The mental math drill (/quant/practice/drill): setup with the user's history beside it, the run, then
- * the results. Questions are generated and marked here in the browser (`logic.ts`); the server
- * only records each finished run, for the history and bests.
- *
- * Each run has its own seed: a random one, or `?seed=<n>` (then n, n+1, … for each run on the
- * page), so a run can be reproduced exactly (the browser tests do).
- */
 import type { DrillConfig } from '@ipp/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronLeftIcon } from 'lucide-react';
@@ -36,7 +28,6 @@ function randomSeed(): number {
 
 const PAGE = 'mx-auto max-w-6xl px-4 pt-8 pb-[calc(2rem_+_env(safe-area-inset-bottom))] sm:px-6';
 
-/** Back to the Games view of the Quant track's Practice, where the drill is listed. */
 function BackToGames() {
   return (
     <Link
@@ -51,11 +42,9 @@ function BackToGames() {
 
 export function DrillPage() {
   const urlSeed = parseSeed(useSearchParams().get('seed'));
-  // The page renders only in the browser (behind the auth gate), so storage can be read here.
   const [config, setConfig] = useState<DrillConfig>(loadDrillSetup);
   const [phase, setPhase] = useState<Phase>({ name: 'setup' });
   const runCount = useRef(0);
-  /** A stand-in field focused inside the Start tap, so a phone raises its keyboard for the run. */
   const keyboard = useRef<HTMLInputElement>(null);
   const qc = useQueryClient();
   const history = useQuery({ queryKey: qk.drillRuns, queryFn: api.drillRuns });
@@ -79,7 +68,6 @@ export function DrillPage() {
   };
 
   const finish = (p: Extract<Phase, { name: 'run' }>, s: RunState) => {
-    // Stopped before anything was asked: back to the setup, nothing to show or keep.
     if (s.endedBy === 'stop' && s.answers.length === 0 && s.startedAt === null) {
       setPhase({ name: 'setup' });
       return;

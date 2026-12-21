@@ -42,7 +42,6 @@ export function createAuth(config: Config, db: Db, log: Logger) {
       expiresIn: 60 * 60 * 24 * 30,
       updateAge: 60 * 60 * 24,
     },
-    // Auth endpoints are rate limited per IP in Redis by our own middleware.
     rateLimit: { enabled: false },
     advanced: {
       // Better Auth skips its origin and callback-URL validation when NODE_ENV is "test" unless
@@ -59,13 +58,8 @@ export function createAuth(config: Config, db: Db, log: Logger) {
     },
     telemetry: { enabled: false },
     plugins: [
-      // Guests: someone who joins a room by its invite link with just a name. They are created
-      // only by POST /api/pads/join-guest (the plugin's own sign-in endpoint is not routed), and
-      // every route but the pad they joined refuses them (`requireAccount`).
       anonymous({
         emailDomainName: 'guest.invalid',
-        // A guest who then signs in or signs up keeps the rooms they were in: memberships, runs
-        // and messages move to the account before the plugin deletes the guest user.
         onLinkAccount: async ({ anonymousUser, newUser }) => {
           const from = anonymousUser.user.id;
           const to = newUser.user.id;
@@ -90,6 +84,5 @@ export interface SessionUser {
   name: string;
   email: string;
   image: string | null;
-  /** Joined a room by its link without an account: may only use the pads they are a member of. */
   guest: boolean;
 }

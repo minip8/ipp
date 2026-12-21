@@ -40,9 +40,8 @@ const WORDS: Record<CellLook, string> = {
   'wrong-decoy': 'decoy tapped',
 };
 
-export const lookWords = (look: CellLook) => WORDS[look];
+const lookWords = (look: CellLook) => WORDS[look];
 
-/** Diagonal stripes in the cell's own colour, the decoy's mark beside its cross. */
 function Stripes() {
   return (
     <span
@@ -56,7 +55,6 @@ function Stripes() {
   );
 }
 
-/** What is drawn inside a cell: the decoy's stripes and cross, a tick, a cross, an order number. */
 export function CellFace({
   look,
   label,
@@ -86,7 +84,6 @@ export function CellFace({
         <span
           className={cn(
             'font-semibold tabular',
-            // On a small grid the number takes the middle (a hit is told by its fill).
             small ? 'relative text-[0.7rem] leading-none' : 'absolute top-0.5 left-1 text-xs',
             look === 'lit' && 'text-accent-fg',
             (look === 'hit' || look === 'missed') && 'text-ok-text',
@@ -105,7 +102,6 @@ export const cellClass = (look: CellLook) =>
     LOOK[look],
   );
 
-/** One cell of the play grid: a real button, at least 44 px on the largest grid on a phone. */
 export const Cell = forwardRef<
   HTMLButtonElement,
   {
@@ -141,7 +137,6 @@ export const Cell = forwardRef<
   );
 });
 
-/** A small grid for the review: what a round showed and how it went. */
 export function MiniGrid({
   side,
   looks,
@@ -155,7 +150,6 @@ export function MiniGrid({
     <div
       className="grid shrink-0 gap-[3px]"
       style={{
-        // Cells of 30 px on every board: a 6×6 grid is 195 px wide.
         gridTemplateColumns: `repeat(${side}, 30px)`,
         gridTemplateRows: `repeat(${side}, 30px)`,
       }}

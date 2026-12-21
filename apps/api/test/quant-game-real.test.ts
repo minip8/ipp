@@ -1,11 +1,3 @@
-/**
- * A market-making game (ARCHITECTURE §8.3) played by the real interviewer: the API, database,
- * socket and interviewer are real, only the model is scripted. Quotes go through the quote route;
- * the interviewer trades, reveals and closes through its steps, the platform's facts open its
- * messages, and the books in the database are what those messages say. What a browser socket
- * receives never holds a hidden value, a fair value, a mark or the playbook before the game
- * settles.
- */
 import { randomUUID } from 'node:crypto';
 import { gameBooks, type Pad, QuantGame, QuizQuestion } from '@ipp/contracts';
 import { quantGames, quantRoundAnswers, quantRounds, quizQuestions, quizTopics } from '@ipp/db';
@@ -135,7 +127,6 @@ describe('a game played by the real interviewer', () => {
     expect(res.status).toBe(200);
     const pad = res.json as Pad;
     const id = pad.id;
-    // Known hidden values.
     const row0 = await roundRow(id);
     const state0 = structuredClone(row0.state);
     const slot = state0.questions[1]?.game;
@@ -145,7 +136,6 @@ describe('a game played by the real interviewer', () => {
 
     const s = await EventSocket.open(`${h.wsBase}/ws/pads/${id}?ticket=${await a.ticket(id)}`);
     await s.waitFor('round.updated', (e) => e.round.version === 1, 15_000);
-    // The bank question closes; the game is posed.
     m.script('reply', turn({ action: 'close', message: 'Right.', score: 1, summary: 'Fine.' }));
     s.send({ type: 'chat.send', text: 'My answer is two.' });
     await s.waitFor('round.updated', (e) => e.round.version === 2, 15_000);
@@ -161,7 +151,6 @@ describe('a game played by the real interviewer', () => {
       return posted.json.version as number;
     };
 
-    // The context carries the game's state and books (the interviewer's private view).
     const ctx = await rig.deps.loadQuantContext?.(id);
     const entry = ctx?.questions[0];
     expect(entry?.kind).toBe('game');
@@ -174,7 +163,6 @@ describe('a game played by the real interviewer', () => {
       expect(entry.game.counterparty).toBe(GAME.counterparty);
     }
 
-    // Quote 1: the interviewer lifts the offer for one and shows the first number.
     let from = m.calls.length;
     m.script(
       'reply',
@@ -189,8 +177,6 @@ describe('a game played by the real interviewer', () => {
     let g = (await roundRow(id)).state.questions[1]?.game;
     expect(g).toMatchObject({ position: -1, cash: 60000, revealed: 1, quote: null });
 
-    // The request: the game's material and books, the quote marked as posted; never earlier
-    // questions' private material.
     const text = requestText(call1.req);
     for (const x of [
       '[GAME-PROMPT]',
@@ -205,7 +191,6 @@ describe('a game played by the real interviewer', () => {
       expect(text, x).toContain(x);
     expect(text).not.toContain('[GQ-');
 
-    // Quote 2: the interviewer, informed, hits a bid above the true value. This one streams.
     from = m.calls.length;
     m.script(
       'reply',
@@ -223,8 +208,6 @@ describe('a game played by the real interviewer', () => {
     g = (await roundRow(id)).state.questions[1]?.game;
     expect(g).toMatchObject({ position: 0, cash: -3000 });
 
-    // Until the game closes, nothing the browser got holds a hidden value, a fair value, a mark,
-    // the playbook or the explanation (the first number only once it was shown).
     const shownAt = s.events.findIndex(
       (e) => e.type === 'message.created' && e.message.text.includes('First shows'),
     );
@@ -234,7 +217,6 @@ describe('a game played by the real interviewer', () => {
       '34567.891',
       '58024.68',
       '58024.635',
-      // The public fair value after the first reveal, and the marks.
       '63580.19',
       '[COUNTERPARTY]',
       '[GAME-EXPLAIN]',
@@ -248,7 +230,6 @@ describe('a game played by the real interviewer', () => {
         expect(json.includes('23456.789'), `the first number in event ${i}`).toBe(false);
     });
 
-    // The close settles the game; the platform states the settlement.
     from = m.calls.length;
     m.script('reply', turn({ action: 'close', message: 'Thanks.', score: 0.5, summary: 'Fair.' }));
     s.send({ type: 'chat.send', text: "I think I'm done." });
@@ -263,7 +244,6 @@ describe('a game played by the real interviewer', () => {
     expect(closed.questions[1]?.game?.settlement).toMatchObject({ value: 58024.68, pnl: -3000 });
     expect(closed.questions[1]?.verdict).toEqual({ score: 0.5, summary: 'Fair.' });
 
-    // Ending the pad: the report, and the game's verdict is no quiz answer.
     expect((await a.post(`/api/pads/${id}/end`)).status).toBe(200);
     await eventually(
       async () => (await a.get(`/api/pads/${id}/report`)).json?.status === 'ready',

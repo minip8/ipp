@@ -86,13 +86,12 @@ type UsableKey = Extract<ResolvedKey, { ok: true }>;
  * Call settings. Every live call (replies, the opening, nudges, stalls, closes for time) uses the
  * same effort and the same schema: a change of either would invalidate the cached prefix.
  */
-export const QUANT_CALLS = {
+const QUANT_CALLS = {
   turn: { effort: 'medium', maxTokens: 8_000, timeoutMs: 60_000 },
   verdict: { effort: 'medium', maxTokens: 8_000, timeoutMs: 90_000 },
   assessment: { effort: 'high', maxTokens: 32_000, timeoutMs: 240_000 },
 } as const;
 
-/** Refusals that mean the round moved on under a turn, as opposed to the turn being wrong. */
 const MOVED_ON: ReadonlySet<string> = new Set(['stale', 'ended', 'wrong_index', 'wrong_phase']);
 
 /** What is said when the model cannot say it (no key, out of budget, failed or refused). */
@@ -109,17 +108,13 @@ export const QUANT_MESSAGES = {
   wrapUp:
     'That was the last question. Thanks for working through these with me; the written report has the full solutions and feedback.',
   refused: "Let's keep our focus on the question. Where are you with it right now?",
-  /** A game's nudge: the budget is up, one last market. */
   gameNudge: "We're at the time I'd planned for this game. Give me one last market.",
-  /** A failed call on a game: nothing was traded or shown, and their market (if any) stands. */
   gameReplyFailed:
     'Sorry, I lost my train of thought there for a second (connection hiccup). Could you say that again, or post your market again?',
-  /** The opening of a round of fundamentals questions (`technical`), or of both kinds (`mixed`). */
   technicalOpening:
     "Welcome. I'll ask you a few technical questions, one at a time, and each one will appear on your screen. Think out loud as you go, and use the scratchpad if it helps. Here's the first.",
   mixedOpening:
     "Welcome. I'll ask you a few questions, one at a time, and each one will appear on your screen. Think out loud as you go and use the scratchpad for working. Here's the first.",
-  /** A round that is one market-making game (a game stage). */
   gameOpening:
     "Welcome. This round is one market-making game: it will appear on your screen, you post your markets through the quote box, and I'll trade against them. Think out loud as you go. Here it is.",
   gameWrapUp:
@@ -130,17 +125,9 @@ export const QUANT_MESSAGES = {
     "We're out of time, so let's stop the game there. Thanks for trading with me; the written report has the full analysis.",
 } as const;
 
-/** What comes after a stage that is not the last, said when it ends. */
 const nextPartLine = (next: NonNullable<StagePosition['next']>) =>
   `Thanks. Next up is ${STAGE_KIND_WORDS[next]}; the written report covers this part.`;
 
-/**
- * What a close says when the model did not word it: the round's end, the last question, or
- * moving on. Also what the API says when it closes an unattended question for time (its sweeper).
- * `stage`: the pad's place in its interview (`QuantContext.stage`): a stage with another after it
- * ends with what comes next, not a goodbye. `game`: the round is one market-making game
- * (`isGameRound`). Without either, the lines are exactly the quant round's.
- */
 export function cannedCloseLine(
   by: 'interviewer' | 'timeout' | 'round_time',
   clock: QuantClock | null,
@@ -163,7 +150,7 @@ export function cannedCloseLine(
 }
 
 /** What the opening says when the model cannot say it. Without a stage or subject, the quant one. */
-export function cannedOpening(o: {
+function cannedOpening(o: {
   subject?: QuantSubject;
   game?: boolean;
   stage?: StagePosition | null;
@@ -182,18 +169,15 @@ export function cannedOpening(o: {
     : `This is ${stagePart(o.stage)} of the interview. ${rest}`;
 }
 
-/** The round as this pad's runtime last saw it (refreshed by every context load and step). */
 export interface QuantMirror {
   version: number;
   phase: QuantPhase;
   clock: QuantClock | null;
   total: number;
-  /** The clock action last attempted, so a failed or refused one waits before it is tried again. */
   attempted: { key: string; at: number } | null;
 }
 
-/** The parts of the interviewer's per-pad runtime the round uses. */
-export interface QuantPad {
+interface QuantPad {
   padId: string;
   policy: policy.PolicyState;
   replyQueue: { text: string; via: 'text' | 'voice'; at: number }[];
@@ -208,14 +192,11 @@ export interface QuantPad {
 
 export type QuantTraceEvent = {
   type: 'quant';
-  /** reply, opening, nudge, timeout, round_time, stall, after_round, verdict, assessment */
   trigger: string;
   outcome: 'applied' | 'silent' | 'refused' | 'canned' | 'failed' | 'discarded' | 'dropped';
-  /** The step asked for (`turn:hint`, `close:timeout`, …). */
   step?: string;
   why?: string;
   turn?: QuantTurn | null;
-  /** A game: what of the model's move was changed or dropped, and words that claim a trade. */
   adjusted?: string[];
   latencyMs?: number;
   ttftMs?: number | null;
@@ -223,8 +204,7 @@ export type QuantTraceEvent = {
   model?: string;
 };
 
-/** What the orchestrator lends the round (interviewer.ts). */
-export interface QuantCore<R extends QuantPad> {
+interface QuantCore<R extends QuantPad> {
   deps: InterviewerDeps;
   now(): number;
   callModel(
@@ -237,20 +217,14 @@ export interface QuantCore<R extends QuantPad> {
   budgetOk(rt: R, kind: 'chat' | 'proactive'): Promise<boolean>;
   padModel(rt: R | undefined, ctx: { pad: Pad }, key: UsableKey): string;
   keyRejectedNotice(rt: R, key: UsableKey): Promise<void>;
-  /** When the key's breaker opens again (after failures), or null. */
   backoffUntil(keyId: string | null): number | null;
   note(padId: string, text: string): Promise<void>;
   trace(padId: string, e: QuantTraceEvent): void;
   runtimeOf(padId: string): R | undefined;
   messages: { replyFailed: string; rateLimited(provider: AiProvider): string };
-  /**
-   * Voice: wait this long (real time) after a spoken message for more of it before replying,
-   * and merge what arrives. 0 replies at once.
-   */
   voiceSettleMs: number;
 }
 
-/** A call's message as it was streamed: `shown` once a delta went out under `id`. */
 interface Streamed {
   id: string;
   shown: boolean;
@@ -266,7 +240,6 @@ type CallResult = (
     }
 ) & { stream: Streamed | null };
 
-/** The id a posted message takes: the stream's, when something was streamed under it. */
 const streamedId = (s: Streamed | null | undefined) => (s?.shown ? s.id : undefined);
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -274,13 +247,10 @@ const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 export function createQuantRuntime<R extends QuantPad>(core: QuantCore<R>) {
   const { deps } = core;
 
-  // ------------------------------------------------------------ context and mirror
-
   function mirror(rt: R, ctx: QuantContext): void {
     const s = rt.policy;
     s.settings = { ...ctx.pad.interviewer };
     s.startedAt = Date.parse(ctx.pad.startedAt);
-    // The round has its own clock: the policy raises no clock checkpoints and no code checks.
     s.durationMs = null;
     s.quant = true;
     if (ctx.pad.status !== 'active') s.ended = true;
@@ -293,13 +263,10 @@ export function createQuantRuntime<R extends QuantPad>(core: QuantCore<R>) {
       total: ctx.round.total,
       attempted: m?.attempted ?? null,
     };
-    // The round moved on without this runtime (the API closed the question for time while
-    // nobody was connected): the question on the screen is a fresh start, as after a step.
     const c = ctx.round.clock;
     if (m && c && c.index !== (m.clock?.index ?? null)) freshQuestion(rt, c.posedAt);
   }
 
-  /** A new question is on the screen (posed at `at`): stalls and the unanswered count start over. */
   function freshQuestion(rt: R, at: number): void {
     const s = rt.policy;
     s.lastInterviewerMsgAt = Math.max(s.lastInterviewerMsgAt ?? 0, at);
@@ -308,7 +275,6 @@ export function createQuantRuntime<R extends QuantPad>(core: QuantCore<R>) {
     s.pending = s.pending.filter((p) => p.kind !== 'stall');
   }
 
-  /** First work for a quant pad: rebuild the policy's view from the round and the transcript. */
   function hydrate(rt: R, ctx: QuantContext): void {
     mirror(rt, ctx);
     const s = rt.policy;
@@ -360,13 +326,6 @@ export function createQuantRuntime<R extends QuantPad>(core: QuantCore<R>) {
     game: isGameEntry(entry) ? entry.state : null,
   });
 
-  /**
-   * Whether a reply's message may stream, decided on its head (`TurnHead`): always on a bank
-   * question; on a game only when the move is known before the message and shows nothing hidden
-   * (no reveal and no close, whose facts carry values the step has not made public yet), with the
-   * facts of its trade shown first. The gate decides on the normalisation the posted step uses,
-   * so the streamed text is the posted one.
-   */
   function gateOf(entry: QuantContext['questions'][number], forced: boolean): StreamGate | null {
     if (!isGameEntry(entry)) return null;
     const state = entry.state;
@@ -384,7 +343,6 @@ export function createQuantRuntime<R extends QuantPad>(core: QuantCore<R>) {
     };
   }
 
-  /** The trace's note of a move: what normalisation changed, and words that claim a trade. */
   function adjustedOf(
     entry: QuantContext['questions'][number],
     move: QuantMove,
@@ -407,8 +365,6 @@ export function createQuantRuntime<R extends QuantPad>(core: QuantCore<R>) {
     });
   }
 
-  // ------------------------------------------------------------ the model call
-
   async function call(
     rt: R,
     ctx: QuantContext,
@@ -417,9 +373,7 @@ export function createQuantRuntime<R extends QuantPad>(core: QuantCore<R>) {
       task: string;
       inflight: 'reply' | 'decision';
       extra?: QuantPad['replyQueue'];
-      /** Stream the turn's message to the pad as it is written. */
       stream?: boolean;
-      /** Whether (and with what first) the message may stream, once its head is read. */
       gate?: StreamGate | null;
     },
   ): Promise<CallResult> {
@@ -428,7 +382,6 @@ export function createQuantRuntime<R extends QuantPad>(core: QuantCore<R>) {
     rt.inflightKind = o.inflight;
     const stream: Streamed | null = o.stream ? { id: randomUUID(), shown: false } : null;
     const reader = stream ? new MessageStream(o.gate ?? null) : null;
-    // Local only: the request the provider gets is the same with or without it.
     const onText =
       stream && reader
         ? (chunk: string) => {
@@ -460,7 +413,6 @@ export function createQuantRuntime<R extends QuantPad>(core: QuantCore<R>) {
       const e = err instanceof ModelError ? err : new ModelError('transient', String(err));
       if (e.kind === 'aborted') return { ok: false, why: 'aborted', error: e, stream };
       if (e.keyFailure && e.keyFailure !== 'rate_limited') {
-        // The notice is a message of its own: what was streamed goes first.
         discard(rt, stream);
         await core.keyRejectedNotice(rt, key);
         return { ok: false, why: 'key', error: e, stream };
@@ -472,7 +424,6 @@ export function createQuantRuntime<R extends QuantPad>(core: QuantCore<R>) {
     }
   }
 
-  /** What was streamed under this id will not be posted: every client drops it. */
   function discard(rt: R, s: Streamed | null | undefined): void {
     if (!s?.shown) return;
     s.shown = false;
@@ -485,8 +436,6 @@ export function createQuantRuntime<R extends QuantPad>(core: QuantCore<R>) {
       ? { latencyMs: res.latencyMs, ttftMs: res.ttftMs, usage: res.usage, model: res.model }
       : {};
   };
-
-  // ------------------------------------------------------------ steps
 
   const moveName = (step: QuantStep) => {
     const g = step.type === 'turn' || step.type === 'close' ? step.game : undefined;
@@ -525,7 +474,6 @@ export function createQuantRuntime<R extends QuantPad>(core: QuantCore<R>) {
       return null;
     }
     if (!res.ok) {
-      // Nothing changed and nothing was posted: the message is dropped.
       core.trace(rt.padId, {
         type: 'quant',
         ...trace,
@@ -550,7 +498,6 @@ export function createQuantRuntime<R extends QuantPad>(core: QuantCore<R>) {
     const said = 'say' in step && step.say !== null && step.say.trim() !== '';
     if (said) policy.onInterviewerMessage(s, t, step.type === 'turn' && step.kind === 'proactive');
     if (step.type === 'start') s.greeted = true;
-    // A new question is on the screen: a fresh start for stalls and the unanswered count.
     if (res.clock && res.clock.index !== before) freshQuestion(rt, t);
     if (res.phase === 'finished') s.wrappedUp = true;
     core.trace(rt.padId, {
@@ -638,8 +585,6 @@ export function createQuantRuntime<R extends QuantPad>(core: QuantCore<R>) {
   const thinking = (rt: R, active: boolean) =>
     deps.emit(rt.padId, { type: 'interviewer.thinking', active });
 
-  // ------------------------------------------------------------ the pump
-
   async function pump(rt: R): Promise<void> {
     for (;;) {
       if (rt.released || rt.policy.ended) return;
@@ -673,7 +618,6 @@ export function createQuantRuntime<R extends QuantPad>(core: QuantCore<R>) {
     const m = rt.quant;
     const c = m?.clock;
     if (!m || !c) return false;
-    // Someone just spoke: their reply (which carries the nudge) comes first.
     const s = rt.policy;
     if (
       due === 'nudge' &&
@@ -687,11 +631,8 @@ export function createQuantRuntime<R extends QuantPad>(core: QuantCore<R>) {
     return true;
   }
 
-  // ------------------------------------------------------------ replies
-
   async function settle(rt: R): Promise<void> {
     if (core.voiceSettleMs <= 0 || rt.replyQueue.at(-1)?.via !== 'voice') return;
-    // Speech arrives in pieces: give the next piece a moment, and merge whatever arrives.
     for (let i = 0; i < 4; i++) {
       const n = rt.replyQueue.length;
       await sleep(core.voiceSettleMs);
@@ -743,7 +684,6 @@ export function createQuantRuntime<R extends QuantPad>(core: QuantCore<R>) {
       const s = r.stream;
       if (rt.released) return discard(rt, s);
       const base = { trigger: 'reply', ...perf(r) };
-      // Nothing was traded or shown: on a game they may simply post their market again.
       const failed = game ? QUANT_MESSAGES.gameReplyFailed : core.messages.replyFailed;
       if (!r.ok) {
         if (r.why === 'aborted') return discard(rt, s);
@@ -828,7 +768,6 @@ export function createQuantRuntime<R extends QuantPad>(core: QuantCore<R>) {
     }
   }
 
-  /** Before the first question: the opening, then `start` (which posts question 1). */
   async function opening(
     rt: R,
     ctx: QuantContext,
@@ -849,7 +788,6 @@ export function createQuantRuntime<R extends QuantPad>(core: QuantCore<R>) {
           total: ctx.round.total,
           ...shape,
         }),
-        // The greeting moment gives way to a candidate message, whose reply opens instead.
         inflight: queued.length > 0 ? 'reply' : 'decision',
         extra: queued,
         stream: true,
@@ -874,7 +812,6 @@ export function createQuantRuntime<R extends QuantPad>(core: QuantCore<R>) {
     if (!res?.ok) discard(rt, r?.stream);
   }
 
-  /** After the round: a plain reply (no step: the round's books are closed). */
   async function afterRound(
     rt: R,
     ctx: QuantContext,
@@ -921,15 +858,12 @@ export function createQuantRuntime<R extends QuantPad>(core: QuantCore<R>) {
     });
   }
 
-  // ------------------------------------------------------------ the clock
-
   async function clockTurn(rt: R, due: QuantDue): Promise<void> {
     const ctx = await load(rt);
     if (!ctx) return;
     const entry = ctx.questions[0];
     const clock = ctx.round.clock;
     const t = core.now();
-    // The fresh context decides; a candidate message waiting is answered first (and does this).
     if (!entry || !clock || quantDue(clock, t) !== due || rt.replyQueue.length > 0) return;
     const forced = due === 'nudge' ? null : due;
     const voice = ctx.pad.interviewer.voice;
@@ -957,7 +891,6 @@ export function createQuantRuntime<R extends QuantPad>(core: QuantCore<R>) {
       }
       if (rt.released || rt.policy.ended) return;
       if ((r.ok === false && r.why === 'aborted') || rt.epoch !== epoch || rt.replyQueue.length) {
-        // The candidate spoke: their reply does what the clock required.
         core.trace(rt.padId, {
           type: 'quant',
           trigger: due,
@@ -999,8 +932,6 @@ export function createQuantRuntime<R extends QuantPad>(core: QuantCore<R>) {
     );
   }
 
-  // ------------------------------------------------------------ the policy's moments
-
   async function greeting(rt: R, m: policy.Moment): Promise<void> {
     policy.markConsidered(rt.policy, m, core.now());
     const ctx = await load(rt);
@@ -1013,12 +944,10 @@ export function createQuantRuntime<R extends QuantPad>(core: QuantCore<R>) {
       });
       return;
     }
-    // Without a usable model the round still starts: the clock is already running.
     const key = await core.padKey(rt);
     thinking(rt, true);
     try {
       await opening(rt, ctx, key, []);
-      // The opening is not an unanswered nudge.
       rt.policy.unanswered = 0;
     } finally {
       thinking(rt, false);
@@ -1036,8 +965,6 @@ export function createQuantRuntime<R extends QuantPad>(core: QuantCore<R>) {
       ctx?.round.phase !== 'asking' ||
       !entry ||
       rt.replyQueue.length > 0 ||
-      // The question changed since the stall was noticed (closed for time while nobody was
-      // connected): the candidate has not been stuck on this one.
       (ctx.round.clock?.posedAt ?? 0) > m.createdAt
     ) {
       core.trace(rt.padId, { type: 'quant', trigger: 'stall', outcome: 'dropped' });
@@ -1083,8 +1010,6 @@ export function createQuantRuntime<R extends QuantPad>(core: QuantCore<R>) {
       ...adjustedOf(entry, move),
     });
   }
-
-  // ------------------------------------------------------------ the assessment
 
   async function judge(
     padId: string,
@@ -1134,7 +1059,6 @@ export function createQuantRuntime<R extends QuantPad>(core: QuantCore<R>) {
         ctx.round.closed.map((c) => [c.index, c.verdict]),
       );
       let version = ctx.round.version;
-      // Every question closed without a verdict is judged first, and the verdict is written back.
       for (const c of ctx.round.closed) {
         if (c.verdict) continue;
         const entry = ctx.questions.find((q) => q.index === c.index);

@@ -13,10 +13,6 @@ import { MathMarkdown } from '@/components/math-markdown';
 import { cn } from '@/lib/utils';
 import { TYPE_LABEL } from './logic';
 
-/**
- * Markdown with math for a line of material (a hint, a key point, a prompt's summary): written
- * as the bank writes it (`\$`, `**bold**`, code), its paragraphs kept inline so it can be clamped.
- */
 export function InlineMd({ children, className }: { children: string; className?: string }) {
   return (
     <MathMarkdown className={cn('[&>p]:inline [&_p]:m-0', className)}>{children}</MathMarkdown>
@@ -31,7 +27,6 @@ export function SectionTitle({ children, className }: { children: ReactNode; cla
   );
 }
 
-/** "Probability · Dice and counting · Easy · Numeric": what a question is, at a glance. */
 export function QuestionMeta({
   topicTitle,
   subtopic,
@@ -72,7 +67,6 @@ export function QuestionMeta({
   );
 }
 
-/** The answer, set apart: the one thing a host looks for first. */
 export function AnswerBox({ m, className }: { m: HostQuestionMaterial; className?: string }) {
   return (
     <div
@@ -113,7 +107,6 @@ export function KeyPoints({ points }: { points: string[] }) {
   );
 }
 
-/** The explanation, folded: long, and read only when the answer is in doubt. */
 export function Explanation({ text, open }: { text: string; open?: boolean }) {
   if (!text.trim()) return null;
   return (
@@ -132,7 +125,6 @@ export function Explanation({ text, open }: { text: string; open?: boolean }) {
   );
 }
 
-/** Everything about a question that is not yet posed (the queue, the bank): read only. */
 export function MaterialPreview({ m, prompt }: { m: HostQuestionMaterial; prompt?: string }) {
   return (
     <div className="space-y-3" data-testid="material-preview">

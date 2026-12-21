@@ -52,7 +52,6 @@ export function SelectContent({
     </S.Portal>
   );
 }
-/** A group's heading inside the list (lined up with the items' text, past the check mark). */
 export function SelectLabel({ className, ...props }: React.ComponentProps<typeof S.Label>) {
   return (
     <S.Label

@@ -10,46 +10,33 @@ import { z } from 'zod';
 import { defineMinigame } from './spec';
 
 export const LIKELIHOOD_QUESTIONS = 15;
-/** How long the mark and the revealed probabilities stay before the next question. */
 export const LIKELIHOOD_FEEDBACK_MS = 2000;
-/** The longest sentence an event may be. */
-export const LIKELIHOOD_TEXT_MAX = 100;
-/** Every event shown is at least this likely, and at most `1 −` this (2%). */
-export const LIKELIHOOD_EDGE = { num: 1, den: 50 } as const;
+const LIKELIHOOD_TEXT_MAX = 100;
+const LIKELIHOOD_EDGE = { num: 1, den: 50 } as const;
 
-export const LIKELIHOOD_MODES = ['standard', 'tight'] as const;
-export type LikelihoodMode = (typeof LIKELIHOOD_MODES)[number];
+const LIKELIHOOD_MODES = ['standard', 'tight'] as const;
+type LikelihoodMode = (typeof LIKELIHOOD_MODES)[number];
 
-/** The time for one question, by mode. */
 export const likelihoodQuestionMs = (mode: string) => (mode === 'tight' ? 40_000 : 60_000);
 
-/**
- * How far apart the three probabilities are, in hundredths (percentage points). Standard: every
- * two at least 3 apart. Tight: neighbours, in order, between 1 and 4 apart.
- */
-export const LIKELIHOOD_GAPS: Record<LikelihoodMode, { min: number; max: number | null }> = {
+const LIKELIHOOD_GAPS: Record<LikelihoodMode, { min: number; max: number | null }> = {
   standard: { min: 3, max: null },
   tight: { min: 1, max: 4 },
 };
 
-export const LikelihoodEvent = z.object({
+const LikelihoodEvent = z.object({
   text: z.string().min(1).max(LIKELIHOOD_TEXT_MAX),
-  /** The probability is `num / den`, exactly. */
   num: z.int().min(1).max(1e12),
   den: z.int().min(2).max(1e12),
 });
-export type LikelihoodEvent = z.infer<typeof LikelihoodEvent>;
 
 const Index = z.int().min(0).max(2);
-/** The events by index (A is 0), from the most likely to the least. */
-export const LikelihoodOrder = z.tuple([Index, Index, Index]);
-export type LikelihoodOrder = z.infer<typeof LikelihoodOrder>;
+const LikelihoodOrder = z.tuple([Index, Index, Index]);
+type LikelihoodOrder = z.infer<typeof LikelihoodOrder>;
 
 export const LikelihoodQuestion = z.object({
   events: z.tuple([LikelihoodEvent, LikelihoodEvent, LikelihoodEvent]),
-  /** The order given, or what happened instead. */
   answer: z.union([LikelihoodOrder, z.enum(['skipped', 'timed-out'])]),
-  /** From the question appearing to the answer (the whole clock when it ran out). */
   ms: z.int().min(0).max(60_000),
 });
 export type LikelihoodQuestion = z.infer<typeof LikelihoodQuestion>;
@@ -61,22 +48,18 @@ export type LikelihoodResult = z.infer<typeof LikelihoodResult>;
 
 type Frac = { num: number | bigint; den: number | bigint };
 
-/** Pairs of indices `i < j` below `n`. */
 const pairs = (n: number) => {
   const out: [number, number][] = [];
   for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) out.push([i, j]);
   return out;
 };
 
-/** −1, 0 or 1 as `a` is less than, equal to or greater than `b`, exactly. */
-export function likelihoodCompare(a: Frac, b: Frac): number {
+function likelihoodCompare(a: Frac, b: Frac): number {
   const d = BigInt(a.num) * BigInt(b.den) - BigInt(b.num) * BigInt(a.den);
   return d < 0n ? -1 : d > 0n ? 1 : 0;
 }
 
-/** Whether `|a − b|` is at least `hundredths / 100` (`atLeast`) or at most it, exactly. */
 function gapCompare(a: Frac, b: Frac, hundredths: number): number {
-  // |a − b| · 100 · a.den · b.den against hundredths · a.den · b.den.
   const ad = BigInt(a.den);
   const bd = BigInt(b.den);
   let diff = BigInt(a.num) * bd - BigInt(b.num) * ad;
@@ -86,30 +69,27 @@ function gapCompare(a: Frac, b: Frac, hundredths: number): number {
   return lhs < rhs ? -1 : lhs > rhs ? 1 : 0;
 }
 
-/** The right order: the indices of the events from the most likely to the least. */
 export function likelihoodRightOrder(events: readonly Frac[]): number[] {
   return events
     .map((_, i) => i)
     .sort((i, j) => likelihoodCompare(events[j] as Frac, events[i] as Frac));
 }
 
-export const likelihoodIsPermutation = (order: readonly number[]) =>
+const likelihoodIsPermutation = (order: readonly number[]) =>
   order.length === 3 && [0, 1, 2].every((i) => order.includes(i));
 
-export const likelihoodRanked = (
+const likelihoodRanked = (
   q: LikelihoodQuestion,
 ): q is LikelihoodQuestion & {
   answer: LikelihoodOrder;
 } => Array.isArray(q.answer);
 
-/** Whether a question was ranked in exactly the right order. */
 export function likelihoodCorrect(q: LikelihoodQuestion): boolean {
   if (!likelihoodRanked(q)) return false;
   const right = likelihoodRightOrder(q.events);
   return q.answer.every((v, i) => v === right[i]);
 }
 
-/** Probabilities within the game's range (2% to 98%) and pairwise different. */
 export function likelihoodValidEvents(events: readonly Frac[]): boolean {
   const lo = LIKELIHOOD_EDGE;
   const hi = { num: lo.den - lo.num, den: lo.den };
@@ -120,7 +100,6 @@ export function likelihoodValidEvents(events: readonly Frac[]): boolean {
   );
 }
 
-/** Whether three probabilities meet the mode's rule on how far apart they are. */
 export function likelihoodGapsOk(events: readonly Frac[], mode: string): boolean {
   const rule = LIKELIHOOD_GAPS[mode === 'tight' ? 'tight' : 'standard'];
   const sorted = likelihoodRightOrder(events).map((i) => events[i] as Frac);
@@ -135,7 +114,7 @@ export function likelihoodGapsOk(events: readonly Frac[], mode: string): boolean
   });
 }
 
-export interface LikelihoodTally {
+interface LikelihoodTally {
   right: number;
   wrong: number;
   skipped: number;
@@ -153,7 +132,6 @@ export function likelihoodTally(questions: readonly LikelihoodQuestion[]): Likel
   return t;
 }
 
-/** Right orders less wrong ones. */
 export const likelihoodScore = (questions: readonly LikelihoodQuestion[]) => {
   const t = likelihoodTally(questions);
   return t.right - t.wrong;

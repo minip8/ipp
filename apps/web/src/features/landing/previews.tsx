@@ -1,14 +1,3 @@
-/**
- * The landing page's two static pictures of the product: a coding pad with the interviewer, and a
- * quant question with its checked numeric answer (a practice quiz) beside an open question being
- * talked through in an interview. Server components with no state: the math is typeset on the
- * server (`tex`). Both are drawn after the real screens (the pad, the quiz attempt in
- * features/quiz, and the interviewer's chat in a questions stage), so keep them true to what those
- * do.
- *
- * Wide screens (xl) put the two side by side, each stacked inside; in between, each takes the full
- * width with its two halves side by side; phones stack everything.
- */
 import { ArrowRightIcon, CheckCircle2Icon, CheckIcon, XCircleIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
@@ -30,7 +19,6 @@ const FRAME =
   'flex h-full flex-col overflow-hidden rounded-xl border border-border bg-surface shadow-overlay';
 const BAR =
   'flex h-9 shrink-0 items-center gap-2 border-b border-border bg-surface-2 px-3 text-xs text-fg-muted';
-/** The two halves: side by side from md while the preview has the row to itself. */
 const HALVES = 'grid flex-1 grid-cols-1 md:grid-cols-[1fr_300px] xl:grid-cols-1';
 const SIDE =
   'flex flex-col gap-2.5 bg-surface-2/50 p-3 text-[12.5px] border-border max-md:border-t md:border-l xl:border-l-0 xl:border-t';
@@ -183,7 +171,6 @@ export function PadPreview() {
   );
 }
 
-/** Typeset math from the server, inline or as a display block. */
 function M({ children, display }: { children: string; display?: boolean }) {
   const Tag = display ? 'div' : 'span';
   return (

@@ -229,7 +229,6 @@ function FollowUps({ q }: { q: HostRoundQuestion }) {
   );
 }
 
-/** The open question: everything the host needs right now, and closing it. */
 function OpenQuestion({ q, compact }: { q: HostRoundQuestion; compact: boolean }) {
   const room = useHostRoom();
   const m = q.material;
@@ -307,7 +306,6 @@ function OpenQuestion({ q, compact }: { q: HostRoundQuestion; compact: boolean }
   );
 }
 
-/** Between questions: what comes next, one click away. */
 function Idle() {
   const room = useHostRoom();
   const round = room.round;

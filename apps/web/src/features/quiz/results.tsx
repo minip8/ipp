@@ -90,10 +90,6 @@ function AnswerBlock({
 }: {
   label: string;
   text: string | null;
-  /**
-   * text: as written with any `$…$` typeset (a choice); plain: exactly as typed (the user's own
-   * words); mono: program output; markdown: a reference or numeric answer
-   */
   as?: 'text' | 'plain' | 'mono' | 'markdown';
   tone?: 'ok' | 'bad';
 }) {
@@ -134,9 +130,7 @@ function ReviewItem({
   const [open, setOpen] = useState(outcome !== 'correct');
   const yours = formatResponse(q, attempt.responses[q.id]);
   const mono = q.type === 'output';
-  // What the user typed in an open question stays text; a choice may hold math.
   const yoursAs = mono ? 'mono' : q.type === 'short' ? 'plain' : 'text';
-  // The row already shows the prompt as one line; repeat it in full only when it has more to it.
   const showFullPrompt =
     /```|\n\s*\n/.test(q.prompt) || promptSummary(q.prompt, 10_000).length > 140;
   return (
@@ -252,7 +246,6 @@ export function QuizResults({ attempt }: { attempt: QuizAttempt }) {
     return [...m.entries()];
   }, [rows]);
 
-  // An old discussion's "again" is an interview on its topics: the web starts no new discussion.
   const discussion = attempt.mode === 'discussion';
   const interview = interviewTopics(attempt.topics);
   const retry = useMutation({

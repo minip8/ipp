@@ -1,9 +1,3 @@
-/**
- * Quant-track fixtures: one topic (probability) whose questions are mostly numeric, with inline
- * and display math in prompts, choices and explanations. Numeric answers are graded with the
- * contract's own `numericMatches`, as the API grades them. Kept apart from fixtures.ts, which
- * imports from here (never the other way round).
- */
 import {
   AnswerFeedback,
   type NumericToleranceSpec,
@@ -15,11 +9,9 @@ import {
 
 export const QUANT_TOPIC = 'probability';
 
-/** What the mock interviewer asks after the first reply in a probability discussion. */
 export const QUANT_FOLLOW_UP =
   'And if you only learn that the **older** child is a boy, what is $P(\\text{both boys})$ then?';
 
-/** In the order the API returns a bank: by subtopic, then easy to hard. */
 export const QUANT_QUESTIONS = PublicQuizQuestion.array().parse([
   {
     id: 'prob-derangements',
@@ -112,7 +104,6 @@ const auto = (
     needsSelfGrade: false,
   });
 
-/** Graded like the API: `numericMatches` against the exact answer (and its tolerance). */
 function numeric(
   questionId: string,
   answer: string,

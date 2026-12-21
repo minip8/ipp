@@ -34,14 +34,9 @@ export type Graded = Pick<
   AnswerRow,
   'score' | 'correct' | 'feedback' | 'gradedBy' | 'needsSelfGrade'
 >;
-/** The grading columns both answer tables share. */
 export type RecordedAnswer = Graded & Pick<AnswerRow, 'questionId' | 'response' | 'answeredAt'>;
 
-/**
- * Attempt answers that may influence stats and selection: practice and discussion answers (their
- * feedback is given at once), and exam answers once the exam is finished.
- */
-export const COUNTABLE = sql`(${quizAttempts.mode} <> 'exam' or ${quizAttempts.status} = 'finished')`;
+const COUNTABLE = sql`(${quizAttempts.mode} <> 'exam' or ${quizAttempts.status} = 'finished')`;
 
 export function feedbackOf(q: QuizQuestion, a: Graded | undefined): AnswerFeedback {
   return {
@@ -63,10 +58,6 @@ export function statusOf(a: Graded | undefined): QuizQuestionStatus {
   return a.score > 0 ? 'partial' : 'incorrect';
 }
 
-/**
- * Grades a response: auto for single / multiple / output / numeric; short answers on the user's own key,
- * falling back to their self-grade (or asking for one) without a key or when the model fails.
- */
 export async function gradeResponse(
   ctx: Ctx,
   userId: string,
@@ -77,7 +68,6 @@ export async function gradeResponse(
   if (auto) return { ...auto, feedback: null, gradedBy: 'auto', needsSelfGrade: false };
   if (q.type !== 'short' || response.type !== 'short')
     throw badRequest('Response type does not match the question');
-  // On the quiz taker's own key; without one (or if it fails) the user grades themselves.
   try {
     const g = await ctx.ai.gradeShortAnswer(userId, q, response.text);
     if (g) {
@@ -108,10 +98,6 @@ export async function gradeResponse(
   return { score: 0, correct: false, feedback: null, gradedBy: 'self', needsSelfGrade: true };
 }
 
-/**
- * A self-grade for a short answer that was recorded without a model: keeps the originally
- * submitted text and only changes the grade. Null when `body` is not such a self-grade.
- */
 export function applySelfGrade(
   existing: Pick<AnswerRow, 'response' | 'needsSelfGrade'> | undefined,
   body: QuizResponse,
@@ -132,11 +118,6 @@ export function applySelfGrade(
   };
 }
 
-/**
- * The latest countable answer per question for one user, across attempts, the question bank and
- * quant rounds.
- * `graded` leaves out short answers still waiting for a self-grade (what stats count).
- */
 export function latestAnswers(
   db: Db,
   userId: string,

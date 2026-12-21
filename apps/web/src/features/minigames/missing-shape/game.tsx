@@ -1,12 +1,6 @@
 'use client';
-/**
- * Missing shape: the play screen and the review. The board is a square of fixed size (the
- * countdown takes its place first), the shapes to pick from sit in one row under it, and the mark
- * of the last answer has a reserved line beside Skip, so nothing moves from one grid to the next.
- * After an answer the marked cell shows the right shape for a moment before the next grid.
- */
 import { type MissingShapeResult, missingShape } from '@ipp/contracts';
-import { useCallback, useEffect, useReducer, useRef } from 'react';
+import { useCallback, useReducer } from 'react';
 import { cn } from '@/lib/utils';
 import {
   ChoiceButton,
@@ -18,6 +12,7 @@ import {
   ReviewSection,
   ReviewStats,
   useGameKeys,
+  useReportOver,
   useTicker,
 } from '../shell/kit';
 import { defineMinigameModule, type PlayProps } from '../shell/types';
@@ -44,7 +39,6 @@ import {
 
 const LEVEL_LABEL = ['Direct', 'One cell first', 'Two cells first'] as const;
 
-/** The board while playing: the givens, and the marked cell (answered, in the pause). */
 function playCells(s: RunState): CellKind[] {
   const g = s.grid;
   if (!g) return [];
@@ -74,12 +68,7 @@ function Play({ mode, seed, onOver }: PlayProps<MissingShapeResult>) {
     CLOCK_STEP_MS / 2,
   );
 
-  const reported = useRef(false);
-  useEffect(() => {
-    if (state.phase !== 'over' || reported.current) return;
-    reported.current = true;
-    onOver(resultOf(state));
-  }, [state, onOver]);
+  useReportOver(state, resultOf, onOver);
 
   const n = state.side;
   useGameKeys((key) => {
@@ -177,7 +166,6 @@ function Play({ mode, seed, onOver }: PlayProps<MissingShapeResult>) {
   );
 }
 
-/** "the circle, the square and the star". */
 function shapeList(shapes: readonly number[]): string {
   const words = shapes.map((v) => `the ${shapeName(v).toLowerCase()}`);
   return words.length <= 1
@@ -185,7 +173,6 @@ function shapeList(shapes: readonly number[]): string {
     : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`;
 }
 
-/** The review's board of a grid: the answer in place, the steps dashed, idle givens faint. */
 function reviewCells(r: ItemReview): CellKind[] {
   const e = r.explanation;
   const used = new Set<number>();
@@ -239,7 +226,6 @@ function Deduction({ e, side }: { e: Explanation; side: number }) {
   );
 }
 
-/** Missed grids the review draws; the rest are counted. */
 const MISSED_SHOWN = 12;
 
 function Review({ mode, result }: { mode: string; result: MissingShapeResult }) {

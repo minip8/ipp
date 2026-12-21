@@ -66,7 +66,6 @@ for (const slug of slugs) {
     const p = loadProblem(slug);
     for (const t of untaxonomizedTags([p]))
       bad(`${t} is in no topic group (add it to TOPIC_GROUPS or EXCLUDED_TAGS in @ipp/contracts)`);
-    // Reference solutions with the problem's harness appended, as the judge receives them.
     const judged = judgedReferenceSolutions(p);
     const withHarness = (l: 'cpp' | 'python') =>
       p.harness[l] ? ` + harness.${EXTENSIONS[l]}` : '';
@@ -139,7 +138,6 @@ if (!only.length) {
   } catch (e) {
     bad(`quiz: ${(e as Error).message}`);
   }
-  // Market-making games: the schema, the engine's figures, the math, and ids of their own.
   try {
     const games = loadQuantGames();
     for (const g of games) for (const m of quantGameErrors(g)) bad(`game ${m}`);
@@ -147,17 +145,13 @@ if (!only.length) {
     let questions: { id: string }[] = [];
     try {
       questions = loadQuizQuestions();
-    } catch {
-      // Reported above.
-    }
+    } catch {}
     for (const id of gameIdCollisions(games, questions))
       bad(`game ${id}: a quiz question has the same id`);
     console.log(`games: ${games.length} (${games.map((g) => g.id).join(', ')})`);
   } catch (e) {
     bad(`games: ${(e as Error).message}`);
   }
-  // Every numeric answer of the quant topics and every game's fair value, recomputed
-  // (scripts/quant_checks).
   try {
     const out = execFileSync('python3', ['scripts/verify-quant-quiz.py'], {
       cwd: CONTENT_ROOT,

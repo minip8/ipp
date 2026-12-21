@@ -53,9 +53,8 @@ export const QuantAssessmentSchema = z.object({
   strengths: z.array(z.string()),
   improvements: z.array(z.string()),
 });
-export type QuantAssessmentOutput = z.infer<typeof QuantAssessmentSchema>;
+type QuantAssessmentOutput = z.infer<typeof QuantAssessmentSchema>;
 
-/** The report's assessment: the five quant dimensions in order, scores clamped to 1..4. */
 export function toQuantAssessment(out: QuantAssessmentOutput): ReportAssessment {
   const text = (s: string) => repairLatexEscapes(s).trim();
   return ReportAssessment.parse({
@@ -71,14 +70,12 @@ export function toQuantAssessment(out: QuantAssessmentOutput): ReportAssessment 
   });
 }
 
-// ---------------------------------------------------------------- the transcript, per question
-
 /**
  * Which posted-question message poses which question. The k-th question message poses the k-th
  * posed question when the transcript holds all of them; otherwise a message is matched by its
  * text (exactly the bank prompt), and failing that the last ones are matched to the last ones.
  */
-export function questionMessages(transcript: Message[], questions: Entry[]): Map<string, number> {
+function questionMessages(transcript: Message[], questions: Entry[]): Map<string, number> {
   const posted = transcript.filter((m) => m.intent === 'question');
   const posed = [...questions].sort((a, b) => a.index - b.index);
   const map = new Map<string, number>();
@@ -100,7 +97,7 @@ export function questionMessages(transcript: Message[], questions: Entry[]): Map
 }
 
 /** The messages exchanged while question `index` was open (all of them if it cannot tell). */
-export function segmentOf(transcript: Message[], posts: Map<string, number>, index: number) {
+function segmentOf(transcript: Message[], posts: Map<string, number>, index: number) {
   if (![...posts.values()].includes(index))
     return transcript.filter((m) => m.intent !== 'question');
   const out: Message[] = [];
@@ -175,8 +172,6 @@ function finalTurn(
   return messages;
 }
 
-// ---------------------------------------------------------------- the table
-
 const closedByText: Record<string, string> = {
   interviewer: 'answered',
   timeout: 'closed for time',
@@ -184,8 +179,7 @@ const closedByText: Record<string, string> = {
   ended: 'open when the pad was ended',
 };
 
-/** One row per posed question, from the books; verdicts as judged (`verdicts` wins). */
-export function roundTable(ctx: QuantContext, verdicts: ReadonlyMap<number, QuantVerdict | null>) {
+function roundTable(ctx: QuantContext, verdicts: ReadonlyMap<number, QuantVerdict | null>) {
   const posed = [...ctx.questions].sort((a, b) => a.index - b.index);
   const rows = posed.map((e) => {
     const c = ctx.round.closed.find((x) => x.index === e.index);
@@ -212,9 +206,7 @@ export function roundTable(ctx: QuantContext, verdicts: ReadonlyMap<number, Quan
   ].join('\n');
 }
 
-// ---------------------------------------------------------------- the forced verdict
-
-export const verdictTask = (closedBy: string | null | undefined, game = false) =>
+const verdictTask = (closedBy: string | null | undefined, game = false) =>
   game
     ? `TASK (verdict): this market-making game was closed without a verdict (${closedBy ? (closedByText[closedBy] ?? closedBy) : 'closed'}). Judge the candidate's decisions in it from the game as played (the code-built review in the system block), the conversation while it was open and the scratchpad, as "The verdict on a game" says: the centring and width of their markets against the public fair value and its standard deviation, how they moved after reveals and fills, size and inventory, what they made of the pattern of trades; never the realised P&L, which is luck plus edge. "score" from 0 to 1 (a game cut short earns credit for what it showed) and "summary", one paragraph for the written report about the candidate in the third person, citing the review's figures where they make the point. Answer with JSON: "score" and "summary"; double every backslash inside the JSON strings.`
     : `TASK (verdict): this question was closed without a verdict (${closedBy ? (closedByText[closedBy] ?? closedBy) : 'closed'}). Judge what the candidate did on it, from the conversation while it was open and the scratchpad, as you would have at a close: "score" from 0 to 1 (as in "Your answer each turn"; work that was on track but unfinished earns partial credit, a committed correct answer full credit less what the hints cost) and "summary", one paragraph for the written report about the candidate in the third person: their approach, what was right, what was missing, the hints they needed. Answer with JSON: "score" and "summary"; double every backslash inside the JSON strings.`;
@@ -248,13 +240,6 @@ export function verdictRequest(
   };
 }
 
-// ---------------------------------------------------------------- the assessment
-
-/**
- * The five dimensions (`QUANT_REPORT_DIMENSIONS`), as each subject reads them: a quant round's
- * are exactly what they have always been; on a technical question correctness is technical
- * accuracy and completeness, structuring how an explanation is built.
- */
 const DIMENSIONS: Record<QuantSubject, string> = {
   quant: `- structuring: setting each problem up before computing: defining the random variables or the state, choosing a method (symmetry, conditioning, linearity of expectation, a recursion, a bound), stating assumptions, breaking the problem into steps.
 - correctness: whether the final answers were right and the reasoning sound; slips caught or not; sanity checks on magnitudes and limiting cases.
@@ -294,7 +279,7 @@ const NOTATION: Record<QuantSubject, string> = {
     'Mathematics as LaTeX between dollar signs and identifiers in backticks, e.g. `std::move`, with every backslash doubled inside the JSON strings.',
 };
 
-export function quantAssessmentTask(games = false, subject: QuantSubject = 'quant'): string {
+function quantAssessmentTask(games = false, subject: QuantSubject = 'quant'): string {
   return `TASK (assessment): the round is over. Write the assessment for the candidate's report, as ${ASSESSOR[subject]} would after this round. Ground every statement in the transcript, the scratchpad, the table of questions and your private notes, and back each score with evidence: quote what they said, or cite times like [12:30] and questions like Q2. Don't invent things that did not happen; if the round was short or the candidate barely engaged, say so and score accordingly. The round is over, so you may now discuss the solutions.
 
 Scores (1-4) per dimension:

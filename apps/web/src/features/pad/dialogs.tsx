@@ -73,7 +73,6 @@ export function SettingsDialog({
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
-  /** The phone layout, whose defaults differ (see touchEditorSettings). */
   compact?: boolean;
 }) {
   const stored = useEditorSettings();
@@ -276,7 +275,6 @@ function shareText(isRoom: boolean) {
     : 'Anyone signed in with this link can join, edit the code and chat. Share it with a friend playing interviewer, or a mentor.';
 }
 
-/** The invite link and its copy button (in the share popover, or the share dialog on a phone). */
 function ShareLink() {
   const { state } = usePad();
   const [copied, setCopied] = useState(false);
@@ -337,7 +335,6 @@ export function SharePopover({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** The same as SharePopover, opened from the top bar's menu on a phone. */
 export function ShareDialog({
   open,
   onOpenChange,
@@ -402,11 +399,6 @@ export function ResetDialog({
   );
 }
 
-/**
- * Confirms ending the pad. A pad started on its own then goes to its report (`onEnded`). A stage
- * of an interview says what comes next: before the last stage the pad stays open, read-only,
- * with the way on to the next stage; the last stage ends the interview and opens its page.
- */
 export function EndDialog({
   open,
   onOpenChange,
@@ -430,7 +422,6 @@ export function EndDialog({
   const tiles: [string, string][] = progress
     ? [
         ['Time', formatDuration(elapsed)],
-        // A quant room has no total: what was asked is all there is.
         hosted
           ? ['Questions asked', String(progress.posed)]
           : ['Questions done', `${progress.closed} of ${progress.total}`],
@@ -515,7 +506,6 @@ export function EndDialog({
               setBusy(false);
               if (ok) {
                 onOpenChange(false);
-                // Before the last stage the pad stays, with the way on to the next one.
                 if (stage?.hasNext) return;
                 if (stage) router.push(`/interviews/${stage.interview.id}`);
                 else onEnded();

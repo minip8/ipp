@@ -1,5 +1,5 @@
 /**
- * Custody of users' AI provider API keys (docs/ARCHITECTURE.md §7, "Bring your own key").
+ * Custody of users' AI provider API keys.
  *
  * - Stored only in Redis, one record per user, never in Postgres. The record holds the key
  *   encrypted with AES-256-GCM (random 96-bit IV per save; the user id, and since v2 the
@@ -32,7 +32,6 @@ interface ActiveRecord {
   v: 1 | 2;
   provider?: AiProvider;
   state: 'active';
-  /** Changes on every save; lets the interviewer reuse a client for the same key. */
   id: string;
   iv: string;
   ct: string;
@@ -51,7 +50,7 @@ interface RejectedRecord {
 }
 type KeyRecord = ActiveRecord | RejectedRecord;
 
-export interface KeyStatus {
+interface KeyStatus {
   state: AiKeyState;
   provider: AiProvider | null;
   last4: string | null;
@@ -105,7 +104,6 @@ export function decryptKey(
   );
 }
 
-// Replace the record only if it is still the key that was refused (a new key saved meanwhile wins).
 const REJECT_SCRIPT = `
 local v = redis.call('GET', KEYS[1])
 if not v then return 0 end
@@ -173,7 +171,6 @@ export class AiKeyStore {
     return (await this.status(userId)).state;
   }
 
-  /** Encrypts and stores the key (a fresh IV and id every time). The caller has verified it. */
   async save(userId: string, provider: AiProvider, apiKey: string): Promise<KeyStatus> {
     const rec: ActiveRecord = {
       v: 2,

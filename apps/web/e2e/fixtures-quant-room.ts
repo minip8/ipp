@@ -1,11 +1,3 @@
-/**
- * Quant room fixtures (ARCHITECTURE §8.4): the bank a quant room's host searches, as the API
- * stores it (`QuizQuestion`, answers and interviewer material included), with every type of
- * question; the AI's second opinion; and ids. The mock that runs a room is mock-quant-room.ts.
- *
- * The same questions are the public question bank in the quant-room specs (`useRoomBank`), so the
- * queue built before the room exists names questions the room's bank knows.
- */
 import {
   type PadMember,
   type PublicQuizQuestion,
@@ -16,9 +8,7 @@ import { GUEST, OTHER_USER, QUIZ_TOPICS, USER, uuid } from './fixtures';
 
 export const QROOM_PAD_ID = uuid(1301);
 export const QROOM_TOKEN = 'qroom_P3vX7aLm';
-/** An ended quant room with its report. */
 export const QROOM_ENDED_PAD_ID = uuid(1302);
-/** An ended quant room in which nothing happened. */
 export const QROOM_EMPTY_PAD_ID = uuid(1303);
 
 export const QROOM_HOST: PadMember = {
@@ -33,7 +23,6 @@ export const QROOM_GUEST: PadMember = {
   role: 'collaborator',
   guest: true,
 };
-/** The host when the signed-in user is the candidate. */
 export const QROOM_OTHER_HOST: PadMember = {
   userId: OTHER_USER.id,
   name: OTHER_USER.name,
@@ -43,7 +32,6 @@ export const QROOM_OTHER_HOST: PadMember = {
 
 export const topicTitle = (slug: string) => QUIZ_TOPICS.find((t) => t.slug === slug)?.title ?? slug;
 
-/** The bank, in the API's order for the host's search: quant first, then study order. */
 export const ROOM_BANK: QuizQuestion[] = QuizQuestion.array().parse([
   {
     id: 'rb-prob-dice-eight',
@@ -230,7 +218,6 @@ export const ROOM_BANK: QuizQuestion[] = QuizQuestion.array().parse([
 
 export const ROOM_BANK_BY_ID = new Map(ROOM_BANK.map((q) => [q.id, q]));
 
-/** The public projection of a bank question, as `GET /api/quiz/topics/:slug/questions` serves it. */
 export function publicOf(q: QuizQuestion): PublicQuizQuestion {
   return {
     id: q.id,
@@ -249,7 +236,6 @@ export function publicOf(q: QuizQuestion): PublicQuizQuestion {
   };
 }
 
-/** The AI's second opinion the mock returns, on the question it was asked about. */
 export function makeQuantOpinion(index: number, question?: string): QuantSecondOpinion {
   return {
     index,

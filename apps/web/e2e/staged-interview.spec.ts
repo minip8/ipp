@@ -1,11 +1,3 @@
-/**
- * A staged interview end to end on the mock: started from the builder, each stage's pad shows
- * where it sits and moves on to the next ("End stage", then "Next: …"), the last stage's End
- * opens the interview's page with every stage's report and the overall recommendation. Also:
- * ending early (the rest skipped), resuming between stages from the Interviews tab, a refused
- * next stage, a report still being written, the history's rows and deleting one, a one-stage
- * interview behaving as a pad, and a technical questions stage's wording.
- */
 import { expect, type Page, test } from '@playwright/test';
 import { setup } from './helpers';
 import type { MockBackend } from './mock-api';
@@ -14,7 +6,6 @@ const presets = (page: Page) => page.getByRole('radiogroup', { name: 'Presets' }
 const chip = (page: Page) => page.getByTestId('stage-chip');
 const padUrl = /\/pads\/[0-9a-f-]{36}$/;
 
-/** Starts the track's preset from the builder and waits for the first stage's pad. */
 async function startPreset(page: Page, track: 'software' | 'quant', preset: string) {
   await page.goto(`/${track}/interviews?preset=${preset}`);
   await expect(presets(page).getByRole('radio', { checked: true })).toBeVisible();
@@ -22,7 +13,6 @@ async function startPreset(page: Page, track: 'software' | 'quant', preset: stri
   await expect(page).toHaveURL(padUrl);
 }
 
-/** The pad's End (top bar), confirmed with the dialog's button. */
 async function endFromTopBar(page: Page, button: string, confirm: string) {
   await page.getByRole('banner').getByRole('button', { name: button }).click();
   const dialog = page.getByRole('dialog');
@@ -39,7 +29,6 @@ test('a whole interview: three stages, each moving on to the next, then its resu
 }) => {
   test.setTimeout(120_000);
   const b = await setup(page);
-  // A custom plan: technical questions, a coding problem, then a game.
   await page.goto('/software/interviews?preset=technical-screen');
   await page.getByRole('button', { name: 'Add market-making game' }).click();
   await expect(presets(page).getByRole('radio', { name: /^Custom/ })).toBeChecked();
@@ -47,7 +36,6 @@ test('a whole interview: three stages, each moving on to the next, then its resu
   await expect(page).toHaveURL(padUrl);
   const first = page.url();
 
-  // Stage 1: technical questions, a quant pad with no path.
   await quantPad(page);
   await expect(chip(page)).toHaveText('Stage 1 of 3');
   await expect(page.getByTestId('quant-badge')).toHaveText('Technical');
@@ -61,14 +49,12 @@ test('a whole interview: three stages, each moving on to the next, then its resu
   const end = page.getByRole('dialog', { name: 'End this stage?' });
   await expect(end).toContainText('Next up: Random medium problem · C++ · 45 min');
   await end.getByRole('button', { name: 'End stage' }).click();
-  // The pad stays, read-only, with the way on.
   await expect(page.getByTestId('stage-ended')).toContainText('Stage 1 of 3 is over');
   expect(page.url()).toBe(first);
   const next = page.getByTestId('next-stage');
   await expect(next).toHaveText('Next: Random medium problem · C++ · 45 min');
   await next.click();
 
-  // Stage 2: the coding problem it drew.
   await expect(page).not.toHaveURL(first);
   await expect(page).toHaveURL(padUrl);
   await expect(page.locator('.view-lines')).toContainText('class Solution', { timeout: 20_000 });
@@ -77,7 +63,6 @@ test('a whole interview: three stages, each moving on to the next, then its resu
   await expect(page.getByTestId('next-stage')).toHaveText('Next: Market-making game · 15 min');
   await page.getByTestId('next-stage').click();
 
-  // Stage 3, the last: its End ends the interview and opens its page.
   await expect(page).toHaveURL(padUrl);
   await quantPad(page);
   await expect(chip(page)).toHaveText('Stage 3 of 3');
@@ -86,7 +71,6 @@ test('a whole interview: three stages, each moving on to the next, then its resu
   await last.getByRole('button', { name: 'End and see the results' }).click();
   await expect(page).toHaveURL(/\/interviews\/[0-9a-f-]{36}$/);
 
-  // The interview's page: every stage's report in brief, and the overall result.
   await expect(page.getByRole('heading', { level: 1, name: 'Custom interview' })).toBeVisible();
   await expect(page.getByTestId('interview-meta')).toContainText('Software');
   await expect(page.getByTestId('interview-meta')).toContainText('3 stages, 80 min planned');
@@ -104,7 +88,6 @@ test('a whole interview: three stages, each moving on to the next, then its resu
     'href',
     /\/pads\/[0-9a-f-]{36}\/report$/,
   );
-  // 20 min of lean hire, 45 of hire, 15 of lean hire: hire, by arithmetic.
   const overall = page.getByTestId('interview-overall');
   await expect(overall.getByText('Hire', { exact: true }).first()).toBeVisible();
   await expect(overall.getByTestId('overall-note')).toContainText('not an AI’s judgement');
@@ -116,7 +99,6 @@ test('a whole interview: three stages, each moving on to the next, then its resu
   await expect(page.getByTestId('interview-hub')).toHaveCount(0);
   expect(b.interviews.list[0]?.ended).toBe(true);
 
-  // A stage's report leads back to the interview.
   await stages
     .nth(1)
     .getByRole('link', { name: /Full report/ })
@@ -138,7 +120,6 @@ test('ending early: the stages not started are skipped', async ({ page }) => {
   await expect(page).toHaveURL(/\/interviews\/[0-9a-f-]{36}$/);
   await expect(page.getByTestId('stage-status')).toHaveText(['Done', 'Skipped', 'Skipped']);
   await expect(page.getByTestId('interview-stage').nth(1)).toContainText('Not taken');
-  // The overall result is the one stage's.
   await expect(page.getByTestId('interview-overall').getByTestId('recommendation')).toHaveText([
     'Lean hire',
   ]);
@@ -153,7 +134,6 @@ test('resuming between stages from the Interviews tab', async ({ page }) => {
   const row = page.getByTestId('active-interview');
   await expect(row).toContainText('Trader');
   await expect(row).toContainText('Stage 1 of 3');
-  // Not under way: Continue opens the interview's page, which starts the next stage.
   await row.getByRole('link', { name: 'Continue' }).click();
   await expect(page).toHaveURL(/\/interviews\/[0-9a-f-]{36}$/);
   const hub = page.getByTestId('interview-hub');
@@ -163,13 +143,11 @@ test('resuming between stages from the Interviews tab', async ({ page }) => {
   await expect(page).toHaveURL(padUrl);
   await quantPad(page);
   await expect(chip(page)).toHaveText('Stage 2 of 3');
-  // Under way: the row's Continue opens the pad itself.
   await page.goto('/quant/interviews');
   await expect(page.getByTestId('active-interview')).toContainText('Stage 2 of 3');
   await expect(
     page.getByTestId('active-interview').getByRole('link', { name: 'Continue' }),
   ).toHaveAttribute('href', `/pads/${b.interviews.list[0]?.padIds[1]}`);
-  // Its stages' pads are never rows of their own, in either track.
   await expect(page.getByTestId('active-pad')).toHaveCount(0);
   await page.goto('/software/interviews');
   await expect(page.getByTestId('active-pad')).toHaveText([/Two Sum/]);
@@ -190,7 +168,6 @@ test('a next stage the server refuses is said, and tried again', async ({ page }
   await expect(chip(page)).toHaveText('Stage 2 of 3', { timeout: 20_000 });
 });
 
-/** An ended three-stage interview and a one-stage one, played two and five days ago. */
 function seedHistory(b: MockBackend) {
   const day = 86_400_000;
   b.interviews.seed({
@@ -223,12 +200,10 @@ test('history: an interview is one row, a one-stage one reads as its pad; deleti
   const b = await setup(page, seedHistory);
   await page.goto('/software/interviews?view=history');
   const table = page.getByRole('table');
-  // Four pads of their own, the staged interview and the one-stage one, newest first.
   await expect(table.getByRole('row')).toHaveCount(7);
   await expect(
     page.locator('main dl > div').filter({ hasText: 'Interviews' }).locator('dd'),
   ).toHaveText('6');
-  // LRU Cache and Merge Intervals on their own, and the staged interview's first stage.
   await expect(
     page.locator('main dl > div').filter({ hasText: 'Solved' }).locator('dd'),
   ).toHaveText('3');
@@ -247,7 +222,6 @@ test('history: an interview is one row, a one-stage one reads as its pad; deleti
     'href',
     `/pads/${b.interviews.list[0]?.padIds[0]}/report`,
   );
-  // No stage's pad is a row of its own.
   await expect(table).not.toContainText('Operating systems, Concurrency');
 
   await staged.getByRole('button', { name: 'Delete interview: Onsite loop' }).click();
@@ -288,7 +262,6 @@ test('a one-stage interview behaves as a pad of its own', async ({ page }) => {
   await expect(page).toHaveURL(/\/pads\/[0-9a-f-]{36}\/report$/);
   await expect(page.getByTestId('report-stage')).toHaveCount(0);
   expect(b.interviews.list[0]?.ended).toBe(true);
-  // Deleting it from its report deletes the interview.
   await page.getByRole('button', { name: 'Delete interview' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Delete interview' }).click();
   await expect(page).toHaveURL(/\/quant\/interviews$/);

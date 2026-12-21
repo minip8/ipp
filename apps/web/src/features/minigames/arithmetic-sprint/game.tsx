@@ -1,19 +1,11 @@
 'use client';
-/**
- * Arithmetic sprint: the play screen and the review. One question at a time, the next up the
- * moment the last is answered; the mark of the last answer sits in a reserved line under the
- * answers, so nothing moves. Choice modes answer with four large buttons (or keys 1 to 4);
- * the typed mode with a real text field kept focused throughout, as the mental math drill's run
- * screen does: every pointer press elsewhere on the page is cancelled, so a tap never takes
- * focus from the field and a phone keeps its keyboard up.
- */
 import {
   type ArithmeticSprintResult,
   arithmeticSprint,
   arithmeticSprintMode,
 } from '@ipp/contracts';
 import { AlertCircleIcon, MinusIcon, SkipForwardIcon, XIcon } from 'lucide-react';
-import { useCallback, useEffect, useLayoutEffect, useReducer, useRef } from 'react';
+import { useCallback, useReducer, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { fieldClass } from '@/components/ui/input';
 import { Kbd } from '@/components/ui/kbd';
@@ -28,6 +20,9 @@ import {
   ReviewSection,
   ReviewStats,
   useGameKeys,
+  useKeepFocus,
+  useReportOver,
+  useShake,
   useTicker,
 } from '../shell/kit';
 import { defineMinigameModule, type PlayProps } from '../shell/types';
@@ -44,14 +39,6 @@ import {
   spokenSprint,
   workedLine,
 } from './logic';
-
-const SHAKE: Keyframe[] = [
-  { transform: 'translateX(0)' },
-  { transform: 'translateX(-6px)' },
-  { transform: 'translateX(5px)' },
-  { transform: 'translateX(-3px)' },
-  { transform: 'translateX(0)' },
-];
 
 function LastMark({ state }: { state: RunState }) {
   const last = state.answers.at(-1);
@@ -86,38 +73,11 @@ function Play({ mode, seed, onOver }: PlayProps<ArithmeticSprintResult>) {
   const field = useRef<HTMLDivElement>(null);
   const typed = state.typed;
 
-  const reported = useRef(false);
-  useEffect(() => {
-    if (state.phase !== 'over' || reported.current) return;
-    reported.current = true;
-    onOver(resultOf(state));
-  }, [state, onOver]);
+  useReportOver(state, resultOf, onOver);
 
-  // Typed: the field has focus from the first frame (Start's tap is still the user's gesture),
-  // and a press anywhere else is cancelled so it keeps it. Clicks still go through.
-  useLayoutEffect(() => {
-    if (typed) input.current?.focus({ preventScroll: true });
-  }, [typed]);
-  useEffect(() => {
-    if (!typed) return;
-    const keep = (e: Event) => {
-      if (e.target !== input.current) e.preventDefault();
-    };
-    document.addEventListener('pointerdown', keep);
-    document.addEventListener('mousedown', keep);
-    return () => {
-      document.removeEventListener('pointerdown', keep);
-      document.removeEventListener('mousedown', keep);
-    };
-  }, [typed]);
+  useKeepFocus(input, typed);
 
-  // Text that is not an answer: the field shakes (unless motion is reduced) and keeps it.
-  const shakes = state.invalid?.count ?? 0;
-  useEffect(() => {
-    if (shakes === 0 || !field.current?.animate) return;
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-    field.current.animate(SHAKE, { duration: 260, easing: 'ease-out' });
-  }, [shakes]);
+  useShake(field, state.invalid?.count ?? 0);
 
   useGameKeys((key) => {
     if (typed) return false;

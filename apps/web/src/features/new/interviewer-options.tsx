@@ -1,9 +1,4 @@
 'use client';
-/**
- * The AI interviewer's options when setting up a session: style, how often it speaks up, the
- * model, the saved key and voice. Shared by the coding interview setup and the Quant track's live
- * round, so both offer the same choices in the same words.
- */
 import type { InterviewerSettings } from '@ipp/contracts';
 import { MicIcon } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
@@ -14,24 +9,21 @@ import { ModelPicker } from '@/features/ai-key/model-picker';
 import { SavedKeyLine } from '@/features/ai-key/saved-key-line';
 import { cn } from '@/lib/utils';
 
-/** Phones: small segmented controls at a size a finger can hit. */
 const TOUCH_SEGMENTS_SM = 'max-sm:[&>*]:h-8';
 
-/** Whether this browser can both recognise speech and speak (voice mode needs both). */
-export function speechSupported() {
+function speechSupported() {
   if (typeof window === 'undefined') return true;
   const w = window as unknown as Record<string, unknown>;
   return Boolean(w.SpeechRecognition || w.webkitSpeechRecognition) && 'speechSynthesis' in window;
 }
 
-/** `speechSupported()`, read after mount (the server renders as if it were). */
 export function useSpeechSupported() {
   const [ok, setOk] = useState(true);
   useEffect(() => setOk(speechSupported()), []);
   return ok;
 }
 
-export type InterviewerChoices = Omit<InterviewerSettings, 'enabled'>;
+type InterviewerChoices = Omit<InterviewerSettings, 'enabled'>;
 
 export function InterviewerOptions({
   value,

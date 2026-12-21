@@ -1,24 +1,16 @@
 'use client';
-/**
- * The shapes and the grid of missing shape, in play and in the review. Each shape differs in form
- * (round, square, pointed, a plus, a star) as well as colour, so it reads without colour; the
- * colours are the theme's tokens. The marked cell is a dashed question mark until it is answered;
- * in the review the cells worked out first are dashed with their step's number.
- */
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 import { shapeName } from './logic';
 
 const COLOUR = ['text-accent', 'text-ok', 'text-warn', 'text-bad', 'text-proactive'] as const;
 
-/** A five-pointed star around (50, 52), its points on r and its inner corners on r × 0.45. */
 const STAR = Array.from({ length: 10 }, (_, k) => {
   const r = k % 2 === 0 ? 40 : 18;
   const a = (Math.PI / 5) * k - Math.PI / 2;
   return `${(50 + r * Math.cos(a)).toFixed(1)},${(53 + r * Math.sin(a)).toFixed(1)}`;
 }).join(' ');
 
-/** One shape, drawn solid in its colour. */
 export function MissingShapeGlyph({ shape, className }: { shape: number; className?: string }) {
   let body: ReactNode;
   if (shape === 1) body = <rect x="18" y="18" width="64" height="64" rx="4" />;
@@ -41,7 +33,6 @@ export function MissingShapeGlyph({ shape, className }: { shape: number; classNa
   );
 }
 
-/** How a cell is drawn: a given, the empty, the marked one, or one the review fills in. */
 export type CellKind =
   | { kind: 'given'; shape: number; faint?: boolean }
   | { kind: 'empty' }
@@ -64,7 +55,6 @@ function cellLabel(c: CellKind): string {
   }
 }
 
-/** The whole grid in words, row by row, for a screen reader. */
 const boardLabel = (side: number, cells: readonly CellKind[]) =>
   `${side} by ${side} grid. ${Array.from(
     { length: side },
@@ -85,7 +75,6 @@ export function Board({
   side: number;
   cells: CellKind[];
   className?: string;
-  /** In the review: thinner borders, a smaller question mark and step number. */
   small?: boolean;
   testId?: string;
 }) {

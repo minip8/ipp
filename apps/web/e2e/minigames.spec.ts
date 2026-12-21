@@ -1,8 +1,3 @@
-/**
- * The assessment games' shell: the Games tab of Practice, a game's setup, history and bests, recording a run and
- * deleting runs. Digit span stands for every game here; each game's own play is in its spec
- * (minigame-<game>.spec.ts).
- */
 import { MINIGAME_SPECS, MINIGAMES } from '@ipp/contracts';
 import { expect, test } from '@playwright/test';
 import { sequenceAt } from '../src/features/minigames/digit-span/logic';
@@ -17,13 +12,11 @@ test('the Games tab of Practice lists the drill and every game, each with its be
   await page.goto('/quant/practice');
   const tabs = page.getByRole('tablist', { name: 'Practice' });
   await expect(tabs.getByRole('tab')).toHaveText(['Quizzes', 'Games', /^History/]);
-  // Nothing of the games among the quizzes: they are the tab's.
   await expect(page.getByTestId('mg-lobby')).toHaveCount(0);
   await tabs.getByRole('tab', { name: 'Games' }).click();
   await expect(page).toHaveURL(/\/quant\/practice\?view=games$/);
   for (const game of MINIGAMES)
     await expect(page.getByTestId(`mg-card-${game}`)).toContainText(MINIGAME_SPECS[game].title);
-  // Every game is under one of the groups, the drill first among the speed tests.
   const speed = page.getByRole('region', { name: 'Speed tests' });
   await expect(speed.getByRole('listitem').first()).toContainText('Mental math drill');
   await expect(page.getByTestId('mg-lobby').getByRole('listitem')).toHaveCount(
@@ -34,12 +27,10 @@ test('the Games tab of Practice lists the drill and every game, each with its be
   await page.getByTestId('mg-card-digit-span').click();
   await expect(page).toHaveURL(/\/games\/digit-span$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Digit span' })).toBeVisible();
-  // The header keeps Practice lit on the games' pages.
   await expect(page.getByRole('link', { name: 'Practice', exact: true }).first()).toHaveAttribute(
     'aria-current',
     'page',
   );
-  // And the way back is to the tab, which Back also returns to.
   await page.getByRole('main').getByRole('link', { name: 'Games' }).click();
   await expect(page).toHaveURL(/\/quant\/practice\?view=games$/);
   await expect(page.getByRole('tab', { name: 'Games' })).toHaveAttribute('aria-selected', 'true');
@@ -61,7 +52,6 @@ test('the games are Quant’s: Software has no such tab, and the old lobby addre
   await page.goto('/quant/practice/games');
   await expect(page).toHaveURL(/\/quant\/practice\?view=games$/);
   await expect(page.getByTestId('mg-card-digit-span')).toBeVisible();
-  // The switch leaves the games behind: Software's Practice opens on its quizzes.
   await page.getByRole('navigation', { name: 'Track' }).getByRole('link').click();
   await expect(page).toHaveURL(/\/software\/practice$/);
 });
@@ -80,7 +70,6 @@ test('a game page shows the mode, its rules, the best to beat and the history', 
     '5 of 7 sequences recalled',
   );
 
-  // Choosing a mode changes the rules and the best, and is remembered.
   await page.getByRole('radio', { name: /Reverse/ }).check();
   await expect(page.getByTestId('mg-best')).toHaveText('Your best at Reverse: 5 digits');
   await expect(page.getByTestId('mg-rules')).toContainText('in reverse order');
@@ -99,7 +88,6 @@ test('a finished run is recorded with the score the server computes, and can set
   await page.clock.install();
   const backend = await setup(page);
   await begin(page, 'digit-span', 11, 'reverse');
-  // Recall 3 and 4, then miss 5 twice: a span of 4, under the best of 5.
   for (const [i, length] of [3, 4, 5, 5].entries()) {
     const shown = sequenceAt(11, i, length);
     await page.clock.runFor(length * 1000);
@@ -116,7 +104,6 @@ test('a finished run is recorded with the score the server computes, and can set
   expect(backend.minigames.recorded).toHaveLength(1);
   expect(backend.minigames.recorded[0]).toMatchObject({ game: 'digit-span', mode: 'reverse' });
 
-  // Change mode goes back to the setup with the run in the history.
   await page.getByRole('button', { name: 'Change mode' }).click();
   await expect(page.getByTestId('mg-runs').getByRole('listitem')).toHaveCount(4);
   await expect(page.getByRole('radio', { name: /Reverse/ })).toBeChecked();

@@ -38,7 +38,6 @@ test('start an interview from the builder with the chosen settings', async ({ pa
     stages: [{ kind: 'coding', problemSlug: 'lru-cache', language: 'python', durationMin: 60 }],
     interviewer: { style: 'tough', proactivity: 'high' },
   });
-  // A one-stage interview's pad is an ordinary pad.
   await expect(page.locator('.view-lines')).toContainText('class Solution', { timeout: 20_000 });
   await expect(page.getByTestId('stage-chip')).toHaveCount(0);
 });
@@ -58,7 +57,6 @@ test('a room without a time limit shows the time elapsed instead of a countdown'
   await expect(timer).toHaveAccessibleName(/^Time elapsed: 0:0\d$/);
   await timer.hover();
   await expect(page.getByRole('tooltip')).toContainText('No time limit, started');
-  // The choice is remembered for the next room.
   await page.goto('/software/interviews?mode=host');
   await expect(page.getByRole('radio', { name: 'No limit' })).toHaveAttribute(
     'aria-checked',
@@ -70,7 +68,6 @@ test('a link with a difficulty picks a random problem and waits for Start', asyn
   const backend = await setup(page);
   const medium = PROBLEMS.filter((p) => p.difficulty === 'medium');
   await page.goto('/software/interviews?mode=host&difficulty=medium&random=1');
-  // The pick lands in the setup panel (and the URL) without creating a pad.
   await expect(page).toHaveURL(
     /\/software\/interviews\?mode=host&difficulty=medium&problem=[a-z0-9-]+$/,
   );
@@ -79,7 +76,6 @@ test('a link with a difficulty picks a random problem and waits for Start', asyn
   await expect(title).toHaveText(medium.find((p) => p.slug === first)?.title ?? '?');
   expect(backend.requests.some((r) => r.method === 'POST' && r.path === '/api/pads')).toBe(false);
 
-  // Re-roll: another medium problem.
   await page.getByRole('button', { name: 'Pick another random problem' }).click();
   await expect(title).not.toHaveText(medium.find((p) => p.slug === first)?.title ?? '?');
   const rerolledTitle = await title.textContent();
@@ -104,7 +100,6 @@ test('run tests: progress, then a wrong answer with a readable diff', async ({ p
   const result = page.getByTestId('run-result');
   await expect(result).toContainText('Wrong answer');
   await expect(result).toContainText('1 / 2 tests passed');
-  // The failing sample is selected first and shows input, expected and actual.
   await expect(page.getByRole('tab', { name: /Sample 2\W+Failed/ })).toHaveAttribute(
     'aria-selected',
     'true',
@@ -170,7 +165,6 @@ test('runtime errors, timeouts and crashes are spelled out', async ({ page }) =>
   await page.getByTestId('run-tests').click();
   await expect(page.getByTestId('run-result')).toContainText('Invalid submission');
   await expect(page.getByTestId('run-result')).toContainText('has no method');
-  // Earlier runs stay reachable.
   await page.getByRole('button', { name: 'Earlier runs' }).click();
   await expect(page.getByRole('menuitem')).toHaveCount(4);
 });
@@ -269,7 +263,6 @@ test('language switch, paste/blur telemetry, shortcuts sheet and settings', asyn
   await expect(page.locator('.view-lines')).toContainText('class Solution:');
   expect(backend.requests.find((r) => r.method === 'PATCH')?.body).toEqual({ language: 'python' });
 
-  // Paste and tab-away telemetry reach the event channel.
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.evaluate(() => navigator.clipboard.writeText('print(1)'));
   await page.locator('.view-lines').click();
@@ -299,7 +292,6 @@ test('end the interview and go to the report', async ({ page }) => {
   const dialog = page.getByRole('dialog', { name: 'End the interview?' });
   await expect(dialog).toContainText('You have not submitted yet');
   await dialog.getByRole('button', { name: 'End and see report' }).click();
-  // Generous timeout: the report route may compile on first visit in next dev.
   await expect(page).toHaveURL(/\/report$/, { timeout: 30_000 });
 });
 
@@ -320,7 +312,6 @@ test('two people in the same pad see each other’s code and drawings live', asy
   await a.keyboard.press('ControlOrMeta+End');
   await a.keyboard.type(`\n${marker}`);
   await expect(b.locator('.view-lines')).toContainText(marker);
-  // A's cursor is drawn in B's editor with A's name.
   await expect(b.locator('.yRemoteSelectionHead').first()).toBeAttached();
 
   await a.getByRole('tab', { name: 'Whiteboard' }).click();
@@ -371,17 +362,14 @@ test('editor: the caret jumps straight to where it goes and blinks normally', as
   await page.locator('.view-lines').click();
   await page.keyboard.press('ControlOrMeta+Home');
   const layer = page.locator('.monaco-editor .cursors-layer');
-  // None of the classes behind the fading blink or the gliding caret, and no transition.
   await expect(layer).not.toHaveClass(/cursor-smooth/);
   const caret = layer.locator('.cursor').first();
   expect(await caret.evaluate((el) => getComputedStyle(el).transitionDuration)).toBe('0s');
-  // An ordinary blink (Monaco runs it from script): on and off, nothing in between.
   const seen = await caret.evaluate(
     (el) =>
       new Promise<string[]>((resolve) => {
         const states = new Set<string>();
         const timer = setInterval(() => {
-          // The fading blink animates the layer's opacity; the plain one hides the caret.
           const layerOpacity = el.parentElement ? getComputedStyle(el.parentElement).opacity : '1';
           states.add(`${getComputedStyle(el).visibility}/${layerOpacity}`);
         }, 50);
@@ -391,11 +379,9 @@ test('editor: the caret jumps straight to where it goes and blinks normally', as
         }, 1800);
       }),
   );
-  // Fully shown or fully hidden: the fading blink would pass through other opacities.
   expect(seen.map((s) => s.split('/')[1])).toEqual(seen.map(() => '1'));
   expect(new Set(seen.map((s) => s.split('/')[0]))).toEqual(new Set(['hidden', 'visible']));
 
-  // Moved by the keyboard, it is at its new place two frames later, not after an animation.
   const top = () => caret.evaluate((el) => el.getBoundingClientRect().top);
   const start = await top();
   await page.keyboard.press('ControlOrMeta+End');
@@ -506,20 +492,17 @@ test.describe('the pad fills the window exactly', () => {
       await expect(page.locator('.view-lines')).toContainText('class Solution', {
         timeout: 20_000,
       });
-      // The problem panel is longer than the window and scrolls inside itself...
       const height = () =>
         page.evaluate(() => ({
           doc: document.documentElement.scrollHeight,
           win: window.innerHeight,
         }));
       const { doc, win } = await height();
-      // ...but nothing (such as a visually hidden label deep in a panel) makes the document taller.
       expect(doc).toBe(win);
       await page.evaluate(() => window.scrollTo(0, 99_999));
       await page.mouse.move(120, 300);
       await page.mouse.wheel(0, 4000);
       expect(await page.evaluate(() => window.scrollY)).toBe(0);
-      // The console and chat tabs must not break it either.
       await page.getByRole('button', { name: 'Run tests' }).click();
       await expect.poll(async () => (await height()).doc).toBe(win);
     });

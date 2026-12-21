@@ -1,9 +1,3 @@
-/**
- * Voice is a transport on top of the chat channel (docs/ARCHITECTURE.md §7): speech in becomes a
- * `chat.send` with via "voice", interviewer messages are spoken. The browser implementation uses
- * the Web Speech API; a server-side pipeline can implement the same interface later.
- */
-
 export type VoiceErrorCode =
   | 'unsupported'
   | 'not-allowed'
@@ -14,11 +8,8 @@ export type VoiceErrorCode =
   | 'unknown';
 
 export type VoiceEvents = {
-  /** Partial transcript of the current utterance. */
   interim: (text: string) => void;
-  /** A finished utterance. */
   final: (text: string) => void;
-  /** The user started talking (used for barge-in). */
   speechStart: () => void;
   listening: (on: boolean) => void;
   speaking: (on: boolean) => void;
@@ -37,7 +28,6 @@ export interface VoiceTransport {
   dispose(): void;
 }
 
-// Minimal typings for the parts of the Web Speech API we use (not in lib.dom for all browsers).
 type SpeechRecognitionAlternativeLike = { transcript: string };
 type SpeechRecognitionResultLike = {
   isFinal: boolean;
@@ -61,7 +51,7 @@ export type SpeechRecognitionLike = {
   stop(): void;
   abort(): void;
 };
-export type SynthesisLike = Pick<SpeechSynthesis, 'speak' | 'cancel' | 'speaking' | 'getVoices'>;
+type SynthesisLike = Pick<SpeechSynthesis, 'speak' | 'cancel' | 'speaking' | 'getVoices'>;
 
 type Deps = {
   Recognition?: new () => SpeechRecognitionLike;
@@ -82,8 +72,7 @@ function browserDeps(): Deps {
   };
 }
 
-/** Strip markdown so the synthesiser reads prose, not punctuation. Code blocks are summarised. */
-export function speakableText(markdown: string): string {
+function speakableText(markdown: string): string {
   return markdown
     .replace(/```[\s\S]*?```/g, ' (see the code in the chat) ')
     .replace(/`([^`]+)`/g, '$1')
@@ -163,7 +152,6 @@ export class WebSpeechTransport implements VoiceTransport {
         }
       }
       if (interim.trim()) {
-        // Hearing the user while we speak means they want the floor.
         this.bargeIn();
         this.emit('interim', interim.trim());
       } else {
@@ -175,7 +163,7 @@ export class WebSpeechTransport implements VoiceTransport {
         (['not-allowed', 'no-speech', 'audio-capture', 'network', 'aborted'] as const).find(
           (c) => c === e.error,
         ) ?? 'unknown';
-      if (code === 'no-speech' || code === 'aborted') return; // routine; onend handles restart
+      if (code === 'no-speech' || code === 'aborted') return;
       if (code === 'not-allowed' || code === 'audio-capture') this.wantListening = false;
       this.emit('error', code, messageFor(code, e.message));
     };
@@ -193,9 +181,7 @@ export class WebSpeechTransport implements VoiceTransport {
     this.rec = rec;
     try {
       rec.start();
-    } catch {
-      /* already started */
-    }
+    } catch {}
   }
 
   stopListening() {

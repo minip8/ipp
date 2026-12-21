@@ -1,7 +1,3 @@
-/**
- * Where each game's module is. Loaded on demand, so the lobby and a game's page carry only the
- * game being played.
- */
 import type { Minigame } from '@ipp/contracts';
 import type { AnyMinigameModule } from './types';
 

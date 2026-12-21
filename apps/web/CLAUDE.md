@@ -1,0 +1,35 @@
+@AGENTS.md
+
+# apps/web
+
+UI only: no business logic, no secrets. Features live in `src/features/<name>/` with pure logic in a
+`logic.ts`; shared primitives in `src/components/ui`. `src/lib/api.ts` parses every response with
+the contracts' schemas.
+
+- Every page is rendered per request with a CSP nonce (`src/proxy.ts`, `src/lib/csp.ts`). Do not make
+  pages static or add inline scripts.
+- **Site tracks**: Software and Quant share the same three tabs. `src/lib/track.ts` has every href.
+  Scope with `padTrack` and `topicInTrack`, never by comparing a topic's `track` (that is its home,
+  a different thing), and do not group by track inside a page.
+- A pad renders each panel once into a portal node, so crossing the phone breakpoint does not
+  remount the editor. `features/quant-pad` is loaded only for a quant pad, Monaco only for a coding one.
+- In the interview builder only the user's own edit may replace the custom draft, after a confirmation
+  when it would lose work.
+
+## Games
+
+Assessment games are **minigames** in the code; `QuantGame` is the market-making game, a different
+thing. A run is generated and marked in the browser from a seed; the server computes the score from
+the reported result with `minigameScore`. To add one:
+
+1. its id in `MINIGAMES` and a spec in `packages/contracts/src/minigame/<game>.ts`, registered in
+   the `index.ts` there; rules both sides need live in the spec;
+2. `src/features/minigames/<game>/` with a pure `logic.ts` and `game.tsx`;
+3. its loader in `src/features/minigames/shell/registry.ts`.
+
+## Browser tests
+
+They run on a mock (`e2e/mock-api.ts`, `e2e/fixtures*.ts`), so an endpoint a spec uses must be
+mirrored there. Ports are fixed and a listening server is reused: one run at a time, never from two
+checkouts. `pnpm --filter @ipp/web screens` writes screenshots to `e2e/.screens/`. `test:e2e:real`
+needs the running stack and a live model.

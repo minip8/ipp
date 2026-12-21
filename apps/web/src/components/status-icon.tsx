@@ -1,8 +1,3 @@
-/**
- * The marks every list of things the user works through shares: a question in the bank, a quiz
- * result, a library problem. Right is a green tick, part-way an amber dot, wrong a red cross,
- * waiting a blue question mark, and not started a dashed circle.
- */
 import type { ProblemStatus, QuizQuestionStatus } from '@ipp/contracts';
 import {
   type CheckIcon,
@@ -14,7 +9,6 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-/** Every status but "not started". */
 type Outcome = Exclude<QuizQuestionStatus, 'unanswered'>;
 
 export const OUTCOME_ICON: Record<Outcome, typeof CheckIcon> = {
@@ -43,7 +37,6 @@ export function StatusIcon({
   return <Icon aria-hidden className={cn('size-4', OUTCOME_TEXT[status], className)} />;
 }
 
-/** A problem in the question bank's terms: solved is right, attempted is part-way. */
 const AS_QUESTION: Record<ProblemStatus, QuizQuestionStatus> = {
   new: 'unanswered',
   attempted: 'partial',

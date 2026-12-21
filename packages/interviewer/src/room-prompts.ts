@@ -1,14 +1,3 @@
-/**
- * Prompts for interview rooms, where a person (the host) is the interviewer and the model only
- * advises that person: a second opinion on the code, and an assessment after the interview when
- * the host asks for one. Nothing here is ever shown to the candidate.
- *
- * Layout of a room call:
- *   system[0]  ROOM instructions                      identical for every room   cache breakpoint
- *   system[1]  the problem + private notes, if any    identical while the problem stays
- *   messages   user    everything people wrote: chat, code, notes, run output (data, in tags)
- *              system  session facts and the task for this call
- */
 import type Anthropic from '@anthropic-ai/sdk';
 import { LANGUAGE_LABELS, type Message } from '@ipp/contracts';
 import {
@@ -27,7 +16,7 @@ import type { RoomContext } from './types';
 type MessageParam = Anthropic.Beta.BetaMessageParam;
 type TextBlock = Anthropic.Beta.BetaTextBlockParam;
 
-export const ROOM_PROMPT = `You assist a human interviewer (the host) who is running a live technical coding interview on interview++. The host and a candidate share a code editor and a chat. You are not in their conversation: only the host reads what you write, and the candidate must never be addressed. You can read the code, the results of runs, the chat, the shared notes and the host's private notes. You cannot run code or edit anything.
+const ROOM_PROMPT = `You assist a human interviewer (the host) who is running a live technical coding interview on interview++. The host and a candidate share a code editor and a chat. You are not in their conversation: only the host reads what you write, and the candidate must never be addressed. You can read the code, the results of runs, the chat, the shared notes and the host's private notes. You cannot run code or edit anything.
 
 How to be useful to the host:
 - Be exact and brief. The host is in the middle of an interview and reads you at a glance.
@@ -59,8 +48,7 @@ function chatBlock(m: Message, startedAt: number): string {
   return `<${tag} at="${at}">\n${neutralise(truncate(m.text, LIMITS.chatChars))}\n</${tag}>`;
 }
 
-/** What people in the room wrote and what their program printed: one user turn, all of it data. */
-export function roomMaterial(ctx: RoomContext, opts: { historyMax: number; runs: number }): string {
+function roomMaterial(ctx: RoomContext, opts: { historyMax: number; runs: number }): string {
   const startedAt = Date.parse(ctx.pad.startedAt);
   const shown = ctx.transcript.slice(-opts.historyMax);
   const omitted = ctx.transcript.length - shown.length;
@@ -90,7 +78,7 @@ export function roomMaterial(ctx: RoomContext, opts: { historyMax: number; runs:
   return parts.join('\n\n');
 }
 
-export function roomFacts(ctx: RoomContext): string {
+function roomFacts(ctx: RoomContext): string {
   const startedAt = Date.parse(ctx.pad.startedAt);
   const end = ctx.pad.endedAt ? Date.parse(ctx.pad.endedAt) : ctx.now.getTime();
   const runs = [...ctx.recentRuns].reverse();
@@ -116,7 +104,7 @@ export function roomFacts(ctx: RoomContext): string {
   return lines.join('\n\n');
 }
 
-export function reviewTask(question: string | undefined): string {
+function reviewTask(question: string | undefined): string {
   return `TASK: give the host your second opinion on the candidate's code as it stands right now.
 
 - verdict: "correct" if it solves the task as written, including the edge cases the task implies; "incorrect" if you can name an input it gets wrong, or it cannot compile or run; "incomplete" if it is unfinished but nothing written so far is wrong; "unclear" if you cannot tell (say why in the summary).
@@ -142,7 +130,7 @@ export function reviewMessages(ctx: RoomContext, question: string | undefined): 
   ];
 }
 
-export function roomAssessmentTask(): string {
+function roomAssessmentTask(): string {
   return `TASK: the interview is over and the host has asked for your assessment of the candidate, as a second, independent reader of the session. Write it for the host, about the candidate in the third person ("the candidate"). Ground every statement in the chat, the run history, the final code and the notes; quote times like [12:30] as evidence. Do not invent things that did not happen. You only see what was typed: anything said aloud is not in front of you, so where the record is thin say that it is thin rather than scoring it as a weakness, and give the host's own notes weight as a first-hand account.
 
 Scores (1-4) per dimension:

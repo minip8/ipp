@@ -25,7 +25,6 @@ test.describe('quizzes', () => {
     await page.getByRole('radio', { name: '5', exact: true }).click();
     await start.click();
     await expect(page).toHaveURL(/\/quiz\/[0-9a-f-]{36}$/);
-    // A quiz asks no open questions: three of the four fixtures are auto-graded.
     await expect(page.getByTestId('quiz-counter')).toHaveText('Question 1 of 3');
     const create = backend.requests.find(
       (r) => r.method === 'POST' && r.path === '/api/quiz/attempts',
@@ -44,7 +43,6 @@ test.describe('quizzes', () => {
     await page.goto(`/quiz/${QUIZ_ATTEMPT_ID}`);
     const primary = page.getByTestId('quiz-primary');
 
-    // single choice, chosen with the keyboard
     await expect(page.getByRole('radio', { name: /page fault/ })).toBeVisible();
     await expect(primary).toBeDisabled();
     await page.keyboard.press('a');
@@ -61,7 +59,6 @@ test.describe('quizzes', () => {
     );
     await page.keyboard.press('Enter');
 
-    // multiple choice: one right, one wrong -> partial credit, missed answer revealed
     await expect(page.getByTestId('quiz-counter')).toHaveText('Question 2 of 4');
     await page.getByRole('checkbox', { name: /opposite orders/ }).click();
     await page.getByRole('checkbox', { name: /condition variable/ }).click();
@@ -75,7 +72,6 @@ test.describe('quizzes', () => {
     );
     await primary.click();
 
-    // output prediction: code is rendered, C++ offers UB/unspecified but not runtime error
     await expect(page.getByText('C++20')).toBeVisible();
     await expect(page.getByRole('radio', { name: /Undefined behaviour/ })).toBeVisible();
     await expect(page.getByRole('radio', { name: /exception/ })).toHaveCount(0);
@@ -86,7 +82,6 @@ test.describe('quizzes', () => {
     await expect(feedback).toContainText('copy elision');
     await primary.click();
 
-    // short answer graded by the AI
     await page
       .getByLabel('Your answer')
       .fill(
@@ -114,7 +109,7 @@ test.describe('quizzes', () => {
     const primary = page.getByTestId('quiz-primary');
 
     await page.getByRole('radio', { name: /TLB/ }).click();
-    await primary.click(); // save and next
+    await primary.click();
     await expect(page.getByTestId('quiz-counter')).toHaveText('Question 2 of 4');
     await expect(page.getByRole('region', { name: 'Feedback' })).toHaveCount(0);
     await page.getByRole('checkbox', { name: /opposite orders/ }).click();
@@ -122,7 +117,6 @@ test.describe('quizzes', () => {
     await primary.click();
     await expect(page.getByTestId('quiz-counter')).toHaveText('Question 3 of 4');
 
-    // revisit and change the first answer
     await page.getByRole('button', { name: 'Question 1: Answered' }).click();
     await expect(page.getByRole('radio', { name: /TLB/ })).toHaveAttribute('aria-checked', 'true');
     await page.getByRole('radio', { name: /page fault/ }).click();
@@ -210,14 +204,12 @@ test.describe('quiz setup', () => {
     await expect(page.getByRole('radio', { name: 'Hard' })).toBeChecked();
     await expect(page.getByRole('radio', { name: '20', exact: true })).toBeChecked();
     await expect(page.getByRole('switch')).not.toBeChecked();
-    // And after a full reload.
     await page.reload();
     await expect(page.getByRole('radio', { name: 'Exam' })).toBeChecked();
     await expect(page.getByRole('button', { name: 'Start quiz' })).toBeEnabled();
   });
 
   test('offers practice and exam only, and remembers no discussion', async ({ page }) => {
-    // A setup stored while discussions could still be chosen here.
     await page.addInitScript(() => {
       if (!localStorage.getItem('ipp.quiz.setup.software'))
         localStorage.setItem(
@@ -236,9 +228,7 @@ test.describe('quiz setup', () => {
       'aria-pressed',
       'true',
     );
-    // A quiz needs no key, and nothing in the setup asks for one.
     await expect(page.getByRole('button', { name: 'Add API key' })).toHaveCount(0);
-    // Networking's 48 questions less its 12 open ones.
     await expect(page.getByTestId('setup-summary')).toHaveText(
       'Networking · 36 questions to draw from',
     );
@@ -259,7 +249,6 @@ test.describe('quiz setup', () => {
     await expect(link).toHaveAttribute('href', '/software/interviews');
     await page.getByRole('button', { name: /^Networking/ }).click();
     await page.getByRole('button', { name: /^Concurrency/ }).click();
-    // In the order chosen, as the quiz takes them.
     await expect(link).toHaveAttribute(
       'href',
       '/software/interviews?topics=networking%2Cconcurrency',
@@ -270,7 +259,6 @@ test.describe('quiz setup', () => {
     await expect(link).toHaveAttribute('href', '/quant/interviews?topics=probability');
     await link.click();
     await expect(page).toHaveURL(/\/quant\/interviews\?topics=probability$/);
-    // The builder opens on one round of questions on it, ready to start.
     await expect(page.getByTestId('stage-summary')).toHaveText([
       'Probability · 3 questions · 20 min',
     ]);
@@ -335,15 +323,12 @@ test.describe('old discussions', () => {
     await expect(page.getByTestId('quiz-score')).toHaveText('67%');
     await expect(page.getByText('Discussion', { exact: true })).toBeVisible();
     const review = page.getByRole('region', { name: 'Review' });
-    // Graded correct (with a point missed), so folded until opened.
     await review.getByRole('button', { name: /TIME_WAIT/ }).click();
-    // What was said, as the answer, and the grade against the key points.
     await expect(review).toContainText('So late segments from the old connection die out');
     await expect(review).toContainText('And so the final ACK can be resent');
     await expect(review).toContainText('Missed: letting old duplicate segments expire');
     await expect(review).toContainText('Graded by the AI');
 
-    // No new discussion: the way to go again is an interview on its topic.
     await expect(page.getByRole('button', { name: /Discuss/ })).toHaveCount(0);
     const again = page.getByRole('link', { name: 'Interview on this topic' });
     await expect(again).toHaveAttribute('href', '/software/interviews?topics=networking');
@@ -375,7 +360,6 @@ test.describe('question bank', () => {
       '1 correct · 2 to revisit · 3 not answered yet, of 6 questions',
     );
 
-    // The overview: one card per subtopic, with how far along it is.
     await expect(page.getByTestId('bank-summary')).toHaveText('3 subtopics · 6 questions');
     const cards = page.getByTestId('bank-subtopics').getByRole('link');
     await expect(cards).toHaveCount(3);
@@ -383,7 +367,6 @@ test.describe('question bank', () => {
     await expect(cards.nth(1)).toHaveAccessibleName('Synchronisation 0 of 1 correct');
     await expect(cards.nth(2)).toHaveAccessibleName('Virtual memory 0 of 2 correct');
 
-    // A subtopic opens on its first question still to get right, beside the subtopic's list.
     await cards.nth(0).click();
     await expect(page).toHaveURL(/question=os-processes-004$/);
     await expect(page.getByRole('heading', { name: 'Processes' })).toBeVisible();
@@ -395,7 +378,6 @@ test.describe('question bank', () => {
     await expect(rows.nth(1)).toHaveAttribute('aria-current', 'true');
     await expect(page.getByLabel('Your answer')).toBeVisible();
 
-    // On to the next subtopics without going back.
     await page.getByRole('button', { name: 'Next subtopic: Synchronisation' }).click();
     await expect(page).toHaveURL(/question=concurrency-primitives-004$/);
     await expect(rows).toHaveCount(1);
@@ -407,12 +389,10 @@ test.describe('question bank', () => {
     await page.getByRole('button', { name: 'Previous subtopic: Synchronisation' }).click();
     await expect(page.getByRole('heading', { name: 'Synchronisation' })).toBeVisible();
 
-    // Back on the overview, the subtopic just left is the one in focus.
     await page.getByRole('link', { name: 'All subtopics' }).click();
     await expect(page).toHaveURL(new RegExp(`${BANK}$`));
     await expect(cards.nth(1)).toBeFocused();
 
-    // The quiz flow stays one click away, with this topic preselected.
     await page.getByRole('link', { name: 'Take a quiz instead' }).click();
     await expect(page).toHaveURL(/\/software\/practice\?topic=operating-systems$/);
     await expect(page.getByRole('button', { name: /^Operating systems/ })).toHaveAttribute(
@@ -444,14 +424,12 @@ test.describe('question bank', () => {
     const feedback = page.getByRole('region', { name: 'Feedback' });
     await expect(counter).toHaveText('Question 1 of 3');
 
-    // short answer, graded by the AI
     const text = 'They share the address space and open files; each thread has its own stack.';
     await page.getByLabel('Your answer').fill(text);
     await primary.click();
     await expect(feedback).toContainText('Graded by the AI');
     await expect(feedback).toContainText('Missed: registers and TLS');
     await expect(page.getByTestId('bank-status')).toContainText('Correct');
-    // Answered questions stay listed until the filters change; the counts follow.
     await expect(rows).toHaveCount(2);
     await expect(page.getByRole('radio', { name: 'New 2' })).toBeVisible();
     await expect(page.getByTestId('bank-subtopic-progress')).toHaveText(
@@ -461,12 +439,10 @@ test.describe('question bank', () => {
       (r) => r.method === 'POST' && r.path === '/api/quiz/questions/os-processes-004/answers',
     );
     expect(sent?.body).toEqual({ response: { type: 'short', text } });
-    // Topic stats are refetched (hub and dashboard).
     await expect
       .poll(() => backend.requests.filter((r) => r.path === '/api/quiz/topics').length)
       .toBeGreaterThan(1);
 
-    // output prediction
     await primary.click();
     await expect(counter).toHaveText('Question 2 of 3');
     await expect(page).toHaveURL(/question=os-processes-007$/);
@@ -476,7 +452,6 @@ test.describe('question bank', () => {
     await expect(feedback).toContainText('printed twice');
     await expect(page.getByTestId('bank-status')).toHaveText(/^Correct/);
 
-    // single choice with the keyboard; Next carries on into the next subtopic that has a match
     await primary.click();
     await expect(counter).toHaveText('Question 3 of 3');
     await expect(page.getByRole('heading', { name: 'Virtual memory' })).toBeVisible();
@@ -489,7 +464,6 @@ test.describe('question bank', () => {
     await page.keyboard.press('Enter');
     await expect(feedback).toContainText('Correct');
 
-    // Back and forth keeps what was answered on this page.
     await page.keyboard.press('k');
     await expect(counter).toHaveText('Question 2 of 3');
     await expect(page.getByRole('heading', { name: 'Processes' })).toBeVisible();
@@ -502,17 +476,14 @@ test.describe('question bank', () => {
       page.getByText('Every question in this list is answered correctly.'),
     ).toBeVisible();
 
-    // No attempt was created or finished along the way.
     expect(backend.requests.filter((r) => r.path.startsWith('/api/quiz/attempts'))).toEqual([]);
 
-    // Changing the filters drops the answered questions from "New" (the open one stays).
     await page.getByRole('radio', { name: /^All/ }).click();
     await expect(rows).toHaveCount(2);
     await expect(counter).toHaveText('Question 6 of 6');
     await page.getByRole('radio', { name: 'New 0' }).click();
     await expect(rows).toHaveCount(1);
     await expect(counter).toHaveText('Question 1 of 1');
-    // The overview only counts what matches now.
     await page.getByRole('link', { name: 'All subtopics' }).click();
     await expect(page.getByText('You have answered every question that matches.')).toBeVisible();
   });
@@ -527,7 +498,6 @@ test.describe('question bank', () => {
       'Your answer · incorrect',
     );
     await expect(page.getByRole('radio', { name: /TLB/ })).toContainText('Correct answer');
-    // The question's subtopic is listed beside it.
     await expect(page.getByRole('heading', { name: 'Virtual memory' })).toBeVisible();
     await expect(page.getByTestId('bank-list').locator('[aria-current="true"]')).toBeInViewport();
     await expect(page.getByTestId('bank-subtopic-progress')).toHaveText(
@@ -546,7 +516,6 @@ test.describe('question bank', () => {
     await expect(page.getByTestId('bank-status')).toContainText('Correct');
     await expect(page.getByTestId('bank-subtopic-progress')).toHaveText('1 of 2 correct');
 
-    // Saved server-side: a reload shows the new answer.
     await page.reload();
     await expect(feedback).toContainText('Correct');
     await expect(page.getByRole('radio', { name: /TLB/ })).toContainText('Your answer · correct');
@@ -568,7 +537,6 @@ test.describe('question bank', () => {
     await expect(summary).toHaveText('1 subtopic · 1 question matches');
     await expect(cards).toHaveCount(1);
     await expect(cards.first()).toHaveAccessibleName('Processes 1 of 3 correct. 1 of 3 matches');
-    // The filters carry into the subtopic.
     await cards.first().click();
     const rows = page.getByTestId('bank-list').getByRole('link');
     await expect(rows).toHaveCount(1);
@@ -596,7 +564,6 @@ test.describe('question bank', () => {
     await expect(page.getByText('This question is not in the bank')).toBeVisible();
     await page.getByRole('button', { name: 'Show all subtopics' }).click();
     await expect(cards).toHaveCount(3);
-    // A subtopic the bank does not have is the overview too.
     await page.goto(`${BANK}?subtopic=Nope`);
     await expect(cards).toHaveCount(3);
 
@@ -614,24 +581,20 @@ test.describe('question bank', () => {
     const search = page.getByRole('searchbox', { name: 'Search questions' });
     await expect(cards).toHaveCount(3);
 
-    // "/" goes to the search box. Words are looked up in prompts, code and choices.
     await page.keyboard.press('/');
     await expect(search).toBeFocused();
     await page.keyboard.type('fork');
     await expect(summary).toHaveText('1 subtopic · 2 questions match');
     await expect(cards).toHaveCount(1);
     await expect(cards.first()).toHaveAccessibleName('Processes 1 of 3 correct. 2 of 3 match');
-    // The status counts follow the search.
     await expect(page.getByRole('radio', { name: 'All 2' })).toBeVisible();
 
-    // Enter opens the first match still to get right; the list beside it is narrowed too.
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/question=os-processes-007$/);
     const rows = page.getByTestId('bank-list').getByRole('link');
     await expect(rows).toHaveCount(2);
     await expect(page.getByTestId('bank-counter')).toHaveText('Question 2 of 2');
 
-    // Searching again from a question goes back to the overview, without leaving the box.
     await search.fill('sigsegv');
     await expect(page).toHaveURL(new RegExp(`${BANK}$`));
     await expect(search).toBeFocused();
@@ -640,7 +603,6 @@ test.describe('question bank', () => {
       'Virtual memory 0 of 2 correct. 1 of 2 matches',
     );
 
-    // A subtopic's name finds all of its questions.
     await search.fill('virtual mem');
     await expect(cards.first()).toHaveAccessibleName('Virtual memory 0 of 2 correct. 2 of 2 match');
 
@@ -675,7 +637,6 @@ test.describe('question bank', () => {
       'true',
     );
 
-    // Stepping past the end of a subtopic moves the list on to the next one.
     for (let n = 2; n <= 7; n++) {
       await page.keyboard.press('j');
       await expect(counter).toHaveText(`Question ${n} of 30`);
@@ -690,12 +651,10 @@ test.describe('question bank', () => {
     await expect(counter).toHaveText('Question 10 of 30');
     await expect(rows).toHaveCount(6);
 
-    // The overview comes back at the subtopic that was open.
     await page.getByRole('link', { name: 'All subtopics' }).click();
     await expect(cards.nth(2)).toBeFocused();
     await expect(cards.nth(2)).toBeInViewport();
 
-    // A deep link shows its question in its subtopic's list.
     await page.goto(`${BANK}?question=os-virtual-memory-002`);
     await expect(page.getByRole('heading', { name: 'Virtual memory' })).toBeVisible();
     await expect(page.getByText('Subtopic 7 of 7')).toBeVisible();
@@ -705,7 +664,6 @@ test.describe('question bank', () => {
       'true',
     );
 
-    // A link to a subtopic lists it and waits for a question to be picked.
     await page.goto(`${BANK}?subtopic=Signals`);
     await expect(page.getByRole('heading', { name: 'Signals' })).toBeVisible();
     await expect(rows).toHaveCount(6);
@@ -761,7 +719,6 @@ test.describe('question bank', () => {
       const list = page.getByTestId('bank-list');
       await expect(cards).toHaveCount(3);
 
-      // A subtopic shows its list first: there is no room for a question beside it.
       await cards.nth(2).click();
       await expect(page).toHaveURL(/subtopic=Virtual\+memory$/);
       await expect(page.getByRole('heading', { name: 'Virtual memory' })).toBeVisible();

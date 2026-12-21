@@ -1,12 +1,4 @@
 'use client';
-/**
- * Sliding blocks: the play screen and the review. The board is a square of six by six with an
- * opening on the right of the exit row; the key block carries an arrow towards it. Tap a block
- * to pick it up (or press its letter): the free cells in its line show as targets, and a tap on
- * one slides it there. A block can also be dragged along its line, or moved a cell at a time
- * with the arrow keys (steps of one block in a row are one move). The line above the board
- * holds the moves, a note or the mark, so nothing moves as the run goes.
- */
 import {
   SLIDING_BLOCKS_PUZZLES,
   type SlidingBlocksResult,
@@ -30,6 +22,7 @@ import {
   ReviewSection,
   ReviewStats,
   useGameKeys,
+  useReportOver,
   useTicker,
 } from '../shell/kit';
 import { defineMinigameModule, type PlayProps } from '../shell/types';
@@ -55,7 +48,6 @@ import {
 
 const pct = (cells: number) => `${(cells * 100) / SIZE}%`;
 
-/** Where a block sits on the board, in shares of its side. */
 const placeOf = (b: Pick<Block, 'row' | 'col' | 'length' | 'vertical'>): React.CSSProperties => ({
   left: pct(b.col),
   top: pct(b.row),
@@ -66,7 +58,6 @@ const placeOf = (b: Pick<Block, 'row' | 'col' | 'length' | 'vertical'>): React.C
 const describeBlock = (b: Block) =>
   `${b.letter === KEY ? 'Key block A' : `Block ${b.letter}`}, ${b.length} long, slides ${b.vertical ? 'up and down' : 'left and right'}`;
 
-/** A block's face: the key is solid with an arrow to the exit, the others outlined with their letter. */
 function BlockFace({
   block,
   selected,
@@ -102,11 +93,6 @@ function BlockFace({
   );
 }
 
-/**
- * The board's frame: the square, its faint cells, and the exit on the right of the exit row.
- * `children` are placed inside on the same grid. The play board is a group of controls; a small
- * one (the review's) is a picture.
- */
 function Frame({
   small,
   label,
@@ -118,7 +104,6 @@ function Frame({
   label: string;
   className?: string;
   children: React.ReactNode;
-  /** Attributes for the tests: the board's state. */
   data?: { [attr: `data-${string}`]: string };
 }) {
   const pad = small ? 3 : 6;
@@ -134,7 +119,6 @@ function Frame({
         )}
         {...data}
       >
-        {/* The opening in the frame where the key block leaves. */}
         <span
           aria-hidden
           className={cn('absolute bg-accent', small ? '-right-px w-[3px]' : '-right-[2px] w-1')}
@@ -179,7 +163,6 @@ function Frame({
   );
 }
 
-/** A board as a picture: the review's. */
 function BoardPicture({ board, label }: { board: string; label: string }) {
   return (
     <Frame small label={label} className="w-36 shrink-0">
@@ -196,7 +179,6 @@ interface Drag {
   letter: string;
   pointer: number;
   from: number;
-  /** One cell's side, in pixels. */
   cell: number;
   range: [number, number];
   by: number;
@@ -217,12 +199,7 @@ function Play({ mode, seed, onOver }: PlayProps<SlidingBlocksResult>) {
   const [state, dispatch] = useReducer(runReducer, null, () => initRun(mode, seed, now()));
   useTicker(useCallback((t: number) => dispatch({ type: 'tick', now: t }), []));
 
-  const reported = useRef(false);
-  useEffect(() => {
-    if (state.phase !== 'over' || reported.current) return;
-    reported.current = true;
-    onOver(resultOf(state));
-  }, [state, onOver]);
+  useReportOver(state, resultOf, onOver);
 
   // The next puzzle is dealt in the pauses, so that moving to it never waits on the dealer.
   const pause = state.phase === 'countdown' || state.phase === 'feedback';
@@ -296,7 +273,6 @@ function Play({ mode, seed, onOver }: PlayProps<SlidingBlocksResult>) {
     drag.current = null;
     setPreview(null);
     if (!d.moved) return;
-    // The click that follows the release is not a tap.
     dragged.current = true;
     window.setTimeout(() => {
       dragged.current = false;
@@ -468,7 +444,6 @@ function Play({ mode, seed, onOver }: PlayProps<SlidingBlocksResult>) {
 
 function Review({ mode, result }: { mode: string; result: SlidingBlocksResult }) {
   const s = summarize(result, mode);
-  // A shortest solution of each, by the contract's search (no deeper than its fewest: quick).
   const solutions = useMemo(
     () =>
       result.puzzles.map((p) =>

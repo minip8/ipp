@@ -1,12 +1,4 @@
 'use client';
-/**
- * A staged interview's page (`/interviews/<id>`, a track-free URL like a pad's): the hub between
- * stages and the combined report in one. While the interview is going it offers the stage under
- * way ("Continue") or, between stages, the next one ("Start stage 2: …"), and ending it; the
- * stages follow in order, each with its status and, once done, its report in brief. Once it has
- * ended, the overall recommendation: the stages' recommendations averaged by their planned
- * length (arithmetic, not an AI's judgement) with each stage's beside it.
- */
 import {
   type Interview,
   interviewMinutes,
@@ -85,7 +77,6 @@ function PageSkeleton() {
   );
 }
 
-/** Refresh what shows the interview once it has moved. */
 function useMoved() {
   const qc = useQueryClient();
   return (next: Interview) => {
@@ -95,7 +86,6 @@ function useMoved() {
   };
 }
 
-/** What to do now: continue the stage under way, or start the next one; and end it here. */
 function Hub({ interview }: { interview: Interview }) {
   const router = useRouter();
   const names = useStageNames();
@@ -227,7 +217,6 @@ function EndDialog({
   );
 }
 
-/** Once ended: the overall recommendation, said for what it is, and each stage's beside it. */
 function Overall({ interview }: { interview: Interview }) {
   if (interview.status !== 'ended') return null;
   const overall = overallRecommendation(interview.stages);
@@ -292,7 +281,6 @@ export function InterviewPage({ id }: { id: string }) {
     queryKey: qk.interview(id),
     queryFn: () => api.interview(id),
     enabled: !deleted,
-    // A stage's report is written after its pad ends: poll until none is pending.
     refetchInterval: (query) =>
       query.state.data && reportsPending(query.state.data) ? 3000 : false,
   });

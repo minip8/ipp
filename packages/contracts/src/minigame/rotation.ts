@@ -1,27 +1,14 @@
 /**
- * Rotation (mental rotation): two figures side by side, and the player answers whether the
- * right one is the left one turned in the plane ("Same") or its mirror image turned ("Mirror").
- * The figures are polyominoes with no symmetry at all, so the answer is always well defined. In
- * `quarter` the turn is a quarter, a half or three quarters; in `free` it is any multiple of 30°
- * and the left figure is tilted too. In `cubes` the figures are an unfolded cube (a net, each
- * face carrying a different mark) and a drawn cube showing three faces, and the question is
- * whether the net folds into that cube.
- *
- * A timed run with no window per pair: a right answer scores 1 and a wrong one costs 1, and
- * since both answers are equally likely, pressing one key (or guessing) scores about nothing.
- *
- * The rules both sides need live here: what a figure may be, how a net folds, and which drawn
- * cubes a net can make, so the check can tell that a missed pair a result carries is one the
- * game could have shown with the answer it claims.
+ * Rotation (mental rotation): two figures side by side, and the player answers whether the right
+ * one is the left one turned in the plane ("Same") or its mirror image turned ("Mirror").
  */
 import { z } from 'zod';
 import { defineMinigame, MINIGAME_GRACE_MS } from './spec';
 
-export const ROTATION_MODES = ['quarter', 'free', 'cubes'] as const;
-export type RotationMode = (typeof ROTATION_MODES)[number];
+const ROTATION_MODES = ['quarter', 'free', 'cubes'] as const;
+type RotationMode = (typeof ROTATION_MODES)[number];
 
-/** The run's clock, from the end of the countdown. */
-export const ROTATION_CLOCK_MS: Record<RotationMode, number> = {
+const ROTATION_CLOCK_MS: Record<RotationMode, number> = {
   quarter: 90_000,
   free: 90_000,
   cubes: 120_000,
@@ -29,21 +16,14 @@ export const ROTATION_CLOCK_MS: Record<RotationMode, number> = {
 export const rotationClockMs = (mode: string) =>
   ROTATION_CLOCK_MS[mode as RotationMode] ?? ROTATION_CLOCK_MS.quarter;
 
-/** The blank between an answer and the next pair. */
 export const ROTATION_GAP_MS = 250;
-/**
- * A press sooner than this after a pair appears is a guess made before it was looked at: it is
- * ignored. With the blank it bounds how many pairs a run can answer.
- */
 export const ROTATION_MIN_RESPONSE_MS = 200;
-export const ROTATION_MIN_TRIAL_MS = ROTATION_MIN_RESPONSE_MS + ROTATION_GAP_MS;
-/** The most pairs a run of the mode can answer. */
+const ROTATION_MIN_TRIAL_MS = ROTATION_MIN_RESPONSE_MS + ROTATION_GAP_MS;
 export const rotationMaxTrials = (mode: string) =>
   Math.floor(rotationClockMs(mode) / ROTATION_MIN_TRIAL_MS);
 const MOST_TRIALS = Math.max(...ROTATION_MODES.map(rotationMaxTrials));
 const LONGEST_CLOCK_MS = Math.max(...Object.values(ROTATION_CLOCK_MS));
 
-/** The missed pairs a result carries for the review to draw: the first this many. */
 export const ROTATION_SHOWN_MISSES = 12;
 
 export const rotationIsCubes = (mode: string) => mode === 'cubes';
@@ -55,21 +35,16 @@ export function rotationAngles(mode: string): number[] {
   return Array.from({ length: 360 / step - 1 }, (_, i) => (i + 1) * step);
 }
 
-/** The smaller way round of a turn: 270° clockwise is 90° the other way. */
 export const rotationTurn = (angle: number) => Math.min(angle % 360, 360 - (angle % 360));
 
-// ---------------------------------------------------------------- the figures
-
-/** Cells in a figure. */
 export const ROTATION_FIGURE_CELLS = 7;
 /** The widest and tallest a figure is, in cells (wider ones would draw too small). */
-export const ROTATION_FIGURE_SPAN = 4;
+const ROTATION_FIGURE_SPAN = 4;
 
 export type RotationCell = readonly [number, number];
 
 const cellText = (cells: readonly RotationCell[]) => cells.map(([x, y]) => `${x}${y}`).join('');
 
-/** Cells moved so the smallest x and y are 0 and sorted: one figure, one way of writing it. */
 export function rotationNormalize(cells: readonly RotationCell[]): RotationCell[] {
   const mx = Math.min(...cells.map((c) => c[0]));
   const my = Math.min(...cells.map((c) => c[1]));
@@ -78,7 +53,6 @@ export function rotationNormalize(cells: readonly RotationCell[]): RotationCell[
     .sort((a, b) => a[1] - b[1] || a[0] - b[0]);
 }
 
-/** A figure as it is stored: its normalized cells, a digit for x and for y each. */
 export const rotationCellsText = (cells: readonly RotationCell[]) =>
   cellText(rotationNormalize(cells));
 
@@ -88,18 +62,16 @@ export function rotationParseCells(text: string): RotationCell[] {
   return out;
 }
 
-/** A quarter turn clockwise on the screen (y grows downwards): right becomes down. */
 const quarterTurn = (cells: readonly RotationCell[]) =>
   cells.map(([x, y]): RotationCell => [-y, x]);
-/** Flipped left to right. */
-export const rotationMirror = (cells: readonly RotationCell[]) =>
+const rotationMirror = (cells: readonly RotationCell[]) =>
   cells.map(([x, y]): RotationCell => [-x, y]);
 
 /**
  * The figure's eight images, written normalized: its four quarter turns, then the four of its
  * mirror image.
  */
-export function rotationImages(cells: readonly RotationCell[]): string[] {
+function rotationImages(cells: readonly RotationCell[]): string[] {
   const out: string[] = [];
   for (const start of [cells, rotationMirror(cells)]) {
     let c: readonly RotationCell[] = start;
@@ -117,15 +89,13 @@ export function rotationImages(cells: readonly RotationCell[]): string[] {
  * that are not quarter turns need no check: they take the square grid off itself, so no turn of
  * 30° or 60° can map a figure of grid cells onto one.
  */
-export const rotationAsymmetric = (cells: readonly RotationCell[]) =>
+const rotationAsymmetric = (cells: readonly RotationCell[]) =>
   new Set(rotationImages(cells)).size === 8;
 
-/** The figure's canonical form: the same for all eight images. */
 export const rotationShapeKey = (cells: readonly RotationCell[]) =>
   [...rotationImages(cells)].sort()[0] as string;
 
-/** Every cell reaches every other through cells sharing a side. */
-export function rotationConnected(cells: readonly RotationCell[]): boolean {
+function rotationConnected(cells: readonly RotationCell[]): boolean {
   if (cells.length === 0) return false;
   const key = ([x, y]: RotationCell) => `${x},${y}`;
   const all = new Set(cells.map(key));
@@ -150,7 +120,6 @@ export function rotationConnected(cells: readonly RotationCell[]): boolean {
   return seen.size === cells.length;
 }
 
-/** A figure the game may show: its size, connected, within the span, no symmetry. */
 export function rotationFigureOk(cells: readonly RotationCell[]): boolean {
   if (cells.length !== ROTATION_FIGURE_CELLS || !rotationConnected(cells)) return false;
   const n = rotationNormalize(cells);
@@ -160,8 +129,6 @@ export function rotationFigureOk(cells: readonly RotationCell[]): boolean {
   );
 }
 
-// ---------------------------------------------------------------- the cubes
-
 /**
  * The marks on a cube's faces. Each looks the same under every quarter turn and flip of its
  * face, so a face's mark never shows which way up the face is: whether a net can make a cube
@@ -170,7 +137,6 @@ export function rotationFigureOk(cells: readonly RotationCell[]): boolean {
  * of the drawn cube a plus runs corner to corner), so there is no diagonal cross.
  */
 export const ROTATION_MARKS = ['disc', 'ring', 'plus', 'square', 'frame', 'dots'] as const;
-export type RotationMark = (typeof ROTATION_MARKS)[number];
 
 export type RotationVec = readonly [number, number, number];
 
@@ -224,8 +190,7 @@ export function rotationFold(cells: readonly RotationCell[]): RotationVec[] | nu
   return new Set(normals.map(rotationVecKey)).size === 6 ? normals : null;
 }
 
-/** How a drawn cube stands against a net. */
-export const ROTATION_CUBE_KINDS = ['same', 'reversed', 'opposite'] as const;
+const ROTATION_CUBE_KINDS = ['same', 'reversed', 'opposite'] as const;
 export type RotationCubeKind = (typeof ROTATION_CUBE_KINDS)[number];
 
 /**
@@ -250,9 +215,7 @@ export function rotationCubeKind(
   return same(crossOf(l, r), t) ? 'same' : 'reversed';
 }
 
-// ---------------------------------------------------------------- the result
-
-export const ROTATION_KINDS = ['same', 'mirror', 'reversed', 'opposite'] as const;
+const ROTATION_KINDS = ['same', 'mirror', 'reversed', 'opposite'] as const;
 export const RotationKind = z.enum(ROTATION_KINDS);
 export type RotationKind = z.infer<typeof RotationKind>;
 
@@ -260,26 +223,18 @@ export type RotationKind = z.infer<typeof RotationKind>;
 export const rotationKinds = (mode: string): readonly RotationKind[] =>
   rotationIsCubes(mode) ? ROTATION_CUBE_KINDS : ['same', 'mirror'];
 
-/** A missed pair of figures, for the review to draw. */
-export const RotationFigurePair = z.object({
-  /** The left figure's cells (normalized), a digit for x and one for y each. */
+const RotationFigurePair = z.object({
   cells: z.string().regex(/^(?:[0-3]{2}){7}$/),
-  /** How far the left figure is turned as drawn, degrees clockwise (0 in `quarter`). */
   base: z.int().min(0).max(330).multipleOf(30),
 });
-export type RotationFigurePair = z.infer<typeof RotationFigurePair>;
 
-/** A missed pair of a net and a cube, for the review to draw. */
-export const RotationCubePair = z.object({
-  /** The cell of each mark, in `ROTATION_MARKS` order, a digit for x and one for y each. */
+const RotationCubePair = z.object({
   net: z.string().regex(/^(?:[0-4]{2}){6}$/),
-  /** The marks of the drawn cube's left, right and top faces. */
   view: z.string().regex(/^[0-5]{3}$/),
 });
-export type RotationCubePair = z.infer<typeof RotationCubePair>;
+type RotationCubePair = z.infer<typeof RotationCubePair>;
 
 export const RotationTrial = z.object({
-  /** What the pair was: `same` is the yes of every mode. */
   kind: RotationKind,
   /**
    * The right figure's turn, degrees clockwise: from the left one for a same pair, from the left
@@ -287,11 +242,8 @@ export const RotationTrial = z.object({
    */
   angle: z.int().min(0).max(330).multipleOf(30),
   outcome: z.enum(['right', 'wrong']),
-  /** Whole milliseconds from the pair appearing to the answer. */
   ms: z.int().min(ROTATION_MIN_RESPONSE_MS).max(LONGEST_CLOCK_MS),
-  /** The pair, on the first `ROTATION_SHOWN_MISSES` wrong answers of a figure mode only. */
   figure: RotationFigurePair.optional(),
-  /** The pair, on the first `ROTATION_SHOWN_MISSES` wrong answers of `cubes` only. */
   cube: RotationCubePair.optional(),
 });
 export type RotationTrial = z.infer<typeof RotationTrial>;
@@ -301,13 +253,11 @@ export const RotationResult = z.object({
 });
 export type RotationResult = z.infer<typeof RotationResult>;
 
-/** The net and view of a stored cube pair, as `rotationCubeKind` takes them. */
 export const rotationCubePairOf = (p: RotationCubePair) => ({
   net: rotationParseCells(p.net),
   view: [...p.view].map(Number),
 });
 
-/** Right answers less wrong ones. */
 export const rotationScore = (trials: readonly RotationTrial[]) =>
   trials.reduce((s, t) => s + (t.outcome === 'right' ? 1 : -1), 0);
 
@@ -380,6 +330,5 @@ export const rotation = defineMinigame<RotationResult>({
   },
   score: (result) => rotationScore(result.trials),
   scoreUnit: 'points',
-  // The 3-2-1 and the clock.
   maxElapsedMs: (mode) => 3_000 + rotationClockMs(mode),
 });

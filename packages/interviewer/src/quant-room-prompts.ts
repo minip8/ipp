@@ -1,5 +1,5 @@
 /**
- * Prompts for quant rooms (ARCHITECTURE §8.4), where a person (the host) interviews a candidate
+ * Prompts for quant rooms, where a person (the host) interviews a candidate
  * on questions of the bank and the model only advises that person: a second opinion on one
  * question, and an assessment after the interview when the host asks for one. Nothing here is
  * ever shown to the candidate, and the model never writes in the room.
@@ -19,7 +19,7 @@ import type { QuantRoomContext, QuantRoomQuestion } from './types';
 type MessageParam = Anthropic.Beta.BetaMessageParam;
 type TextBlock = Anthropic.Beta.BetaTextBlockParam;
 
-export const QUANT_ROOM_PROMPT = `You assist a human interviewer (the host) who is running a live quantitative interview on interview++. The host poses questions from a question bank (probability, brainteasers, betting and market making, options, statistics, linear algebra and calculus, and sometimes programming and systems fundamentals) and talks them through with a candidate in a chat and out loud, while the candidate works on a shared scratchpad and a whiteboard. You are not in their conversation: only the host reads what you write, and the candidate must never be addressed. You can read each question the host posed with its solution and the interviewer's material for it, the chat, the scratchpad's text and the host's private notes. You cannot hear what is said aloud and cannot see the whiteboard.
+const QUANT_ROOM_PROMPT = `You assist a human interviewer (the host) who is running a live quantitative interview on interview++. The host poses questions from a question bank (probability, brainteasers, betting and market making, options, statistics, linear algebra and calculus, and sometimes programming and systems fundamentals) and talks them through with a candidate in a chat and out loud, while the candidate works on a shared scratchpad and a whiteboard. You are not in their conversation: only the host reads what you write, and the candidate must never be addressed. You can read each question the host posed with its solution and the interviewer's material for it, the chat, the scratchpad's text and the host's private notes. You cannot hear what is said aloud and cannot see the whiteboard.
 
 How to be useful to the host:
 - Be exact and brief. The host is in the middle of an interview and reads you at a glance.
@@ -39,8 +39,7 @@ const TYPE_NAMES: Record<QuantRoomQuestion['type'], string> = {
   numeric: 'numeric answer',
 };
 
-/** "authored rung 1, then one of the host's own": the hints the host recorded, in order. */
-export function hintsRecorded(q: QuantRoomQuestion): string {
+function hintsRecorded(q: QuantRoomQuestion): string {
   if (q.hintRungs.length === 0) return 'none';
   return q.hintRungs
     .map((r) => (r > 0 ? `authored hint ${r}` : "one in the host's own words"))
@@ -48,7 +47,7 @@ export function hintsRecorded(q: QuantRoomQuestion): string {
 }
 
 /** One posed question with everything the host has for it. Server-only material. */
-export function quantRoomQuestionBlock(q: QuantRoomQuestion, startedAt: number): string {
+function quantRoomQuestionBlock(q: QuantRoomQuestion, startedAt: number): string {
   const b = q.question;
   const lines = [
     `## Q${q.index + 1}: ${q.topicTitle}, ${q.difficulty}, ${TYPE_NAMES[q.type]}`,
@@ -106,11 +105,7 @@ export function quantRoomSystem(questions: QuantRoomQuestion[], startedAt: numbe
   ];
 }
 
-/**
- * The chat as data: the host's and the candidate's messages in their tags, and a platform line
- * where each question was posed (by its posing message's id).
- */
-export function quantRoomChat(ctx: QuantRoomContext, messages: Message[], max: number): string {
+function quantRoomChat(ctx: QuantRoomContext, messages: Message[], max: number): string {
   const startedAt = Date.parse(ctx.pad.startedAt);
   const posed = new Map(
     ctx.questions.flatMap((q) => (q.posedMessageId ? [[q.posedMessageId, q.index] as const] : [])),
@@ -133,8 +128,7 @@ export function quantRoomChat(ctx: QuantRoomContext, messages: Message[], max: n
   return `${omitted > 0 ? `(${omitted} earlier chat messages are not shown.)\n` : ''}${lines.join('\n')}`;
 }
 
-/** The messages exchanged while question `q` was open (from its posing to its close, or now). */
-export function messagesWhileOpen(ctx: QuantRoomContext, q: QuantRoomQuestion): Message[] {
+function messagesWhileOpen(ctx: QuantRoomContext, q: QuantRoomQuestion): Message[] {
   const from = Date.parse(q.posedAt);
   const to = q.closedAt ? Date.parse(q.closedAt) : Number.POSITIVE_INFINITY;
   return ctx.transcript.filter((m) => {
@@ -155,7 +149,7 @@ function sessionFacts(ctx: QuantRoomContext): string {
   return `Session: ${plannedLength(ctx.pad.durationMin)}; ${ctx.pad.endedAt ? 'ended at' : 'now at'} ${clock(end - startedAt)}. Questions posed: ${ctx.questions.length}${ctx.open !== null ? `; Q${ctx.open + 1} is open` : ''}. There are no time budgets: the host decides when to move on.`;
 }
 
-export function quantRoomReviewTask(index: number, question: string | undefined): string {
+function quantRoomReviewTask(index: number, question: string | undefined): string {
   return `TASK: give the host your second opinion on how the candidate is doing on Q${index + 1}, from what they have written since it was posed (the chat above is only that stretch) and the scratchpad, against the question's solution.
 
 - verdict: "correct" if they have the right answer with sound reasoning; "partly_correct" if they are on the right track or right with a gap or a slip; "incorrect" if their answer or method is wrong; "not_yet" if there is nothing to judge yet (no answer and no committed approach); "unclear" if the record does not let you tell (say why in the summary).
@@ -192,8 +186,7 @@ export function quantRoomReviewMessages(
   ];
 }
 
-/** One line per posed question, built in code from the host's bookkeeping. */
-export function quantRoomTable(ctx: QuantRoomContext): string {
+function quantRoomTable(ctx: QuantRoomContext): string {
   if (!ctx.questions.length) return 'No question of the bank was posed.';
   return [
     'question | topic, difficulty, type | time open | hints recorded | follow-up asked | how it ended | host verdict',
@@ -215,7 +208,7 @@ export function quantRoomTable(ctx: QuantRoomContext): string {
   ].join('\n');
 }
 
-export function quantRoomAssessmentTask(empty: boolean): string {
+function quantRoomAssessmentTask(empty: boolean): string {
   return `TASK: the interview is over and the host has asked for your assessment of the candidate, as a second, independent reader of the session. Write it for the host, about the candidate in the third person ("the candidate"). Ground every statement in the chat, the scratchpad, the table of questions and the host's notes and verdicts; quote times like [12:30] and questions like Q2 as evidence. Do not invent things that did not happen. You only see what was typed: anything said aloud or drawn on the whiteboard is not in front of you, so where the record is thin say that it is thin rather than scoring it as a weakness, and give the host's notes and verdicts weight as a first-hand account (you may disagree with a verdict: say why).${
     empty
       ? '\n\nNo question of the bank was posed in this interview: the host asked in their own words. Find what was asked in the chat, the scratchpad and the host notes, and assess the conversation on the same dimensions; say plainly that no bank question was used.'

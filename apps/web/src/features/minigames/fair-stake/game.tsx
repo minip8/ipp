@@ -1,15 +1,7 @@
 'use client';
-/**
- * Fair stake: the play screen and the review. One bet at a time, the next up the moment the last
- * is answered: what is done, the event in large type, and the payout, in a block of fixed height
- * so a long event never moves the field. The stake is typed into a real text field kept focused
- * throughout, as arithmetic sprint's typed mode does (every pointer press elsewhere is cancelled,
- * so a phone keeps its keyboard up); the mark of the last answer, with the fair stake of a missed
- * one, sits in a reserved line under it.
- */
 import { type FairStakeResult, fairStake, fairStakeMode } from '@ipp/contracts';
 import { AlertCircleIcon, MinusIcon, SkipForwardIcon, XIcon } from 'lucide-react';
-import { useCallback, useEffect, useLayoutEffect, useReducer, useRef } from 'react';
+import { useCallback, useReducer, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { fieldClass } from '@/components/ui/input';
 import { Kbd } from '@/components/ui/kbd';
@@ -22,6 +14,9 @@ import {
   PlayFrame,
   ReviewSection,
   ReviewStats,
+  useKeepFocus,
+  useReportOver,
+  useShake,
   useTicker,
 } from '../shell/kit';
 import { defineMinigameModule, type PlayProps } from '../shell/types';
@@ -38,15 +33,6 @@ import {
   runScore,
 } from './logic';
 
-const SHAKE: Keyframe[] = [
-  { transform: 'translateX(0)' },
-  { transform: 'translateX(-6px)' },
-  { transform: 'translateX(5px)' },
-  { transform: 'translateX(-3px)' },
-  { transform: 'translateX(0)' },
-];
-
-/** The fair stake of the last bet and its probability, after a miss: `$6 at p = 1/6`. */
 function missLine(state: RunState): string | null {
   const last = state.answers.at(-1);
   const b = last ? state.bets[last.index] : undefined;
@@ -84,37 +70,11 @@ function Play({ mode, seed, onOver }: PlayProps<FairStakeResult>) {
   const input = useRef<HTMLInputElement>(null);
   const field = useRef<HTMLDivElement>(null);
 
-  const reported = useRef(false);
-  useEffect(() => {
-    if (state.phase !== 'over' || reported.current) return;
-    reported.current = true;
-    onOver(resultOf(state));
-  }, [state, onOver]);
+  useReportOver(state, resultOf, onOver);
 
-  // The field has focus from the first frame (Start's tap is still the user's gesture), and a
-  // press anywhere else is cancelled so it keeps it. Clicks still go through.
-  useLayoutEffect(() => {
-    input.current?.focus({ preventScroll: true });
-  }, []);
-  useEffect(() => {
-    const keep = (e: Event) => {
-      if (e.target !== input.current) e.preventDefault();
-    };
-    document.addEventListener('pointerdown', keep);
-    document.addEventListener('mousedown', keep);
-    return () => {
-      document.removeEventListener('pointerdown', keep);
-      document.removeEventListener('mousedown', keep);
-    };
-  }, []);
+  useKeepFocus(input);
 
-  // Text that is not a stake: the field shakes (unless motion is reduced) and keeps it.
-  const shakes = state.invalid?.count ?? 0;
-  useEffect(() => {
-    if (shakes === 0 || !field.current?.animate) return;
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-    field.current.animate(SHAKE, { duration: 260, easing: 'ease-out' });
-  }, [shakes]);
+  useShake(field, state.invalid?.count ?? 0);
 
   const bet = currentBet(state);
   const running = state.phase === 'running';

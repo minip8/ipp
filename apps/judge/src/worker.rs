@@ -1,6 +1,6 @@
 //! The Redis side: consume `JudgeJob`s from the jobs stream with a consumer group, publish
 //! progress, write results, acknowledge. Protocol: packages/contracts/src/judge.ts and
-//! docs/ARCHITECTURE.md section 6.
+//! apps/judge/README.md.
 //!
 //! - At-least-once: a job is acknowledged (and deleted from the stream, so XLEN stays a measure
 //!   of the backlog) only after its result has been written.

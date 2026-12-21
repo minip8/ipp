@@ -1,10 +1,4 @@
 'use client';
-/**
- * The cards over the plan, one choice among them: a link's preview (when the page was opened by
- * one), the track's presets, then under "Your interviews" the user's saved plans of this track
- * (each with a menu to rename or delete it) and "Custom", the user's own draft. Choosing a card
- * shows its plan; the draft is kept whatever is chosen, and Custom shows it again.
- */
 import { type InterviewPreset, type InterviewStage, presetStages } from '@ipp/contracts';
 import { MoreHorizontalIcon, PencilIcon, Trash2Icon } from 'lucide-react';
 import { useRef } from 'react';
@@ -17,17 +11,12 @@ import { type SavedPlan, type Selection, stageKinds } from './selection';
 
 const CARD = 'h-full px-3 py-2.5 max-sm:px-2.5';
 
-/** A card's radio value. */
-export function selectionValue(s: Selection): string {
+function selectionValue(s: Selection): string {
   if (s.kind === 'preset') return `preset:${s.id}`;
   if (s.kind === 'saved') return `saved:${s.id}`;
   return s.kind;
 }
 
-/**
- * A saved plan's menu. The dialog an item opens is opened once the menu has closed and given
- * focus back to its button, so closing the dialog returns focus there.
- */
 function PlanMenu({
   plan,
   onRename,
@@ -84,11 +73,8 @@ export function PresetPicker({
   onDelete,
 }: {
   presets: InterviewPreset[];
-  /** This track's saved plans, by name. */
   saved: readonly SavedPlan[];
-  /** A link's plan, shown as its own card: what it is called and its stages. */
   preview: { label: string; stages: InterviewStage[] } | null;
-  /** The draft's stages, or null with none. */
   draft: InterviewStage[] | null;
   value: Selection;
   onChoose: (s: Selection) => void;
@@ -144,7 +130,6 @@ export function PresetPicker({
         </p>
       )}
       {saved.map((t) => (
-        // The menu sits over the card's corner, beside its radio rather than inside it.
         <div key={t.id} className="relative" data-testid="saved-plan">
           <RadioCard
             value={selectionValue({ kind: 'saved', id: t.id, name: t.name, stages: t.stages })}
@@ -159,7 +144,6 @@ export function PresetPicker({
           <PlanMenu plan={t} onRename={onRename} onDelete={onDelete} />
         </div>
       ))}
-      {/* Always choosable: the draft as it was left, or a new one from the plan shown. */}
       <RadioCard
         value="custom"
         className={cn(CARD, !draft && 'border-dashed')}

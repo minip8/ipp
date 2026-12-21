@@ -18,10 +18,6 @@ import { Menu, MenuContent, MenuItem, MenuLabel, MenuTrigger } from './ui/menu';
 
 export const TRACK_ICON: Record<Track, LucideIcon> = { software: CodeXmlIcon, quant: SigmaIcon };
 
-/**
- * From `sm` up: both tracks side by side, the current one raised (the Segmented look). Before a
- * track is chosen (`useChosenTrack` null) neither is.
- */
 function Segments({ search }: { search: string }) {
   const pathname = usePathname();
   const current = useChosenTrack();
@@ -46,7 +42,6 @@ function Segments({ search }: { search: string }) {
             {TRACK_INFO[t].label}
           </>
         );
-        // The current track is where the user is: nothing to follow.
         return on ? (
           <span key={t} aria-current="true" className={className}>
             {content}
@@ -61,10 +56,6 @@ function Segments({ search }: { search: string }) {
   );
 }
 
-/**
- * Phones: the header has room for the tabs or for both track names, not both, so the switch is
- * the current track's icon opening a menu of the two, each with what it is for.
- */
 function Compact({ search }: { search: string }) {
   const pathname = usePathname();
   const current = useChosenTrack();

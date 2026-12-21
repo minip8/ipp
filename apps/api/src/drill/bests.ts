@@ -1,7 +1,3 @@
-/**
- * The mental math drill's arithmetic on the server: totals and score from a recorded run, and
- * personal bests. Pure, so it is unit-tested without a database.
- */
 import {
   DRILL_CATEGORIES,
   DRILL_DURATIONS,
@@ -13,7 +9,7 @@ import {
   drillScore,
 } from '@ipp/contracts';
 
-export interface DrillTotals {
+interface DrillTotals {
   correct: number;
   wrong: number;
   skipped: number;
@@ -33,25 +29,18 @@ export function drillTotals(byCategory: DrillCategoryResult[]): DrillTotals {
   return { correct, wrong, skipped, score: drillScore({ correct, wrong }) };
 }
 
-/** `byCategory` in `DRILL_CATEGORIES` order, as it is stored and returned. */
 export const orderByCategory = (byCategory: DrillCategoryResult[]) =>
   [...byCategory].sort(
     (a, b) => DRILL_CATEGORIES.indexOf(a.category) - DRILL_CATEGORIES.indexOf(b.category),
   );
 
-/** A full-mix run, reduced to what a best needs. */
-export interface BestCandidate {
+interface BestCandidate {
   durationSec: number;
   level: DrillLevel;
   score: number;
   finishedAt: Date;
 }
 
-/**
- * The best per duration and level: the highest score, the earliest run on a tie. Ordered by
- * duration, then level, as the contract lists them. Rows with a duration outside the contract
- * are ignored.
- */
 export function drillBests(rows: BestCandidate[]): DrillBest[] {
   const best = new Map<string, BestCandidate>();
   for (const r of rows) {

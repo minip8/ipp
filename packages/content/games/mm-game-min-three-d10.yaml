@@ -1,4 +1,4 @@
-# A market-making game played live in a trader round (ARCHITECTURE §8.3). The server draws the
+# A market-making game played live in a trader round. The server draws the
 # dice, keeps the books and settles; the interviewer only trades and reveals.
 id: mm-game-min-three-d10
 topic: betting-market-making

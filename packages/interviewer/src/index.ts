@@ -1,4 +1,4 @@
-export { DEFAULT_MODEL, interviewerConfigFromEnv } from './config';
+export { interviewerConfigFromEnv } from './config';
 export {
   createInterviewer,
   type InterviewerOptions,
@@ -10,12 +10,8 @@ export { ModelError, scrubSecrets, verifyApiKey } from './model';
 export {
   costMicros,
   createPriceBook,
-  type ModelPrice,
   type PriceBook,
-  type PriceBookOptions,
-  type PriceLookup,
   STATIC_PRICES,
-  staticPrice,
 } from './pricing';
 export {
   createModelClient,

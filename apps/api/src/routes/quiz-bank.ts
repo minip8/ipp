@@ -1,8 +1,3 @@
-/**
- * The question bank: browse a topic's questions and answer any of them outside an attempt.
- * Answers go to `quiz_standalone_answers` (latest per user and question) and count toward stats
- * and the "focus weak" selection like attempt answers do (see quiz/answers.ts).
- */
 import {
   type AnswerFeedback,
   type QuizBank,
@@ -31,8 +26,7 @@ import { publicQuestion } from '../quiz/grade';
 
 const DIFFICULTY_RANK = { easy: 0, medium: 1, hard: 2 } as const;
 
-/** Grouped by subtopic, easy to hard within each, then by id: a stable order to work through. */
-export function bankOrder(a: QuizQuestion, b: QuizQuestion): number {
+function bankOrder(a: QuizQuestion, b: QuizQuestion): number {
   return (
     a.subtopic.localeCompare(b.subtopic) ||
     DIFFICULTY_RANK[a.difficulty] - DIFFICULTY_RANK[b.difficulty] ||
@@ -53,7 +47,6 @@ export function quizBankRoutes(ctx: Ctx) {
   const r = new Hono<Env>();
   const { db } = ctx;
 
-  /** An active question, or 404 (unknown ids and questions removed from content alike). */
   async function activeQuestion(id: string): Promise<QuizQuestion> {
     if (!Slug.safeParse(id).success) throw notFound('Question');
     const [row] = await db
@@ -76,7 +69,6 @@ export function quizBankRoutes(ctx: Ctx) {
       .where(and(eq(quizQuestions.topic, slug), eq(quizQuestions.active, true)));
     const questions = rows.map((q) => q.data).sort(bankOrder);
     const latest = await latestAnswerMap(db, user.id, { questionIds: questions.map((q) => q.id) });
-    // Public projection and status only: answers and explanations come with a recorded response.
     const out: QuizBank = {
       topic: {
         slug: topic.slug,
@@ -107,7 +99,6 @@ export function quizBankRoutes(ctx: Ctx) {
     const user = requireAccount(c);
     await refuseDuringQuantInterview(ctx, user.id);
     const body = await parseBody(c, SubmitStandaloneAnswerRequest);
-    // Same budget as attempt answers: short answers are graded on the user's own key.
     const wait = await ctx.limiter.hit([
       { key: `quiz:u:${user.id}`, ...ctx.config.limits.quizAnswers.userBurst },
     ]);
@@ -121,8 +112,6 @@ export function quizBankRoutes(ctx: Ctx) {
       .where(
         and(eq(quizStandaloneAnswers.userId, user.id), eq(quizStandaloneAnswers.questionId, q.id)),
       );
-    // Grading a pending short answer keeps its text; anything else is a fresh answer that replaces
-    // the previous one.
     const selfGrade = applySelfGrade(existing, body.response);
     const response = selfGrade?.response ?? body.response;
     const graded = selfGrade?.graded ?? (await gradeResponse(ctx, user.id, q, body.response));

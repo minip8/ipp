@@ -30,7 +30,7 @@ import {
 } from './custom-tests';
 import { NoRunsYet, RunProgressView, RunResult } from './run-result';
 
-export type ConsoleTab = 'result' | 'custom' | 'stdin';
+type ConsoleTab = 'result' | 'custom' | 'stdin';
 
 export function useConsoleState(padId: string) {
   const [tab, setTab] = useState<ConsoleTab>('result');
@@ -46,7 +46,7 @@ export function useConsoleState(padId: string) {
   );
   return { tab, setTab, stdin, setStdin, drafts, setDrafts };
 }
-export type ConsoleState = ReturnType<typeof useConsoleState>;
+type ConsoleState = ReturnType<typeof useConsoleState>;
 
 export function compileAll(sig: ProblemSignature, drafts: DraftTest[]) {
   const results = drafts.map((d) => compileDraft(sig, d));
@@ -362,7 +362,6 @@ export function ConsolePanel({
   const latest = state.runs.at(-1);
   const shown = (selectedRunId && state.runs.find((r) => r.id === selectedRunId)) || latest;
   const isLive = shown && shown.status !== 'finished';
-  // A blank room has no class to test: only the result and the program's input remain.
   const problem = state.problem;
   const tab = !problem && cs.tab === 'custom' ? 'result' : cs.tab;
 

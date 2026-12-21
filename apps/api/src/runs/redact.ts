@@ -73,7 +73,6 @@ export function toInterviewerRun(row: StoredRun): Run {
   return { ...base(row), tests, passed: countPassed(row.result) };
 }
 
-/** Rounds up to the next 1-2-5 step (1, 2, 5, 10, 20, 50, ... ms); 0 stays 0. */
 export function coarseMs(ms: number): number {
   if (!Number.isFinite(ms) || ms <= 0) return 0;
   let step = 1;
@@ -92,10 +91,6 @@ function countPassed(result: JudgeResult | null): number {
   return (result?.tests ?? []).filter((t) => t.verdict === 'pass').length;
 }
 
-/**
- * Live progress. Output chunks are forwarded only for file-mode runs: in judged modes a chunk
- * could be printed by the candidate's code during a hidden test and echo its input.
- */
 export function publicProgress(
   mode: RunMode,
   event: JudgeProgress['event'],

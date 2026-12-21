@@ -1,7 +1,3 @@
-/**
- * Pure helpers for a quant pad's report (`Report.quant`): the round's figures for the stats
- * strip, and how each question's status, score, hints and time read.
- */
 import type { QuantQuestionReview, QuantQuestionStatus, QuantReport } from '@ipp/contracts';
 import { formatClock, plural } from '@/lib/format';
 import type { Tone } from '@/lib/verdict';
@@ -13,7 +9,6 @@ export const STATUS_LABEL: Record<QuantQuestionStatus, string> = {
   not_reached: 'Not reached',
 };
 
-/** Badge tones: an answer's quality is its score, so "answered" itself is not green. */
 export const STATUS_TONE: Record<QuantQuestionStatus, 'accent' | 'warn' | 'neutral' | 'outline'> = {
   answered: 'accent',
   timed_out: 'warn',
@@ -21,17 +16,11 @@ export const STATUS_TONE: Record<QuantQuestionStatus, 'accent' | 'warn' | 'neutr
   not_reached: 'outline',
 };
 
-/**
- * The round's figures for the report's stats strip, in place of the runs and submissions a
- * coding pad has (`Report.stats` has none for a quant pad). Derived from `Report.quant`.
- */
-export type RoundFigures = {
+type RoundFigures = {
   total: number;
-  /** Asked: every question posed. */
   posed: number;
   answered: number;
   timedOut: number;
-  /** Mean verdict score (0..1) over the questions that have one; null when none does. */
   meanScore: number | null;
   judged: number;
   hintsGiven: number;
@@ -54,7 +43,6 @@ export function roundFigures(report: QuantReport): RoundFigures {
   };
 }
 
-/** A quant room's questions: closed by the host, and the one open when the interview ended. */
 export const HOSTED_STATUS_LABEL: Record<QuantQuestionStatus, string> = {
   answered: 'Closed',
   timed_out: 'Timed out',
@@ -62,7 +50,6 @@ export const HOSTED_STATUS_LABEL: Record<QuantQuestionStatus, string> = {
   not_reached: 'Not asked',
 };
 
-/** Under a quant room's "Asked": "2 closed · 1 open at the end", or why there is nothing. */
 export function hostedAskedDetail(f: RoundFigures): string {
   if (f.posed === 0) return 'no question was asked';
   const open = f.posed - f.answered - f.timedOut;
@@ -71,7 +58,6 @@ export function hostedAskedDetail(f: RoundFigures): string {
   return parts.join(' · ');
 }
 
-/** Under "Answered": "3 asked · 1 timed out · 1 not reached", leaving out what is zero. */
 export function answeredDetail(f: RoundFigures): string {
   const parts = [`${f.posed} asked`];
   if (f.timedOut) parts.push(`${f.timedOut} timed out`);
@@ -79,16 +65,11 @@ export function answeredDetail(f: RoundFigures): string {
   return parts.join(' · ');
 }
 
-/** A 0..1 score as a percentage, toned the way the scorecard tones its meters. */
 export function scoreView(score: number): { label: string; tone: Tone } {
   const pct = Math.round(score * 100);
   return { label: `${pct}%`, tone: score >= 0.7 ? 'ok' : score >= 0.4 ? 'warn' : 'bad' };
 }
 
-/**
- * "2 of 4 hints" (the authored ladder). The interviewer may also hint in its own words, so more
- * can be given than were written; then it is the count alone.
- */
 export function hintsLabel(q: Pick<QuantQuestionReview, 'hintsGiven' | 'hintsAvailable'>): string {
   if (q.hintsAvailable === 0 || q.hintsGiven > q.hintsAvailable)
     return plural(q.hintsGiven, 'hint');
@@ -111,13 +92,10 @@ export function timeLabel(
   };
 }
 
-// ---------------------------------------------------------------- a market-making game's review
-
 type GameReview = NonNullable<QuantQuestionReview['game']>;
 type ReviewQuote = GameReview['quotes'][number];
 
-/** Where the fair value stood against a market: inside it, or above or below it. */
-export type FairSide = 'inside' | 'above' | 'below';
+type FairSide = 'inside' | 'above' | 'below';
 
 export const FAIR_SIDE_LABEL: Record<FairSide, string> = {
   inside: 'Inside',
@@ -125,17 +103,15 @@ export const FAIR_SIDE_LABEL: Record<FairSide, string> = {
   below: 'Below your bid',
 };
 
-export function fairSide(q: Pick<ReviewQuote, 'bid' | 'ask' | 'fair'>): FairSide {
+function fairSide(q: Pick<ReviewQuote, 'bid' | 'ask' | 'fair'>): FairSide {
   if (q.fair > q.ask) return 'above';
   if (q.fair < q.bid) return 'below';
   return 'inside';
 }
 
-export type QuoteRow = ReviewQuote & {
-  /** 1-based, in the order posted. */
+type QuoteRow = ReviewQuote & {
   n: number;
   side: FairSide;
-  /** The width in standard deviations of the contract at the time (null when it was known). */
   widthSd: number | null;
 };
 
@@ -147,13 +123,11 @@ export const quoteRows = (g: Pick<GameReview, 'quotes'>): QuoteRow[] =>
     widthSd: q.sd > 0 ? q.width / q.sd : null,
   }));
 
-/** The markets at a glance: how many had fair value inside, were traded, and how wide they were. */
 export function quoteSummary(g: Pick<GameReview, 'quotes'>): {
   count: number;
   inside: number;
   traded: number;
   meanWidth: number;
-  /** Mean width in standard deviations, over the markets made while something was still random. */
   meanWidthSd: number | null;
 } | null {
   const rows = quoteRows(g);
@@ -168,17 +142,7 @@ export function quoteSummary(g: Pick<GameReview, 'quotes'>): {
   };
 }
 
-/**
- * How the candidate's market moved when a component was shown, against how the fair value moved:
- *  followed   the mid moved most of the way (75% to 125%)
- *  partly     a quarter to three quarters of the way
- *  overshot   further than the fair value did
- *  barely     less than a quarter of the way
- *  wrong_way  the opposite way
- *  no_change  the fair value did not move (nothing to follow)
- *  no_quote   no market before it, or none after it
- */
-export type RevealVerdict =
+type RevealVerdict =
   | 'followed'
   | 'partly'
   | 'overshot'
@@ -197,13 +161,11 @@ export const REVEAL_TONE: Record<RevealVerdict, Tone> = {
   no_quote: 'neutral',
 };
 
-export type RevealRow = GameReview['reveals'][number] & {
+type RevealRow = GameReview['reveals'][number] & {
   fairMove: number;
   midMove: number | null;
-  /** midMove / fairMove (null without both mids, or when fair did not move). */
   share: number | null;
   verdict: RevealVerdict;
-  /** The verdict in words ("Moved 60% of the way"). */
   verdictLabel: string;
 };
 
@@ -244,11 +206,6 @@ export function revealRows(g: Pick<GameReview, 'reveals'>): RevealRow[] {
   });
 }
 
-/**
- * The P&L, split the way the report teaches it: the expected edge (each trade against the fair
- * value when it was made: the decisions) and the realised P&L at the true value; the difference
- * is what the hidden values and an informed counterparty added or took.
- */
 export function pnlParts(g: Pick<GameReview, 'expectedEdge' | 'pnl'>): {
   expectedEdge: number;
   pnl: number;
@@ -261,5 +218,4 @@ export function pnlParts(g: Pick<GameReview, 'expectedEdge' | 'pnl'>): {
   };
 }
 
-/** A figure's tone: a gain good, a loss bad, nothing neutral. */
 export const signTone = (x: number): Tone => (x > EPS ? 'ok' : x < -EPS ? 'bad' : 'neutral');

@@ -1,7 +1,3 @@
-/**
- * A quant round's questions as they appear in the conversation: the server posts each one as an
- * interviewer message with intent `question` and the bank's exact prompt (Markdown with LaTeX).
- */
 import type { Message, QuantRoundView } from '@ipp/contracts';
 import { speechOf } from './voice/math-speech';
 
@@ -18,18 +14,11 @@ export function questionNumber(round: RoundLike | null, messageId: string): numb
   if (!round) return null;
   const q = round.questions.find((x) => x.posedMessageId === messageId);
   if (q) return q.index + 1;
-  // A quant room's round has no total (null): its questions are only ever looked up by id.
   if (round.phase === 'finished' || round.total === null || round.questions.length >= round.total)
     return null;
   return round.questions.length + 1;
 }
 
-/**
- * What voice mode says for an interviewer message. A posed question is not read out: its LaTeX
- * spoken symbol by symbol is useless, so it is pointed to instead ("Question 2 is on your
- * screen."). The interviewer's other messages in a round are said in words, whatever mathematics
- * or markup the model wrote (`speechOf`); a coding pad's are spoken as written.
- */
 export function spokenText(m: Message, round: RoundLike | null): string {
   if (m.intent !== 'question') return round ? speechOf(m.text) : m.text;
   const n = questionNumber(round, m.id);

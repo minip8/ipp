@@ -1,17 +1,11 @@
-/**
- * Thin seam between the orchestrator and the Claude API so tests can use a fake.
- * Every call streams (time-to-first-token is measurable, no HTTP timeouts on long thinking),
- * uses adaptive thinking with an explicit effort, server-side refusal fallbacks, and
- * structured outputs when a schema is given.
- */
 import Anthropic from '@anthropic-ai/sdk';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import type { AiKeyProblem } from '@ipp/contracts';
 import type { z } from 'zod';
 import type { ModelUsage } from './types';
 
-export type Purpose = ModelUsage['purpose'];
-export type Effort = 'low' | 'medium' | 'high';
+type Purpose = ModelUsage['purpose'];
+type Effort = 'low' | 'medium' | 'high';
 
 export interface ModelRequest {
   purpose: Purpose;
@@ -19,7 +13,6 @@ export interface ModelRequest {
   messages: Anthropic.Beta.BetaMessageParam[];
   effort: Effort;
   maxTokens: number;
-  /** Structured output; the response text is JSON matching it. */
   schema?: z.ZodType;
   timeoutMs: number;
   signal?: AbortSignal;
@@ -34,11 +27,10 @@ export interface ModelResponse {
   usage: Omit<ModelUsage, 'purpose' | 'model'>;
   latencyMs: number;
   ttftMs: number | null;
-  /** A fallback model served (part of) the response after a policy decline. */
   fallback: boolean;
 }
 
-export type ModelErrorKind = 'aborted' | 'transient' | 'permanent';
+type ModelErrorKind = 'aborted' | 'transient' | 'permanent';
 
 /**
  * A failure caused by the user's key rather than by the request: either Anthropic refuses the key
@@ -86,8 +78,7 @@ export interface ModelClient {
 
 const FALLBACK_BETA = 'server-side-fallback-2026-07-01';
 
-/** Server-side refusal fallbacks exist for the Fable, Opus and Sonnet lines, not for Haiku. */
-export const anthropicFallbacks = (model: string) => !/haiku/i.test(model);
+const anthropicFallbacks = (model: string) => !/haiku/i.test(model);
 
 /** The `error` object of an Anthropic error body, when the SDK parsed one. */
 function errorBody(err: InstanceType<typeof Anthropic.APIError>): {
@@ -100,8 +91,7 @@ function errorBody(err: InstanceType<typeof Anthropic.APIError>): {
   return inner && typeof inner === 'object' ? (inner as never) : {};
 }
 
-/** Which key problem (if any) an API error means. Exported for tests. */
-export function keyFailureOf(err: unknown): KeyFailure | undefined {
+function keyFailureOf(err: unknown): KeyFailure | undefined {
   if (!(err instanceof Anthropic.APIError)) return undefined;
   const body = errorBody(err);
   const message = `${body.message ?? ''} ${err.message}`;
@@ -144,7 +134,6 @@ export function classifyError(err: unknown): ModelError {
       `key refused (${keyFailure}, ${status})`,
       status,
       keyFailure,
-      // The 404 that names a model: the key may well work with the default model.
       status === 404,
     );
   }
@@ -153,7 +142,6 @@ export function classifyError(err: unknown): ModelError {
   if (err instanceof Anthropic.InternalServerError)
     return new ModelError('transient', `server error ${err.status}`, err.status);
   if (err instanceof Anthropic.APIError) {
-    // 400/401/403/404/413: retrying the same request will not help.
     const status = typeof err.status === 'number' ? err.status : undefined;
     return new ModelError(
       status === 408 || status === 409 ? 'transient' : 'permanent',
@@ -275,10 +263,6 @@ export type VerifyResult =
   /** Anthropic could not be asked (network, overload, rate limit): try again later. */
   | { ok: false; problem: 'unverifiable' };
 
-/**
- * One cheap real call with the key: a one-token message to the interviewer's model. It proves
- * the key authenticates, can use that model and has credit, for a fraction of a cent.
- */
 export async function verifyApiKey(
   apiKey: string,
   model: string,

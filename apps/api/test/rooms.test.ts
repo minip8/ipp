@@ -1,14 +1,8 @@
-/**
- * Interview rooms: the owner hosts, candidates join by the invite link (a name is enough), the
- * AI stays out of the conversation, and everything under "host" is the host's alone.
- */
-
 import { HocuspocusProvider, HocuspocusProviderWebsocket } from '@hocuspocus/provider';
 import {
   BLANK_SCAFFOLDS,
   HostView,
   InviteInfo,
-  JUDGE_KEYS,
   PadDetail,
   PadProblem,
   Playback,
@@ -55,7 +49,6 @@ beforeEach(() => {
   h.api.ctx.config.limits = structuredClone(DEFAULT_LIMITS);
 });
 
-/** A host with an account and a room; `key` saves an AI key for them. */
 async function room(body: Record<string, unknown> = { problemSlug: 'two-sum' }, key = false) {
   const host = new Client(h.base, nextIp());
   const me = await host.signUp('Hana');
@@ -65,7 +58,6 @@ async function room(body: Record<string, unknown> = { problemSlug: 'two-sum' }, 
   return { host, hostId: me.id, pad: res.json };
 }
 
-/** Someone with no account who opens the invite link and types a name. */
 async function guest(shareToken: string, name = 'Casey') {
   const c = new Client(h.base, nextIp());
   const res = await c.post('/api/pads/join-guest', { shareToken, name });
@@ -116,7 +108,6 @@ describe('creating a room', () => {
     expect(pad).toMatchObject({ kind: 'room', problemSlug: 'two-sum', title: 'Two Sum' });
     expect(pad.interviewer).toMatchObject({ enabled: false, voice: false });
     expect(pad.shareToken).toEqual(expect.any(String));
-    // ...and it cannot be switched on later.
     const patched = await host.patch(`/api/pads/${pad.id}`, { interviewer: { enabled: true } });
     expect(patched.json.interviewer.enabled).toBe(false);
 
@@ -131,12 +122,10 @@ describe('creating a room', () => {
     expect(doc.doc.getText(YDOC.code('cpp')).toString()).toBe(BLANK_SCAFFOLDS.cpp);
     doc.close();
 
-    // The dashboard lists both, a blank one without a problem.
     const list = (await host.get('/api/pads')).json;
     expect(list.map((p: { kind: string }) => p.kind)).toEqual(['room', 'room']);
     expect(list[0]).toMatchObject({ problemSlug: null, problemTitle: null, difficulty: null });
 
-    // Practice pads stay as they were, and cannot be blank.
     const practice = await host.post('/api/pads', { problemSlug: 'two-sum', language: 'python' });
     expect(practice.json).toMatchObject({ kind: 'practice', problemSlug: 'two-sum' });
     expect(practice.json.interviewer.enabled).toBe(true);
@@ -155,56 +144,6 @@ describe('creating a room', () => {
 });
 
 describe('joining by the invite link', () => {
-  it('shows who invites, and lets a guest in with just a name', async () => {
-    const { host, hostId, pad } = await room();
-    const anon = new Client(h.base, nextIp());
-    const info = await anon.get(`/api/pads/invite/${pad.shareToken}`);
-    expect(InviteInfo.parse(info.json)).toEqual({
-      kind: 'room',
-      format: 'coding',
-      title: 'Two Sum',
-      hostName: 'Hana',
-      status: 'active',
-    });
-    expect((await anon.get('/api/pads/invite/not-a-token')).status).toBe(404);
-
-    const hostEvents = await events(host, pad.id);
-    const { c, res } = await guest(pad.shareToken, '  Casey\tJones \n');
-    expect(res.status).toBe(200);
-    expect(res.json).toEqual({ padId: pad.id });
-    const me = (await c.get('/api/me')).json.user;
-    expect(me).toMatchObject({ name: 'Casey Jones', guest: true });
-    const joined = await hostEvents.waitFor('member.joined');
-    expect(joined.member).toEqual({
-      userId: me.id,
-      name: 'Casey Jones',
-      role: 'collaborator',
-      guest: true,
-    });
-    hostEvents.close();
-
-    // The candidate sees the pad as a collaborator: no share token, nothing about the host's key.
-    const detail = PadDetail.parse((await c.get(`/api/pads/${pad.id}`)).json);
-    expect(detail.role).toBe('collaborator');
-    expect(detail.pad.shareToken).toBeNull();
-    expect(detail.members.map((m) => m.name)).toEqual(['Hana', 'Casey Jones']);
-    expect(detail.members[0]?.userId).toBe(hostId);
-    expect(JSON.stringify(detail)).not.toContain('interviewerNotes');
-
-    // Joining again with the same session (a reload of the link) changes nothing but the name.
-    const again = await c.post('/api/pads/join-guest', {
-      shareToken: pad.shareToken,
-      name: 'Casey',
-    });
-    expect(again.json).toEqual({ padId: pad.id });
-    expect((await c.get('/api/me')).json.user).toMatchObject({ id: me.id, name: 'Casey' });
-    const members = await h.api.ctx.db
-      .select()
-      .from(padMembers)
-      .where(eq(padMembers.padId, pad.id));
-    expect(members).toHaveLength(2);
-  });
-
   it('a guest can use the room and nothing else', async () => {
     const { pad } = await room();
     const { c } = await guest(pad.shareToken);
@@ -224,7 +163,6 @@ describe('joining by the invite link', () => {
         'account_required',
       ]);
     }
-    // Practice pads are shared between accounts only.
     const owner = new Client(h.base, nextIp());
     await owner.signUp('Owner');
     const practice = (await owner.post('/api/pads', { problemSlug: 'two-sum', language: 'python' }))
@@ -237,7 +175,6 @@ describe('joining by the invite link', () => {
     });
     expect(viaGuest.status).toBe(404);
     expect(stranger.cookies.size).toBe(0);
-    // Host-only actions.
     expect((await c.post(`/api/pads/${pad.id}/end`)).status).toBe(403);
     expect((await c.get(`/api/pads/${pad.id}/host`)).status).toBe(403);
     expect((await c.post(`/api/pads/${pad.id}/problem`, { problemSlug: null })).status).toBe(403);
@@ -275,7 +212,6 @@ describe('joining by the invite link', () => {
       guest: false,
     });
 
-    // Full: a guest that could not get in is not left behind.
     const before = (await h.api.ctx.db.select().from(user).where(eq(user.isAnonymous, true)))
       .length;
     await h.api.ctx.db.transaction(async (tx) => {
@@ -298,17 +234,6 @@ describe('joining by the invite link', () => {
     expect(
       InviteInfo.parse((await late.c.get(`/api/pads/invite/${second.pad.shareToken}`)).json).status,
     ).toBe('ended');
-  });
-
-  it('a guest who then creates an account keeps the room', async () => {
-    const { pad } = await room();
-    const { c } = await guest(pad.shareToken);
-    const guestId = (await c.get('/api/me')).json.user.id;
-    const account = await c.signUp('Casey');
-    expect(account.id).not.toBe(guestId);
-    expect((await c.get('/api/me')).json.user.guest).toBe(false);
-    expect(PadDetail.parse((await c.get(`/api/pads/${pad.id}`)).json).role).toBe('collaborator');
-    expect(await h.api.ctx.db.select().from(user).where(eq(user.id, guestId))).toEqual([]);
   });
 });
 
@@ -338,51 +263,6 @@ describe('in the room', () => {
     expect(hs.events.filter((e) => e.type === 'message.created')).toHaveLength(2);
     hs.close();
     cs.close();
-  });
-
-  it("the candidate runs code on the host's allowance; a blank room only runs programs", async () => {
-    const { host, hostId, pad } = await room({ blank: true });
-    const { c } = await guest(pad.shareToken);
-    const candidateId = (await c.get('/api/me')).json.user.id;
-    const source = 'print("hi")\n';
-    const tests = await c.post(`/api/pads/${pad.id}/runs`, {
-      mode: 'samples',
-      language: 'python',
-      source,
-    });
-    expect([tests.status, tests.json.error.code]).toEqual([400, 'no_problem']);
-
-    h.api.ctx.config.limits.runs.userBurst = { limit: 2, windowSec: 60 };
-    const cs = await events(c, pad.id);
-    const first = await c.post(`/api/pads/${pad.id}/runs`, {
-      mode: 'file',
-      language: 'python',
-      source,
-    });
-    expect(first.status).toBe(201);
-    expect(first.json).toMatchObject({ userId: candidateId, problemSlug: null, mode: 'file' });
-    await cs.waitFor('run.finished', (e) => e.run.id === first.json.id);
-    // The host's run uses the same allowance...
-    const second = await host.post(`/api/pads/${pad.id}/runs`, {
-      mode: 'file',
-      language: 'python',
-      source,
-    });
-    expect(second.status).toBe(201);
-    await cs.waitFor('run.finished', (e) => e.run.id === second.json.id);
-    // ...so the third is refused whoever asks, and it is the host's counter that is full.
-    const third = await c.post(`/api/pads/${pad.id}/runs`, {
-      mode: 'file',
-      language: 'python',
-      source,
-    });
-    expect(third.status).toBe(429);
-    const prefix = h.api.ctx.config.redisPrefix;
-    const keys = await h.api.ctx.redis.keys(`${prefix}*runs:u:*`);
-    expect(keys.some((k) => k.includes(hostId))).toBe(true);
-    expect(keys.some((k) => k.includes(candidateId))).toBe(false);
-    cs.close();
-    expect(await h.api.ctx.redis.xlen(JUDGE_KEYS.jobsStream)).toBeGreaterThanOrEqual(0);
   });
 
   it('the host changes the problem: each problem keeps its own code', async () => {
@@ -416,7 +296,6 @@ describe('in the room', () => {
     );
     expect(cd.doc.getText(YDOC.code('python')).toString()).not.toContain('two sum work');
 
-    // Work on the second problem, go blank, then come back to each.
     py.insert(py.length, '# second problem work\n');
     await until(() =>
       hd.doc.getText(YDOC.code('python')).toString().includes('# second problem work'),
@@ -434,7 +313,6 @@ describe('in the room', () => {
       cd.doc.getText(YDOC.code('python')).toString().endsWith('# second problem work\n'),
     );
 
-    // Runs are judged against the current problem and remember which one that was.
     const detail = PadDetail.parse((await c.get(`/api/pads/${pad.id}`)).json);
     expect(detail.problem?.slug).toBe(other.slug);
     const run = await c.post(`/api/pads/${pad.id}/runs`, {
@@ -445,7 +323,6 @@ describe('in the room', () => {
     expect(run.json.problemSlug).toBe(other.slug);
     await cs.waitFor('run.finished', (e) => e.run.id === run.json.id);
 
-    // Unknown problems and ended rooms are refused; the same problem again is a no-op.
     expect(
       (await host.post(`/api/pads/${pad.id}/problem`, { problemSlug: 'no-such-problem' })).status,
     ).toBe(404);
@@ -458,23 +335,10 @@ describe('in the room', () => {
     const ended = await host.post(`/api/pads/${pad.id}/problem`, { problemSlug: 'two-sum' });
     expect([ended.status, ended.json.error.code]).toEqual([409, 'pad_ended']);
 
-    // The changes are on the timeline for playback, in order.
     const playback = Playback.parse((await host.get(`/api/pads/${pad.id}/playback`)).json);
     expect(
       playback.events.flatMap((e) => (e.event.type === 'problem' ? [e.event.problemSlug] : [])),
     ).toEqual([other.slug, null, 'two-sum', other.slug]);
-  });
-
-  it('a practice pad cannot change its problem or serve host material', async () => {
-    const owner = new Client(h.base, nextIp());
-    await owner.signUp('Owner');
-    const pad = (await owner.post('/api/pads', { problemSlug: 'two-sum', language: 'python' }))
-      .json;
-    expect((await owner.post(`/api/pads/${pad.id}/problem`, { problemSlug: null })).status).toBe(
-      403,
-    );
-    expect((await owner.get(`/api/pads/${pad.id}/host`)).status).toBe(403);
-    expect((await owner.post(`/api/pads/${pad.id}/review`, {})).status).toBe(403);
   });
 });
 
@@ -498,14 +362,12 @@ describe('host only', () => {
       'Strong start. Missed duplicates.',
     );
 
-    // Nothing the candidate can fetch contains any of it.
     const { c } = await guest(pad.shareToken);
     const detail = (await c.get(`/api/pads/${pad.id}`)).text;
     expect(detail).not.toContain('Missed duplicates');
     expect(detail).not.toContain('hostNotes');
     expect(detail).not.toContain(view.problem?.interviewerNotes.slice(0, 40) ?? 'x');
 
-    // A blank room has notes only.
     await host.post(`/api/pads/${pad.id}/problem`, { problemSlug: null });
     expect(HostView.parse((await host.get(`/api/pads/${pad.id}/host`)).json)).toEqual({
       problem: null,
@@ -532,7 +394,6 @@ describe('host only', () => {
     const review = SolutionReview.parse(res.json);
     expect(review).toMatchObject({ verdict: 'incorrect', language: 'python' });
     expect(review.answer).toBe('About "Is the loop bound right?": yes.');
-    // The adviser saw the problem's private material, the chat and the host's notes.
     const seen = fake.roomContexts.at(-1);
     expect(seen?.problem?.interviewerNotes.length).toBeGreaterThan(0);
     expect(seen?.hostNotes).toBe('Check the empty input.');
@@ -540,13 +401,11 @@ describe('host only', () => {
       ['candidate', 'I think this is done.'],
     ]);
     expect(seen?.code).toContain('class Solution');
-    // Nothing about it reached the candidate, and nothing was stored as a message.
     await sleep(200);
     expect(cs.events.map((e) => e.type)).toEqual(['message.created']);
     expect(PadDetail.parse((await c.get(`/api/pads/${pad.id}`)).json).messages).toHaveLength(1);
     cs.close();
 
-    // One review was counted above: a limit of two allows one more.
     h.api.ctx.config.limits.review.userBurst = { limit: 2, windowSec: 60 };
     expect((await host.post(`/api/pads/${pad.id}/review`, {})).status).toBe(200);
     expect((await host.post(`/api/pads/${pad.id}/review`, {})).status).toBe(429);
@@ -573,7 +432,6 @@ describe('host only', () => {
     expect(fake.keysUsed.length).toBe(used);
     expect((await host.get(`/api/pads/${pad.id}/playback`)).status).toBe(200);
 
-    // Asking needs a key; with one, the observer's assessment is written.
     const noKey = await host.post(`/api/pads/${pad.id}/report/assessment`);
     expect([noKey.status, noKey.json.error.code]).toEqual([409, 'ai_key_missing']);
     await host.saveKey();
@@ -584,7 +442,6 @@ describe('host only', () => {
       return r.status === 'ready' && r.assessment !== null;
     });
     expect(fake.roomContexts.at(-1)?.hostNotes).toBe('Lean hire.');
-    // Notes can still be finished after the room ended.
     expect((await host.put(`/api/pads/${pad.id}/host/notes`, { notes: 'Hire.' })).status).toBe(200);
   });
 

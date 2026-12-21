@@ -26,9 +26,8 @@ import { finishRound } from '../quant/round';
 import { padView, problemDetail } from '../views';
 
 export type PadRow = typeof pads.$inferSelect;
-export type ProblemRow = typeof problems.$inferSelect;
+type ProblemRow = typeof problems.$inferSelect;
 
-/** Everyone in the pad, the owner first, then in the order they joined. */
 export async function padMembersOf(ctx: Ctx, padId: string): Promise<PadMember[]> {
   const rows = await ctx.db
     .select({
@@ -70,7 +69,6 @@ export async function padForMember(
   return row;
 }
 
-/** 400 `language_unavailable` unless the problem can be solved in `language`. */
 export function assertLanguageOffered(
   problem: { title: string; languages: Language[] },
   language: Language,
@@ -99,7 +97,6 @@ export async function changeLanguage(
 ): Promise<PadRow | null> {
   const [pad] = await ctx.db.select({ format: pads.format }).from(pads).where(eq(pads.id, padId));
   if (pad?.format === 'quant') throw wrongFormat('language');
-  // A blank room has no problem, so every language is available.
   const [problem] = await ctx.db
     .select({ title: problems.title, languages: problems.languages })
     .from(pads)
@@ -118,7 +115,6 @@ export async function changeLanguage(
   return row;
 }
 
-/** A report's figures. A quant pad has no runs, so its run figures are null (`Report.stats`). */
 export async function computeStats(ctx: Ctx, pad: PadRow): Promise<Report['stats']> {
   const [runAgg] = await ctx.db
     .select({
@@ -133,7 +129,6 @@ export async function computeStats(ctx: Ctx, pad: PadRow): Promise<Report['stats
       candidate: sql<number>`count(*) filter (where ${messages.role} = 'candidate')`.mapWith(
         Number,
       ),
-      // What the interviewer said; a round's questions are posted by the platform, not said.
       interviewer:
         sql<number>`count(*) filter (where ${messages.role} = 'interviewer' and ${messages.intent} is distinct from 'question')`.mapWith(
           Number,
@@ -153,11 +148,6 @@ export async function computeStats(ctx: Ctx, pad: PadRow): Promise<Report['stats
   };
 }
 
-/**
- * A staged interview ends with its last stage's pad, however that pad ended (its own End, the
- * interview's `next` from the last stage). An earlier stage's pad ending leaves the interview
- * where it is: `next` moves it on.
- */
 async function endInterviewAfterLastStage(ctx: Ctx, pad: PadRow): Promise<void> {
   if (pad.interviewId === null || pad.stageIndex === null) return;
   await ctx.db
@@ -172,7 +162,6 @@ async function endInterviewAfterLastStage(ctx: Ctx, pad: PadRow): Promise<void> 
     );
 }
 
-/** Ends an active pad. Returns the row, or null if it was already ended. */
 export async function endPad(ctx: Ctx, padId: string): Promise<PadRow | null> {
   const [row] = await ctx.db
     .update(pads)
@@ -196,7 +185,6 @@ export async function endPad(ctx: Ctx, padId: string): Promise<PadRow | null> {
   ctx.ai.trigger(padId, { type: 'session_ended' });
   const stats = await computeStats(ctx, row);
   if (row.kind === 'room') {
-    // A room's report is ready at once: the AI assessment is written only if the host asks.
     await ctx.db
       .insert(reports)
       .values({ padId, status: 'ready', stats, assessment: null, generatedAt: new Date() })
@@ -253,14 +241,10 @@ export async function changeProblem(
   return { pad: padView(row, null), problem };
 }
 
-/** Fills in the report: stats always; the assessment when the interviewer can produce one. */
 export async function generateAssessment(ctx: Ctx, pad: PadRow): Promise<void> {
   const stats = await computeStats(ctx, pad);
   let status: Report['status'] = 'ready';
   let assessment: Report['assessment'] = null;
-  // Runs on the pad owner's key; without a usable one the report has stats only, and the owner
-  // can ask for the assessment later (POST /api/pads/:id/report/assessment). A room has no AI
-  // interviewer: its assessment is an observer's, written for the host when they ask.
   if (pad.kind === 'room' || pad.interviewer.enabled) {
     try {
       // A quant pad's is over the quant dimensions, and first judges any question closed
@@ -290,24 +274,13 @@ export async function generateAssessment(ctx: Ctx, pad: PadRow): Promise<void> {
         set: { status, stats, assessment, generatedAt: new Date() },
       });
   } catch (err) {
-    // The pad was deleted while the assessment was being written.
     if (!isForeignKeyViolation(err)) throw err;
   }
   ctx.ai.release(pad.id);
 }
 
-/** Close codes for live sockets of a pad that is gone for that user (the web treats 4404 as final). */
-export const PAD_GONE = { code: 4404, reason: 'pad-deleted' } as const;
+const PAD_GONE = { code: 4404, reason: 'pad-deleted' } as const;
 
-/**
- * The owner deletes a pad: the row goes, and the FK cascades take its members, editor state and
- * history, transcript, notes, timeline, runs and report. Then its live state is let go: open
- * sockets are closed (clients see 4404 and stop reconnecting; tickets and collab auth fail as
- * for any non-member), buffered history is dropped, the interviewer releases the pad, and
- * unfinished runs give back their owners' in-flight slot. Writes still in flight for the pad
- * (a judge result, a debounced editor save, an assessment) find no row and are dropped where
- * they land. Returns false if the pad was already gone.
- */
 export async function deletePad(ctx: Ctx, padId: string): Promise<boolean> {
   const unfinished = await ctx.db
     .select({ id: runs.id, userId: runs.userId })
@@ -320,7 +293,6 @@ export async function deletePad(ctx: Ctx, padId: string): Promise<boolean> {
     .where(and(eq(padMembers.padId, padId), eq(user.isAnonymous, true)));
   const deleted = await ctx.db.delete(pads).where(eq(pads.id, padId)).returning({ id: pads.id });
   if (deleted.length === 0) return false;
-  // Guests exist only for the rooms they joined: one left in no room goes with this one.
   if (guests.length)
     await ctx.db
       .delete(user)
@@ -345,10 +317,6 @@ export async function deletePad(ctx: Ctx, padId: string): Promise<boolean> {
   return true;
 }
 
-/**
- * A collaborator removes a pad from their own history: only their membership goes. Their open
- * sockets for the pad are closed, since membership is what let them in.
- */
 export async function leavePad(ctx: Ctx, padId: string, userId: string): Promise<void> {
   await ctx.db
     .delete(padMembers)

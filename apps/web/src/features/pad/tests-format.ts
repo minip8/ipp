@@ -1,15 +1,14 @@
 import type { Json, ProblemSignature } from '@ipp/contracts';
 
-export type CallView = {
+type CallView = {
   label: string;
   expected: string | null;
   actual: string | null;
   ok: boolean | null;
 };
 
-export const fmt = (v: Json | undefined) => (v === undefined ? '' : JSON.stringify(v));
+const fmt = (v: Json | undefined) => (v === undefined ? '' : JSON.stringify(v));
 
-/** Deep equality with the problem's comparison mode, so the UI can highlight the mismatching call. */
 export function valuesMatch(
   expected: Json,
   actual: Json,
@@ -35,11 +34,6 @@ export function valuesMatch(
   );
 }
 
-/**
- * Human-readable view of one test against the signature.
- *   function problems: named parameters and a single return value
- *   design problems:   constructor, then each call with its expected/actual return
- */
 export function describeTest(
   sig: ProblemSignature,
   test: { ctorArgs: Json[]; calls: { method: string; args: Json[] }[] },
@@ -72,7 +66,6 @@ export function describeTest(
   return { kind: 'design' as const, ctor, calls };
 }
 
-/** Signature line like `twoSum(nums: int[], target: int) -> int[]`. */
 export function tyName(t: ProblemSignature['methods'][number]['returns']): string {
   if (typeof t === 'string') return t;
   if ('array' in t) return `${tyName(t.array)}[]`;

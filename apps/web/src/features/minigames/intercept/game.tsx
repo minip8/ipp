@@ -1,12 +1,4 @@
 'use client';
-/**
- * Intercept: the play screen and the review. The field is one SVG of a fixed shape that scales
- * with the page (the countdown takes the same box), with the line for the mark under it and one
- * large Fire button below, so nothing moves from ball to ball. While a ball waits or moves the
- * drawing is redrawn every animation frame from the pure `sceneAt`, at the same `now` the
- * reducer is handed: what is drawn is what is scored. Once a ball is settled the scene stands
- * still for a moment, the ball shown where it was (through the cover too) when the shot landed.
- */
 import {
   INTERCEPT_FULL_MS,
   INTERCEPT_TRIALS,
@@ -17,7 +9,7 @@ import {
   interceptErrorMs,
 } from '@ipp/contracts';
 import { CrosshairIcon } from 'lucide-react';
-import { type MouseEvent, useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { type MouseEvent, useCallback, useEffect, useReducer, useState } from 'react';
 import { cn } from '@/lib/utils';
 import {
   ChoiceButton,
@@ -29,6 +21,7 @@ import {
   ReviewSection,
   ReviewStats,
   useGameKeys,
+  useReportOver,
   useTicker,
 } from '../shell/kit';
 import { defineMinigameModule, type PlayProps } from '../shell/types';
@@ -59,7 +52,6 @@ import {
   TYPICAL,
 } from './logic';
 
-/** The cover's band above and below the track. */
 const COVER_HALF = BALL_R + 8;
 
 function Field({
@@ -74,7 +66,6 @@ function Field({
   const start = ballStartOf(ball);
   const end = ball.dir === 1 ? FIELD_W - 6 : 6;
   const span = coverSpan(ball);
-  // The launcher's barrel points along the shot's line.
   const dx = ball.cx - ball.lx;
   const dy = ball.cy - LAUNCHER_Y;
   const len = Math.hypot(dx, dy);
@@ -90,7 +81,6 @@ function Field({
       data-testid="intercept-ball"
     />
   );
-  // The gap at the meeting: from the crossing to where the ball was, along the track.
   const gap = scene.frozen && Math.abs(scene.ball.x - ball.cx) > 1 ? scene.ball.x : null;
   return (
     <svg
@@ -108,7 +98,6 @@ function Field({
         className="fill-surface-2 stroke-border"
         strokeWidth="2"
       />
-      {/* The track, from the ball's start on past the crossing. */}
       <line
         x1={start.x}
         x2={end}
@@ -127,7 +116,6 @@ function Field({
         className="stroke-fg-subtle"
         strokeWidth="2"
       />
-      {/* The shot's line, from the launcher to the crossing. */}
       <line
         x1={ball.lx}
         y1={LAUNCHER_Y}
@@ -138,7 +126,6 @@ function Field({
         strokeDasharray="2 7"
         strokeLinecap="round"
       />
-      {/* Under the cover while it moves; over it, once settled, unless it was hidden then. */}
       {!onTop && ballDot}
       {span && (
         <rect
@@ -153,7 +140,6 @@ function Field({
         />
       )}
       {onTop && ballDot}
-      {/* The ball behind the cover, shown only once it was settled. */}
       {scene.frozen && scene.hidden && (
         <circle
           cx={scene.ball.x}
@@ -176,13 +162,11 @@ function Field({
           strokeLinecap="round"
         />
       )}
-      {/* The crossing. */}
       <g className="stroke-fg" strokeWidth="2">
         <circle cx={ball.cx} cy={ball.cy} r={BALL_R + 6} className="fill-none" />
         <line x1={ball.cx} x2={ball.cx} y1={ball.cy - BALL_R - 12} y2={ball.cy - BALL_R - 2} />
         <line x1={ball.cx} x2={ball.cx} y1={ball.cy + BALL_R + 2} y2={ball.cy + BALL_R + 12} />
       </g>
-      {/* The launcher. */}
       <line
         x1={ball.lx}
         y1={LAUNCHER_Y}
@@ -224,15 +208,12 @@ function Field({
   );
 }
 
-/** Where the field sits while there is none to draw (the countdown): the same box. */
 const FIELD_BOX = 'aspect-[56/27] w-full';
 
 function Play({ mode, seed, onOver }: PlayProps<InterceptResult>) {
   const [state, dispatch] = useReducer(runReducer, null, () => initRun(mode, seed, now()));
   useTicker(useCallback((t: number) => dispatch({ type: 'tick', now: t }), []));
 
-  // Every frame of the run: the time the drawing is made at, handed to the reducer too, so a
-  // ball starts, is settled and gives way to the next in the frame that reaches its moment.
   const [drawAt, setDrawAt] = useState(() => now());
   const animating = state.phase !== 'countdown' && state.phase !== 'over';
   useEffect(() => {
@@ -248,12 +229,7 @@ function Play({ mode, seed, onOver }: PlayProps<InterceptResult>) {
     return () => cancelAnimationFrame(id);
   }, [animating]);
 
-  const reported = useRef(false);
-  useEffect(() => {
-    if (state.phase !== 'over' || reported.current) return;
-    reported.current = true;
-    onOver(resultOf(state));
-  }, [state, onOver]);
+  useReportOver(state, resultOf, onOver);
 
   const shoot = () => dispatch({ type: 'fire', now: now() });
   useGameKeys((key) => {
@@ -339,14 +315,11 @@ function Play({ mode, seed, onOver }: PlayProps<InterceptResult>) {
   );
 }
 
-// ---------------------------------------------------------------- the review
-
 const COVER_WORDS = { short: 'Short', long: 'Long' } as const;
 const ms = (v: number | null) => (v === null ? '–' : `${Math.abs(v)} ms`);
 const lean = (v: number | null) =>
   v === null ? '–' : Math.abs(v) < 5 ? 'none' : `${Math.abs(v)} ms ${v < 0 ? 'early' : 'late'}`;
 
-/** Every ball's error, early below the line and late above, with the full-credit band. */
 function ErrorChart({ rv }: { rv: InterceptReview }) {
   const W = 360;
   const H = 190;

@@ -18,14 +18,11 @@ import {
   scrubSecrets,
 } from './model';
 
-/** What an HTTP error from a provider means. */
 export interface HttpFailure {
   kind: 'transient' | 'permanent';
-  /** The key (not the request) is the problem. */
   keyFailure?: KeyFailure;
   /** The model id is unknown, not available to this key, or cannot serve this request. */
   modelUnavailable?: boolean;
-  /** Safe to log: no key, no request content. */
   message: string;
 }
 
@@ -33,7 +30,6 @@ export interface ProviderError {
   message: string;
   code: string | null;
   type: string | null;
-  /** Google's `status` (e.g. `RESOURCE_EXHAUSTED`) or a provider-specific reason. */
   status: string | null;
   reasons: string[];
   param: string | null;
@@ -67,7 +63,6 @@ export function providerError(body: unknown): ProviderError {
 
 export type HttpClassifier = (status: number, error: ProviderError) => HttpFailure;
 
-/** Shared defaults: 408/409/5xx are worth retrying; other 4xx are not. */
 export function genericHttpFailure(status: number, error: ProviderError): HttpFailure {
   const text = `${error.message}`.slice(0, 300);
   if (status === 408 || status === 409 || status >= 500)
@@ -85,12 +80,10 @@ export interface OpenAICompatOptions {
   /** How reasoning effort is sent: OpenAI/Gemini `reasoning_effort`, OpenRouter `reasoning`. */
   effortParam: 'reasoning_effort' | 'reasoning' | 'none';
   fetch?: typeof fetch;
-  /** Retries for transient failures before any output arrived. */
   maxRetries?: number;
   extraHeaders?: Record<string, string>;
   /** Role for operator text: OpenAI's reasoning models take `developer` in place of `system`. */
   systemRole?: 'system' | 'developer';
-  /** Provider-specific body fields (merged last). */
   extraBody?: Record<string, unknown>;
   /**
    * The output-token cap's name: OpenAI wants `max_completion_tokens` (its `max_tokens` is
@@ -117,11 +110,7 @@ function textOf(content: unknown): string {
   return '';
 }
 
-/**
- * The prompt as Chat Completions messages: the system blocks become one leading system message;
- * mid-conversation system messages (the operator channel) stay system messages in place.
- */
-export function toChatMessages(
+function toChatMessages(
   req: Pick<ModelRequest, 'system' | 'messages'>,
   systemRole: 'system' | 'developer' = 'system',
 ): ChatMessage[] {
@@ -144,7 +133,7 @@ export function toChatMessages(
  * A strict-mode JSON schema from a Zod schema: every object closed and every property required
  * (what OpenAI's strict structured outputs demand), no `$schema`, no integer range noise.
  */
-export function strictJsonSchema(schema: z.ZodType): Record<string, unknown> {
+function strictJsonSchema(schema: z.ZodType): Record<string, unknown> {
   const raw = z.toJSONSchema(schema, { target: 'draft-7', unrepresentable: 'any' }) as Record<
     string,
     unknown
@@ -187,7 +176,6 @@ interface Chunk {
   error?: unknown;
 }
 
-/** A token count from a provider: a finite non-negative integer, else 0. */
 const count = (n: unknown) =>
   typeof n === 'number' && Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
 
@@ -198,7 +186,7 @@ const count = (n: unknown) =>
  * reported as `cost_details.upstream_inference_cost`: both are added. Null when absent or not a
  * sensible number (the call is then priced from the catalogue, or counts as unpriced).
  */
-export function reportedCostMicros(u: Chunk['usage']): number | null {
+function reportedCostMicros(u: Chunk['usage']): number | null {
   const cost = u?.cost;
   if (typeof cost !== 'number' || !Number.isFinite(cost) || cost < 0) return null;
   const upstream = u?.is_byok ? u.cost_details?.upstream_inference_cost : 0;
@@ -222,7 +210,6 @@ const sleep = (ms: number, signal: AbortSignal) =>
 
 export class OpenAICompatModelClient implements ModelClient {
   private readonly fetch: typeof fetch;
-  /** Set when this model refused the effort parameter once; later calls leave it out. */
   private effortUnsupported = false;
 
   constructor(
@@ -235,7 +222,6 @@ export class OpenAICompatModelClient implements ModelClient {
     this.fetch = opts.fetch ?? globalThis.fetch;
   }
 
-  /** The request body (exported shape for tests through `call`). */
   private body(req: ModelRequest): Record<string, unknown> {
     const body: Record<string, unknown> = {
       model: this.model,
@@ -327,7 +313,6 @@ export class OpenAICompatModelClient implements ModelClient {
           parsed = { error: { message: text.slice(0, 300) } };
         }
         const pe = providerError(parsed);
-        // A model that takes no reasoning effort (older chat models): drop it and try again.
         if (
           res.status === 400 &&
           !effortRetried &&

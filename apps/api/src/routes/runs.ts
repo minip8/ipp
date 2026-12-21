@@ -15,13 +15,11 @@ export function runRoutes(ctx: Ctx) {
   r.post('/pads/:id/runs', async (c) => {
     const user = requireUser(c);
     const { pad } = await padForMember(ctx, c.req.param('id'), user.id);
-    // A quant round has a scratchpad, not a program (a blank room's `file` runs included).
     if (pad.format === 'quant') throw wrongFormat('code to run');
     if (pad.status !== 'active') throw conflict('pad_ended', 'This pad has ended');
     const body = await parseBody(c, CreateRunRequest);
     const run = await ctx.runs.create({
       userId: user.id,
-      // A room's candidates (guests included) run code on the host's allowance.
       ...(pad.kind === 'room' ? { chargeUserId: pad.ownerId } : {}),
       ip: c.get('ip'),
       padId: pad.id,

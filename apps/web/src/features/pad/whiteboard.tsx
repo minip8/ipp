@@ -24,13 +24,7 @@ import { cn } from '@/lib/utils';
 import { usePad } from './session';
 import { parseShape, readShapes, type Shape, type ShapeColor } from './yjs-guards';
 
-/**
- * Collaborative whiteboard stored in the pad's Y.Map "drawing" (one entry per shape, plain JSON),
- * so every participant sees strokes live and the report keeps them.
- */
 type Color = ShapeColor;
-
-export type { Shape };
 
 type Tool = 'select' | 'hand' | 'pen' | 'line' | 'arrow' | 'rect' | 'ellipse' | 'text' | 'eraser';
 
@@ -91,7 +85,7 @@ function distToSegment(px: number, py: number, x1: number, y1: number, x2: numbe
   return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
 }
 
-export function hitTest(s: Shape, x: number, y: number, tol: number): boolean {
+function hitTest(s: Shape, x: number, y: number, tol: number): boolean {
   switch (s.type) {
     case 'pen':
       for (let i = 0; i + 3 < s.points.length; i += 2)
@@ -302,13 +296,10 @@ export function Whiteboard({ active }: { active: boolean }) {
     if (e.button !== 0 && e.button !== 1) return;
     try {
       svg.current?.setPointerCapture(e.pointerId);
-    } catch {
-      // A pointer the browser no longer tracks (or a synthetic one): draw without capture.
-    }
+    } catch {}
     if (e.pointerType === 'touch') {
       touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (touches.current.size >= 2) {
-        // A second finger: drop the stroke the first one started, and pinch.
         drag.current = null;
         setDraft(null);
         const g = twoFingers();
@@ -364,7 +355,6 @@ export function Whiteboard({ active }: { active: boolean }) {
       const g = twoFingers();
       if (!g) return;
       const k = Math.min(4, Math.max(0.25, (start.view.k * g.dist) / start.dist));
-      // The point of the board under the fingers when they landed stays under them.
       const wx = (start.cx - start.view.x) / start.view.k;
       const wy = (start.cy - start.view.y) / start.view.k;
       setView({ k, x: g.cx - wx * k, y: g.cy - wy * k });
@@ -402,7 +392,6 @@ export function Whiteboard({ active }: { active: boolean }) {
   const onPointerUp = (e: React.PointerEvent) => {
     touches.current.delete(e.pointerId);
     if (pinch.current) {
-      // Until every finger is up, the one left behind neither draws nor pans.
       if (touches.current.size < 2) pinch.current = null;
       drag.current = null;
       return;
@@ -452,7 +441,6 @@ export function Whiteboard({ active }: { active: boolean }) {
     } else setView((v) => ({ ...v, x: v.x - e.deltaX, y: v.y - e.deltaY }));
   };
 
-  // Tool keys while the board has focus.
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (textAt) return;
     const mod = e.metaKey || e.ctrlKey;
@@ -550,7 +538,6 @@ export function Whiteboard({ active }: { active: boolean }) {
         />
       )}
 
-      {/* Toolbar */}
       <div
         className="absolute top-3 left-1/2 flex -translate-x-1/2 items-center gap-0.5 rounded-lg border border-border bg-surface p-1 shadow-pop max-lg:top-2 max-lg:right-2 max-lg:left-2 max-lg:translate-x-0 max-lg:flex-wrap max-lg:justify-center"
         role="toolbar"

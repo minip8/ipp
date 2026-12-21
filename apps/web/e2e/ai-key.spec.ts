@@ -1,8 +1,3 @@
-/**
- * Bring-your-own key (Anthropic, OpenAI, Google Gemini, OpenRouter): the settings page, choosing
- * the interviewer model, and every place a missing key matters (starting an interview, the pad's
- * interviewer panel, the report, quiz short answers).
- */
 import { expect, type Page, test } from '@playwright/test';
 import {
   ACTIVE_PAD_ID,
@@ -55,7 +50,6 @@ test.describe('key management', () => {
     await expect(page).toHaveURL(/\/settings\/ai-key$/);
     await expect(page.getByRole('heading', { level: 1, name: 'AI key' })).toBeVisible();
 
-    // The plain explanation: why, encrypted, a day without use, a dedicated key with a limit.
     await expect(page.getByText(/never pays for model usage/)).toBeVisible();
     await expect(page.getByText(/Stored encrypted on our server/).first()).toBeVisible();
     await expect(page.getByText(/Deleted after a day without use/).first()).toBeVisible();
@@ -69,7 +63,6 @@ test.describe('key management', () => {
     await expect(input).toHaveAttribute('autocomplete', 'off');
     await expect(input).toHaveValue('');
 
-    // Local validation, without a request.
     await page.getByRole('button', { name: 'Save key' }).click();
     await expect(page.locator('form [role=alert]')).toContainText('Paste your API key.');
     await input.fill('sk-proj-abcdefghijklmnopqrstuvwxyz0123');
@@ -80,7 +73,6 @@ test.describe('key management', () => {
     await expect(input).toHaveAttribute('aria-invalid', 'true');
     expect(backend.savedKeys).toEqual([]);
 
-    // Refused by Anthropic: clear message, nothing saved, the input stays for a correction.
     await input.fill(REVOKED);
     await page.getByRole('button', { name: 'Save key' }).click();
     await expect(page.locator('form [role=alert]')).toContainText(
@@ -88,13 +80,11 @@ test.describe('key management', () => {
     );
     await expect(input).toHaveValue(REVOKED);
 
-    // Show / hide.
     await page.getByRole('button', { name: 'Show key' }).click();
     await expect(input).toHaveAttribute('type', 'text');
     await page.getByRole('button', { name: 'Hide key' }).click();
     await expect(input).toHaveAttribute('type', 'password');
 
-    // Paste-friendly: a pasted key with a trailing newline is trimmed.
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await input.fill('');
     await page.evaluate((k) => navigator.clipboard.writeText(`  ${k}\n`), KEY);
@@ -109,10 +99,8 @@ test.describe('key management', () => {
     await expect(saved).toContainText(/Removed in 24 hours unless you use it/);
     await expect(page.getByRole('textbox', { name: 'Anthropic API key' })).toHaveCount(0);
     expect(backend.savedKeys.at(-1)).toBe(KEY);
-    // Nothing on the page holds more than the last four characters.
     expect(await page.content()).not.toContain('e2eTESTkey');
 
-    // Never pre-filled: after a reload, and when replacing.
     await page.reload();
     await expect(page.getByTestId('ai-key-saved')).toContainText('Zk7Q');
     await page.getByRole('button', { name: 'Replace' }).click();
@@ -143,7 +131,6 @@ test.describe('key management', () => {
     });
     await page.goto('/settings/ai-key');
     const input = page.getByRole('textbox', { name: 'Anthropic API key' });
-    // An OpenAI key with Anthropic selected: refused locally, with a one-click switch.
     await input.fill(OPENAI_KEY);
     await page.getByRole('button', { name: 'Save key' }).click();
     const alert = page.locator('form [role=alert]');
@@ -164,7 +151,6 @@ test.describe('key management', () => {
     expect(backend.savedProviders).toEqual(['openai']);
     await expect(page.getByText('OpenAI default:')).toBeVisible();
 
-    // Choosing Gemini by hand changes the expected shape.
     await page.getByRole('button', { name: 'Replace' }).click();
     await page.getByRole('combobox', { name: 'Provider' }).click();
     await page.getByRole('option', { name: 'Google Gemini' }).click();
@@ -185,7 +171,6 @@ test.describe('key management', () => {
     await expect(page.getByRole('option', { name: 'Claude Fable 5.2' })).toBeVisible();
     await page.getByRole('option', { name: 'Claude Haiku 5.5' }).click();
     await expect(picker).toContainText('Claude Haiku 5.5');
-    // It is the start preference: the new-interview form starts with it.
     await page.goto('/software/interviews');
     await expect(page.getByRole('combobox', { name: 'Model' })).toContainText('Claude Haiku 5.5');
   });
@@ -276,13 +261,11 @@ test.describe('starting an interview', () => {
     await page.getByRole('button', { name: 'Start the interview' }).click();
     const dialog = page.getByRole('dialog', { name: 'Add your API key to start' });
     await expect(dialog).toBeVisible();
-    // There is no interview without the interviewer.
     await expect(dialog.getByRole('button', { name: /without the interviewer/ })).toHaveCount(0);
     await page.keyboard.press('Escape');
     expect(backend.requests.some((r) => r.method === 'POST' && r.path === '/api/interviews')).toBe(
       false,
     );
-    // Hosting needs no key.
     await page.getByRole('radio', { name: 'Interview someone' }).click();
     await expect(page.getByTestId('interview-key-prompt')).toHaveCount(0);
     await page.getByRole('button', { name: /^Two Sum/ }).click();
@@ -328,7 +311,6 @@ test.describe('pad interviewer panel', () => {
     const prompt = chat.getByTestId('ai-key-prompt');
     await expect(prompt).toContainText('The interviewer runs on your own AI API key');
     await expect(chat.getByText('needs a key')).toBeVisible();
-    // Something in progress: a half-written message.
     const composer = page.getByLabel('Message', { exact: true });
     await composer.fill('I think a hash map works here');
 
@@ -390,7 +372,6 @@ test.describe('report', () => {
     await page.goto(url);
     const prompt = page.getByTestId('assessment-key-prompt');
     await expect(prompt).toContainText('Get a written assessment of this interview');
-    // The rest of the report is there already.
     await expect(page.getByText('Submissions')).toBeVisible();
     await prompt.getByRole('button', { name: 'Add API key' }).click();
     await addKeyInDialog(page);
@@ -423,7 +404,7 @@ test.describe('quiz short answers', () => {
       b.aiKey = aiKeyStatus('missing');
     });
     await page.goto(`/quiz/${QUIZ_ATTEMPT_ID}`);
-    await expect(page.getByTestId('quiz-key-prompt')).toHaveCount(0); // a choice question
+    await expect(page.getByTestId('quiz-key-prompt')).toHaveCount(0);
     await page.getByRole('button', { name: 'Question 4: Not answered' }).click();
     const prompt = page.getByTestId('quiz-key-prompt');
     await expect(prompt).toContainText('AI grading runs on your own AI API key');
@@ -451,7 +432,6 @@ test.describe('changing or removing the key where it is used', () => {
     await expect(dialog.getByRole('heading', { name: 'Your AI API key' })).toBeVisible();
     await expect(dialog.getByTestId('ai-key-saved')).toBeVisible();
     await dialog.getByRole('button', { name: 'Remove' }).click();
-    // Removing closes the dialog; the page now asks for a key instead of naming one.
     await expect(dialog).toHaveCount(0);
     expect(backend.aiKey.state).toBe('missing');
     await expect(page.getByTestId('saved-key-line')).toHaveCount(0);
@@ -486,7 +466,6 @@ test.describe('changing or removing the key where it is used', () => {
     await expect(dialog.getByRole('button', { name: 'Replace' })).toBeVisible();
     await dialog.getByRole('button', { name: 'Remove' }).click();
     await expect(dialog).toHaveCount(0);
-    // Without a key the interviewer panel asks for one.
     await expect(page.getByTestId('ai-key-prompt')).toBeVisible();
   });
 });

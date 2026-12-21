@@ -1,6 +1,6 @@
 import { CPP_HARNESS_FILE, type Run } from '@ipp/contracts';
 
-export type Diagnostic = {
+type Diagnostic = {
   line: number;
   column: number | null;
   severity: 'error' | 'warning';
@@ -9,13 +9,8 @@ export type Diagnostic = {
 
 const GCC = /^([^\s:]+\.(?:cpp|cc|cxx|h|hpp)):(\d+):(\d+):\s+(error|warning|fatal error):\s+(.*)$/;
 
-/**
- * Lines of a problem's test harness (appended after the candidate's code for judged runs) are
- * reported under this name: they are not lines of the candidate's file.
- */
 const isHarnessFile = (path: string) => path === CPP_HARNESS_FILE;
 
-/** The compiler output names an error in the problem's test harness (not in the editor's file). */
 export function mentionsTestHarness(output: string): boolean {
   return output.split('\n').some((l) => {
     const g = GCC.exec(l);
@@ -26,7 +21,6 @@ const JAVA = /^[^\s:]+\.java:(\d+):\s+(error|warning):\s+(.*)$/;
 const PY_FILE = /^\s*File "[^"]*", line (\d+)/;
 const PY_ERROR = /^([A-Za-z_][\w.]*(?:Error|Exception)):?\s*(.*)$/;
 
-/** Extracts line-addressable diagnostics from compiler output or a Python traceback. */
 export function parseCompilerOutput(output: string, language: Run['language']): Diagnostic[] {
   const lines = output.split('\n');
   const out: Diagnostic[] = [];
@@ -44,7 +38,6 @@ export function parseCompilerOutput(output: string, language: Run['language']): 
   for (const l of lines) {
     const g = GCC.exec(l);
     if (g) {
-      // Harness lines have no place in the editor; the console shows them (mentionsTestHarness).
       if (!isHarnessFile(g[1] ?? ''))
         out.push({
           line: Number(g[2]),
@@ -79,19 +72,14 @@ export function parseDiagnostics(run: Run): Diagnostic[] {
   return [];
 }
 
-/** Splits output into segments so "main.cpp:7:31" references can be rendered as links. */
 export function linkifyLocations(
   text: string,
 ): ({ text: string } | { text: string; line: number; column: number | null })[] {
-  // The lookbehind makes a path match start only at the beginning of a path-like run. Without it
-  // the regex retries from every position inside a long run (`aaaa…` with no `.cpp:`), which is
-  // quadratic: 64 KiB of program stderr froze the tab for seconds on every render.
   const re =
     /(?<![\w./-])([\w./-]+\.(?:cpp|cc|h|hpp|java|py)):(\d+)(?::(\d+))?|File "([^"\n]+)", line (\d+)/g;
   const parts: ({ text: string } | { text: string; line: number; column: number | null })[] = [];
   let last = 0;
   for (let m = re.exec(text); m; m = re.exec(text)) {
-    // A harness location is not a line of the editor's file: leave it as plain text.
     if (m[1] !== undefined && isHarnessFile(m[1])) continue;
     if (m.index > last) parts.push({ text: text.slice(last, m.index) });
     const line = Number(m[2] ?? m[5]);

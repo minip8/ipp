@@ -1,9 +1,3 @@
-/**
- * Number sequences, in the browser: the test's deck (from the run's seed, easier families and
- * smaller numbers first), the choices of a multiple-choice sequence, the run as a pure reducer
- * driven by the clock and the player, and what the review shows. The marking and the score are
- * the contract's (`sequencesMark`, `sequencesScore`), so what this plays is what the API scores.
- */
 import {
   SEQUENCES_CLOCK_MS,
   SEQUENCES_COUNT,
@@ -36,29 +30,22 @@ export { type Term, termText } from './families';
 
 export const asMode = (mode: string): SequencesMode => (mode === 'sprint' ? 'sprint' : 'standard');
 
-// ---------------------------------------------------------------- the deck
-
 export interface Question {
   family: SequencesFamily;
   rule: string;
   level: Level;
-  /** The terms shown, null at the missing one. */
   shown: (Term | null)[];
   blank: number;
   answer: Term;
-  /** The choices, lowest first (multiple choice only). */
   options: Term[] | null;
-  /** `2, 4, ?, 16`: what the result stores. */
   termsText: string;
   answerText: string;
   optionTexts: string[] | null;
-  /** Every term, the missing one filled in. */
   full: Term[];
   /** The rule without its starting point (`ruleKey`): never twice in a test. */
   ruleKey: string;
 }
 
-/** Families of each level, the easier first. Fractions are left out of the typed test. */
 const PLAN: Record<Level, SequencesFamily[]> = {
   0: [
     'arithmetic',
@@ -97,21 +84,19 @@ const PLAN: Record<Level, SequencesFamily[]> = {
   ],
 };
 
-export function levelAt(mode: SequencesMode, i: number): Level {
+function levelAt(mode: SequencesMode, i: number): Level {
   const [one, two] = mode === 'standard' ? [8, 17] : [8, 16];
   return i < one ? 0 : i < two ? 1 : 2;
 }
 
-/** Terms of the first half of a test stay under this; the rest under `HARD_LIMIT`. */
-export const EASY_LIMIT = 10_000;
-export const HARD_LIMIT = 100_000;
-export const limitAt = (mode: SequencesMode, i: number) =>
+const EASY_LIMIT = 10_000;
+const HARD_LIMIT = 100_000;
+const limitAt = (mode: SequencesMode, i: number) =>
   i < SEQUENCES_COUNT[mode] / 2 ? EASY_LIMIT : HARD_LIMIT;
 
 const sizeOf = (q: Pick<Question, 'shown' | 'answer'>) =>
   Math.max(...[...q.shown, q.answer].map((t) => (t ? Math.abs(t.n) : 0)));
 
-/** The choices beside the right one: the mistakes a hurried reading of the pattern makes. */
 function wholeDistractors(
   rng: Rng,
   shown: (Term | null)[],
@@ -126,7 +111,6 @@ function wholeDistractors(
   if (blank === shown.length - 1 && a !== undefined && b !== undefined) {
     const d = a - b;
     const e = A - (a + d);
-    // Continuing the first differences; the change one step too far; the step repeated.
     prior.push(a + d, A + e, a + 2 * d);
     if (c !== undefined) {
       const d2 = d - (b - c);
@@ -191,14 +175,12 @@ function fractionDistractors(rng: Rng, shown: (Term | null)[], A: Term): Term[] 
   return chosen;
 }
 
-/** One sequence of a family at a level, or null when the draw is unusable (the deck redraws). */
-export function makeQuestion(
+function makeQuestion(
   rng: Rng,
   mode: SequencesMode,
   family: SequencesFamily,
   level: Level,
   limit: number,
-  /** A check on the draw before the costly ones (choices, the solver); false drops it. */
   keep?: (q: Pick<Question, 'family' | 'answer' | 'full' | 'ruleKey'>) => boolean,
 ): Question | null {
   const min = MIN_SHOWN[family];
@@ -242,7 +224,6 @@ export function makeQuestion(
   };
 }
 
-/** Families with one rule only, wherever they start: once in a test. */
 const SINGLE_RULE: ReadonlySet<SequencesFamily> = new Set([
   'fibonacci',
   'tribonacci',
@@ -250,13 +231,10 @@ const SINGLE_RULE: ReadonlySet<SequencesFamily> = new Set([
   'prime-differences',
 ]);
 
-/** How many draws a family gets for a slot before the slot tries another family. */
 const DRAWS = 40;
-/** How many draws like an earlier question a family gets before the slot tries another. */
 const CLASHES = 12;
 
-/** The most questions of one family in a test. */
-export const FAMILY_CAP: Record<SequencesMode, number> = { standard: 3, sprint: 2 };
+const FAMILY_CAP: Record<SequencesMode, number> = { standard: 3, sprint: 2 };
 
 const triples = (q: Pick<Question, 'full'>): string[] =>
   q.full.slice(2).map((_, i) =>
@@ -266,11 +244,7 @@ const triples = (q: Pick<Question, 'full'>): string[] =>
       .join(','),
   );
 
-/**
- * Why `q` may not join a test that has `earlier`, or null when it may: three terms running in
- * common with one of them, the same answer in the same family, or the same rule.
- */
-export function collision(
+function collision(
   q: Pick<Question, 'family' | 'answer' | 'full' | 'ruleKey'>,
   earlier: readonly Question[],
 ): string | null {
@@ -283,15 +257,11 @@ export function collision(
   return null;
 }
 
-/** Counts of the deck builder's work, for the tests. */
 export interface DeckStats {
-  /** Sequences drawn (some unusable for reasons of their own: size, ambiguity). */
   drawn: number;
   /** Of those, redrawn because they were too like an earlier question. */
   collisions: number;
-  /** Slots that had to leave their planned family. */
   switched: number;
-  /** The collisions by their reason. */
   why: Record<string, number>;
 }
 
@@ -332,7 +302,6 @@ function orderLevel(qs: Question[], before: SequencesFamily | null): Question[] 
   return out;
 }
 
-/** The whole test of a mode, from its seed. The same seed and mode give the same test. */
 export function deckOf(mode: SequencesMode, seed: number, stats?: DeckStats): Question[] {
   const rng = new Rng((seed ^ 0x5e9c_e5ed) >>> 0);
   const count = SEQUENCES_COUNT[mode];
@@ -344,7 +313,6 @@ export function deckOf(mode: SequencesMode, seed: number, stats?: DeckStats): Qu
       PLAN[level].filter((f) => mode === 'standard' || f !== 'fractions'),
       rng,
     );
-  // The plan: each level's families in turn, none past its cap, a single-rule family once.
   const plan: SequencesFamily[] = [];
   const planned = new Map<SequencesFamily, number>();
   const used: Record<Level, number> = { 0: 0, 1: 0, 2: 0 };
@@ -365,7 +333,6 @@ export function deckOf(mode: SequencesMode, seed: number, stats?: DeckStats): Qu
     const list = byLevel[level];
     const planIndex = list.indexOf(plan[i] as SequencesFamily);
     let q: Question | null = null;
-    // The planned family first; when it will not give a fresh question, the next in the level.
     for (let f = 0; f < list.length && !q; f++) {
       const family = list[(planIndex + f) % list.length] as SequencesFamily;
       if (!room(family, perFamily)) continue;
@@ -402,21 +369,14 @@ export function deckOf(mode: SequencesMode, seed: number, stats?: DeckStats): Qu
   return out;
 }
 
-// ---------------------------------------------------------------- typed answers
-
-/** What may stand in the answer field as it is typed (a value on its way). */
 const PARTIAL = /^-?\d{0,7}(?:\/\d{0,7})?$/;
 
-/** The field after an edit: the new text when it can still become a value, else the old one. */
-export function cleanTyped(raw: string, before: string): string {
+function cleanTyped(raw: string, before: string): string {
   const t = raw.replace(/[−–]/g, '-').replace(/\s+/g, '');
   return PARTIAL.test(t) ? t : before;
 }
-export const toggleSign = (t: string) => (t.startsWith('-') ? t.slice(1) : `-${t}`);
-/** Whether the field holds a value that can be sent. */
-export const canSubmit = (t: string) => SequencesValue.safeParse(t).success;
-
-// ---------------------------------------------------------------- the run
+const toggleSign = (t: string) => (t.startsWith('-') ? t.slice(1) : `-${t}`);
+const canSubmit = (t: string) => SequencesValue.safeParse(t).success;
 
 export type Phase = 'countdown' | 'test' | 'over';
 export type Ended = SequencesResult['ended'];
@@ -426,26 +386,17 @@ export interface RunState {
   seed: number;
   phase: Phase;
   phaseAt: number;
-  /** The countdown's digit. */
   frame: number;
-  /** When the test's clock started. */
   startAt: number;
-  /** Whole seconds left on the clock, as shown: a tick that leaves it returns the same state. */
   secondsLeft: number;
   deck: Question[];
   index: number;
-  /** What was chosen or typed for each sequence. */
   given: (string | null)[];
   ms: number[];
-  /** Since when the time on the sequence on screen has not been counted. */
   viewAt: number;
-  /** The furthest sequence seen. */
   furthest: number;
-  /** Finish was pressed once: the confirmation is up. */
   confirming: boolean;
-  /** The answer field (typed test). */
   typed: string;
-  /** The mark of the last answer (typed test). */
   last: { index: number; mark: SequencesMark } | null;
   ended: Ended | null;
 }
@@ -529,7 +480,6 @@ function tick(s: RunState, now: number): RunState {
   return left === s.secondsLeft ? s : { ...s, secondsLeft: left };
 }
 
-/** Send what is typed, or a skip (null), for the sequence on screen; the next comes up. */
 function answerTyped(s: RunState, given: string | null, now: number): RunState {
   const counted = account(s, now);
   const q = s.deck[s.index] as Question;
@@ -604,17 +554,14 @@ const itemOf = (q: Question, given: string | null, ms: number): SequencesItem =>
   ms: Math.round(ms),
 });
 
-/** How many sequences the result reports: the whole test, or as far as the run got. */
 function reported(s: RunState): number {
   const count = s.deck.length;
   if (s.mode === 'standard') return s.ended === 'stopped' ? s.furthest + 1 : count;
   if (s.ended === 'finished') return count;
-  // Typed: those answered or skipped, and the one on screen when the clock ran out.
   const done = s.given.length && s.last ? s.last.index + 1 : 0;
   return s.ended === 'time' ? Math.min(count, done + 1) : done;
 }
 
-/** What the run reports: null when it was stopped before anything was answered. */
 export function resultOf(s: RunState): SequencesResult | null {
   const n = reported(s);
   const items = s.deck.slice(0, n).map((q, i) => itemOf(q, s.given[i] ?? null, s.ms[i] ?? 0));
@@ -625,7 +572,6 @@ export function resultOf(s: RunState): SequencesResult | null {
   return { items, ended };
 }
 
-/** The score so far, as the API will compute it (shown during the typed test). */
 export const runningScore = (s: RunState) => {
   const n = s.last ? s.last.index + 1 : 0;
   return sequencesScore({
@@ -634,8 +580,6 @@ export const runningScore = (s: RunState) => {
 };
 
 export const answeredCount = (s: RunState) => s.given.filter((g) => g !== null).length;
-
-// ---------------------------------------------------------------- the review
 
 export const FAMILY_LABEL: Record<SequencesFamily, string> = {
   arithmetic: 'Constant difference',
@@ -677,29 +621,26 @@ const FAMILY_TIP: Record<SequencesFamily, string> = {
   'cycle-differences': 'when the differences look random, look for a block of them repeating',
 };
 
-export interface ItemReview extends SequencesItem {
+interface ItemReview extends SequencesItem {
   index: number;
   mark: SequencesMark;
 }
 
-export interface FamilyLine {
+interface FamilyLine {
   family: SequencesFamily;
   label: string;
   right: number;
   total: number;
 }
 
-export interface RunSummary {
+interface RunSummary {
   items: ItemReview[];
   right: number;
   wrong: number;
   blank: number;
   score: number;
-  /** Average seconds over the sequences that were on screen at all. */
   secondsEach: number | null;
-  /** Missed or left, in test order. */
   missed: ItemReview[];
-  /** By family, the weakest first. */
   families: FamilyLine[];
   advice: string[];
 }

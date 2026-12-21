@@ -35,7 +35,6 @@ export function EmptyState({
   );
 }
 
-/** Ticks down a 429's retryAfter so the user sees when they can try again. */
 export function useRetryCountdown(err: unknown) {
   const retryAfter =
     err instanceof ApiRequestError && err.isRateLimited ? err.retryAfter : undefined;
@@ -54,14 +53,10 @@ export function useRetryCountdown(err: unknown) {
   return retryAfter ? left : 0;
 }
 
-/**
- * The quiz refuses answers to a candidate in a quant interview that is still going (409
- * `in_quant_interview`, ARCHITECTURE §8.4): not a fault, so it is explained, not shown as one.
- */
-export const isQuantInterviewGuard = (e: unknown) =>
+const isQuantInterviewGuard = (e: unknown) =>
   e instanceof ApiRequestError && e.code === 'in_quant_interview';
-export const QUANT_GUARD_TITLE = 'Answers are hidden during your interview';
-export const QUANT_GUARD_TEXT =
+const QUANT_GUARD_TITLE = 'Answers are hidden during your interview';
+const QUANT_GUARD_TEXT =
   'You are the candidate in a quant interview that is still going, so the quiz keeps its answers and explanations to itself until it ends. You can still browse the questions. Once the interview is over, everything is back.';
 
 export function ErrorState({

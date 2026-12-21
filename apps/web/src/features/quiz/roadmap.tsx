@@ -1,13 +1,4 @@
 'use client';
-/**
- * The Roadmap tab's topic maps: one graph of study areas per topic of the track, with what to
- * learn before what, the user's progress on each, and a way to practise any area (and to an
- * interview on its topic's open questions). Nothing is locked; the arrows are advice.
- *
- * URL: /{track}/roadmap?view=maps&roadmap=<topic>&node=<id> (both kept with replaceState, so a
- * reload or a link lands on the same graph and area). A topic of the other track only (a link,
- * or a related area in it) sends the user to that track's maps, query and all.
- */
 import type { QuizRoadmapNodeProgress, QuizRoadmapTopic, Track } from '@ipp/contracts';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -54,7 +45,6 @@ import {
 } from './roadmap-logic';
 import { useStartAttempt } from './start';
 
-/** A faint dot grid behind the graph. */
 const CANVAS = {
   backgroundImage: 'radial-gradient(var(--border) 1px, transparent 1.2px)',
   backgroundSize: '16px 16px',
@@ -76,7 +66,6 @@ function useWide() {
   );
 }
 
-/** The topic and selected node, in the URL alongside `?view=maps`. */
 function useRoadmapParams() {
   const params = useSearchParams();
   const set = useCallback((patch: Record<string, string | null>) => {
@@ -99,8 +88,6 @@ function useRoadmapParams() {
   };
 }
 
-// ---------------------------------------------------------------- topic switcher
-
 function TopicSwitcher({
   topics,
   value,
@@ -122,7 +109,6 @@ function TopicSwitcher({
     if (left < el.scrollLeft) el.scrollLeft = Math.max(0, left - 16);
     else if (right > el.scrollLeft + el.clientWidth) el.scrollLeft = right + 16 - el.clientWidth;
   }, [value]);
-  // Phones: one row that scrolls on its own; wider: a grid.
   return (
     <ToggleGroup.Root
       ref={root}
@@ -170,8 +156,6 @@ function TopicChip({ t }: { t: QuizRoadmapTopic }) {
   );
 }
 
-// ---------------------------------------------------------------- legend and skeleton
-
 function Legend() {
   const item = 'inline-flex items-center gap-1.5';
   return (
@@ -201,7 +185,7 @@ function Legend() {
   );
 }
 
-export function RoadmapSkeleton() {
+function RoadmapSkeleton() {
   return (
     <div role="status" aria-busy="true" aria-label="Loading roadmap" className="space-y-5">
       <div className="flex gap-2 overflow-hidden sm:grid sm:grid-cols-3 xl:grid-cols-6">
@@ -231,8 +215,6 @@ export function RoadmapSkeleton() {
   );
 }
 
-// ---------------------------------------------------------------- details
-
 const NOT_STARTED: NodeStatus = { state: 'not_started', next: false };
 
 function NodeLink({
@@ -243,7 +225,6 @@ function NodeLink({
 }: {
   node: QuizRoadmapNodeProgress;
   status: NodeStatus;
-  /** a second line under the title (the topic, for an area of another topic) */
   caption?: string;
   onSelect: (id: string) => void;
 }) {
@@ -298,17 +279,13 @@ function NodeDetails({
   onSelectIn,
   headingAs = 'h2',
 }: {
-  /** the page's track, for the link to an interview on the topic */
   track: Track;
-  /** every topic, of both tracks: related areas are in the other ones */
   topics: QuizRoadmapTopic[];
   topic: QuizRoadmapTopic;
   node: QuizRoadmapNodeProgress;
   statuses: Map<string, NodeStatus>;
   onSelect: (id: string) => void;
-  /** select an area of another topic, switching to that topic's roadmap */
   onSelectIn: (topic: string, id: string) => void;
-  /** in the phone sheet the title is the dialog's own */
   headingAs?: 'h2' | 'dialog';
 }) {
   const status = statuses.get(node.id) ?? { state: 'not_started', next: false };
@@ -344,7 +321,6 @@ function NodeDetails({
       ));
   const before = list(requires.get(node.id) ?? []);
   const after = list(leadsTo.get(node.id) ?? []);
-  // Each related area's state comes from its own topic's roadmap.
   const related = useMemo(
     () =>
       relatedAreas(topics, node.id).map((r) => ({
@@ -432,7 +408,6 @@ function NodeDetails({
         <InlineError error={start.error} />
       </div>
 
-      {/* An interview's questions stage is chosen by topic, so this is the whole topic's. */}
       {topic.shortCount > 0 && (
         <section
           aria-labelledby="roadmap-interview"
@@ -517,7 +492,6 @@ function NodeDetails({
   );
 }
 
-/** The side column with nothing selected: where the topic stands and what to do next. */
 function TopicOverview({
   topic,
   statuses,
@@ -581,8 +555,6 @@ function TopicOverview({
   );
 }
 
-// ---------------------------------------------------------------- the view
-
 export function QuizRoadmap({ track }: { track: Track }) {
   const roadmap = useQuery({ queryKey: qk.quizRoadmap, queryFn: api.quizRoadmap });
   const params = useRoadmapParams();
@@ -593,7 +565,6 @@ export function QuizRoadmap({ track }: { track: Track }) {
       storage.get<string | null>(roadmapStorageKey(track), null) ??
       storage.get<string | null>(LEGACY_ROADMAP_STORAGE_KEY, null),
   );
-  /** Every topic (related areas may be in the other track); the chips are this track's. */
   const all = roadmap.data ?? [];
   const topics = useMemo(() => topicsOf(all, track), [all, track]);
   const elsewhere = misplacedTopic(params.topic, all, track);
@@ -615,7 +586,6 @@ export function QuizRoadmap({ track }: { track: Track }) {
 
   const statuses = useMemo(() => roadmapStatuses(topic?.nodes ?? []), [topic]);
   const selected = topic?.nodes.find((n) => n.id === params.node) ?? null;
-  // Reading order for lists (layer by layer); the graph computes the same from its layout.
   const order = useMemo(() => {
     const depth = new Map<string, number>();
     const nodes = topic?.nodes ?? [];
@@ -723,7 +693,6 @@ export function QuizRoadmap({ track }: { track: Track }) {
           <DialogContent
             className={cn(
               'max-w-lg overflow-y-auto p-5',
-              // Phones: a sheet from the bottom edge.
               'max-sm:top-auto max-sm:bottom-0 max-sm:max-h-[85dvh] max-sm:w-full max-sm:max-w-none max-sm:translate-y-0 max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0 max-sm:pb-[calc(1.25rem_+_env(safe-area-inset-bottom))]',
             )}
           >

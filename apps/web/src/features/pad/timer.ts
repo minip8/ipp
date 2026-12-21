@@ -1,14 +1,10 @@
-/** What the pad's clock shows: a countdown to the planned end, or the time elapsed when there is none. */
 import type { Pad } from '@ipp/contracts';
 import { formatClock } from '@/lib/format';
 
-export interface TimerView {
+interface TimerView {
   label: string;
-  /** Counting up: the pad has no time limit. */
   elapsed: boolean;
-  /** Past the planned end. */
   over: boolean;
-  /** Five minutes or less to go. */
   warn: boolean;
 }
 

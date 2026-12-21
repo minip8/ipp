@@ -1,8 +1,4 @@
 'use client';
-/**
- * Finding a question in the bank: the filter bar, the overview of subtopics, and one subtopic's
- * question list (shown beside the open question).
- */
 import type { QuizBankItem } from '@ipp/contracts';
 import {
   ArrowRightIcon,
@@ -46,7 +42,7 @@ import {
 import { summarySegments } from './logic';
 import { PHONE_FIELD } from './question';
 
-export const TYPE_SHORT: Record<Exclude<TypeFilter, 'all'>, string> = {
+const TYPE_SHORT: Record<Exclude<TypeFilter, 'all'>, string> = {
   single: 'Single choice',
   multiple: 'Multiple choice',
   output: 'Program output',
@@ -54,12 +50,10 @@ export const TYPE_SHORT: Record<Exclude<TypeFilter, 'all'>, string> = {
   numeric: 'Numeric',
 };
 
-/** A plain left click: anything else (new tab, new window) is left to the browser. */
 export function isPlainClick(e: React.MouseEvent) {
   return !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0);
 }
 
-/** Correct / missed / new as one stacked bar. */
 export function ProgressBar({ counts }: { counts: StatusCounts }) {
   const pct = (n: number) => `${counts.total ? (n / counts.total) * 100 : 0}%`;
   return (
@@ -70,7 +64,6 @@ export function ProgressBar({ counts }: { counts: StatusCounts }) {
   );
 }
 
-/** Search and filters. They decide which questions are listed and the order Next walks them in. */
 export function BankToolbar({
   filters,
   query,
@@ -83,22 +76,18 @@ export function BankToolbar({
 }: {
   filters: BankFilters;
   query: string;
-  /** per status, over the questions the other filters and the search leave */
   counts: StatusCounts;
   onChange: (patch: Partial<BankFilters>) => void;
   onQuery: (text: string) => void;
-  /** Enter in the search box */
   onSubmit?: () => void;
   onClear?: () => void;
   className?: string;
 }) {
   const input = useRef<HTMLInputElement>(null);
-  // "/" jumps to the search box, as on most sites with one.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== '/' || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
       if (isTyping(e.target) || document.querySelector('[role="dialog"], [role="listbox"]')) return;
-      // Hidden while a question is open on a phone.
       if (!input.current?.offsetParent) return;
       e.preventDefault();
       input.current.focus();
@@ -212,7 +201,6 @@ export function BankToolbar({
   );
 }
 
-/** The overview: every subtopic as a card, with how far along it is. */
 export function SubtopicGrid({
   topic,
   filters,
@@ -224,15 +212,11 @@ export function SubtopicGrid({
   topic: string;
   filters: BankFilters;
   summaries: SubtopicSummary[];
-  /** a filter or a search is on, so a card may hold fewer questions than its subtopic */
   narrowed: boolean;
-  /** the subtopic the user just came back from: scrolled to and marked */
   lastOpened: string | null;
   onEnter: (subtopic: string) => void;
 }) {
   const ref = useRef<HTMLUListElement>(null);
-  // Coming back from a subtopic lands on its card, not at the top of a long page. Not while the
-  // user is typing a search, which is what brought the overview up.
   // biome-ignore lint/correctness/useExhaustiveDependencies: only when the overview appears
   useEffect(() => {
     if (!lastOpened || isTyping(document.activeElement)) return;
@@ -296,7 +280,6 @@ export function SubtopicGrid({
   );
 }
 
-/** One subtopic's questions: the list beside the open question. */
 export function SubtopicPanel({
   topic,
   filters,
@@ -315,11 +298,8 @@ export function SubtopicPanel({
   topic: string;
   filters: BankFilters;
   subtopic: string;
-  /** the subtopic's questions that the filters and the search leave */
   items: QuizBankItem[];
-  /** progress over every question of the subtopic */
   overall: StatusCounts;
-  /** position among the listed subtopics (-1 when the filters leave none of its questions) */
   index: number;
   count: number;
   prev: string | null;
@@ -330,7 +310,6 @@ export function SubtopicPanel({
   onClear?: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  // Keep the open question visible in the list as the user steps through.
   useEffect(() => {
     if (!selected) return;
     const row = ref.current?.querySelector(`[data-question-id="${CSS.escape(selected)}"]`);

@@ -189,11 +189,9 @@ function Presence({ max = 4, more = false }: { max?: number; more?: boolean }) {
 }
 
 type TopBarProps = {
-  /** Editor settings and the keyboard shortcuts; a quant pad has no editor and leaves them out. */
   onSettings?: () => void;
   onShortcuts?: () => void;
   onEnd: () => void;
-  /** Phone layout only: the invite link opens in a dialog from the menu. */
   onShare?: () => void;
   /** The phone layout: what does not fit in 360 px goes into a menu. */
   compact?: boolean;
@@ -213,7 +211,6 @@ function Home({ className }: { className?: string }) {
     : interviewsHref(state.pad.interviewId ? remembered : padTrack(state.pad));
   const label = staged ? 'Back to the interview' : 'Back to interviews';
   return me.guest ? (
-    // A guest has no Interviews tab to go back to.
     <span className={cn('p-1', className)}>
       <LogoMark />
     </span>
@@ -230,10 +227,6 @@ function Home({ className }: { className?: string }) {
   );
 }
 
-/**
- * The top bar on a phone: the title, the connection, the clock and a menu with the rest. Run and
- * Submit are under the editor, where the thumb is.
- */
 function CompactTopBar({ onSettings, onShortcuts, onEnd, onShare }: TopBarProps) {
   const { state, readOnly, isRoom, isHost } = usePad();
   const stage = useStage();
@@ -358,7 +351,6 @@ export function TopBar(props: TopBarProps) {
         )}
         {readOnly
           ? (!isRoom || isHost) && (
-              // A stage with one after it: the way on is the banner's, the primary action.
               <Button
                 asChild
                 size="sm"

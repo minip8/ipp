@@ -1,7 +1,3 @@
-/**
- * Contract-valid fixtures for browser tests. Every object is parsed with its @ipp/contracts
- * schema on creation, so a contract change that breaks these fails loudly here.
- */
 import {
   AiKeyStatus,
   AiModelList,
@@ -46,14 +42,11 @@ export const OTHER_USER = {
 const T0 = Date.parse('2026-11-20T15:00:00.000Z');
 export const iso = (offsetSec: number) => new Date(T0 + offsetSec * 1000).toISOString();
 let uuidCounter = 0;
-/** Deterministic UUIDs (valid v4 layout) so screenshots are stable. */
 export function uuid(seed?: number): string {
   const n = seed ?? ++uuidCounter;
   const hex = n.toString(16).padStart(12, '0');
   return `00000000-0000-4000-8000-${hex}`;
 }
-
-// ---------- problems ----------
 
 const twoSumContent = ProblemContent.parse({
   ...twoSumJson,
@@ -108,7 +101,6 @@ function toDetail(c: ProblemContent): ProblemDetail {
 
 export const TWO_SUM = toDetail(twoSumContent);
 export const LRU = toDetail(lruContent);
-/** A C++-only problem with its own starter code (the contracts' box-cpp fixture, renamed). */
 export const UNIQUE_PTR = toDetail(
   ProblemContent.parse({
     ...boxJson,
@@ -238,8 +230,6 @@ export const PROBLEM_DETAILS: Record<string, ProblemDetail> = {
   'unique-pointer': UNIQUE_PTR,
 };
 
-// ---------- pads ----------
-
 export const ACTIVE_PAD_ID = uuid(1001);
 export const ENDED_PAD_ID = uuid(1002);
 export const COLLAB_PAD_ID = uuid(1005);
@@ -333,11 +323,8 @@ export function makePadDetail(
   });
 }
 
-// ---------------------------------------------------------------- interview rooms
-
 export const ROOM_PAD_ID = uuid(1101);
 export const ROOM_TOKEN = 'room_Kx81QzT4';
-/** Someone who joins a room by its link with just a name. */
 export const GUEST = { id: 'guest_casey', name: 'Casey Jones', email: 'temp-1@guest.invalid' };
 export const HOST_MEMBER: PadMember = {
   userId: USER.id,
@@ -352,10 +339,6 @@ export const GUEST_MEMBER: PadMember = {
   guest: true,
 };
 
-/**
- * A room. `as: 'host'` is the signed-in user's own room; `as: 'candidate'` is one Grace Hopper
- * hosts, seen by whoever joined it.
- */
 export function makeRoomDetail(
   over: {
     as?: 'host' | 'candidate';
@@ -382,12 +365,10 @@ export function makeRoomDetail(
     members: over.members ?? [owner],
     messages: over.messages ?? [],
     runs: over.runs,
-    // A candidate learns nothing about the host's key.
     ...(host ? {} : { interviewerKey: 'missing' as const }),
   });
 }
 
-/** A short exchange between the host (Ada) and the candidate (Casey). */
 export function roomMessages(hostId = USER.id, candidateId = GUEST.id): Message[] {
   return [
     makeMessage({
@@ -492,7 +473,6 @@ export const PAD_SUMMARIES = PadSummary.array().parse([
     role: 'owner',
   },
   {
-    // Joined through someone else's invite link: the user can only remove it from their history.
     id: COLLAB_PAD_ID,
     title: 'Number of Islands',
     problemSlug: 'number-of-islands',
@@ -507,10 +487,6 @@ export const PAD_SUMMARIES = PadSummary.array().parse([
   },
 ]);
 
-/**
- * The user's standing on the library (`GET /api/progress/problems`), consistent with the pads
- * above: solved where a pad has an accepted submission, attempted where one does not.
- */
 export const PROBLEM_PROGRESS = ProblemProgress.parse([
   { slug: 'two-sum', status: 'attempted', lastActivityAt: iso(-13 * 60) },
   { slug: 'lru-cache', status: 'solved', lastActivityAt: iso(-86400 * 2 + 2400) },
@@ -518,8 +494,6 @@ export const PROBLEM_PROGRESS = ProblemProgress.parse([
   { slug: 'merge-intervals', status: 'solved', lastActivityAt: iso(-86400 * 9 + 1900) },
   { slug: 'number-of-islands', status: 'attempted', lastActivityAt: iso(-86400 * 12 + 2300) },
 ]);
-
-// ---------- runs ----------
 
 const runBase = (over: Partial<Run>): Run =>
   Run.parse({
@@ -808,8 +782,6 @@ export const RUNS = {
     }),
 };
 
-// ---------- report & playback ----------
-
 export const REPORT_READY = Report.parse({
   padId: ENDED_PAD_ID,
   status: 'ready',
@@ -876,7 +848,6 @@ export const REPORT_PENDING = Report.parse({
   assessment: null,
 });
 
-/** A room's report before the host asks for the AI assessment. */
 export const REPORT_ROOM = Report.parse({
   ...REPORT_READY,
   padId: ROOM_PAD_ID,
@@ -889,7 +860,6 @@ function b64(u: Uint8Array) {
   return Buffer.from(u).toString('base64');
 }
 
-/** A realistic editing history: the candidate builds an LRU cache in Python over ~40 minutes. */
 export function makePlayback(): Playback {
   const doc = new Y.Doc();
   const updates: { seq: number; at: string; update: string }[] = [];
@@ -933,7 +903,6 @@ if __name__ == "__main__":
     c.put(2, 2)
     print(c.get(1))
 `;
-  // Replace the scaffold progressively: 40 chunks over the session.
   currentSec = 240;
   doc.transact(() => {
     text.delete(0, text.length);
@@ -1023,8 +992,6 @@ if __name__ == "__main__":
   return Playback.parse({ updates, events, messages });
 }
 
-// ---------- quizzes ----------
-
 export const QUIZ_TOPICS = QuizTopicStats.array().parse([
   {
     slug: 'cpp',
@@ -1041,7 +1008,6 @@ export const QUIZ_TOPICS = QuizTopicStats.array().parse([
     slug: 'python',
     title: 'Python',
     track: 'fundamentals',
-    // Shared into the Quant track, as in quiz/topics.yaml: the same topic and progress in both.
     also: ['quant'],
     description: 'Language semantics, the data model, the standard library, and common gotchas.',
     questionCount: 62,
@@ -1089,12 +1055,6 @@ export const QUIZ_TOPICS = QuizTopicStats.array().parse([
     answered: 0,
     accuracy: null,
   },
-  // The quant track, in the study order of quiz/topics.yaml, with counts like the real banks'
-  // (as for the fundamentals, the bank behind a topic is a small fixture: probability's is
-  // QUANT_QUESTIONS in fixtures-quiz-quant.ts, the others have none). Progress is a made-up mix
-  // that gives each Quant page path a different "next up": probability complete; brainteasers
-  // under way (next on the trader path); statistics fully answered but under the roadmap's 70%,
-  // so not complete (next on the researcher path); options untouched.
   {
     slug: QUANT_TOPIC,
     title: 'Probability',
@@ -1162,10 +1122,8 @@ export const QUIZ_TOPICS = QuizTopicStats.array().parse([
   },
 ]);
 
-/** The quant topics, in study order. */
 export const QUIZ_TOPICS_QUANT = QUIZ_TOPICS.filter((t) => t.track === 'quant');
 
-/** The topics as they are before any quant content: one track, so no track headings. */
 export const QUIZ_TOPICS_FUNDAMENTALS = QUIZ_TOPICS.filter((t) => t.track === 'fundamentals');
 
 export const QUIZ_ATTEMPT_ID = uuid(9001);
@@ -1242,7 +1200,6 @@ int main() {
   },
 ] as const;
 
-/** What the mock interviewer asks after the first reply in a discussion. */
 export const DISCUSSION_FOLLOW_UP = 'And what would go wrong for the next connection without it?';
 
 export function makeAttempt(over: Partial<QuizAttempt> = {}): QuizAttempt {
@@ -1359,11 +1316,6 @@ export const QUIZ_HISTORY = QuizAttemptSummary.array().parse([
   },
 ]);
 
-/**
- * A discussion attempt from before the web stopped starting them (the API still serves them): on
- * networking's open question, unfinished, or finished with its transcript and grade. A spec puts
- * it in `b.attempts` (and `oldDiscussionSummary` in `b.quizHistory` for the history's row).
- */
 export const DISCUSSION_ATTEMPT_ID = uuid(9010);
 const OLD_DISCUSSION_SAID = [
   'So late segments from the old connection die out before the 4-tuple is reused.',
@@ -1404,7 +1356,6 @@ export function oldDiscussion(status: 'active' | 'finished' = 'active'): QuizAtt
   });
 }
 
-/** The history's row for `oldDiscussion`. */
 export function oldDiscussionSummary(status: 'active' | 'finished' = 'active') {
   const a = oldDiscussion(status);
   return QuizAttemptSummary.parse({
@@ -1420,7 +1371,6 @@ export function oldDiscussionSummary(status: 'active' | 'finished' = 'active') {
   });
 }
 
-/** A saved key as the API reports it (only the last four characters). */
 export function aiKeyStatus(
   state: 'active' | 'missing' | 'rejected',
   over: {
@@ -1441,7 +1391,6 @@ export function aiKeyStatus(
   });
 }
 
-/** Provider defaults as the API reports them (fixtures only; the API owns the real values). */
 export const DEFAULT_MODELS: Record<AiProvider, string> = {
   anthropic: 'claude-opus-5-5',
   openai: 'gpt-6.2-astra',
@@ -1449,7 +1398,6 @@ export const DEFAULT_MODELS: Record<AiProvider, string> = {
   openrouter: 'openai/gpt-6.2-sol',
 };
 
-/** `GET /api/ai-key/models` for a key of `provider`. */
 export function aiModelList(provider: AiProvider = 'anthropic') {
   const defaultModel = DEFAULT_MODELS[provider];
   const models =

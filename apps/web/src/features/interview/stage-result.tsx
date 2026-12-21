@@ -1,10 +1,4 @@
 'use client';
-/**
- * One stage on the interview's page: its kind, summary and status and, once its pad has ended,
- * its report in brief (the recommendation, the summary and a score per dimension, from the
- * stage's own report) with a link to the full report. A report still being written is polled,
- * as the report page does.
- */
 import {
   type InterviewStageView,
   QUANT_REPORT_DIMENSIONS,
@@ -69,7 +63,6 @@ function Note({
   );
 }
 
-/** The report in brief, in the report page's words for the states without an assessment. */
 function Brief({ report, onRetry }: { report: Report; onRetry: () => void }) {
   if (report.status === 'pending')
     return (
@@ -148,7 +141,6 @@ export function StageResult({ view, names }: { view: InterviewStageView; names: 
   const Icon = STAGE_ICON[view.stage.kind];
   const number = view.index + 1;
   const summary = stageDetail(view.stage, names, view.pad?.problemTitle);
-  // A stage still to come has nothing below its header.
   const upcoming =
     !(view.pad && (view.status === 'done' || view.status === 'active')) &&
     view.status !== 'skipped';

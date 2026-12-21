@@ -1,8 +1,4 @@
 'use client';
-/**
- * "Daily limit" on the AI key settings page: today's usage, the caps that apply (the user's own
- * or the server defaults), and a form to set them by estimated cost, tokens or messages.
- */
 import type { AiUsageStatus } from '@ipp/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangleIcon, InfoIcon, RotateCcwIcon, SaveIcon } from 'lucide-react';
@@ -33,7 +29,6 @@ import {
   untrackedNote,
 } from './logic';
 
-/** Today's usage and limits. Keyed on the key too: another provider prices differently. */
 function useAiUsage() {
   const key = useAiKey();
   const keyed = [...qk.aiUsage, key.data?.state ?? null, key.data?.provider ?? null] as const;
@@ -44,7 +39,6 @@ function useAiUsage() {
 const ESTIMATE_NOTE =
   'Cost is an estimate from list prices; your provider’s bill is what you actually pay.';
 
-/** Decorative: the figures beside it say the same in words. */
 function UsageBar({ share }: { share: number }) {
   const pct = Math.round(share * 100);
   return (
@@ -201,7 +195,6 @@ function LimitsEditor({
   const qc = useQueryClient();
   const [form, setForm] = useState<LimitsForm>(() => formOf(status.limits));
   const [errors, setErrors] = useState<FormErrors>({});
-  // A save or reset elsewhere (or the first load) refills the form from what is stored.
   const stored = JSON.stringify(status.limits);
   useEffect(() => {
     setForm(formOf(JSON.parse(stored)));

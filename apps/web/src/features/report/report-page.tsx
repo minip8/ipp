@@ -35,7 +35,6 @@ import { useTrack } from '@/lib/track-hooks';
 import { Player } from './player';
 import { Assessment, QuantStatsStrip, StatsStrip } from './scorecard';
 
-/** A quant round's questions with their solutions: typeset, so loaded only for a quant report. */
 const QuantReview = dynamic(() => import('./quant-review').then((m) => m.QuantReview), {
   loading: () => <Skeleton className="h-96 w-full" />,
 });
@@ -50,7 +49,6 @@ function formatDate(iso: string) {
   });
 }
 
-/** Back to the Interviews tab of the pad's track, or to the interview a stage's pad is part of. */
 function BackLink({ track, interview }: { track: Track; interview?: PadDetail['interview'] }) {
   const staged = interview && interview.total > 1;
   return (
@@ -123,7 +121,6 @@ export function ReportPage({ id }: { id: string }) {
   const hostOnly = pad.data?.pad.kind === 'room' && pad.data.role !== 'owner';
   const isRoomHost = pad.data?.pad.kind === 'room' && pad.data.role === 'owner';
   const quant = pad.data?.pad.format === 'quant';
-  // A quant room: its host posed questions of the bank and gave the verdicts.
   const quantRoom = quant && pad.data?.pad.kind === 'room';
   const ended = pad.data?.pad.status === 'ended' && !deleted && !hostOnly;
   const target = pad.data ? reportDeleteTarget(pad.data) : null;

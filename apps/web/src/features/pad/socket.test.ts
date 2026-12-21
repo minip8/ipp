@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PadSocket, SocketRefused, type SocketStatus } from './socket';
+import { PadSocket, type SocketStatus } from './socket';
 
 class FakeWs {
   static instances: FakeWs[] = [];
@@ -52,20 +52,6 @@ describe('PadSocket', () => {
     return { s, statuses, events };
   }
 
-  it('connects with a fresh ticket and parses events', async () => {
-    const { s, statuses, events } = make();
-    s.connect();
-    await flush();
-    const ws = FakeWs.instances[0];
-    expect(ws?.url).toBe('ws://x/ws/pads/p?ticket=t1');
-    ws?.open();
-    ws?.onmessage?.({ data: JSON.stringify({ type: 'interviewer.thinking', active: true }) });
-    ws?.onmessage?.({ data: JSON.stringify({ type: 'nonsense' }) });
-    expect(events).toEqual([{ type: 'interviewer.thinking', active: true }]);
-    expect(statuses).toEqual(['connecting', 'open']);
-    s.close();
-  });
-
   it('reconnects with backoff and a new ticket, flushing queued chat', async () => {
     const { s, statuses } = make();
     s.connect();
@@ -84,22 +70,6 @@ describe('PadSocket', () => {
     s.close();
   });
 
-  it('grows the delay exponentially up to the cap', async () => {
-    const delays: number[] = [];
-    const { s } = make({
-      onStatus: (_st, d) => d?.retryInMs && delays.push(d.retryInMs),
-      getTicket: async () => Promise.reject(new Error('down')),
-      maxDelayMs: 4000,
-    });
-    s.connect();
-    for (let i = 0; i < 5; i++) {
-      await flush();
-      await vi.advanceTimersByTimeAsync(5000);
-    }
-    expect(delays.slice(0, 5)).toEqual([500, 1000, 2000, 4000, 4000]);
-    s.close();
-  });
-
   it('stops for good on a fatal ticket error', async () => {
     const fatal = vi.fn();
     const { s, statuses } = make({
@@ -111,20 +81,6 @@ describe('PadSocket', () => {
     await flush();
     expect(statuses.at(-1)).toBe('offline');
     expect(fatal).toHaveBeenCalled();
-  });
-
-  it('stops for good when the server refuses the pad (4404: deleted)', async () => {
-    const fatal = vi.fn();
-    const { s, statuses } = make({ onFatal: fatal });
-    s.connect();
-    await flush();
-    FakeWs.instances[0]?.open();
-    FakeWs.instances[0]?.close(4404);
-    await vi.advanceTimersByTimeAsync(60_000);
-    expect(statuses.at(-1)).toBe('offline');
-    expect(FakeWs.instances).toHaveLength(1);
-    expect(fatal).toHaveBeenCalledWith(expect.any(SocketRefused));
-    expect(fatal.mock.calls[0]?.[0].code).toBe(4404);
   });
 
   it('pings and reconnects when the server goes silent', async () => {

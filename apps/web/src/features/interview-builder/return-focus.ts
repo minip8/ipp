@@ -13,10 +13,8 @@ export function focusChosenCard() {
     ?.focus();
 }
 
-/** The dialog's `onCloseAutoFocus` while `open` says whether it is open. */
 export function useReturnFocus(open: boolean) {
   const from = useRef<HTMLElement | null>(null);
-  // Before the dialog's own focus moves (a layout effect runs before every passive one).
   useLayoutEffect(() => {
     if (open && document.activeElement instanceof HTMLElement)
       from.current = document.activeElement;

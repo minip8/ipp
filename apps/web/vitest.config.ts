@@ -6,8 +6,6 @@ export default defineConfig({
   test: {
     include: ['src/**/*.test.{ts,tsx}'],
     environment: 'node',
-    // The games' generator tests run over hundreds of seeds, and CI runs every package's tests
-    // at once: a test that takes a second alone can take several there.
     testTimeout: 20_000,
   },
 });

@@ -1,5 +1,4 @@
 'use client';
-/** The host is alone in a new room: the next thing to do is send the invite link. */
 import { CheckIcon, CopyIcon, UserPlusIcon } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -16,9 +15,7 @@ export function InviteBanner() {
       await navigator.clipboard.writeText(`${window.location.origin}/join/${token}`);
       setCopied(true);
       setTimeout(() => setCopied(false), 1600);
-    } catch {
-      // No clipboard access: the Invite button in the top bar shows the link to copy by hand.
-    }
+    } catch {}
   };
   return (
     <div

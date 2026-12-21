@@ -1,21 +1,12 @@
-/**
- * Hidden figure: a figure is hidden, described by a few attributes of four values each (shape,
- * colour, fill, count, frame, mark). Each guess is a whole figure, and the only feedback is how
- * many of its attributes are right, not which. Five rounds, the figure growing an attribute or
- * so each round; a round solved in fewer guesses earns more points.
- */
 import { z } from 'zod';
 import { defineMinigame } from './spec';
 
-/** Every attribute a figure can have, in the order rounds take them up. */
 export const DEDUCTION_ATTRIBUTES = ['shape', 'colour', 'fill', 'count', 'frame', 'mark'] as const;
 export type DeductionAttribute = (typeof DEDUCTION_ATTRIBUTES)[number];
-/** Values of each attribute (a figure is a value index, 0 to 3, per attribute). */
 export const DEDUCTION_VALUES = 4;
 export const DEDUCTION_MAX_GUESSES = 12;
-export const DEDUCTION_MIN_ATTRIBUTES = 2;
+const DEDUCTION_MIN_ATTRIBUTES = 2;
 
-/** How many attributes each round of a mode uses, round by round. */
 export const DEDUCTION_MODE_ROUNDS: Record<string, readonly number[]> = {
   standard: [2, 3, 3, 4, 4],
   deep: [3, 4, 5, 5, 6],
@@ -33,16 +24,11 @@ const Figure = z
   )
   .min(DEDUCTION_MIN_ATTRIBUTES)
   .max(DEDUCTION_ATTRIBUTES.length);
-/** A figure: one value index per attribute of its round, in attribute order. */
-export const DeductionFigure = Figure;
-export type DeductionFigure = z.infer<typeof DeductionFigure>;
 
 export const DeductionRound = z
   .object({
-    /** How many attributes the round used (the first this many of `DEDUCTION_ATTRIBUTES`). */
     attributes: z.int().min(DEDUCTION_MIN_ATTRIBUTES).max(DEDUCTION_ATTRIBUTES.length),
     hidden: Figure,
-    /** Every guess, in order. */
     guesses: z.array(Figure).min(1).max(DEDUCTION_MAX_GUESSES),
   })
   .refine(
@@ -56,7 +42,6 @@ export const DeductionResult = z.object({
 });
 export type DeductionResult = z.infer<typeof DeductionResult>;
 
-/** The feedback on a guess: how many of its attributes have the hidden figure's value. */
 export function deductionFeedback(guess: readonly number[], hidden: readonly number[]): number {
   let n = 0;
   for (let i = 0; i < guess.length; i++) if (guess[i] === hidden[i]) n++;
@@ -66,17 +51,14 @@ export function deductionFeedback(guess: readonly number[], hidden: readonly num
 export const deductionIsRight = (guess: readonly number[], hidden: readonly number[]) =>
   guess.length === hidden.length && deductionFeedback(guess, hidden) === hidden.length;
 
-/** A round is solved when its last guess is the hidden figure. */
 export const deductionSolved = (r: Pick<DeductionRound, 'guesses' | 'hidden'>) => {
   const last = r.guesses.at(-1);
   return last !== undefined && deductionIsRight(last, r.hidden);
 };
 
-/** Points for a round of `attributes` solved in `guesses` guesses: more for fewer, at least 1. */
-export const deductionPoints = (attributes: number, guesses: number) =>
+const deductionPoints = (attributes: number, guesses: number) =>
   Math.max(1, 2 * attributes + 2 - guesses);
 
-/** A round's points: 0 when it was not solved. */
 export const deductionRoundPoints = (r: DeductionRound) =>
   deductionSolved(r) ? deductionPoints(r.attributes, r.guesses.length) : 0;
 
@@ -122,6 +104,5 @@ export const deduction = defineMinigame<DeductionResult>({
   },
   score: (result) => deductionScore(result),
   scoreUnit: 'points',
-  // No clock: sixty guesses at most, with all the time anyone needs to think.
   maxElapsedMs: () => 60 * 60_000,
 });

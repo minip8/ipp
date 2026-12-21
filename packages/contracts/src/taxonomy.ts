@@ -39,7 +39,6 @@ export const CATEGORY_INFO: Record<
 };
 
 export interface Subtopic {
-  /** A problem tag. */
   tag: string;
   label: string;
 }
@@ -47,9 +46,7 @@ export interface Subtopic {
 export interface TopicGroup {
   slug: string;
   label: string;
-  /** Tags that put a problem in this group without naming anything narrower (e.g. `graph`). */
   umbrella: readonly string[];
-  /** Narrower subtopics, each one problem tag, in display order. */
   subtopics: readonly Subtopic[];
 }
 
@@ -215,21 +212,12 @@ const GROUP_BY_TAG = new Map(
 
 export const topicGroup = (slug: string): TopicGroup | undefined => GROUP_BY_SLUG.get(slug);
 
-/** The group a tag belongs to, if any. */
 export const groupOfTag = (tag: string): TopicGroup | undefined => GROUP_BY_TAG.get(tag);
 
-/** Every tag (umbrella and subtopic) that puts a problem in the group. */
 export const groupTags = (g: TopicGroup): string[] => [
   ...g.umbrella,
   ...g.subtopics.map((s) => s.tag),
 ];
 
-/** The groups a problem with these tags is in, in TOPIC_GROUPS order. */
-export function groupsOfTags(tags: readonly string[]): TopicGroup[] {
-  const hit = new Set(tags.map((t) => GROUP_BY_TAG.get(t)).filter(Boolean));
-  return TOPIC_GROUPS.filter((g) => hit.has(g));
-}
-
-/** The subtopic label of a tag; undefined for umbrella, excluded and unknown tags. */
 export const subtopicLabel = (tag: string): string | undefined =>
   GROUP_BY_TAG.get(tag)?.subtopics.find((s) => s.tag === tag)?.label;

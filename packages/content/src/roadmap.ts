@@ -20,10 +20,8 @@ import { CONTENT_ROOT, loadQuizTopics } from './load';
 
 export type QuizRoadmap = Record<string, QuizRoadmapNode[]>;
 
-/** Relative to the content root. */
 export const ROADMAP_FILE = 'quiz/roadmap.yaml';
 
-/** Structural problems in a parsed roadmap, as messages (empty when it is sound). */
 export function roadmapErrors(roadmap: QuizRoadmap, topics: readonly string[]): string[] {
   const errors: string[] = [];
   const known = new Set(topics);
@@ -39,7 +37,6 @@ export function roadmapErrors(roadmap: QuizRoadmap, topics: readonly string[]): 
       else topicOf.set(n.id, topic);
     }
   }
-  // "from to" for every related link seen so far, to catch one written on both sides.
   const related = new Set<string>();
   for (const [topic, nodes] of Object.entries(roadmap)) {
     const placed = new Map<string, string>();
@@ -86,7 +83,6 @@ export function roadmapErrors(roadmap: QuizRoadmap, topics: readonly string[]): 
   return errors;
 }
 
-/** A cycle through `requires` (as ids, first repeated at the end), or null. */
 export function findCycle(nodes: readonly Pick<QuizRoadmapNode, 'id' | 'requires'>[]) {
   const byId = new Map(nodes.map((n) => [n.id, n]));
   const state = new Map<string, 'open' | 'done'>();
@@ -98,7 +94,6 @@ export function findCycle(nodes: readonly Pick<QuizRoadmapNode, 'id' | 'requires
     state.set(id, 'open');
     stack.push(id);
     for (const r of byId.get(id)?.requires ?? []) {
-      // A node requiring itself is reported on its own.
       if (r === id || !byId.has(r)) continue;
       const found = visit(r);
       if (found) return found;
@@ -128,10 +123,6 @@ export function loadQuizRoadmap(root = CONTENT_ROOT): QuizRoadmap {
   return parsed.data;
 }
 
-/**
- * Where the roadmap and the questions disagree, as messages: a subtopic in use that is on no node
- * of its topic (or a topic with questions and no roadmap), and a node subtopic no question uses.
- */
 export function roadmapGaps(
   roadmap: QuizRoadmap,
   questions: readonly Pick<QuizQuestion, 'topic' | 'subtopic'>[],

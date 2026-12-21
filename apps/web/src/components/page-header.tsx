@@ -1,12 +1,10 @@
 import type * as React from 'react';
 
-/** The top of a track tab (Interviews, Practice, Roadmap): the title, and a few figures on the right. */
 export function PageHeader({
   title,
   stats,
 }: {
   title: string;
-  /** Shown once known; label and value. */
   stats?: { label: string; value: React.ReactNode }[] | null;
 }) {
   return (
@@ -26,6 +24,5 @@ export function PageHeader({
   );
 }
 
-/** A track tab's page box: the width, gutters and room at the bottom every tab shares. */
 export const TAB_PAGE =
   'mx-auto max-w-6xl px-4 pt-8 pb-[calc(2rem_+_env(safe-area-inset-bottom))] sm:px-6';

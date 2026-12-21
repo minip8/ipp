@@ -1,17 +1,4 @@
 'use client';
-/**
- * The Practice tab, the same page in both tracks: the track's quiz topics as one grid (its own
- * topics, then those shared into it, each in study order) with the quiz setup beside it, and the
- * history of attempts that include a topic of the track. Software also has the problem library
- * (`?view=problems`, problems-view.tsx), where a session on one problem starts; Quant has the
- * games (`?view=games`: the mental math drill and the assessment games, minigames/shell/lobby.tsx).
- * The setup is remembered per track in this browser.
- *
- * A quiz (practice or exam) draws only questions graded automatically. Open questions are talked
- * through with the AI interviewer in an interview instead: the line under Start leads to the
- * Interviews tab's builder with the selected topics (an old discussion attempt still opens from
- * the history).
- */
 import type { QuizAttemptSummary, QuizTopicStats, Track } from '@ipp/contracts';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -82,7 +69,6 @@ import { ProblemsView } from './problems-view';
 import { useStartAttempt } from './start';
 import { TopicProgress } from './topic-progress';
 
-/** Phones: segmented controls at a size a finger can hit (desktop keeps the compact size). */
 const TOUCH_SEGMENTS = 'max-sm:[&>*]:h-9';
 
 function TopicCard({
@@ -179,7 +165,6 @@ function SetupPanel({
   const wait = useRetryCountdown(start.error);
   const chosen = topics.filter((t) => selected.includes(t.slug));
   const available = chosen.reduce((n, t) => n + quizQuestionCount(t), 0);
-  // Open questions are not quizzed: they are talked through in an interview on these topics.
   const interview = interviewTopics(chosen);
 
   return (
@@ -283,12 +268,9 @@ function HistoryList({
   pending,
 }: {
   track: Track;
-  /** every topic: an attempt shows the titles of all of its topics */
   topics: QuizTopicStats[];
-  /** the topics are still loading, so which attempts are this track's is not known yet */
   pending: boolean;
 }) {
-  // The same query as the page's tab count, so one request.
   const attempts = useQuery({ queryKey: qk.attempts, queryFn: api.attempts });
   const title = (slug: string) => topics.find((t) => t.slug === slug)?.title ?? slug;
   const all = attempts.data ?? [];
@@ -400,16 +382,12 @@ function HistoryList({
 export function QuizHub({ track }: { track: Track }) {
   const views: readonly [PracticeView, ...PracticeView[]] = PRACTICE_VIEWS[track];
   const [view, setView] = usePageView(views);
-  // The library loads the first time its view is shown, then stays mounted (its filters too).
   const [problemsSeen, setProblemsSeen] = useState(view === 'problems');
   if (view === 'problems' && !problemsSeen) setProblemsSeen(true);
   const topics = useQuery({ queryKey: qk.quizTopics, queryFn: api.quizTopics });
   const attempts = useQuery({ queryKey: qk.attempts, queryFn: api.attempts });
   const params = useSearchParams();
   const router = useRouter();
-  // The choices are remembered in this browser, one setup per track, so leaving the page and
-  // coming back keeps them. "Take a quiz instead" in the question bank links here with its topic
-  // preselected.
   const [setup, setSetup] = useState<QuizSetup>(() => {
     const stored = parseSetup(
       storage.get<unknown>(setupStorageKey(track), null) ??
@@ -422,7 +400,6 @@ export function QuizHub({ track }: { track: Track }) {
   const update = (patch: Partial<QuizSetup>) => setSetup((s) => ({ ...s, ...patch }));
   const selected = setup.topics;
   const mine = useMemo(() => topicsOf(topics.data ?? [], track), [topics.data, track]);
-  // A preselected topic of the other track only: that track's Practice has it.
   const elsewhere = misplacedTopic(params.get('topic'), topics.data ?? [], track);
   useEffect(() => {
     if (elsewhere)
@@ -430,7 +407,6 @@ export function QuizHub({ track }: { track: Track }) {
         scroll: false,
       });
   }, [elsewhere, router]);
-  // Ignore a remembered or preselected slug that is not a topic of this track.
   if (topics.data && !elsewhere && selected.some((s) => !mine.some((t) => t.slug === s)))
     update({ topics: selected.filter((s) => mine.some((t) => t.slug === s)) });
   const toggle = (slug: string) =>
@@ -452,7 +428,6 @@ export function QuizHub({ track }: { track: Track }) {
       onToggle={() => toggle(t.slug)}
     />
   );
-  // Phones: the bar that leads to the setup gives way once the setup itself is in view.
   const setupColumn = useRef<HTMLDivElement>(null);
   const setupOnScreen = useOnScreen(setupColumn);
   const showBar = view === 'start' && selected.length > 0 && !setupOnScreen;
@@ -461,7 +436,6 @@ export function QuizHub({ track }: { track: Track }) {
     <div
       className={cn(
         'mx-auto max-w-6xl px-4 pt-8 sm:px-6 lg:pb-8',
-        // Room for the bar fixed to the bottom of phones (the quizzes and the library).
         view === 'history' || view === 'games'
           ? 'pb-[calc(2rem_+_env(safe-area-inset-bottom))]'
           : 'pb-[calc(6rem_+_env(safe-area-inset-bottom))]',
@@ -492,7 +466,6 @@ export function QuizHub({ track }: { track: Track }) {
           { value: 'history', label: 'History', count: history?.length ?? null },
         ]}
       >
-        {/* Kept mounted while hidden, like the setup on the Interviews page. */}
         <PageTabPanel value="start" keepMounted className="mt-5">
           <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
             <div className="min-w-0 space-y-3">

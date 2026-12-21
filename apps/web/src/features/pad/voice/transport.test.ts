@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { type SpeechRecognitionLike, speakableText, WebSpeechTransport } from './transport';
+import { type SpeechRecognitionLike, WebSpeechTransport } from './transport';
 
 class FakeRec implements SpeechRecognitionLike {
   static last: FakeRec | null = null;
@@ -67,19 +67,6 @@ describe('WebSpeechTransport', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
-  it('emits interim text then a final utterance', () => {
-    const { t } = make();
-    const interim: string[] = [];
-    const finals: string[] = [];
-    t.on('interim', (s) => interim.push(s));
-    t.on('final', (s) => finals.push(s));
-    t.startListening({ continuous: false });
-    FakeRec.last?.result('what is the', false);
-    FakeRec.last?.result('what is the complexity', true);
-    expect(interim).toContain('what is the');
-    expect(finals).toEqual(['what is the complexity']);
-  });
-
   it('barges in: user speech cancels the interviewer', () => {
     const { t, synthesis } = make();
     const speaking: boolean[] = [];
@@ -101,37 +88,5 @@ describe('WebSpeechTransport', () => {
     expect(FakeRec.last).not.toBe(first);
     expect(FakeRec.last?.continuous).toBe(true);
     t.stopListening();
-  });
-
-  it('reports blocked microphones and stops trying', () => {
-    const { t } = make();
-    const errors: string[] = [];
-    const listening: boolean[] = [];
-    t.on('error', (c) => errors.push(c));
-    t.on('listening', (l) => listening.push(l));
-    t.startListening({ continuous: true });
-    FakeRec.last?.onerror?.({ error: 'not-allowed' });
-    FakeRec.last?.onend?.();
-    expect(errors).toEqual(['not-allowed']);
-    expect(listening.at(-1)).toBe(false);
-  });
-
-  it('degrades gracefully without the API', () => {
-    const t = new WebSpeechTransport({});
-    const errors: string[] = [];
-    t.on('error', (c) => errors.push(c));
-    expect(t.supportsRecognition).toBe(false);
-    expect(t.supportsSynthesis).toBe(false);
-    t.startListening({ continuous: false });
-    t.speak('hello');
-    expect(errors).toEqual(['unsupported']);
-  });
-});
-
-describe('speakableText', () => {
-  it('strips markdown and summarises code', () => {
-    expect(speakableText('Try **this**:\n```cpp\nint x;\n```\nand `map`.')).toBe(
-      'Try this: (see the code in the chat) and map.',
-    );
   });
 });

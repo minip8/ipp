@@ -1,9 +1,3 @@
-/**
- * The Content-Security-Policy works with the whole app: scripts run only with the per-request
- * nonce (no 'unsafe-inline'), yet Next.js, the theme script and Monaco (AMD files from /monaco,
- * a web worker, inline styles) all load without a single violation. Run against `next dev` by
- * default; against a production build when one is listening on the test port (see DEPLOY.md).
- */
 import { expect, type Page, test } from '@playwright/test';
 import { ACTIVE_PAD_ID } from './fixtures';
 import { setup } from './helpers';
@@ -27,10 +21,8 @@ test('pages carry a nonce-based CSP without unsafe-inline scripts', async ({ pag
   expect(script).toMatch(/'nonce-[A-Za-z0-9+/=]{16,}'/);
   expect(script).toContain("'strict-dynamic'");
   expect(script).not.toContain('unsafe-inline');
-  // A new nonce on every request.
   const again = await page.request.get('/settings/ai-key');
   expect(again.headers()['content-security-policy']).not.toBe(csp);
-  // Next's own inline scripts carry it.
   const nonce = /'nonce-([^']+)'/.exec(script)?.[1] ?? '';
   const html = await again.text();
   expect(html).toContain(
@@ -48,15 +40,12 @@ test('the editor (Monaco + worker), theme and chat run with no CSP violation', a
   });
   await page.goto(`/pads/${ACTIVE_PAD_ID}`);
   await expect(page.locator('.view-lines')).toContainText('class Solution', { timeout: 20_000 });
-  // Typing exercises the editor worker (diffing, word ranges) and the collaborative binding.
   await page.locator('.view-lines').click();
   await page.keyboard.press('ControlOrMeta+End');
   await page.keyboard.type('\n// csp check');
   await expect(page.locator('.view-lines')).toContainText('// csp check');
-  // Monaco started its editor worker (it wraps /monaco/editor.worker.js in a blob: worker).
   await expect.poll(() => page.workers().length).toBeGreaterThan(0);
   expect(logs.filter((t) => /web worker|Content Security Policy|Refused to/i.test(t))).toEqual([]);
-  // Theme switch (next-themes' inline script ran: <html> has a theme class).
   expect(await page.evaluate(() => document.documentElement.className)).toMatch(/light|dark/);
   expect(await violations()).toEqual([]);
 });
@@ -95,7 +84,6 @@ test('quiz math (KaTeX styles and fonts) loads from this origin with no violatio
       .map((e) => e.name)
       .filter((n) => /KaTeX_.*\.(woff2?|ttf)/.test(n)),
   );
-  // The fonts KaTeX uses for this page, served from the app itself.
   expect(fonts.length).toBeGreaterThan(0);
   for (const f of fonts) expect(new URL(f).origin).toBe(new URL(page.url()).origin);
   expect(

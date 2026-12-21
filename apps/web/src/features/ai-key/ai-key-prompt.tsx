@@ -34,7 +34,6 @@ export function AiKeyPrompt({
   className?: string;
   size?: 'sm' | 'md';
   testId?: string;
-  /** A secondary button, where the page already has a primary action nearby. */
   quiet?: boolean;
 }) {
   const [open, setOpen] = useState(false);

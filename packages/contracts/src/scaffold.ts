@@ -1,15 +1,10 @@
-/**
- * Starter code generated from a problem signature. The type mapping here is the same one the
- * judge's generated driver uses (see the table in problem.ts) - change both together.
- */
 import type { Language } from './common';
 import type { Method, Param, ProblemSignature, Ty } from './problem';
 
 const isObj = (t: Ty): t is { array: Ty } | { list: Ty } => typeof t === 'object';
 const inner = (t: { array: Ty } | { list: Ty }): Ty => ('array' in t ? t.array : t.list);
 
-// ---------- C++ ----------
-export function cppType(t: Ty): string {
+function cppType(t: Ty): string {
   if (isObj(t)) return `vector<${cppType(inner(t))}>`;
   return {
     int: 'int',
@@ -46,8 +41,7 @@ int main() {
 `;
 }
 
-// ---------- Java ----------
-export function javaType(t: Ty, boxed = false): string {
+function javaType(t: Ty, boxed = false): string {
   if (isObj(t)) {
     return 'array' in t ? `${javaType(t.array)}[]` : `List<${javaType(t.list, true)}>`;
   }
@@ -102,8 +96,7 @@ public class Main {
 `;
 }
 
-// ---------- Python ----------
-export function pythonType(t: Ty): string {
+function pythonType(t: Ty): string {
   if (isObj(t)) return `list[${pythonType(inner(t))}]`;
   return {
     int: 'int',
@@ -144,10 +137,6 @@ export function generateScaffolds(signature: ProblemSignature): Record<Language,
   return { cpp: cpp(signature), java: java(signature), python: python(signature) };
 }
 
-/**
- * A blank room's editor (no library problem): a program that runs as written. There are no
- * tests to call a class, so "Run" is the only way to execute it.
- */
 export const BLANK_SCAFFOLDS: Record<Language, string> = {
   cpp: `#include <bits/stdc++.h>
 using namespace std;

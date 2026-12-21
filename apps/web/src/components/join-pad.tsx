@@ -1,8 +1,4 @@
 'use client';
-/**
- * The invite link. A practice pad is shared between accounts (sign in, then join). An interview
- * room takes anyone: whoever opens the link types their name and is in, no account needed.
- */
 import { GUEST_NAME_MAX, type InviteInfo } from '@ipp/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowRightIcon } from 'lucide-react';
@@ -22,7 +18,6 @@ import { Button } from './ui/button';
 import { Input, Label } from './ui/input';
 import { Spinner } from './ui/spinner';
 
-/** Practice pads: join as the signed-in account, straight away. */
 function Joining({ token }: { token: string }) {
   const router = useRouter();
   const interviews = tabHref(useTrack(), 'interviews');
@@ -63,13 +58,11 @@ function Shell({ title, children }: { title: string; children: React.ReactNode }
   );
 }
 
-/** A room: someone with an account joins as themselves; anyone else gives a name. */
 function JoinRoom({ token, invite, me }: { token: string; invite: InviteInfo; me: Me | null }) {
   const router = useRouter();
   const qc = useQueryClient();
   const nameId = useId();
   const account = me && !me.guest ? me : null;
-  // A returning guest keeps the name they used, and may change it.
   const [name, setName] = useState(me?.guest ? me.name : '');
   const join = useMutation({
     mutationFn: () => (account ? api.joinPad(token) : api.joinAsGuest(token, cleanGuestName(name))),

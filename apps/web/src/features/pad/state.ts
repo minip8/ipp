@@ -1,8 +1,3 @@
-/**
- * Client-side state of an open pad, driven by HTTP responses and ServerEvents. Pure reducer so
- * the event-ordering rules (deltas before created, finished before the POST returns, echoes of
- * our own optimistic messages) are unit-tested.
- */
 import {
   effectiveModel,
   type JudgeProgress,
@@ -27,7 +22,6 @@ export type PendingMessage = {
   text: string;
   via: 'text' | 'voice';
   createdAt: string;
-  /** sent = written to an open socket; the server may or may not echo it back to us. */
   status: 'sending' | 'sent' | 'queued' | 'failed';
 };
 
@@ -36,16 +30,12 @@ export type PadState = {
   pad: Pad;
   role: PadDetail['role'];
   problem: PadDetail['problem'];
-  /** Everyone in the pad, the owner first (names for the chat, and who the host has let in). */
   members: PadDetail['members'];
-  /** The pad owner's API key: the interviewer speaks only when this is `active`. */
   interviewerKey: PadDetail['interviewerKey'];
   interviewerAvailable: boolean;
-  /** The model the interviewer runs on (the owner's key provider); null without a usable key. */
   interviewerModel: PadDetail['interviewerModel'];
   messages: Message[];
   pending: PendingMessage[];
-  /** messageId -> text received so far, plus when the stream started (for ordering). */
   streaming: Record<string, { text: string; startedAt: string }>;
   thinking: boolean;
   /**
@@ -56,7 +46,6 @@ export type PadState = {
   order: string[];
   runs: Run[];
   progress: Record<string, RunProgress>;
-  /** Last error event from the server, shown once as a toast. */
   serverError: { code: string; message: string; at: number } | null;
   /**
    * A quant pad's round as the browser may see it (null for a coding pad). Replaced only by a
@@ -65,7 +54,7 @@ export type PadState = {
   round: QuantRoundView | null;
 };
 
-export type PadAction =
+type PadAction =
   | { type: 'event'; event: ServerEvent }
   | { type: 'pending.add'; message: PendingMessage }
   | { type: 'pending.status'; localId: string; status: PendingMessage['status'] }
@@ -76,7 +65,6 @@ export type PadAction =
 
 const OUTPUT_CAP = 64 * 1024;
 
-/** The interviewer model after the pad's choice changed (same key provider and default). */
 function modelFor(pad: Pad, current: PadState['interviewerModel']): PadState['interviewerModel'] {
   return current
     ? effectiveModel(pad.interviewer.model, current.provider, current.defaultModel)
@@ -105,11 +93,7 @@ export function initPadState(detail: PadDetail, me: string): PadState {
   };
 }
 
-/** The newer of two views of a round: a view replaces another only with a higher version. */
-export function newerRound(
-  current: QuantRoundView | null,
-  next: QuantRoundView,
-): QuantRoundView | null {
+function newerRound(current: QuantRoundView | null, next: QuantRoundView): QuantRoundView | null {
   return current && current.version >= next.version ? current : next;
 }
 
@@ -118,8 +102,7 @@ const sortMessages = (m: Message[]) =>
 
 const isFinal = (r: Run) => r.status === 'finished';
 
-/** Merge a run snapshot without ever regressing a finished run to queued/running. */
-export function upsertRun(runs: Run[], run: Run): Run[] {
+function upsertRun(runs: Run[], run: Run): Run[] {
   const i = runs.findIndex((r) => r.id === run.id);
   if (i === -1) return [...runs, run].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const existing = runs[i] as Run;
@@ -234,7 +217,6 @@ function applyEvent(state: PadState, ev: ServerEvent): PadState {
       };
     }
     case 'message.discarded': {
-      // Only ever a stream: a message that was created stays.
       if (!state.streaming[ev.messageId]) return state;
       const streaming = { ...state.streaming };
       delete streaming[ev.messageId];
@@ -255,9 +237,7 @@ function applyEvent(state: PadState, ev: ServerEvent): PadState {
       const key = `m:${m.id}`;
       let order = state.order;
       let pending = state.pending;
-      // Takes the slot of its stream, or of our optimistic copy when it is our own message echoed.
       let slot = order.indexOf(`s:${m.id}`);
-      // (In a room the host's own messages have the interviewer role.)
       if (m.userId === state.me) {
         const p = pending.find((x) => x.text.trim() === m.text.trim());
         if (p) {
@@ -282,15 +262,12 @@ function applyEvent(state: PadState, ev: ServerEvent): PadState {
     case 'pad.updated':
       return {
         ...state,
-        // Broadcasts carry no share token; keep the one the owner has.
         pad: { ...ev.pad, shareToken: state.pad.shareToken },
         interviewerModel: modelFor(ev.pad, state.interviewerModel),
       };
     case 'pad.problem':
-      // A room's host moved on: the editor document already holds the new problem's code.
       return {
         ...state,
-        // The event is broadcast without the share token; keep the one the host has.
         pad: { ...ev.pad, shareToken: state.pad.shareToken },
         problem: ev.problem,
       };
@@ -303,13 +280,11 @@ function applyEvent(state: PadState, ev: ServerEvent): PadState {
         ...state,
         interviewerKey: ev.key,
         interviewerAvailable: ev.key === 'active',
-        // Older servers send no model: keep what we know while the key stays usable.
         interviewerModel:
           ev.model !== undefined ? ev.model : ev.key === 'active' ? state.interviewerModel : null,
         thinking: ev.key === 'active' ? state.thinking : false,
       };
     case 'error': {
-      // A refused chat message: mark our latest unconfirmed one as not sent so it can be retried.
       let pending = state.pending;
       if (['too_long', 'rate_limited', 'pad_ended'].includes(ev.code)) {
         const last = [...pending]
@@ -332,7 +307,6 @@ function applyEvent(state: PadState, ev: ServerEvent): PadState {
   }
 }
 
-/** The server is answering, so whatever we were sending has arrived. */
 function markSent(state: PadState): PadState {
   if (!state.pending.some((p) => p.status === 'sending')) return state;
   return {
@@ -341,7 +315,6 @@ function markSent(state: PadState): PadState {
   };
 }
 
-/** Chat items in display order: finalized, then streaming replies, then our pending ones. */
 export type ChatItem =
   | { kind: 'message'; message: Message }
   | { kind: 'streaming'; id: string; text: string }

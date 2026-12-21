@@ -1,9 +1,3 @@
-/**
- * Grid memory, in the browser: the rounds (from the run's seed and the round's index), the run
- * as a pure reducer driven by the clock and the taps, and what the review shows. The staircase
- * and the marking are the contract's (`gridMemoryNextSize`, `gridMemoryTapOk`,
- * `gridMemoryRecalled`), so what this plays is what the API accepts.
- */
 import {
   GRID_MEMORY_DECOYS_FROM,
   type GridMemoryResult,
@@ -18,28 +12,16 @@ import {
 import { COUNTDOWN_MS, countdownDigit } from '../shell/logic';
 import { Rng, shuffled } from '../shell/rng';
 
-/** A pattern is on screen for this long, plus `PATTERN_PER_CELL_MS` a cell (decoys count). */
-export const PATTERN_BASE_MS = 900;
-export const PATTERN_PER_CELL_MS = 150;
-/** In a sequence each cell is lit for this long … */
-export const SEQUENCE_ON_MS = 600;
-/** … then dark for this long before the next. */
-export const SEQUENCE_OFF_MS = 250;
-export const SEQUENCE_STEP_MS = SEQUENCE_ON_MS + SEQUENCE_OFF_MS;
-/** The blank between the cells going dark and taps being taken. */
+const PATTERN_BASE_MS = 900;
+const PATTERN_PER_CELL_MS = 150;
+const SEQUENCE_ON_MS = 600;
+const SEQUENCE_OFF_MS = 250;
+const SEQUENCE_STEP_MS = SEQUENCE_ON_MS + SEQUENCE_OFF_MS;
 export const BLANK_MS = 400;
-/** How long the mark of a round stays before the next one starts. */
 export const FEEDBACK_MS = 1200;
 
-/** The part of a round that is shown (the taps come later). */
 export type GridRound = Pick<GridMemoryRound, 'side' | 'targets' | 'decoys'>;
 
-/**
- * The `index`-th round of a run, `size` targets on its grid. The targets are a uniform draw of
- * distinct cells (in the order they light up, for `sequence`); about half the pattern rounds from
- * five cells on also show decoys, drawn from the cells left. A function of the seed, the index,
- * the size and the mode alone: the reducer stays pure.
- */
 export function roundAt(seed: number, index: number, size: number, mode: string): GridRound {
   const rng = new Rng((seed ^ Math.imul(index + 1, 0x85ebca6b)) >>> 0);
   const side = gridMemorySide(size);
@@ -59,7 +41,6 @@ export function roundAt(seed: number, index: number, size: number, mode: string)
   };
 }
 
-/** How long a round's cells are on screen, before the blank. */
 export function showMs(round: GridRound, mode: string): number {
   if (mode === 'sequence') return round.targets.length * SEQUENCE_STEP_MS - SEQUENCE_OFF_MS;
   return PATTERN_BASE_MS + PATTERN_PER_CELL_MS * (round.targets.length + round.decoys.length);
@@ -71,18 +52,10 @@ export interface RunState {
   mode: string;
   seed: number;
   phase: Phase;
-  /** When the phase began (`performance.now()`). */
   phaseAt: number;
-  /**
-   * What the clock shows within the phase: the countdown's digit, or while showing a sequence
-   * the position of the lit cell (`-1` between two). A tick that changes neither this nor the
-   * phase returns the same state.
-   */
   frame: number;
-  /** The round being shown or recalled (the last one, once the run is over); null before. */
   round: GridRound | null;
   taps: number[];
-  /** The cell the arrow keys are on. */
   focus: number;
   rounds: GridMemoryRound[];
 }
@@ -110,7 +83,6 @@ export const initRun = (mode: string, seed: number, now: number): RunState => ({
 function show(s: RunState, size: number, at: number): RunState {
   const round = roundAt(s.seed, s.rounds.length, size, s.mode);
   const cells = round.side * round.side;
-  // The focus keeps its row and column when the grid grows.
   const prev = s.round?.side ?? round.side;
   const row = Math.min(Math.floor(s.focus / prev), round.side - 1);
   const col = Math.min(s.focus % prev, round.side - 1);
@@ -126,7 +98,6 @@ function show(s: RunState, size: number, at: number): RunState {
 }
 
 function tick(s: RunState, now: number): RunState {
-  // A late tick (a hidden tab) may cross several phases: each starts where the last ended.
   let cur = s;
   for (;;) {
     const t = now - cur.phaseAt;
@@ -205,14 +176,11 @@ export function runReducer(s: RunState, a: RunAction): RunState {
   }
 }
 
-/** What the run reports: null when it was stopped before a round was finished. */
 export const resultOf = (s: RunState): GridMemoryResult | null =>
   s.rounds.length > 0 ? { rounds: s.rounds } : null;
 
-/** The span so far, as the score will be. */
 export const spanSoFar = (s: RunState) => gridMemorySpanOf({ rounds: s.rounds }, s.mode);
 
-/** The cells lit right now: every target in a pattern, the one in turn in a sequence. */
 export function litCells(s: RunState): { targets: number[]; decoys: number[] } {
   if (s.phase !== 'showing' || !s.round) return { targets: [], decoys: [] };
   if (s.mode === 'sequence') {
@@ -222,13 +190,8 @@ export function litCells(s: RunState): { targets: number[]; decoys: number[] } {
   return { targets: s.round.targets, decoys: s.round.decoys };
 }
 
-/** How a cell looks after a round, in its mark and in the review. */
-export type CellMark = 'hit' | 'missed' | 'wrong' | 'decoy' | 'wrong-decoy' | null;
+type CellMark = 'hit' | 'missed' | 'wrong' | 'decoy' | 'wrong-decoy' | null;
 
-/**
- * Each cell of a finished round: a target tapped (`hit`), one not reached (`missed`), the wrong
- * tap that ended it (`wrong`, `wrong-decoy` when it was a decoy), a decoy left alone.
- */
 export function roundMarks(r: GridMemoryRound, mode: string): CellMark[] {
   const marks: CellMark[] = Array.from({ length: r.side * r.side }, () => null);
   for (const c of r.decoys) marks[c] = 'decoy';
@@ -237,11 +200,9 @@ export function roundMarks(r: GridMemoryRound, mode: string): CellMark[] {
     const ok = gridMemoryTapOk(r, r.taps.slice(0, i), c, mode);
     marks[c] = ok ? 'hit' : r.decoys.includes(c) ? 'wrong-decoy' : 'wrong';
   });
-  // In a sequence a wrong tap may land on a target out of turn: it stays marked wrong.
   return marks;
 }
 
-/** Why a missed round was missed, in a few words. */
 export function missReason(r: GridMemoryRound, mode: string): string {
   const last = r.taps.at(-1);
   const wrong =
@@ -252,16 +213,14 @@ export function missReason(r: GridMemoryRound, mode: string): string {
   return 'Tapped a wrong cell';
 }
 
-export interface GridSummary {
+interface GridSummary {
   span: number;
   rounds: number;
   recalled: number;
   missed: GridMemoryRound[];
-  /** Missed rounds that ended on a decoy, out of the order, or by giving up. */
   decoyTaps: number;
   orderSlips: number;
   givenUp: number;
-  /** Rounds that showed decoys. */
   withDecoys: number;
 }
 
@@ -280,7 +239,6 @@ export function summarize(r: GridMemoryResult, mode: string): GridSummary {
   };
 }
 
-/** A short piece of advice for the run. */
 export function advice(s: GridSummary, mode: string): string {
   if (s.span >= 10)
     return 'Ten cells or more is a strong span. Keep chunking: two or three small shapes are easier to hold than ten single cells.';

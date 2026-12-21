@@ -1,9 +1,3 @@
-/**
- * Digit span, in the browser: the sequences (from the run's seed), the run as a pure reducer
- * driven by the clock and the keys, and what the review shows. The rules of the staircase and
- * the marking are the contract's (`digitSpanNextLength`, `digitSpanExpected`), so what this
- * plays is what the API accepts.
- */
 import {
   DIGIT_SPAN_MAX,
   type DigitSpanResult,
@@ -16,20 +10,12 @@ import {
 import { COUNTDOWN_MS, countdownDigit } from '../shell/logic';
 import { Rng } from '../shell/rng';
 
-/** Each digit is on screen for this long … */
-export const SHOW_MS = 700;
-/** … then the screen is blank for this long, so a repeat reads as two digits. */
-export const GAP_MS = 300;
+const SHOW_MS = 700;
+const GAP_MS = 300;
 export const STEP_MS = SHOW_MS + GAP_MS;
-/** How long the mark of a sequence stays before the next one starts. */
 export const FEEDBACK_MS = 1400;
-/** A little room past the sequence's length: a slip is typed, seen and deleted, not blocked. */
-export const TYPED_MAX = DIGIT_SPAN_MAX + 4;
+const TYPED_MAX = DIGIT_SPAN_MAX + 4;
 
-/**
- * The `index`-th sequence of a run, `length` digits long. No digit follows itself, so each one
- * is a change on the screen. A function of the seed and the index alone: the reducer stays pure.
- */
 export function sequenceAt(seed: number, index: number, length: number): string {
   const rng = new Rng((seed ^ Math.imul(index + 1, 0x9e3779b1)) >>> 0);
   let out = '';
@@ -46,15 +32,8 @@ export interface RunState {
   mode: string;
   seed: number;
   phase: Phase;
-  /** When the phase began (`performance.now()`). */
   phaseAt: number;
-  /**
-   * What the clock shows within the phase: the countdown's digit, or the position in the
-   * sequence being shown (`-1` in the gap between two digits). A tick that changes neither
-   * this nor the phase returns the same state.
-   */
   frame: number;
-  /** The sequence being shown or recalled (the last one, once the run is over). */
   shown: string;
   typed: string;
   trials: DigitSpanTrial[];
@@ -78,7 +57,6 @@ export const initRun = (mode: string, seed: number, now: number): RunState => ({
   trials: [],
 });
 
-/** The digit on screen while a sequence is shown, or null in a gap. */
 export const visibleDigit = (s: RunState): string | null =>
   s.phase === 'showing' && s.frame >= 0 ? (s.shown[s.frame] ?? null) : null;
 
@@ -124,7 +102,6 @@ export function runReducer(s: RunState, a: RunAction): RunState {
     case 'backspace':
       return s.phase === 'recall' && s.typed ? { ...s, typed: s.typed.slice(0, -1) } : s;
     case 'submit':
-      // Nothing typed is not an answer: Enter on an empty field does nothing.
       if (s.phase !== 'recall' || !s.typed) return s;
       return {
         ...s,
@@ -137,29 +114,26 @@ export function runReducer(s: RunState, a: RunAction): RunState {
   }
 }
 
-/** What the run reports: null when it was stopped before a sequence was answered. */
 export const resultOf = (s: RunState): DigitSpanResult | null =>
   s.trials.length > 0 ? { trials: s.trials } : null;
 
 export const lastTrial = (s: RunState) => s.trials.at(-1) ?? null;
 
-/** What to type the digits back as, in the words of the screen. */
 export const RECALL_PROMPT: Record<string, string> = {
   forward: 'Type them in the order shown',
   reverse: 'Type them in reverse order',
   sorted: 'Type them from lowest to highest',
 };
 
-export interface TrialReview extends DigitSpanTrial {
+interface TrialReview extends DigitSpanTrial {
   expected: string;
   correct: boolean;
 }
 
-export interface SpanSummary {
+interface SpanSummary {
   span: number;
   trials: TrialReview[];
   recalled: number;
-  /** The length the run ended on without recalling it, when it did. */
   failedAt: number | null;
 }
 
@@ -179,7 +153,6 @@ export function summarize(r: DigitSpanResult, mode: string): SpanSummary {
   };
 }
 
-/** Where an answer first departs from what was expected (the review underlines from there). */
 export function firstDifference(expected: string, typed: string): number {
   let i = 0;
   while (i < expected.length && i < typed.length && expected[i] === typed[i]) i++;

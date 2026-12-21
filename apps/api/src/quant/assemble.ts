@@ -1,5 +1,5 @@
 /**
- * Which questions a quant round asks, and in what order (ARCHITECTURE §8.2, §8.3).
+ * Which questions a quant round asks, and in what order.
  *
  * `assembleRound` and `assembleWithGame` are pure and seeded (unit-tested over many seeds);
  * `assembleForUser` loads their inputs: the path's eligible questions, the active market-making
@@ -20,7 +20,7 @@
  *  - an empty cell relaxes the topic first, then the difficulty (nearest first), and only then
  *    allows a repeated subtopic
  *
- * A game (§8.3), when the round has one (`CreateQuantPadRequest.includeGame`: absent, a trader
+ * A game, when the round has one (`CreateQuantPadRequest.includeGame`: absent, a trader
  * round has one and a researcher round none; true, one whenever an active game exists; false,
  * none), takes the second slot (the first in a one-question round): an active game not posed in
  * the owner's last rounds unless no other is left, of the slot's difficulty or else the nearest,
@@ -55,8 +55,7 @@ import { conflict } from '../http/errors';
 import { latestAnswerMap, type RecordedAnswer, weakFirst } from '../quiz/answers';
 import { type Rand, secureRand, shuffle } from '../random';
 
-/** Questions posed in this many of the owner's latest rounds are not asked again. */
-export const RECENT_ROUNDS = 5;
+const RECENT_ROUNDS = 5;
 
 export interface PoolQuestion {
   id: string;
@@ -67,27 +66,17 @@ export interface PoolQuestion {
 }
 
 export interface AssembleInput<Q extends PoolQuestion = PoolQuestion> {
-  /** Eligible questions of the path (see the module comment). */
   pool: readonly Q[];
-  /** The owner's latest answer per question (`latestAnswerMap`). */
   seen: ReadonlyMap<string, Pick<RecordedAnswer, 'correct' | 'answeredAt'>>;
-  /** Questions posed in the owner's last rounds. */
   recent: ReadonlySet<string>;
-  /** How many questions the round asks. */
   n: number;
-  /** The path's topics. */
   topics: readonly string[];
   rand: Rand;
-  /**
-   * The difficulty of each of the `n` slots; `difficultySlots(n)` when absent. A round with a
-   * game passes the slots left once the game has taken its own.
-   */
   difficulties?: readonly QuizDifficulty[];
 }
 
 const LEVEL: Record<QuizDifficulty, number> = { easy: 0, medium: 1, hard: 2 };
 
-/** The difficulty of each slot, rising: 3 E M H, 4 E M M H, 6 E M M M H H. */
 export function difficultySlots(n: number): QuizDifficulty[] {
   if (n <= 0) return [];
   if (n === 1) return ['medium'];
@@ -100,7 +89,6 @@ export function difficultySlots(n: number): QuizDifficulty[] {
 
 const subtopicKey = (q: PoolQuestion) => `${q.topic}\u0000${q.subtopic}`;
 
-/** The round's questions in the order they will be asked, or null when the pool is too small. */
 export function assembleRound<Q extends PoolQuestion>(input: AssembleInput<Q>): Q[] | null {
   const { pool, seen, recent, n, rand } = input;
   if (n <= 0 || pool.length < n) return null;
@@ -138,11 +126,6 @@ export function assembleRound<Q extends PoolQuestion>(input: AssembleInput<Q>): 
   const topicCount = (topic: string, j: number) =>
     picks.filter((p, i) => p && i !== j && p.topic === topic).length;
 
-  /**
-   * The best question for slot `j` that passes `ok`, walking the relaxation ladder: the cell
-   * itself, then the same difficulty in any topic (the least used topic first), then the nearest
-   * difficulty, and last a repeated subtopic.
-   */
   const best = (j: number, ok: (q: Q) => boolean): Q | undefined => {
     const slot = slots[j];
     if (!slot) return undefined;
@@ -180,7 +163,6 @@ export function assembleRound<Q extends PoolQuestion>(input: AssembleInput<Q>): 
   for (let j = 0; j < n; j++) picks[j] = best(j, () => true);
   if (picks.some((p) => !p)) return null;
 
-  // At least one of each type when the pool has it: replace the slot that costs the least.
   for (const type of ['short', 'numeric'] as const) {
     const chosen = picks as Q[];
     if (chosen.some((p) => p.type === type) || !base.some((q) => q.type === type)) continue;
@@ -192,7 +174,6 @@ export function assembleRound<Q extends PoolQuestion>(input: AssembleInput<Q>): 
         if (chosen.filter((p) => p.type === old.type).length < 2) continue;
         const candidate = best(j, (q) => q.type === type);
         if (!candidate) continue;
-        // First pass: only a replacement that keeps the slot's cell.
         const sameCell =
           candidate.topic === slots[j]?.topic && candidate.difficulty === slots[j]?.difficulty;
         if (pass === 0 && !sameCell) continue;
@@ -202,14 +183,12 @@ export function assembleRound<Q extends PoolQuestion>(input: AssembleInput<Q>): 
     }
   }
 
-  // Relaxed slots may have moved a difficulty: keep the round rising (stable).
   return (picks as Q[])
     .map((q, i) => ({ q, i }))
     .sort((a, b) => LEVEL[a.q.difficulty] - LEVEL[b.q.difficulty] || a.i - b.i)
     .map(({ q }) => q);
 }
 
-/** The slot a game takes: the second, or the first in a one-question round. */
 export const gameSlot = (n: number) => (n <= 1 ? 0 : 1);
 
 /**
@@ -217,7 +196,7 @@ export const gameSlot = (n: number) => (n <= 1 ? 0 : 1);
  * difficulty or else the nearest, at random among equals (put in id order first, so the choice
  * depends on the seed and not on the order the database returned them in). Null without games.
  */
-export function chooseGame<G extends { id: string; difficulty: QuizDifficulty }>(
+function chooseGame<G extends { id: string; difficulty: QuizDifficulty }>(
   games: readonly G[],
   recent: ReadonlySet<string>,
   difficulty: QuizDifficulty,
@@ -238,17 +217,13 @@ export function chooseGame<G extends { id: string; difficulty: QuizDifficulty }>
 
 export interface AssembleWithGameInput<Q extends PoolQuestion = PoolQuestion>
   extends Omit<AssembleInput<Q>, 'difficulties'> {
-  /** The active games (`quant_games`); with none, or `wantGame` false, the round has no game. */
   games: readonly QuantGame[];
   wantGame: boolean;
-  /** The title of a game's topic, snapshotted into the round with it. */
   topicTitle: (slug: string) => string;
 }
 
 export interface AssembledRound<Q extends PoolQuestion = PoolQuestion> {
-  /** The bank questions in the order they are asked, without the game's slot. */
   questions: Q[];
-  /** The game and the slot it takes, its hidden values drawn (`quantGamePick`); null: none. */
   game: { index: number; pick: QuantPick } | null;
 }
 
@@ -289,7 +264,6 @@ export function assembleWithGame<Q extends PoolQuestion>(
   };
 }
 
-/** The round's picks in the order they are asked: the game in its slot. */
 export function roundPicks<Q extends PoolQuestion>(
   round: AssembledRound<Q>,
   pickOfQuestion: (q: Q) => QuantPick,
@@ -301,7 +275,6 @@ export function roundPicks<Q extends PoolQuestion>(
 
 type EligibleRow = PoolQuestion & { data: QuizQuestion };
 
-/** The eligible questions of `topics` (non-empty), as a filter on `quiz_questions`. */
 const eligibleIn = (topics: readonly string[]) =>
   and(
     eq(quizQuestions.active, true),
@@ -312,18 +285,13 @@ const eligibleIn = (topics: readonly string[]) =>
       coalesce(jsonb_array_length(${quizQuestions.data}->'followUps'), 0) > 0))`,
   );
 
-/** How many eligible questions `topics` hold: a round of `n` can be assembled from `n` or more. */
 export async function eligibleCount(ctx: Ctx, topics: readonly string[]): Promise<number> {
   if (topics.length === 0) return 0;
   const [row] = await ctx.db.select({ n: count() }).from(quizQuestions).where(eligibleIn(topics));
   return row?.n ?? 0;
 }
 
-/** The eligible questions of these topics (see the module comment); a path passes its own. */
-export async function eligibleQuestions(
-  ctx: Ctx,
-  topics: readonly string[],
-): Promise<EligibleRow[]> {
+async function eligibleQuestions(ctx: Ctx, topics: readonly string[]): Promise<EligibleRow[]> {
   if (topics.length === 0) return [];
   const rows = await ctx.db
     .select({
@@ -341,15 +309,10 @@ export async function eligibleQuestions(
   ) as EligibleRow[];
 }
 
-/** The eligible questions of a path's topics. */
 export const eligiblePathQuestions = (ctx: Ctx, path: QuantPath) =>
   eligibleQuestions(ctx, QUANT_PATH_INFO[path].topics);
 
-/**
- * Ids of the questions posed in the owner's last `RECENT_ROUNDS` practice rounds. A quant room
- * the user hosted is not one of them: they asked those questions, they did not answer them.
- */
-export async function recentlyPosed(ctx: Ctx, userId: string): Promise<Set<string>> {
+async function recentlyPosed(ctx: Ctx, userId: string): Promise<Set<string>> {
   const rows = await ctx.db
     .select({ state: quantRounds.state })
     .from(quantRounds)
@@ -363,12 +326,7 @@ export async function recentlyPosed(ctx: Ctx, userId: string): Promise<Set<strin
   return ids;
 }
 
-/**
- * What the round snapshots of a bank question when it is assembled. The topic's title goes with
- * it so the pad and the report need no topic lookup (`topicTitle`, the slug when the topic has
- * no row).
- */
-export function pickOf(q: QuizQuestion, topicTitle: string = q.topic): QuantPick {
+function pickOf(q: QuizQuestion, topicTitle: string = q.topic): QuantPick {
   if (q.type !== 'short' && q.type !== 'numeric')
     throw new Error(`${q.id} is not a quant question`);
   return {
@@ -382,8 +340,7 @@ export function pickOf(q: QuizQuestion, topicTitle: string = q.topic): QuantPick
   };
 }
 
-/** The active market-making games (§8.3), as authored. */
-export async function activeGames(ctx: Ctx): Promise<QuantGame[]> {
+async function activeGames(ctx: Ctx): Promise<QuantGame[]> {
   const rows = await ctx.db
     .select({ data: quantGames.data })
     .from(quantGames)
@@ -446,12 +403,6 @@ export async function assembleForTopics(
   return { picks: picksOf(loaded.round, loaded.title), subject: quantSubject(loaded.homes) };
 }
 
-/**
- * A round that is one market-making game and nothing else (a staged interview's game stage),
- * chosen as a round's game is (`chooseGame`: none posed in the owner's recent rounds while
- * another is left), its hidden values drawn by the same generator. 409 `quant_unavailable` (with
- * `unavailable` as its message) when no game is active.
- */
 export async function assembleGameRound(
   ctx: Ctx,
   userId: string,
@@ -474,17 +425,10 @@ export async function assembleGameRound(
 interface Loaded {
   /** null when the bank cannot fill the round. */
   round: AssembledRound<EligibleRow> | null;
-  /** Topic slug -> title, for the topics drawn from and the games' topics. */
   title: Map<string, string>;
-  /** The homes (`quiz_topics.track`) of the topics drawn from, of those that exist. */
   homes: QuizTrack[];
 }
 
-/**
- * Loads what `assembleWithGame` needs for a round of `n` slots over `topics` and assembles it:
- * the topics' eligible questions, the owner's latest answers and recent rounds, and the active
- * games when `wantGame`.
- */
 async function assembleFrom(
   ctx: Ctx,
   userId: string,
@@ -504,7 +448,6 @@ async function assembleFrom(
           .select({ slug: quizTopics.slug, title: quizTopics.title, track: quizTopics.track })
           .from(quizTopics)
           .where(inArray(quizTopics.slug, slugs));
-  // With a game the bank fills one slot fewer.
   const needed = wantGame && games.length > 0 ? n - 1 : n;
   const seen =
     pool.length >= needed && pool.length > 0

@@ -1,8 +1,4 @@
 'use client';
-/**
- * A question the builder asks before it throws work away (replacing the custom draft, discarding
- * it): what is lost, a way back, and the action, named for what it does.
- */
 import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import {

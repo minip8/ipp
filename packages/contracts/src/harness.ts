@@ -11,24 +11,10 @@ import type { Language } from './common';
 import type { ProblemSignature } from './problem';
 import { BLANK_SCAFFOLDS, generateScaffold } from './scaffold';
 
-/**
- * File name the C++ harness is compiled under: diagnostics in harness lines read
- * `tests.cpp:LINE:COL: ...` (the judge reports the candidate's own lines as `solution.cpp`).
- */
 export const CPP_HARNESS_FILE = 'tests.cpp';
 
 const withNewline = (s: string) => (s === '' || s.endsWith('\n') ? s : `${s}\n`);
 
-/**
- * The source a judged run sends to the judge: the candidate's file, then the harness.
- *
- *   C++     <candidate>[\n] `#line 1 "tests.cpp"`\n <harness>[\n]
- *           The `#line` marker keeps the candidate's own line numbers unchanged (they come first)
- *           and makes errors inside the harness point at `tests.cpp`, not past the end of their file.
- *   others  <candidate>[\n] \n <harness>[\n]
- *
- * Without a harness the candidate's source is returned unchanged.
- */
 export function composeJudgedSource(
   language: Language,
   candidate: string,
@@ -40,10 +26,8 @@ export function composeJudgedSource(
   return `${head}\n${withNewline(harness)}`;
 }
 
-/** What starter code needs to know about a problem. */
 export interface StarterSource {
   signature: ProblemSignature;
-  /** Absent = every language. */
   languages?: readonly Language[];
   starterCode?: Partial<Record<Language, string>>;
 }

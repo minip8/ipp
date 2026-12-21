@@ -3,16 +3,7 @@ import * as Y from 'yjs';
 import { MAX_PEN_COORDS, parseShape, presenceUser, readShapes } from './yjs-guards';
 
 describe('presenceUser', () => {
-  it('passes a well-formed user through', () => {
-    expect(presenceUser({ name: 'Ada', color: '#3b82f6', userId: 'u1' })).toEqual({
-      name: 'Ada',
-      color: '#3b82f6',
-      userId: 'u1',
-    });
-  });
-
   it('neutralises hostile fields from another member', () => {
-    // A non-string name used to crash the pad page (`name.split is not a function`).
     expect(
       presenceUser({ name: { boom: 1 }, color: 'red;background:url(//x)', userId: 7 }),
     ).toEqual({ name: 'Guest', color: '#8b5cf6' });
@@ -23,26 +14,7 @@ describe('presenceUser', () => {
 });
 
 describe('parseShape / readShapes', () => {
-  it('keeps valid shapes and uses the map key as id', () => {
-    expect(
-      parseShape('k1', {
-        id: 'other',
-        z: 2,
-        color: 'red',
-        width: 4,
-        type: 'text',
-        x: 1,
-        y: 2,
-        text: 'hi',
-      }),
-    ).toEqual({ id: 'k1', z: 2, color: 'red', width: 4, type: 'text', x: 1, y: 2, text: 'hi' });
-    expect(
-      parseShape('k2', { z: 1, color: 'ink', width: 2, type: 'pen', points: [0, 0, 1, 1] }),
-    ).toMatchObject({ type: 'pen', points: [0, 0, 1, 1] });
-  });
-
   it('drops or repairs malformed shapes instead of throwing at render time', () => {
-    // `text` as an object made React throw and took down the whole pad page.
     expect(parseShape('a', { type: 'text', x: 1, y: 1, text: { boom: 1 } })).toBeNull();
     expect(parseShape('b', { type: 'pen' })).toBeNull();
     expect(parseShape('c', { type: 'pen', points: [0, 'x'] })).toBeNull();

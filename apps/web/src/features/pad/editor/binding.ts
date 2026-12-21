@@ -14,7 +14,7 @@ type Editor = MonacoNS.editor.IStandaloneCodeEditor;
 export type PresenceUser = { name: string; color: string; userId?: string };
 type RelSel = { anchor: unknown; head: unknown; buffer: string };
 
-export const cssString = (s: string) =>
+const cssString = (s: string) =>
   `"${s
     .slice(0, 40)
     .replace(/[\\"]/g, '\\$&')
@@ -108,7 +108,6 @@ export class MonacoBinding {
     try {
       let index = 0;
       const edits: MonacoNS.editor.IIdentifiedSingleEditOperation[] = [];
-      // Apply ops one by one so positions are computed on the evolving model.
       for (const op of event.delta) {
         if (op.retain !== undefined) {
           index += op.retain;
@@ -201,7 +200,6 @@ export class MonacoBinding {
         return;
       }
       if (!anchor || !head || anchor.type !== this.ytext || head.type !== this.ytext) return;
-      // presenceUser() guarantees a #rrggbb colour and a string name.
       const color = user?.color ?? '#8b5cf6';
       const name = user?.name ?? 'Guest';
       css.push(

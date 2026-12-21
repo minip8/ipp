@@ -85,8 +85,7 @@ export const SHORTCUTS: {
   },
 ];
 
-/** Does a keyboard event match a chord like "Mod+Shift+Enter"? */
-export function matches(e: KeyboardEvent, keys: string, mac = isMac()): boolean {
+function matches(e: KeyboardEvent, keys: string, mac = isMac()): boolean {
   const parts = keys.split('+');
   const key = parts[parts.length - 1] ?? '';
   const want = {
@@ -107,14 +106,13 @@ export function matches(e: KeyboardEvent, keys: string, mac = isMac()): boolean 
   return e.code === code;
 }
 
-/** Window-level shortcuts. The editor registers the same chords itself (it swallows keys). */
 export function useShortcuts(handlers: Partial<Record<ShortcutId, () => void>>) {
   const ref = useRef(handlers);
   ref.current = handlers;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
-      if (target?.closest('.monaco-editor')) return; // handled by editor commands
+      if (target?.closest('.monaco-editor')) return;
       for (const s of SHORTCUTS) {
         if (!matches(e, s.keys)) continue;
         const h = ref.current[s.id];

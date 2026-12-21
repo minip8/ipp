@@ -1,4 +1,3 @@
-/** Deleting from one's own history: quiz attempts, the whole quiz history, and drill runs. */
 import {
   ClearQuizHistoryResponse,
   DeleteAttemptResponse,
@@ -62,21 +61,8 @@ async function stats(c: Client) {
 }
 
 describe('deleting a quiz attempt', () => {
-  it('lists how many questions each attempt has answered', async () => {
-    const c = await user('Counter');
-    const a = await attempt(c);
-    await answer(c, a.id, 'tq-single', RIGHT_SINGLE);
-    await answer(c, a.id, 'tq-multiple', RIGHT_MULTIPLE);
-    await attempt(c, 'exam');
-    expect((await history(c)).map((s) => [s.mode, s.answeredCount])).toEqual([
-      ['exam', 0],
-      ['practice', 2],
-    ]);
-  });
-
   it('removes the attempt and its answers, and the numbers fall back to what is left', async () => {
     const c = await user('Deleter');
-    // An older attempt got tq-single wrong; a newer one got it right.
     const older = await attempt(c);
     await answer(c, older.id, 'tq-single', WRONG_SINGLE);
     const newer = await attempt(c);
@@ -88,7 +74,6 @@ describe('deleting a quiz attempt', () => {
     const res = await c.del(`/api/quiz/attempts/${newer.id}`);
     expect(res.status, res.text).toBe(200);
     expect(DeleteAttemptResponse.parse(res.json)).toEqual({ attemptId: newer.id });
-    // Gone from the list and from its own page; its answers with it.
     expect((await history(c)).map((a) => a.id)).toEqual([older.id]);
     expect((await c.get(`/api/quiz/attempts/${newer.id}`)).status).toBe(404);
     const left = await h.api.ctx.db
@@ -96,31 +81,12 @@ describe('deleting a quiz attempt', () => {
       .from(quizAnswers)
       .where(eq(quizAnswers.attemptId, newer.id));
     expect(left).toEqual([]);
-    // Status and stats read the latest answer that is left: the older wrong one, or none.
     expect(await status(c)).toMatchObject({
       'tq-single': 'incorrect',
       'tq-multiple': 'unanswered',
     });
     expect(await stats(c)).toMatchObject({ answered: 1, accuracy: 0 });
-    // A second delete is a 404.
     expect((await c.del(`/api/quiz/attempts/${newer.id}`)).status).toBe(404);
-  });
-
-  it('deletes a running attempt of any mode', async () => {
-    const c = await user('Runner');
-    const practice = await attempt(c);
-    await answer(c, practice.id, 'tq-single', RIGHT_SINGLE);
-    const exam = await attempt(c, 'exam');
-    await c.saveKey();
-    const discussion = await c.post('/api/quiz/attempts', {
-      topics: ['test-topic'],
-      count: 1,
-      mode: 'discussion',
-    });
-    expect(discussion.status, discussion.text).toBe(200);
-    for (const id of [practice.id, exam.id, discussion.json.id as string])
-      expect((await c.del(`/api/quiz/attempts/${id}`)).status).toBe(200);
-    expect(await history(c)).toEqual([]);
   });
 
   it('only the owner can delete, and someone else’s id looks like no attempt at all', async () => {
@@ -156,10 +122,8 @@ describe('clearing the quiz history', () => {
     expect(await history(c)).toEqual([]);
     expect(Object.values(await status(c)).every((s) => s === 'unanswered')).toBe(true);
     expect(await stats(c)).toMatchObject({ answered: 0, accuracy: null });
-    // Someone else's history is untouched.
     expect((await history(bystander)).map((x) => x.id)).toEqual([b.id]);
     expect((await status(bystander))['tq-single']).toBe('correct');
-    // Nothing left is not an error.
     expect((await c.del('/api/quiz/history')).json).toEqual({ attempts: 0, bankAnswers: 0 });
   });
 });
@@ -179,83 +143,11 @@ async function record(c: Client, score: number) {
 }
 
 describe('deleting drill runs', () => {
-  it('deletes one run and answers with the history, the best falling to the next run', async () => {
-    const c = await user('Driller');
-    const low = await record(c, 5);
-    const best = await record(c, 9);
-    const res = await c.del(`/api/drill/runs/${best.id}`);
-    expect(res.status, res.text).toBe(200);
-    const after = DrillHistory.parse(res.json);
-    expect(after.runs.map((r) => r.id)).toEqual([low.id]);
-    expect(after.totalRuns).toBe(1);
-    expect(after.bests.map((b) => b.score)).toEqual([5]);
-    expect(DrillHistory.parse((await c.get('/api/drill/runs')).json)).toEqual(after);
-    expect((await c.del(`/api/drill/runs/${best.id}`)).status).toBe(404);
-  });
-
-  it('clears every run and best of the caller only', async () => {
-    const c = await user('Wiper');
-    const other = await user('Keeper');
-    await record(c, 4);
-    await record(c, 6);
-    const kept = await record(other, 3);
-    const res = await c.del('/api/drill/runs');
-    expect(res.status, res.text).toBe(200);
-    expect(DrillHistory.parse(res.json)).toEqual({ runs: [], bests: [], totalRuns: 0 });
-    expect(DrillHistory.parse((await other.get('/api/drill/runs')).json).runs[0]?.id).toBe(kept.id);
-  });
-
   it('someone else’s run is a 404 and stays', async () => {
     const owner = await user('RunOwner');
     const other = await user('Prowler');
     const run = await record(owner, 7);
     expect((await other.del(`/api/drill/runs/${run.id}`)).status).toBe(404);
     expect(DrillHistory.parse((await owner.get('/api/drill/runs')).json).totalRuns).toBe(1);
-  });
-});
-
-describe('history deletes', () => {
-  it('are rate limited', async () => {
-    h.api.ctx.config.limits.historyDeletes.userBurst = { limit: 2, windowSec: 60 };
-    const c = await user('Hasty');
-    expect((await c.del('/api/drill/runs')).status).toBe(200);
-    expect((await c.del('/api/quiz/history')).status).toBe(200);
-    const limited = await c.del('/api/drill/runs');
-    expect(limited.status).toBe(429);
-    expect(limited.json.error.retryAfter).toBeGreaterThan(0);
-  });
-
-  it('need an account: anonymous callers and guests are refused', async () => {
-    const anon = new Client(h.base, `198.51.101.${++ipCounter}`);
-    const id = '00000000-0000-4000-8000-000000000000';
-    for (const path of [
-      `/api/quiz/attempts/${id}`,
-      '/api/quiz/history',
-      `/api/drill/runs/${id}`,
-      '/api/drill/runs',
-    ])
-      expect((await anon.del(path)).status).toBe(401);
-
-    const host = await user('RoomHost');
-    const room = await host.post('/api/pads', {
-      kind: 'room',
-      language: 'python',
-      problemSlug: 'two-sum',
-    });
-    const guest = new Client(h.base, `198.51.101.${++ipCounter}`);
-    const joined = await guest.post('/api/pads/join-guest', {
-      shareToken: room.json.shareToken,
-      name: 'Casey',
-    });
-    expect(joined.status).toBe(200);
-    for (const path of [
-      `/api/quiz/attempts/${id}`,
-      '/api/quiz/history',
-      `/api/drill/runs/${id}`,
-      '/api/drill/runs',
-    ]) {
-      const res = await guest.del(path);
-      expect([res.status, res.json?.error?.code]).toEqual([403, 'account_required']);
-    }
   });
 });

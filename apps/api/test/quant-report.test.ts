@@ -1,7 +1,3 @@
-/**
- * `buildQuantReport` for a round holding a market-making game (ARCHITECTURE §8.3): pure, from the
- * round's state, the bank and the games' content.
- */
 import {
   advanceRound,
   createQuantRound,
@@ -35,7 +31,7 @@ const GAME = QuantGame.parse({
 describe('buildQuantReport with a game', () => {
   it('reviews the game from its state, with the content’s explanation and nothing secret', () => {
     const T0 = Date.parse('2026-11-26T10:00:00.000Z');
-    const draws = [5.5 / 6, 1.5 / 6, 4.5 / 6]; // 6, 2, 5
+    const draws = [5.5 / 6, 1.5 / 6, 4.5 / 6];
     let k = 0;
     let state: QuantRoundState = createQuantRound('trader', 20, [
       quantGamePick(GAME, 'Betting & market making', () => draws[k++] ?? 0),
@@ -88,7 +84,6 @@ describe('buildQuantReport with a game', () => {
       expectedEdge: 1,
     });
     expect(JSON.stringify(report)).not.toMatch(/SECRET/);
-    // Without the content the review still stands; only the explanation is missing.
     expect(buildQuantReport(state, new Map()).questions[0]?.explanation).toBe('');
   });
 });

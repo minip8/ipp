@@ -8,7 +8,7 @@
  */
 import { CheckIcon, MinusIcon, TimerIcon, XIcon } from 'lucide-react';
 import type * as React from 'react';
-import { useEffect, useRef } from 'react';
+import { type RefObject, useEffect, useLayoutEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
 import { formatClock } from '@/lib/format';
@@ -16,14 +16,8 @@ import { cn } from '@/lib/utils';
 
 export const now = () => performance.now();
 
-/** The clock turns to a warning colour for the last seconds. */
 const LOW_TIME_MS = 10_000;
 
-/**
- * Calls `onTick(now)` every `everyMs` and when the tab comes back. Pass a stable function (a
- * `useCallback` around `dispatch({ type: 'tick', now })`): the reducer decides what the time
- * means, and returns the same state when nothing it shows has changed.
- */
 export function useTicker(onTick: (now: number) => void, everyMs = 100) {
   useEffect(() => {
     const tick = () => onTick(performance.now());
@@ -36,11 +30,45 @@ export function useTicker(onTick: (now: number) => void, everyMs = 100) {
   }, [onTick, everyMs]);
 }
 
-/**
- * Key presses anywhere on the page, for games played from the keyboard (arrows, digits, Enter).
- * Held keys and chords with Ctrl, Alt or Cmd are left alone. Return true from the handler when
- * the key was used, and its default (scrolling on arrows and Space) is prevented.
- */
+export function useReportOver<S extends { phase: string }, R>(
+  state: S,
+  resultOf: (s: S) => R,
+  onOver: (r: R) => void,
+) {
+  const reported = useRef(false);
+  useEffect(() => {
+    if (state.phase !== 'over' || reported.current) return;
+    reported.current = true;
+    onOver(resultOf(state));
+  }, [state, resultOf, onOver]);
+}
+
+export function useKeepFocus(input: RefObject<HTMLInputElement | null>, on = true) {
+  useLayoutEffect(() => {
+    if (!on) return;
+    input.current?.focus({ preventScroll: true });
+    const keep = (e: Event) => {
+      if (e.target !== input.current) e.preventDefault();
+    };
+    document.addEventListener('pointerdown', keep);
+    document.addEventListener('mousedown', keep);
+    return () => {
+      document.removeEventListener('pointerdown', keep);
+      document.removeEventListener('mousedown', keep);
+    };
+  }, [input, on]);
+}
+
+const SHAKE: Keyframe[] = [0, -6, 5, -3, 0].map((x) => ({ transform: `translateX(${x}px)` }));
+
+export function useShake(field: RefObject<HTMLElement | null>, count: number) {
+  useEffect(() => {
+    if (count === 0 || !field.current?.animate) return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    field.current.animate(SHAKE, { duration: 260, easing: 'ease-out' });
+  }, [field, count]);
+}
+
 export function useGameKeys(onKey: (key: string, e: KeyboardEvent) => boolean | undefined) {
   const handler = useRef(onKey);
   useEffect(() => {
@@ -56,7 +84,7 @@ export function useGameKeys(onKey: (key: string, e: KeyboardEvent) => boolean | 
   }, []);
 }
 
-export interface FrameClock {
+interface FrameClock {
   remainingMs: number;
   totalMs: number;
 }
@@ -78,14 +106,11 @@ export function PlayFrame({
   children,
 }: {
   title: string;
-  /** Where the run is, in a few words. */
   status?: React.ReactNode;
   clock?: FrameClock;
-  /** 0 to 1, for a game with no clock (the bar shows the clock when there is one). */
   progress?: number;
   score?: number;
   onStop: () => void;
-  /** A game that needs the room (a board, two columns). */
   wide?: boolean;
   children: React.ReactNode;
 }) {
@@ -152,7 +177,6 @@ export function PlayFrame({
   );
 }
 
-/** The 3-2-1 before a run, in the place the game's first screen will take. */
 export function Countdown({ digit, className }: { digit: number; className?: string }) {
   return (
     <div
@@ -167,7 +191,6 @@ export function Countdown({ digit, className }: { digit: number; className?: str
   );
 }
 
-/** What is said to a screen reader as the run moves on (one polite live region per game). */
 export function LiveRegion({ children }: { children: React.ReactNode }) {
   return (
     <p className="sr-only" aria-live="polite" data-testid="mg-live">
@@ -178,7 +201,6 @@ export function LiveRegion({ children }: { children: React.ReactNode }) {
 
 export type Outcome = 'right' | 'wrong' | 'skipped';
 
-/** The mark of the last answer, in a line of fixed height under the game. */
 export function Mark({ outcome, children }: { outcome: Outcome; children?: React.ReactNode }) {
   const Icon = outcome === 'right' ? CheckIcon : outcome === 'wrong' ? XIcon : MinusIcon;
   return (
@@ -202,10 +224,6 @@ export function Mark({ outcome, children }: { outcome: Outcome; children?: React
   );
 }
 
-/**
- * A large answer button: a choice among a few, with the key that also picks it. `tone` marks it
- * after the answer (the right one, the wrong pick).
- */
 export function ChoiceButton({
   keys,
   tone,
@@ -214,7 +232,6 @@ export function ChoiceButton({
   children,
   ...props
 }: React.ComponentProps<'button'> & {
-  /** The key that picks it, shown on wider screens ("1", "Left"). */
   keys?: string;
   tone?: 'right' | 'wrong';
   selected?: boolean;
@@ -242,7 +259,6 @@ export function ChoiceButton({
   );
 }
 
-/** Digits under a thumb, for games answered in numbers (the keyboard works as well). */
 export function Keypad({
   onDigit,
   onBackspace,
@@ -295,15 +311,13 @@ export function Keypad({
   );
 }
 
-export interface ReviewStat {
+interface ReviewStat {
   label: string;
   value: string | number;
-  /** A word or two under the value. */
   note?: string;
   tone?: 'ok' | 'bad';
 }
 
-/** The numbers of a finished run, in a row (two columns on a phone). */
 export function ReviewStats({ stats }: { stats: ReviewStat[] }) {
   return (
     <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4" data-testid="mg-review-stats">
@@ -326,7 +340,6 @@ export function ReviewStats({ stats }: { stats: ReviewStat[] }) {
   );
 }
 
-/** A titled block of the review, under the stats: a table, a list, a paragraph of advice. */
 export function ReviewSection({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="border-t border-border">

@@ -1,8 +1,3 @@
-/**
- * Mental math drill fixtures: a little history (newest first) and the bests the API would derive
- * from it, by the contract's rule (the highest full-mix score per length and level, the earliest
- * run on a tie).
- */
 import {
   DRILL_CATEGORIES,
   type DrillBest,
@@ -15,7 +10,6 @@ import {
 } from '@ipp/contracts';
 import { iso, uuid } from './fixtures';
 
-/** A stored run whose totals add up from its categories. */
 export function makeDrillRun(
   config: DrillConfig,
   byCategory: DrillCategoryResult[],
@@ -39,7 +33,6 @@ export function makeDrillRun(
   };
 }
 
-/** Spread right/wrong/skipped over categories, the remainder to the first. */
 function spread(cats: readonly DrillCategory[], correct: number, wrong: number, skipped: number) {
   const n = cats.length;
   const share = (total: number, i: number) => Math.floor(total / n) + (i === 0 ? total % n : 0);
@@ -53,7 +46,6 @@ function spread(cats: readonly DrillCategory[], correct: number, wrong: number, 
 
 const ALL = [...DRILL_CATEGORIES];
 
-/** Newest first: two full-mix 2 min · Standard runs (best 31), a partial run, a warm-up. */
 export const DRILL_RUNS: DrillRun[] = [
   makeDrillRun(
     { durationSec: 120, level: 'standard', categories: ALL },
@@ -83,7 +75,6 @@ export const DRILL_RUNS: DrillRun[] = [
 
 export function drillBests(runs: readonly DrillRun[]): DrillBest[] {
   const best = new Map<string, DrillRun>();
-  // Oldest first, so a later run must beat (not tie) the score to replace it.
   for (const r of [...runs].reverse()) {
     if (!isFullMix(r.config)) continue;
     const key = `${r.config.durationSec}/${r.config.level}`;

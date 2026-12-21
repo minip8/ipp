@@ -1,28 +1,3 @@
-/**
- * Mock of quant rooms (ARCHITECTURE §8.4), kept apart from mock-api.ts (which delegates every
- * request on a quant room here):
- *
- *   POST /api/pads (format quant)            a quant room, with an optional queue
- *   GET  /api/pads/:id/host                  `HostView` with `round` (the host's view)
- *   GET  /api/pads/:id/host/round/bank       the host's bank search (ROOM_BANK), with solutions
- *   PUT  …/host/round/queue                  the whole queue
- *   POST …/host/round/pose|hint|follow-up|close, PUT …/host/round/verdict
- *   POST …/host/round/review                 the AI's second opinion (`opinion` sets its outcome)
- *   PATCH, POST …/end, …/report, …/report/assessment, …/playback
- *   refused as on the API: runs, `…/problem`, `…/review` (wrong_format), quotes (wrong_mode)
- *   WS   on connect                          round.updated to that socket alone
- *   WS   chat.send                           a person's message (no AI ever answers)
- *
- * Every change to a round goes through the contract's own `advanceRound` (a hosted round from
- * `createHostedRound`), with the API's refusals and codes; the views are `publicRound` for
- * members and the host's `HostRoundView`, built as `apps/api/src/quant/room.ts` builds it. A
- * pose posts the host's `question` message, then `round.updated`; the queue, a follow-up and a
- * verdict broadcast nothing (they change nothing a member sees).
- *
- * One room can be shared by two browser contexts (the host's and the candidate's), each with its
- * own MockBackend: `share` puts the candidate's backend in the same world, so both get every
- * event and see the same round, messages and members.
- */
 import {
   type AiKeyStatus,
   advanceRound,
@@ -81,7 +56,6 @@ import {
 } from './fixtures-quant-room';
 import { QUANT_ASSESSMENT } from './mock-quant-round';
 
-/** What the mock needs of a MockBackend (an interface, so the two files do not import each other). */
 export interface RoomBackend {
   pads: Map<string, PadDetail>;
   summaries: PadSummary[];
@@ -95,15 +69,11 @@ type Room = {
   padId: string;
   state: QuantRoundState;
   version: number;
-  /** `question` and `ended` timeline events, for the playback. */
   timeline: TimelineEvent[];
-  /** The scratchpad's history for the playback: [seconds since start, text appended]. */
   notes: [number, string][];
-  /** The host asked for the assessment (pending for a moment, then written). */
   assessment: 'none' | 'pending' | 'ready';
 };
 
-/** A seeded room's script: host steps (or what a person said) at seconds after the start. */
 export type RoomScriptLine =
   | { at: number; pose: string }
   | { at: number; hint: number }
@@ -121,7 +91,6 @@ function response(status: number, code: string, message: string) {
   return new Response(JSON.stringify({ error: { code, message } }), { status });
 }
 
-/** As `HOST_REFUSALS` in apps/api/src/routes/pads.ts: the round's refusal, `ended` as `pad_ended`. */
 const HOST_REFUSALS: Partial<Record<QuantRefusal, string>> = {
   already_posed: 'That question was already asked in this interview',
   not_open: 'No question is open',
@@ -145,7 +114,6 @@ const trackOf = (topic: string) =>
   QUIZ_TOPICS.find((t) => t.slug === topic)?.track ?? 'fundamentals';
 const DIFFICULTY_RANK = { easy: 0, medium: 1, hard: 2 } as const;
 
-/** As the API's `correctAnswer`. */
 function correctAnswer(q: QuizQuestion): HostQuestionMaterial['correctAnswer'] {
   switch (q.type) {
     case 'single':
@@ -159,7 +127,6 @@ function correctAnswer(q: QuizQuestion): HostQuestionMaterial['correctAnswer'] {
   }
 }
 
-/** As the API's `hostMaterial`: the bank question with its solution and interviewer material. */
 export function hostMaterial(q: QuizQuestion): HostQuestionMaterial {
   const live = q.type === 'short' || q.type === 'numeric' ? q : null;
   return {
@@ -177,18 +144,12 @@ export function hostMaterial(q: QuizQuestion): HostQuestionMaterial {
 
 export class MockQuantRooms {
   rooms = new Map<string, Room>();
-  /** Every backend in this world: the host's, and a candidate's once `share`d. */
   backends: RoomBackend[];
-  /** How the second opinion answers: a review, the daily AI limit, or a failed call. */
   opinion: 'ok' | 'budget' | 'failed' = 'ok';
   opinionDelayMs = 300;
-  /** Bodies of the second-opinion requests, in order. */
   opinions: unknown[] = [];
-  /** The scratchpad has something on it (the assessment's `nothing_to_assess` reads it). */
   scratchpadWritten = new Set<string>();
-  /** Bank questions no longer active (a queued one has no material then, and cannot be posed). */
   inactive = new Set<string>();
-  /** Every host step tried, and whether the shared transition accepted it. */
   log: { step: QuantHostStep | { type: 'end' }; ok: boolean; reason?: string }[] = [];
 
   constructor(host: RoomBackend) {
@@ -198,7 +159,6 @@ export class MockQuantRooms {
   }
 
   private get host(): RoomBackend {
-    // The first backend is the one the world was made for (a spec's host, or a solo backend).
     return this.backends[0] as RoomBackend;
   }
 
@@ -213,9 +173,6 @@ export class MockQuantRooms {
     });
   }
 
-  // ---------------------------------------------------------------- rooms
-
-  /** A quant room's detail as one member sees it. */
   private makeDetail(o: {
     id: string;
     as: 'host' | 'candidate';
@@ -248,10 +205,6 @@ export class MockQuantRooms {
     });
   }
 
-  /**
-   * A quant room in the host backend, played to some point: each line of the script is applied at
-   * its time (seconds after the start) through the shared transition.
-   */
   seed(o: {
     id: string;
     as?: 'host' | 'candidate';
@@ -349,7 +302,6 @@ export class MockQuantRooms {
     return detail;
   }
 
-  /** The ended room the report specs read: an answered question with hints, an unfinished one. */
   private seedEnded() {
     this.seed({
       id: QROOM_ENDED_PAD_ID,
@@ -376,7 +328,6 @@ export class MockQuantRooms {
     });
   }
 
-  /** An ended room in which nothing was asked, said or written. */
   private seedEmpty() {
     this.seed({
       id: QROOM_EMPTY_PAD_ID,
@@ -386,7 +337,6 @@ export class MockQuantRooms {
     });
   }
 
-  /** Puts the seeded rooms on the dashboard. */
   listOnDashboard(ids: string[] = [QROOM_ENDED_PAD_ID]) {
     for (const id of ids) {
       const s = this.summaryOf(id, this.host);
@@ -417,10 +367,6 @@ export class MockQuantRooms {
     };
   }
 
-  /**
-   * The candidate's backend joins this world for room `padId`: it gets the room as a candidate
-   * sees it (reachable by `token`), and from now on every event of the room.
-   */
   share(candidate: RoomBackend & { tokens: Map<string, string> }, padId: string, token: string) {
     const d = this.host.pads.get(padId);
     if (!d) throw new Error(`no room ${padId}`);
@@ -443,7 +389,6 @@ export class MockQuantRooms {
     d.pad = { ...d.pad, shareToken: token };
   }
 
-  /** POST /api/pads with format `quant`, with the API's refusals (`createQuantRoom`). */
   create(b: RoomBackend, req: CreatePadRequest): Response | Pad {
     if (req.kind !== 'room')
       return response(
@@ -502,9 +447,6 @@ export class MockQuantRooms {
     return hostedPick(q, topicTitle(q.topic));
   }
 
-  // ---------------------------------------------------------------- views
-
-  /** As the API's `buildHostRoundView`. */
   hostView(padId: string): HostRoundView | null {
     const r = this.rooms.get(padId);
     if (!r) return null;
@@ -549,7 +491,6 @@ export class MockQuantRooms {
     };
   }
 
-  /** The host's bank search (`searchBank`), over ROOM_BANK. */
   private searchBank(r: Room, query: HostBankQuery) {
     const text = query.q?.toLowerCase();
     const matching = ROOM_BANK.filter(
@@ -611,13 +552,6 @@ export class MockQuantRooms {
     };
   }
 
-  // ---------------------------------------------------------------- the transition
-
-  /**
-   * One step through `advanceRound`, then its effects in the API's order: the posing message
-   * (with its timeline event), then round.updated if the round a member sees changed. Null when
-   * the transition refused it (nothing changes, nothing is sent).
-   */
   private apply(
     r: Room,
     step: QuantHostStep | { type: 'end' },
@@ -662,7 +596,6 @@ export class MockQuantRooms {
         event: { type: 'question', index: reveal.index, total: reveal.total },
       });
     }
-    // The candidate's detail shares the host's message list (see `share`).
     for (const list of new Set(this.details(r.padId).map((d) => d.messages)))
       list.push(...messages);
     for (const d of this.details(r.padId)) d.round = view;
@@ -673,23 +606,18 @@ export class MockQuantRooms {
     return true;
   }
 
-  /** A host step from a route: the new host view, or the refusal as the API answers it. */
   private step(r: Room, step: QuantHostStep): Response | HostRoundView {
     const out = this.apply(r, step);
     if (out !== true) return refused(out);
     return this.hostView(r.padId) as HostRoundView;
   }
 
-  /** Steps for specs, as the host's routes take them (posted as the host's). */
   pose(padId: string, questionId: string) {
     const r = this.rooms.get(padId);
     if (!r) throw new Error(`no room ${padId}`);
     return this.step(r, { type: 'pose', pick: this.pick(questionId) });
   }
 
-  // ---------------------------------------------------------------- the socket
-
-  /** A pad socket opened: send it the round (asynchronously, as the API does). */
   connected(ws: WebSocketRoute, padId: string) {
     const r = this.rooms.get(padId);
     if (!r) return;
@@ -698,7 +626,6 @@ export class MockQuantRooms {
     }, 30);
   }
 
-  /** chat.send in a quant room: a person's message, to everyone in it. No AI answers. */
   chat(b: RoomBackend, padId: string, text: string, via: 'text' | 'voice') {
     const d = b.pads.get(padId);
     if (!d) return;
@@ -719,7 +646,6 @@ export class MockQuantRooms {
     this.broadcast({ type: 'message.created', message });
   }
 
-  /** Someone joined by the invite link (in one backend): the others hear of it too. */
   joined(from: RoomBackend, padId: string, member: PadMember) {
     for (const b of this.backends) {
       if (b === from) continue;
@@ -730,9 +656,6 @@ export class MockQuantRooms {
     }
   }
 
-  // ---------------------------------------------------------------- routes
-
-  /** Whether `b`'s user may use the host's routes of `d`: a 403 or 404 as the API's `roomForHost`. */
   private notHost(b: RoomBackend, d: PadDetail): Response | null {
     if (b.me.guest) return response(403, 'account_required', 'Sign in with an account to do this');
     if (d.role !== 'owner')
@@ -740,10 +663,6 @@ export class MockQuantRooms {
     return null;
   }
 
-  /**
-   * Every request on a quant room. Undefined for what mock-api handles as for any room (GET and
-   * DELETE of the pad, the host's notes).
-   */
   async handle(
     b: RoomBackend,
     d: PadDetail,
@@ -769,7 +688,6 @@ export class MockQuantRooms {
         x.pad = {
           ...x.pad,
           ...upd,
-          // A room has no AI in the conversation.
           interviewer: { ...x.pad.interviewer, ...upd.interviewer, enabled: false, voice: false },
         };
       }
@@ -907,7 +825,6 @@ export class MockQuantRooms {
     return undefined;
   }
 
-  /** GET /report for a quant room (`Report.quant` with `mode: 'hosted'`), the host's alone. */
   private report(b: RoomBackend, d: PadDetail, r: Room): Report | Response {
     if (d.pad.status !== 'ended')
       return response(409, 'pad_active', 'The report is written when the interview ends.');
@@ -960,7 +877,6 @@ export class MockQuantRooms {
     });
   }
 
-  /** GET /playback for a quant room: the scratchpad as written, the questions, the chat. */
   private playback(d: PadDetail, r: Room): Playback {
     const doc = new Y.Doc();
     const start = Date.parse(d.pad.startedAt);

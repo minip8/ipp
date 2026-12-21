@@ -1,8 +1,3 @@
-/**
- * One game on the Games tab: its name, a line on what it is, and under them the user's best or
- * that it has not been played. The assessment games and the mental math drill both use it, so
- * the tab reads as one list.
- */
 import { ChevronRightIcon, TrophyIcon } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
@@ -18,7 +13,6 @@ export function GameTile({
   testId: string;
   title: string;
   blurb: string;
-  /** What follows the trophy ("Best 7 at Forward · 3 runs"); null when there is no best yet. */
   best: ReactNode | null;
 }) {
   return (

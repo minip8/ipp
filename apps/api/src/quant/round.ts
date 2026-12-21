@@ -1,5 +1,5 @@
 /**
- * A quant pad's round (ARCHITECTURE §8.2): the I/O around the pure `advanceRound` of
+ * A quant pad's round: the I/O around the pure `advanceRound` of
  * @ipp/contracts. Every change is one transaction that writes the next state behind a
  * compare-and-swap on `quant_rounds.version` and posts what the step says (the interviewer's
  * message, then the question it reveals, with its timeline event); after the commit everyone in
@@ -8,7 +8,7 @@
  * nothing and posts nothing. A step's time (the state's times, its messages' `created_at`) is
  * the database's clock (`Ctx.dbNow`), the one every other message and the pad's start are on.
  *
- * A slot may hold a market-making game (§8.3): the candidate's quotes arrive as `quote` steps
+ * A slot may hold a market-making game: the candidate's quotes arrive as `quote` steps
  * (`postQuote`), posted as their chat message, and whatever a step did to the game (a quote, a
  * trade, a reveal, the settlement) is recorded as `game` timeline events in the same
  * transaction, in order, after the step's messages and before the next question's event.
@@ -18,7 +18,7 @@
  * `verdict` step, so the quiz's stats, roadmap and question bank count it. Never for a quant
  * room's (hosted) round: its owner is the host, who asked the questions and answered none.
  *
- * A quant room's round (§8.4) goes through here too, moved by its host's steps (`applyHostStep`,
+ * A quant room's round goes through here too, moved by its host's steps (`applyHostStep`,
  * from `quant/room.ts`): the question a `pose` reveals is posted as the host's message. Steps
  * that change nothing a candidate can see (the queue, a follow-up, a verdict) broadcast no
  * `round.updated`.
@@ -73,7 +73,7 @@ import { isForeignKeyViolation } from '../pg';
 import { CORRECT_THRESHOLD } from '../quiz/grade';
 import { messageView } from '../views';
 
-export type QuantRoundRow = typeof quantRounds.$inferSelect;
+type QuantRoundRow = typeof quantRounds.$inferSelect;
 type Tx = Parameters<Parameters<Ctx['db']['transaction']>[0]>[0];
 
 export async function loadRound(ctx: Ctx, padId: string): Promise<QuantRoundRow | null> {
@@ -81,7 +81,6 @@ export async function loadRound(ctx: Ctx, padId: string): Promise<QuantRoundRow 
   return row ?? null;
 }
 
-/** The round as the browser may see it; null for a pad that has none (a coding pad). */
 export async function roundView(ctx: Ctx, padId: string): Promise<QuantRoundView | null> {
   const row = await loadRound(ctx, padId);
   return row ? publicRound(row.state, row.version) : null;
@@ -90,8 +89,7 @@ export async function roundView(ctx: Ctx, padId: string): Promise<QuantRoundView
 /** How many times a step that lost the compare-and-swap to a concurrent write is decided again. */
 const CAS_RETRIES = 3;
 
-/** Who raised a step the API takes for a person: a `quote` is posted as their message. */
-export interface StepActor {
+interface StepActor {
   userId: string;
 }
 
@@ -110,7 +108,6 @@ export async function applyStep(
   return outcome.ok ? outcome.result : outcome;
 }
 
-/** `applyStep`, keeping what the caller of a step it raised itself may answer with. */
 async function applyAndBroadcast(
   ctx: Ctx,
   padId: string,
@@ -121,7 +118,6 @@ async function applyAndBroadcast(
   try {
     outcome = await tryStep(ctx, padId, step, actor);
   } catch (err) {
-    // The pad was deleted while the step was written.
     if (isForeignKeyViolation(err)) return { ok: false, reason: 'ended' };
     throw err;
   }
@@ -134,7 +130,7 @@ async function applyAndBroadcast(
 }
 
 /**
- * A quant room's host moves its round (`QuantHostStep`, §8.4). Like `quote` and `end` it names
+ * A quant room's host moves its round (`QuantHostStep`). Like `quote` and `end` it names
  * no version, so losing the compare-and-swap to a concurrent write only means deciding it again
  * on the newer round. A question a `pose` reveals is posted as `userId`'s (the host's) message.
  */
@@ -152,7 +148,7 @@ export async function applyHostStep(
 }
 
 /**
- * The candidate's market on the current game (`POST /api/pads/:id/round/quote`, §8.3): a `quote`
+ * The candidate's market on the current game (`POST /api/pads/:id/round/quote`): a `quote`
  * step, posted as `userId`'s chat message. Like `end` it is not versioned, so losing the
  * compare-and-swap to a concurrent step only means deciding it again on the newer round.
  * Returns the round's new view and the message, or the round's refusal.
@@ -184,15 +180,10 @@ type StepOutcome =
       result: QuantStepResult & { ok: true };
       posted: Message[];
       view: QuantRoundView;
-      /** Whether the round as a member sees it changed (else no `round.updated` is needed). */
       viewChanged: boolean;
     }
   | (QuantStepResult & { ok: false });
 
-/**
- * Whether a step's quiz answers are recorded: only a practice round's, whose owner answered
- * them. A quant room's owner is its host.
- */
 const recordsAnswers = (kind: string, state: QuantRoundState) =>
   kind === 'practice' && quantMode(state) === 'ai';
 
@@ -203,8 +194,6 @@ async function tryStep(
   actor: StepActor | undefined,
 ): Promise<StepOutcome> {
   return ctx.db.transaction(async (tx) => {
-    // Shared lock on the pad: `endPad` (which updates it) waits for this step, or this step
-    // waits for it and then sees the pad ended.
     const [pad] = await tx
       .select({
         status: pads.status,
@@ -217,14 +206,9 @@ async function tryStep(
       .for('share');
     const [row] = await tx.select().from(quantRounds).where(eq(quantRounds.padId, padId));
     if (!pad || !row) return { ok: false, reason: 'ended' } as const;
-    // After the end: the interviewer's late verdicts, and a host's verdict on a question that
-    // has none yet (the round decides which).
     const afterEnd = step.type === 'end' || step.type === 'verdict' || step.type === 'host_verdict';
     if (pad.status !== 'active' && !afterEnd) return { ok: false, reason: 'ended' } as const;
 
-    // The database's clock, read after the lock: what stamps every other message (`now()`) and
-    // the pad's start, so the round's messages sort among the candidate's whatever the API
-    // host's clock says, and its times compare with `startedAt` on one clock.
     const now = await ctx.dbNow(tx);
     const roundEndsAt = quantRoundEndsAt(pad.startedAt, row.state.durationMin);
     const next = advanceRound(row.state, step, {
@@ -234,8 +218,6 @@ async function tryStep(
       newId: randomUUID,
     });
     if (!next.ok) {
-      // The round finished before the pad ended (its last question closed, or its clock ran
-      // out): ending the pad changes nothing in it, but its answers count from now on.
       if (
         step.type === 'end' &&
         next.reason === 'ended' &&
@@ -259,8 +241,6 @@ async function tryStep(
       const [m] = await tx
         .insert(messages)
         .values({
-          // The id its text was streamed under (`message.delta`), so the posted message replaces
-          // the streamed one in every client.
           ...(say.messageId && Id.safeParse(say.messageId).success ? { id: say.messageId } : {}),
           padId,
           role: 'interviewer',
@@ -273,8 +253,6 @@ async function tryStep(
         })
         .returning();
       if (m) posted.push(messageView(m));
-      // The interviewer's own words count against the owner's daily messages, as saveMessage
-      // does, on the day the budget check reads (the API's clock, as `utcDay`).
       await tx
         .insert(aiUsage)
         .values({ userId: pad.ownerId, day: new Date().toISOString().slice(0, 10), messages: 1 })
@@ -367,16 +345,8 @@ async function tryStep(
   });
 }
 
-/** The most of what was said that a short answer holds (`QuizResponse`); the end is kept. */
 const RESPONSE_MAX = 4000;
 
-/**
- * Every question of an ended pad's round that has a verdict, as an AI-graded short answer of the
- * pad's owner (as a discussion records one): score and feedback from the verdict, the text
- * everything the owner said while the question was open, answered when it closed. Written once
- * per pad and question; a question already recorded is left alone, so ending again or a second
- * assessment neither duplicates nor overwrites it. Unjudged and unposed questions record nothing.
- */
 async function recordAnswers(
   tx: Tx,
   padId: string,
@@ -463,7 +433,7 @@ async function bankQuestions(ctx: Ctx, ids: readonly string[]): Promise<Map<stri
 }
 
 /**
- * The content of the round's games by id (§8.3), inactive ones included: a game removed from
+ * The content of the round's games by id, inactive ones included: a game removed from
  * content since is still the one that was played. SERVER-ONLY (counterparty notes, hints).
  */
 async function gameContent(ctx: Ctx, ids: readonly string[]): Promise<Map<string, QuantGame>> {
@@ -498,10 +468,6 @@ export async function quantReport(ctx: Ctx, padId: string): Promise<QuantReport 
   return buildQuantReport(row.state, bank, games);
 }
 
-/**
- * `games` holds the content of the round's games by id (§8.3); a game's review is built from its
- * state alone, its explanation from the content (empty without it).
- */
 export function buildQuantReport(
   state: QuantRoundState,
   bank: ReadonlyMap<string, QuizQuestion>,
@@ -568,7 +534,6 @@ export function buildQuantReport(
       index,
       questionId: q.questionId,
       topic: q.topic,
-      // Rounds stored before the title was snapshotted lack it.
       topicTitle: q.topicTitle ?? q.topic,
       subtopic: b?.subtopic ?? '',
       difficulty: q.difficulty,

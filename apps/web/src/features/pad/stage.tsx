@@ -1,13 +1,4 @@
 'use client';
-/**
- * A pad that is a stage of a staged interview (`PadDetail.interview`, the owner's alone): where
- * it sits ("Stage 2 of 3", the interview's title on its popover), and moving on. Before the last
- * stage the pad's End ends the stage; once it has ended (or a quant round finished by itself)
- * the way on is "Next: <the next stage>", which ends this stage if need be and opens the next
- * one's pad, or "End interview here". The last stage's End ends the interview and opens its page.
- *
- * A pad of a one-stage interview, and every pad started on its own, has none of this.
- */
 import type { PadInterview } from '@ipp/contracts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowRightIcon, FlagIcon, LayersIcon, RotateCwIcon } from 'lucide-react';
@@ -35,18 +26,13 @@ import { qk } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 import { usePad } from './session';
 
-/** The pad's stage, when it is one of an interview of more than one stage. */
 export function useStage(): {
   interview: PadInterview;
-  /** This is the interview's last stage. */
   last: boolean;
-  /** A stage follows, and the interview is still going. */
   hasNext: boolean;
-  /** "Probability, Brainteasers · 3 questions · 20 min" */
   nextSummary: string | null;
 } | null {
   const { interview } = usePad();
-  // Only what naming the next stage takes: a chosen problem's title, or its topics' titles.
   const next = interview && interview.total > 1 ? interview.next : null;
   const names = useStageNames({
     problems: next?.kind === 'coding' && Boolean(next.problemSlug),
@@ -63,7 +49,6 @@ export function useStage(): {
   };
 }
 
-/** Caches to refresh once the interview has moved: its own, the lists, this pad. */
 function useRefresh() {
   const qc = useQueryClient();
   const { state } = usePad();
@@ -75,8 +60,7 @@ function useRefresh() {
   };
 }
 
-/** Move on to the next stage: this one ends if it has not, and the next one's pad opens. */
-export function useAdvance(interview: PadInterview) {
+function useAdvance(interview: PadInterview) {
   const router = useRouter();
   const qc = useQueryClient();
   const refresh = useRefresh();
@@ -90,8 +74,7 @@ export function useAdvance(interview: PadInterview) {
   });
 }
 
-/** End the interview here: this stage ends if it has not, and the ones not started are skipped. */
-export function useEndInterview(interview: PadInterview) {
+function useEndInterview(interview: PadInterview) {
   const router = useRouter();
   const qc = useQueryClient();
   const refresh = useRefresh();
@@ -105,7 +88,6 @@ export function useEndInterview(interview: PadInterview) {
   });
 }
 
-/** "Stage 2 of 3" in the top bar; its popover names the interview and links to its page. */
 export function StageChip({ compact }: { compact?: boolean }) {
   const stage = useStage();
   if (!stage) return null;
@@ -147,10 +129,6 @@ export function StageChip({ compact }: { compact?: boolean }) {
   );
 }
 
-/**
- * "Next: <the next stage>", the way on from a stage. Pending, it is disabled; a refusal (the
- * next stage's topics short of questions, say) is shown under it, and it tries again.
- */
 export function NextStageButton({
   size = 'sm',
   className,
@@ -198,7 +176,6 @@ function NextStage({
   );
 }
 
-/** "End interview here", confirmed: the stages not started yet are skipped. */
 export function EndInterviewHere({ className }: { className?: string }) {
   const stage = useStage();
   const [open, setOpen] = useState(false);

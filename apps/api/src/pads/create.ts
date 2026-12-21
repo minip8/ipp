@@ -1,8 +1,3 @@
-/**
- * What every way of creating a pad shares: one allowance per user, and the insert of a pad with
- * its owner's membership (and a quant pad's round) in the caller's transaction. The routes of
- * `POST /api/pads`, `POST /api/pads/quant` and a staged interview's stages all go through here.
- */
 import { randomBytes } from 'node:crypto';
 import type { QuantRoundState } from '@ipp/contracts';
 import { padMembers, pads, quantRounds } from '@ipp/db';
@@ -12,7 +7,6 @@ import type { PadRow } from './service';
 
 export type Tx = Parameters<Parameters<Ctx['db']['transaction']>[0]>[0];
 
-/** Every way of creating a pad (a staged interview included) shares one allowance per user. */
 export async function padCreateLimit(ctx: Ctx, userId: string): Promise<void> {
   const l = ctx.config.limits.padCreate;
   const wait = await ctx.limiter.hit([
@@ -22,9 +16,8 @@ export async function padCreateLimit(ctx: Ctx, userId: string): Promise<void> {
   if (wait > 0) throw rateLimited(wait);
 }
 
-export type NewPad = Omit<typeof pads.$inferInsert, 'shareToken'>;
+type NewPad = Omit<typeof pads.$inferInsert, 'shareToken'>;
 
-/** Inserts the pad (with a fresh share token) and its owner's membership. */
 export async function insertPad(tx: Tx, values: NewPad): Promise<PadRow> {
   const [pad] = await tx
     .insert(pads)
@@ -35,10 +28,6 @@ export async function insertPad(tx: Tx, values: NewPad): Promise<PadRow> {
   return pad;
 }
 
-/**
- * A quant pad and its round: no problem and no language (the column is required, so `python` is
- * stored), the round's state as given at version 0.
- */
 export async function insertQuantPad(
   tx: Tx,
   values: Omit<NewPad, 'format' | 'problemSlug' | 'language'>,

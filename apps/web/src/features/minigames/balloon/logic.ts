@@ -1,8 +1,3 @@
-/**
- * Balloon risk, in the browser: the balloons of a run (their kinds, looks and burst points, from
- * the seed), the run as a pure reducer, and the numbers of the review. The rules (ranges, counts,
- * the score and the expected value of a stopping point) are the contract's.
- */
 import {
   BALLOON_PER_KIND,
   type BalloonEntry,
@@ -17,14 +12,11 @@ import {
 import { COUNTDOWN_MS, countdownDigit } from '../shell/logic';
 import { Rng, shuffled } from '../shell/rng';
 
-/** How long a burst stays on screen before the next balloon. */
 export const BURST_MS = 900;
-/** How long "+7 banked" stays on screen. */
 export const BANK_MS = 600;
 
 const mix = (seed: number, salt: number) => (seed ^ Math.imul(salt + 1, 0x9e3779b1)) >>> 0;
 
-/** The kinds of a run's balloons in order: all 0 in `classic`, eight of each shuffled in `colours`. */
 export function balloonKinds(mode: string, seed: number): number[] {
   const ranges = balloonRanges(mode);
   if (ranges.length === 1) return Array.from({ length: balloonCount(mode) }, () => 0);
@@ -32,10 +24,6 @@ export function balloonKinds(mode: string, seed: number): number[] {
   return shuffled(deck, new Rng(mix(seed, 0x5eed)));
 }
 
-/**
- * Which look each range wears in a run: `looks[kind]` is an index into `BALLOON_LOOKS`. In
- * `classic` the one kind wears the first look.
- */
 export function balloonLooks(mode: string, seed: number): number[] {
   const ranges = balloonRanges(mode);
   if (ranges.length === 1) return [0];
@@ -45,22 +33,19 @@ export function balloonLooks(mode: string, seed: number): number[] {
   );
 }
 
-/** The hidden burst point of the `index`-th balloon, uniform in 1..n: the pump that reaches it bursts. */
 export function burstPointAt(seed: number, index: number, n: number): number {
   return new Rng(mix(seed, 1000 + index)).int(1, n);
 }
 
-export type Phase = 'countdown' | 'pumping' | 'burst' | 'banked' | 'over';
+type Phase = 'countdown' | 'pumping' | 'burst' | 'banked' | 'over';
 
-export interface RunState {
+interface RunState {
   mode: string;
   seed: number;
   phase: Phase;
   phaseAt: number;
-  /** The countdown's digit (only used in the countdown). */
   frame: number;
   kinds: number[];
-  /** The balloon being pumped (or the one just finished, in `burst` and `banked`). */
   index: number;
   pumps: number;
   balloons: BalloonEntry[];
@@ -136,17 +121,12 @@ export function runReducer(s: RunState, a: RunAction): RunState {
   }
 }
 
-/** What the run reports: the balloons finished, null when none was. */
 export const resultOf = (s: RunState): BalloonResult | null =>
   s.balloons.length > 0 ? { balloons: s.balloons } : null;
 
-/** The banked total, the same number the API will score. */
 export const bankedOf = (s: RunState) => balloonScore({ balloons: s.balloons });
 
-/** The balloon's size on screen, 0 to 1 of the stage, for `pumps` pumps (32 still fits). */
 export const balloonScale = (pumps: number) => 0.4 + 0.6 * Math.min(1, pumps / 32);
-
-// ---------------------------------------------------------------- the review
 
 const mean = (xs: readonly number[]) =>
   xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null;
@@ -159,32 +139,21 @@ export interface KindReview {
   balloons: number;
   burst: number;
   banked: number;
-  /** Average pumps on banked balloons, null when none was banked. */
   average: number | null;
-  /** What a plan of stopping at `average` earns a balloon on average. */
   averageExpected: number | null;
 }
 
-export interface BalloonReview {
+interface BalloonReview {
   points: number;
   balloons: number;
   burst: number;
-  /** Average pumps on banked balloons over the run (the adjusted average). */
   average: number | null;
-  /** The best plan's expected score over the balloons played. */
   bestExpected: number;
-  /** points / bestExpected. */
   share: number;
   kinds: KindReview[];
-  /**
-   * Pumps on a banked balloon as a share of its best stopping point, averaged over balloons that
-   * follow a burst and over those that follow a bank (null with fewer than two of either).
-   */
   afterBurst: number | null;
   afterBank: number | null;
-  /** The banked averages of all of the run's banked balloons, as a share of the best stop. */
   relative: number | null;
-  /** In `colours`: whether the averages rise with the ranges (null without one of each banked). */
   toldApart: boolean | null;
 }
 
@@ -239,10 +208,8 @@ export function reviewOf(r: BalloonResult, mode: string): BalloonReview {
   };
 }
 
-/** One decimal, dropping ".0": 6.5, 8. */
 export const oneDecimal = (x: number) => String(Math.round(x * 10) / 10);
 
-/** "You banked at about 9 pumps on average. Stopping at 16 earns 8 …; stopping at 9 earns about 6.5." */
 export function kindSentence(k: KindReview): string {
   if (k.average === null || k.averageExpected === null)
     return `You banked none of these. Stopping at ${k.best} earns ${oneDecimal(k.bestExpected)} points a balloon on average.`;
@@ -253,7 +220,6 @@ export function kindSentence(k: KindReview): string {
   return `You banked at about ${at} pumps on average. ${best}; stopping at ${at} earns about ${oneDecimal(balloonExpected(k.n, at))}.`;
 }
 
-/** The advice of the run, a few short paragraphs. */
 export function adviceOf(rv: BalloonReview, mode: string): string[] {
   const out: string[] = [];
   const r = rv.relative;

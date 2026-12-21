@@ -37,10 +37,9 @@ import { assembleForTopics, assembleGameRound, eligibleCount } from '../quant/as
 import { interviewView, type StagePadRow } from '../views';
 import { GAME_STAGE_TITLE, interviewTitle, stageName, topicsTitle } from './logic';
 
-export type InterviewRow = typeof interviews.$inferSelect;
+type InterviewRow = typeof interviews.$inferSelect;
 
-/** How many interviews the list returns, newest first. */
-export const INTERVIEWS_LIST_LIMIT = 100;
+const INTERVIEWS_LIST_LIMIT = 100;
 
 /** A canonical uuid; anything else is 404 before Postgres sees it (it would refuse it: a 500). */
 export const isId = (id: string) =>
@@ -57,9 +56,6 @@ export async function ownInterview(ctx: Ctx, userId: string, id: string): Promis
   return row;
 }
 
-// ---------------------------------------------------------------- views
-
-/** The stages' pads of these interviews, with their problem titles and reports: one query. */
 async function stagePadsOf(ctx: Ctx, ids: readonly string[]): Promise<Map<string, StagePadRow[]>> {
   const out = new Map<string, StagePadRow[]>();
   if (ids.length === 0) return out;
@@ -75,7 +71,6 @@ async function stagePadsOf(ctx: Ctx, ids: readonly string[]): Promise<Map<string
       endedAt: pads.endedAt,
       problemTitle: problems.title,
       reportStatus: reports.status,
-      // The headline only: the rest of the assessment is the pad's report's.
       recommendation: sql<unknown>`${reports.assessment}->'recommendation'`,
     })
     .from(pads)
@@ -106,7 +101,6 @@ export async function interviewOf(ctx: Ctx, row: InterviewRow): Promise<Intervie
   return interviewView(row, stagePads.get(row.id) ?? []);
 }
 
-/** The user's interviews, newest first. */
 export async function interviewsOf(ctx: Ctx, userId: string): Promise<Interview[]> {
   const rows = await ctx.db
     .select()
@@ -121,7 +115,6 @@ export async function interviewsOf(ctx: Ctx, userId: string): Promise<Interview[
   return rows.map((r) => interviewView(r, stagePads.get(r.id) ?? []));
 }
 
-/** The interview and the pad to open: the stage under way, or null. */
 async function startView(ctx: Ctx, id: string): Promise<InterviewStart> {
   const [row] = await ctx.db.select().from(interviews).where(eq(interviews.id, id));
   if (!row) throw notFound('Interview');
@@ -130,10 +123,6 @@ async function startView(ctx: Ctx, id: string): Promise<InterviewStart> {
   return { interview, padId: active?.pad?.id ?? null };
 }
 
-/**
- * Where the pad sits in its interview, for its owner's page (`PadDetail.interview`); null for a
- * pad of no interview and for anyone but the owner (a collaborator who joined by the link).
- */
 export async function padInterviewOf(
   ctx: Ctx,
   pad: Pick<PadRow, 'interviewId' | 'stageIndex' | 'ownerId'>,
@@ -160,13 +149,9 @@ export async function padInterviewOf(
   };
 }
 
-// ---------------------------------------------------------------- checking the plan
-
-/** Active problems that can be a coding stage's random pick. */
 function codingFilter(stage: CodingStage): SQL[] {
   const where: SQL[] = [
     eq(problems.active, true),
-    // Only problems that can be solved in the stage's language.
     arrayContains(problems.languages, [stage.language]),
   ];
   if (stage.difficulty) where.push(eq(problems.difficulty, stage.difficulty));
@@ -174,7 +159,6 @@ function codingFilter(stage: CodingStage): SQL[] {
   return where;
 }
 
-/** The active problem a coding stage names; 404 without one, 400 when it lacks the language. */
 async function namedProblem(ctx: Ctx, stage: CodingStage, index: number) {
   const [problem] = await ctx.db
     .select()
@@ -185,7 +169,6 @@ async function namedProblem(ctx: Ctx, stage: CodingStage, index: number) {
   return problem;
 }
 
-/** The titles of a questions stage's topics, in its order; 404 naming the first missing one. */
 async function stageTopicTitles(
   ctx: Ctx,
   topics: readonly string[],
@@ -208,16 +191,7 @@ const questionsUnavailable = (index: number, titles: readonly string[], duration
 const gameUnavailable = (index: number) =>
   `${stageName(index)}: there is no market-making game to play yet`;
 
-/**
- * Every stage of the plan can start: a named problem is active and offers the stage's language;
- * a random coding stage has a matching problem; a questions stage's topics exist and hold enough
- * eligible questions for its length; a game stage has an active game. Throws the first failure,
- * naming its stage.
- */
-export async function assertPlanStartable(
-  ctx: Ctx,
-  stages: readonly InterviewStage[],
-): Promise<void> {
+async function assertPlanStartable(ctx: Ctx, stages: readonly InterviewStage[]): Promise<void> {
   for (const [index, stage] of stages.entries()) {
     if (stage.kind === 'coding') {
       if (stage.problemSlug) {
@@ -250,17 +224,10 @@ export async function assertPlanStartable(
   }
 }
 
-// ---------------------------------------------------------------- starting a stage
-
-/** What a stage drew when it started: enough to insert its pad. */
 type StageDraw =
   | { format: 'coding'; title: string; problemSlug: string; language: CodingStage['language'] }
   | { format: 'quant'; title: string; state: QuantRoundState };
 
-/**
- * A coding stage's problem: the one it names, or a random active match, preferring one the
- * owner has not had in any earlier pad (any match when every one has been had).
- */
 async function drawProblem(ctx: Ctx, userId: string, stage: CodingStage, index: number) {
   if (stage.problemSlug) return namedProblem(ctx, stage, index);
   const had = exists(
@@ -284,7 +251,6 @@ async function drawProblem(ctx: Ctx, userId: string, stage: CodingStage, index: 
   return problem;
 }
 
-/** What the stage draws, chosen now (reads only: nothing is written). */
 async function drawStage(
   ctx: Ctx,
   userId: string,
@@ -323,7 +289,6 @@ async function drawStage(
   };
 }
 
-/** Inserts the stage's pad (and a quant stage's round) in the caller's transaction. */
 function insertStagePad(
   tx: Tx,
   interview: InterviewRow,
@@ -337,7 +302,6 @@ function insertStagePad(
     title: draw.title,
     kind: 'practice' as const,
     durationMin: stage.durationMin,
-    // Every stage is run by the interviewer.
     interviewer: { ...interview.interviewer, enabled: true },
     interviewId: interview.id,
     stageIndex: index,
@@ -352,9 +316,6 @@ function insertStagePad(
     : insertQuantPad(tx, common, draw.state);
 }
 
-// ---------------------------------------------------------------- the routes' work
-
-/** `POST /api/interviews`: checks the plan, then creates the interview and starts stage 0. */
 export async function createInterview(
   ctx: Ctx,
   user: SessionUser,
@@ -389,11 +350,6 @@ export async function createInterview(
   return { interview: await interviewOf(ctx, interview), padId: pad.id };
 }
 
-/**
- * `POST /api/interviews/:id/next`: ends stage `from` and starts the one after it, or after the
- * last ends the interview. When the interview has ended or is not at `from` (a second click,
- * another tab), nothing changes.
- */
 export async function advanceInterview(
   ctx: Ctx,
   userId: string,
@@ -411,8 +367,6 @@ export async function advanceInterview(
   const index = from + 1;
   const stage = row.stages[index];
   if (!stage) {
-    // That was the last stage: its pad ending has ended the interview already (`endPad`);
-    // this covers a pad that had ended before.
     await ctx.db
       .update(interviews)
       .set({ status: 'ended', endedAt: new Date() })
@@ -421,7 +375,6 @@ export async function advanceInterview(
       );
     return startView(ctx, id);
   }
-  // May refuse (`quant_unavailable`): the interview stays at `from`, its pad ended, to retry.
   const draw = await drawStage(ctx, userId, stage, index);
   try {
     await ctx.db.transaction(async (tx) => {
@@ -432,7 +385,6 @@ export async function advanceInterview(
           and(eq(interviews.id, id), eq(interviews.status, 'active'), eq(interviews.current, from)),
         )
         .returning();
-      // Another call moved it on (or ended it) first: its pad is the one.
       if (!moved) return;
       await insertStagePad(tx, moved, index, draw);
     });
@@ -448,7 +400,6 @@ export async function advanceInterview(
  */
 export async function endInterview(ctx: Ctx, userId: string, id: string): Promise<Interview> {
   await ownInterview(ctx, userId, id);
-  // Ended first, so no stage can start after the pads below are read.
   await ctx.db
     .update(interviews)
     .set({ status: 'ended', endedAt: new Date() })
@@ -463,13 +414,8 @@ export async function endInterview(ctx: Ctx, userId: string, id: string): Promis
   return interviewOf(ctx, row);
 }
 
-/**
- * `DELETE /api/interviews/:id`: every stage's pad through `deletePad` (which lets go of its live
- * rooms, editor and interviewer), then the interview.
- */
 export async function deleteInterview(ctx: Ctx, userId: string, id: string): Promise<void> {
   await ownInterview(ctx, userId, id);
-  // Ended first, so no stage starts while its pads are deleted.
   await ctx.db
     .update(interviews)
     .set({ status: 'ended', endedAt: new Date() })

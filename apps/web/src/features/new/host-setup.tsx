@@ -1,11 +1,4 @@
 'use client';
-/**
- * The Software track's "Interview someone" (the Interviews tab's `?mode=host`): the problem
- * library on the left (shared with Practice's Problems view, `problem-library.tsx`) and the setup
- * of a coding room on the right, under the page's `header` (the kind-of-interview switch). The
- * room opens on a problem or a blank editor. `?problem=` preselects a problem (Practice's
- * Problems view links here so).
- */
 import { LANGUAGES, type Language } from '@ipp/contracts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ShuffleIcon, UsersIcon } from 'lucide-react';
@@ -38,8 +31,6 @@ import {
   useProblemLibrary,
 } from './problem-library';
 
-/** `inLanguage`: set when some matching problems are left out for not offering that language. */
-/** Why the random pick is unavailable; null while it can pick. */
 function randomHint(matching: number | null, inLanguage: Language | null = null): string | null {
   if (matching !== 0) return null;
   return inLanguage
@@ -50,7 +41,6 @@ function randomHint(matching: number | null, inLanguage: Language | null = null)
 const DURATIONS = [30, 45, 60, 90] as const;
 const NO_LIMIT = 'none';
 
-/** Phones: segmented controls at a size a finger can hit (desktop keeps the compact size). */
 const TOUCH_SEGMENTS = 'max-sm:[&>*]:h-9';
 
 export function HostSetup({ header }: { header?: ReactNode }) {
@@ -59,11 +49,9 @@ export function HostSetup({ header }: { header?: ReactNode }) {
   const qc = useQueryClient();
   const setupPanel = useRef<HTMLElement>(null);
   useFitBelow(setupPanel);
-  // Phones: the bar that leads to the setup gives way once the setup itself is in view.
   const setupOnScreen = useOnScreen(setupPanel);
   const lib = useProblemLibrary();
   const { problems, library, filtered } = lib;
-  // Nothing is selected until the user picks a problem (or asks for a random one).
   const [selected, setSelected] = useState<string | null>(params.get('problem'));
   const [rolled, setRolled] = useState(false);
   const [blankChosen, setBlankChosen] = useState(false);
@@ -71,7 +59,6 @@ export function HostSetup({ header }: { header?: ReactNode }) {
   const ids = { lang: useId(), dur: useId() };
 
   const current = library.find((p) => p.slug === selected);
-  // Random picks stay within the user's language; a problem picked by hand may restrict it.
   const pool = useMemo(() => randomPool(filtered, prefs.language), [filtered, prefs.language]);
   const randomUnavailable = randomHint(
     problems.data ? pool.length : null,
@@ -79,7 +66,6 @@ export function HostSetup({ header }: { header?: ReactNode }) {
   );
   const language = effectiveLanguage(prefs.language, current);
   const offered = current?.languages ?? LANGUAGES;
-  // Picking a problem afterwards wins over "blank".
   const blank = blankChosen && !current;
   const ready = Boolean(current) || blank;
 
@@ -90,8 +76,6 @@ export function HostSetup({ header }: { header?: ReactNode }) {
     setRolled(true);
   };
 
-  // Quick start from a link (?random=1&difficulty=…): pick one as soon as the library is here,
-  // and put it in the URL so a reload keeps the same problem.
   const randomRequested = useRef(params.get('random') !== null);
   const { category, difficulty } = lib;
   useEffect(() => {
@@ -166,7 +150,6 @@ export function HostSetup({ header }: { header?: ReactNode }) {
           }
         />
 
-        {/* Settings */}
         <section
           aria-labelledby="setup-heading"
           id="interview-setup"
@@ -274,7 +257,6 @@ export function HostSetup({ header }: { header?: ReactNode }) {
               <Label id={ids.dur}>Duration</Label>
               <Segmented
                 aria-label="Duration"
-                // Five choices: less padding, so they fit a 360px phone.
                 className={cn('flex w-full max-sm:[&>*]:px-1', TOUCH_SEGMENTS)}
                 value={prefs.durationMin === null ? NO_LIMIT : String(prefs.durationMin)}
                 onValueChange={(v) => update({ durationMin: v === NO_LIMIT ? null : Number(v) })}
@@ -303,9 +285,6 @@ export function HostSetup({ header }: { header?: ReactNode }) {
               </ul>
             </div>
           </div>
-          {/* A child of the panel itself, so it stays pinned however short the panel is. On
-              phones it sticks to the bottom of the window while the panel is in view, so Start is
-              always in reach once the setup is. */}
           <div className="sticky bottom-0 z-10 space-y-2 rounded-b-lg border-t border-border bg-surface p-4 pb-[calc(1rem_+_env(safe-area-inset-bottom))] lg:pb-4">
             <InlineError error={start.error} />
             <Button
@@ -328,7 +307,6 @@ export function HostSetup({ header }: { header?: ReactNode }) {
         </section>
       </div>
 
-      {/* Phones: the setup panel sits below a long list, so keep the next step in reach. */}
       <div
         className={cn(
           'fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/95 px-4 pt-2 pb-[calc(0.5rem_+_env(safe-area-inset-bottom))] backdrop-blur-sm lg:hidden',

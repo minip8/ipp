@@ -1,9 +1,7 @@
 'use client';
-import { CAPS, type Message } from '@ipp/contracts';
+import type { Message } from '@ipp/contracts';
 import {
   AlertCircleIcon,
-  ArrowDownIcon,
-  ArrowUpIcon,
   BotOffIcon,
   ClockIcon,
   CpuIcon,
@@ -21,11 +19,8 @@ import {
   type ComponentType,
   createContext,
   forwardRef,
-  useCallback,
   useContext,
-  useEffect,
   useImperativeHandle,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -59,6 +54,7 @@ import { ManageKeyDialog } from '@/features/ai-key/saved-key-line';
 import { formatTimeOfDay, humanize } from '@/lib/format';
 import { useAiKey } from '@/lib/queries';
 import { cn } from '@/lib/utils';
+import { ChatComposer, NewMessagesButton, useStickToBottom } from './chat-parts';
 import { questionNumber } from './questions';
 import { usePad } from './session';
 import { type ChatItem, chatItems, type PendingMessage } from './state';
@@ -66,13 +62,8 @@ import { useVoice, type VoiceMode } from './voice/use-voice';
 
 export type ChatHandle = { focus(): void; toggleMic(): void };
 
-/** How interviewer messages are rendered: plain Markdown, or with math in a quant pad. */
 export type MessageText = ComponentType<{ children: string; className?: string }>;
 
-/**
- * What the messages of this chat are rendered with, and a quant round's `question` message's
- * number (looked up by its id in the round view).
- */
 const ChatCtx = createContext<{
   Text: MessageText;
   questionNumber: (messageId: string) => number | null;
@@ -103,16 +94,11 @@ function InterviewerMark({ className }: { className?: string }) {
   );
 }
 
-/** A question the round posed: the bank's prompt, set apart from the conversation around it. */
 function QuestionMessage({ m }: { m: Message }) {
   const { Text, questionNumber } = useContext(ChatCtx);
   return <QuestionCard m={m} n={questionNumber(m.id)} Text={Text} />;
 }
 
-/**
- * A posed question as a card in a conversation (`n` its number, when known). Also the quant
- * room's chat (room-chat.tsx), where the host's posing message is shown the same way.
- */
 export function QuestionCard({ m, n, Text }: { m: Message; n: number | null; Text: MessageText }) {
   return (
     <div className="animate-fade-in" data-testid="question-message">
@@ -376,7 +362,6 @@ function VoiceBar({ voice }: { voice: ReturnType<typeof useVoice> }) {
   );
 }
 
-/** Changing the interviewer's model mid-interview (owner only; stored on the pad). */
 function ModelDialog({
   open,
   onOpenChange,
@@ -455,20 +440,13 @@ function KeyNeeded() {
 
 const asWritten = (text: string) => text;
 
-export type ChatPanelProps = {
+type ChatPanelProps = {
   className?: string;
-  /** Renders interviewer messages; the plain `Markdown` unless given (a quant pad typesets math). */
   Text?: MessageText;
-  /**
-   * What of a message still streaming is shown (all of it unless given; a quant pad holds back
-   * a formula until it closes).
-   */
   streamingText?: (text: string) => string;
   /** The interviewer cannot be turned off here (a quant pad's round needs it). */
   lockInterviewer?: boolean;
-  /** The composer's placeholder while the interviewer is available. */
   placeholder?: string;
-  /** What an empty chat says while the interviewer is available. */
   emptyState?: { title: string; body: string };
 };
 
@@ -487,13 +465,9 @@ export const ChatPanel = forwardRef<ChatHandle, ChatPanelProps>(function ChatPan
   ref,
 ) {
   const { state, sendChat, readOnly, updateInterviewer, socketStatus } = usePad();
-  const [draft, setDraft] = useState('');
   const [modelDialog, setModelDialog] = useState(false);
   const [keyDialog, setKeyDialog] = useState(false);
   const input = useRef<HTMLTextAreaElement>(null);
-  const scroller = useRef<HTMLDivElement>(null);
-  const [stuck, setStuck] = useState(true);
-  const [unseen, setUnseen] = useState(0);
   const items = useMemo(() => chatItems(state), [state]);
   const round = state.round;
   const ctx = useMemo(
@@ -516,56 +490,11 @@ export const ChatPanel = forwardRef<ChatHandle, ChatPanelProps>(function ChatPan
     toggleMic: () => voiceOn && voice.toggle(),
   }));
 
-  // Stick to the bottom unless the reader scrolled up.
-  const lastLen = useRef(0);
   const streamingLen = Object.values(state.streaming).reduce((n, s) => n + s.text.length, 0);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: streamed text and the thinking row also grow the list
-  useLayoutEffect(() => {
-    const el = scroller.current;
-    if (!el) return;
-    if (stuck) el.scrollTop = el.scrollHeight;
-    else if (items.length > lastLen.current) setUnseen((u) => u + (items.length - lastLen.current));
-    lastLen.current = items.length;
-  }, [items.length, streamingLen, state.thinking, stuck]);
-  const onScroll = useCallback(() => {
-    const el = scroller.current;
-    if (!el) return;
-    const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
-    setStuck(atBottom);
-    if (atBottom) setUnseen(0);
-  }, []);
-
-  // A hidden pane (the phone layout) or a resize changes the box: stay at the bottom if we were.
-  const stuckRef = useRef(stuck);
-  stuckRef.current = stuck;
-  useEffect(() => {
-    const el = scroller.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(() => {
-      if (stuckRef.current && el.clientHeight > 0) el.scrollTop = el.scrollHeight;
-    });
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-
-  const send = () => {
-    const t = draft.trim();
-    if (!t) return;
-    sendChat(t);
-    setDraft('');
-    setStuck(true);
-  };
-
-  // Auto-grow the composer up to ~8 lines.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: re-measure when the text changes
-  useLayoutEffect(() => {
-    const el = input.current;
-    if (!el) return;
-    el.style.height = 'auto';
-    el.style.height = `${Math.min(el.scrollHeight, 180)}px`;
-  }, [draft]);
-
-  const over = draft.length > CAPS.chatChars;
+  const { scroller, onScroll, toBottom, unseen } = useStickToBottom(
+    items.length,
+    `${streamingLen} ${state.thinking}`,
+  );
 
   return (
     <section
@@ -742,73 +671,20 @@ export const ChatPanel = forwardRef<ChatHandle, ChatPanelProps>(function ChatPan
             </ChatCtx.Provider>
           )}
         </div>
-        {!stuck && unseen > 0 && (
-          <button
-            type="button"
-            onClick={() => {
-              setStuck(true);
-              setUnseen(0);
-            }}
-            className="absolute bottom-3 left-1/2 inline-flex -translate-x-1/2 items-center gap-1 rounded-full border border-border bg-surface px-3 py-1 text-xs font-medium shadow-pop hover:bg-surface-2"
-          >
-            <ArrowDownIcon className="size-3.5" /> {unseen} new
-          </button>
-        )}
+        <NewMessagesButton unseen={unseen} onClick={toBottom} />
       </div>
 
       {voiceOn && <VoiceBar voice={voice} />}
 
       {!readOnly && (
-        <form
-          className="shrink-0 border-t border-border p-2.5"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!over) send();
+        <ChatComposer
+          input={input}
+          placeholder={available ? placeholder : 'Message collaborators…'}
+          onSend={(text) => {
+            sendChat(text);
+            toBottom();
           }}
-        >
-          <div className="flex items-end gap-2 rounded-lg border border-border-strong bg-surface px-2.5 py-1.5 focus-within:border-accent focus-within:ring-3 focus-within:ring-accent/20">
-            <label htmlFor="chat-input" className="sr-only">
-              Message
-            </label>
-            <textarea
-              id="chat-input"
-              ref={input}
-              rows={1}
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-                  e.preventDefault();
-                  if (!over) send();
-                }
-                if (e.key === 'Escape') input.current?.blur();
-              }}
-              placeholder={available ? placeholder : 'Message collaborators…'}
-              className="max-h-44 min-h-[22px] flex-1 resize-none bg-transparent py-0.5 text-[13.5px] leading-[22px] outline-none placeholder:text-fg-subtle max-lg:py-1.5 max-lg:text-base max-lg:leading-6"
-            />
-            <Button
-              type="submit"
-              size="icon-xs"
-              variant="primary"
-              disabled={!draft.trim() || over}
-              aria-label="Send message"
-              className="mb-px rounded-md max-lg:size-9 max-lg:[&_svg]:size-4"
-            >
-              <ArrowUpIcon />
-            </Button>
-          </div>
-          <p className="mt-1 flex justify-between px-1 text-2xs text-fg-subtle">
-            <span className="max-lg:hidden">
-              <Kbd keys="Enter" className="[&>span]:h-4 [&>span]:min-w-4" /> send ·{' '}
-              <Kbd keys="Shift+Enter" className="[&>span]:h-4 [&>span]:min-w-4" /> new line
-            </span>
-            {draft.length > CAPS.chatChars * 0.8 && (
-              <span className={cn('tabular', over && 'text-bad-text')}>
-                {draft.length} / {CAPS.chatChars}
-              </span>
-            )}
-          </p>
-        </form>
+        />
       )}
     </section>
   );

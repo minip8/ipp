@@ -1,8 +1,3 @@
-/**
- * The pad's phone layout (below the `lg` breakpoint): one pane at a time, switched by a bottom tab
- * bar. Pure rules for which pane to show and when a tab gets an unread mark, unit-tested in
- * layout.test.ts; the hooks that read the browser are in use-layout.ts.
- */
 import type { Message, Run } from '@ipp/contracts';
 import type { EditorSettings } from './editor/settings';
 
@@ -11,7 +6,6 @@ export const DESKTOP_QUERY = '(min-width: 1024px)';
 export type Pane = 'problem' | 'code' | 'console' | 'chat';
 export const PANES: readonly Pane[] = ['problem', 'code', 'console', 'chat'];
 
-/** A pad with a problem opens on its statement; a blank room opens on the code. */
 export function initialPane(hasProblem: boolean): Pane {
   return hasProblem ? 'problem' : 'code';
 }
@@ -27,19 +21,16 @@ export function togglePane(current: Pane, target: Pane): Pane {
 export type Unread = { chat: number; console: boolean };
 export const NO_UNREAD: Unread = { chat: 0, console: false };
 
-/** Messages from someone else (the interviewer or another person) among messages[from..]. */
 export function incomingMessages(messages: readonly Message[], from: number, me: string): number {
   let n = 0;
   for (let i = Math.max(0, from); i < messages.length; i++) if (messages[i]?.userId !== me) n++;
   return n;
 }
 
-/** Ids of runs that are finished now and were not in `finished` before. */
 export function newlyFinished(finished: ReadonlySet<string>, runs: readonly Run[]): string[] {
   return runs.filter((r) => r.status === 'finished' && !finished.has(r.id)).map((r) => r.id);
 }
 
-/** Marks what happened on a pane other than the one showing. */
 export function noteActivity(
   unread: Unread,
   showing: Pane,
@@ -50,7 +41,6 @@ export function noteActivity(
   return chat === unread.chat && console === unread.console ? unread : { chat, console };
 }
 
-/** Opening a pane reads what was waiting there. */
 export function clearUnread(unread: Unread, pane: Pane): Unread {
   if (pane === 'chat' && unread.chat) return { ...unread, chat: 0 };
   if (pane === 'console' && unread.console) return { ...unread, console: false };

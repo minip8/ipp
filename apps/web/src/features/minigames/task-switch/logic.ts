@@ -1,13 +1,3 @@
-/**
- * Task switching, in the browser: the trials (a pure function of the seed), the run as a reducer
- * driven by the clock and the two answer keys, and what the review reads from a result. The
- * timings, the score and what a result may hold are the contract's (`taskSwitch`).
- *
- * Every trial cues one of two tasks. In `classic` a digit (1 to 9, never 5) is judged odd or even
- * (task 0) or low or high (task 1); in `dual` a sum of two numbers is judged even or not (task 0)
- * and two rows of arrows the same or not (task 1), and only the highlighted panel counts. The
- * left answer is odd, low or no; the right one even, high or yes.
- */
 import {
   TASK_SWITCH_BLANK_MS,
   TASK_SWITCH_DURATION_MS,
@@ -23,12 +13,10 @@ import { COUNTDOWN_MS, countdownDigit } from '../shell/logic';
 import { Rng, shuffled } from '../shell/rng';
 
 /** How long the mark of an answer stays up. It never holds back the next trial. */
-export const MARK_MS = 600;
-/** Arrows in each row of the `dual` mode's bottom panel. */
-export const ARROW_ROW = 4;
-/** The numbers of a sum, each in this range. */
-export const ADDEND_MIN = 2;
-export const ADDEND_MAX = 9;
+const MARK_MS = 600;
+const ARROW_ROW = 4;
+const ADDEND_MIN = 2;
+const ADDEND_MAX = 9;
 
 export type Task = 0 | 1;
 export type Side = 'left' | 'right';
@@ -41,13 +29,11 @@ export interface DualStim {
   kind: 'dual';
   a: number;
   b: number;
-  /** Two rows of arrows, `L` and `R`, the same or one arrow apart. */
   top: string;
   bottom: string;
 }
 export interface Trial {
   task: Task;
-  /** 1 when the task differs from the trial before's. */
   sw: 0 | 1;
   stim: DigitStim | DualStim;
 }
@@ -58,12 +44,10 @@ const byMode =
   (mode: string): T =>
     mode === 'dual' ? table.dual : table.classic;
 
-/** What each task asks, by mode. */
 export const cues = byMode<Pair>({
   classic: ['Odd or even?', 'Low or high?'],
   dual: ['Is the sum even?', 'Do the rows match?'],
 });
-/** The answer buttons' words for each task, left then right. */
 const LABELS = byMode<readonly [Pair, Pair]>({
   classic: [
     ['Odd', 'Even'],
@@ -74,7 +58,6 @@ const LABELS = byMode<readonly [Pair, Pair]>({
     ['No', 'Yes'],
   ],
 });
-/** Each task's short name for the review. */
 export const taskNames = byMode<Pair>({
   classic: ['Odd or even', 'Low or high'],
   dual: ['Sum even', 'Rows match'],
@@ -83,8 +66,7 @@ export const taskNames = byMode<Pair>({
 export const cue = (mode: string, task: Task) => cues(mode)[task];
 export const labels = (mode: string, task: Task) => LABELS(mode)[task];
 
-/** The right answer of a trial under one of the two tasks (its own, or the other's). */
-export function answerUnder(stim: Trial['stim'], task: Task): Side {
+function answerUnder(stim: Trial['stim'], task: Task): Side {
   if (stim.kind === 'digit')
     return (task === 0 ? stim.digit % 2 === 0 : stim.digit > 5) ? 'right' : 'left';
   return (task === 0 ? (stim.a + stim.b) % 2 === 0 : stim.top === stim.bottom) ? 'right' : 'left';
@@ -95,7 +77,6 @@ export const distractorOf = (t: Trial): Side => answerUnder(t.stim, t.task === 0
 
 const sub = (seed: number, salt: number) => new Rng((seed ^ Math.imul(salt, 0x9e3779b1)) >>> 0);
 
-/** An endless run of true and false, exactly half each in every eight. */
 function balanced(rng: Rng): () => boolean {
   let bag: boolean[] = [];
   return () => {
@@ -124,7 +105,6 @@ function taskOrder(seed: number, count: number): Task[] {
 }
 
 const DIGITS: Record<string, readonly [number, number]> = {
-  // Keyed by even, high.
   'false,false': [1, 3],
   'true,false': [2, 4],
   'false,true': [7, 9],
@@ -147,7 +127,6 @@ export function trialsFor(mode: string, seed: number): Trial[] {
   let lastDigit = 0;
   tasks.forEach((task, i) => {
     const sw = i > 0 && tasks[i - 1] !== task ? 1 : 0;
-    // p: even (or the sum even); q: high (or the rows matching).
     const c = cued();
     const o = other();
     const p = task === 0 ? c : o;
@@ -174,8 +153,6 @@ export function trialsFor(mode: string, seed: number): Trial[] {
   return out;
 }
 
-// ---------------------------------------------------------------- the run
-
 export type Phase = 'countdown' | 'trial' | 'blank' | 'over';
 
 export interface RunState {
@@ -183,18 +160,12 @@ export interface RunState {
   seed: number;
   deck: Trial[];
   phase: Phase;
-  /** When the phase began: the stimulus's onset during a trial, the answer's during a blank. */
   phaseAt: number;
-  /** The countdown's digit. */
   frame: number;
-  /** When the 90 seconds began (set as the countdown ends). */
   startAt: number;
-  /** The whole seconds left, as the clock shows them. */
   second: number;
-  /** The trial on screen, or the next one during a blank. */
   index: number;
   trials: TaskSwitchTrial[];
-  /** The mark of the last answer, while it shows. */
   mark: { out: TaskSwitchTrial['out']; at: number } | null;
 }
 
@@ -217,12 +188,11 @@ export const initRun = (mode: string, seed: number, now: number): RunState => ({
   mark: null,
 });
 
-export const endAt = (s: RunState) => s.startAt + TASK_SWITCH_DURATION_MS;
+const endAt = (s: RunState) => s.startAt + TASK_SWITCH_DURATION_MS;
 export const currentTrial = (s: RunState): Trial | null =>
   s.phase === 'trial' ? (s.deck[s.index] ?? null) : null;
 export const scoreOf = (s: RunState) => taskSwitchScore({ trials: s.trials });
 
-/** When something next happens by itself (a blank ends, a window runs out, the clock ends). */
 export function nextEventAt(s: RunState): number | null {
   if (s.phase === 'countdown') return s.phaseAt + COUNTDOWN_MS;
   if (s.phase === 'trial') return Math.min(s.phaseAt + TASK_SWITCH_WINDOW_MS, endAt(s));
@@ -230,7 +200,6 @@ export function nextEventAt(s: RunState): number | null {
   return null;
 }
 
-/** Time moves on to `now`: windows run out, blanks end, the clock ends, in the order they fall. */
 function advance(s0: RunState, now: number): RunState {
   const s = { ...s0 };
   const end = endAt(s);
@@ -281,7 +250,6 @@ function tick(s: RunState, now: number): RunState {
 function answer(s0: RunState, side: Side, now: number): RunState {
   const s = tick(s0, now);
   const t = currentTrial(s);
-  // Nothing on screen (the blank, the countdown), or too soon after it appeared to be a response.
   if (!t || now - s.phaseAt < TASK_SWITCH_MIN_RESPONSE_MS) return s;
   const out = side === answerOf(t) ? 'r' : 'w';
   return {
@@ -305,20 +273,15 @@ export function runReducer(s: RunState, a: RunAction): RunState {
   }
 }
 
-/** What the run reports: null when it was stopped before a trial was answered or timed out. */
 export const resultOf = (s: RunState): TaskSwitchResult | null =>
   s.trials.length > 0 ? { trials: s.trials } : null;
-
-// ---------------------------------------------------------------- the review
 
 export interface Group {
   n: number;
   right: number;
   wrong: number;
   timeouts: number;
-  /** Right answers over all trials of the group, or null when it has none. */
   accuracy: number | null;
-  /** Mean response time of the right answers, whole ms, or null when there are none. */
   meanMs: number | null;
 }
 
@@ -334,16 +297,12 @@ function group(trials: readonly TaskSwitchTrial[]): Group {
   };
 }
 
-export interface Summary {
+interface Summary {
   all: Group;
-  /** Trials after the first that kept the task, and that changed it. */
   repeat: Group;
   switch: Group;
-  /** Mean switch time less mean repeat time, right answers only; null without both. */
   switchCost: number | null;
-  /** Each task's trials. */
   byTask: [Group, Group];
-  /** Mean time of every answer given (right or wrong), or null when none was. */
   answeredMs: number | null;
   score: number;
 }
@@ -371,10 +330,8 @@ export function summarize(r: TaskSwitchResult): Summary {
 
 export const percent = (x: number | null) => (x === null ? '–' : `${Math.round(x * 100)}%`);
 
-/** A large switch cost, in ms: well over what practice brings it down to. */
-export const LARGE_COST_MS = 250;
+const LARGE_COST_MS = 250;
 
-/** What to work on, from how the run went: a few short paragraphs, the most pressing first. */
 export function advice(s: Summary): string[] {
   const out: string[] = [];
   const { all } = s;

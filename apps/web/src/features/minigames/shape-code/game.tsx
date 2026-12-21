@@ -1,10 +1,4 @@
 'use client';
-/**
- * Shape code: the play screen and the review. The stage has a fixed height (the row in, the
- * codes with the hidden one as an empty box, the row out) and the same three lines for a single
- * code and a chain of three; under it the four candidates, Skip, and the mark of the last answer
- * in a reserved line, so nothing moves from one item to the next.
- */
 import {
   SHAPE_CODE_CHAINED_PAIRS,
   SHAPE_CODE_CLOCK_MS,
@@ -13,7 +7,7 @@ import {
   shapeCode,
 } from '@ipp/contracts';
 import { ArrowRightIcon, MinusIcon, XIcon } from 'lucide-react';
-import { Fragment, useCallback, useEffect, useReducer, useRef } from 'react';
+import { Fragment, useCallback, useReducer } from 'react';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
 import { cn } from '@/lib/utils';
@@ -27,6 +21,7 @@ import {
   ReviewSection,
   ReviewStats,
   useGameKeys,
+  useReportOver,
   useTicker,
 } from '../shell/kit';
 import { defineMinigameModule, type PlayProps } from '../shell/types';
@@ -55,7 +50,6 @@ const MISS_LABEL: Record<NearMiss, string> = {
   other: 'another code',
 };
 
-/** A code in a box: the hidden one is an empty dashed box. */
 function CodeChip({
   code,
   hidden,
@@ -134,12 +128,7 @@ function Play({ mode, seed, onOver }: PlayProps<ShapeCodeResult>) {
   const [state, dispatch] = useReducer(runReducer, null, () => initRun(mode, seed, now()));
   useTicker(useCallback((t: number) => dispatch({ type: 'tick', now: t }), []));
 
-  const reported = useRef(false);
-  useEffect(() => {
-    if (state.phase !== 'over' || reported.current) return;
-    reported.current = true;
-    onOver(resultOf(state));
-  }, [state, onOver]);
+  useReportOver(state, resultOf, onOver);
 
   useGameKeys((key) => {
     if (state.phase !== 'test') return false;
@@ -234,7 +223,6 @@ function Play({ mode, seed, onOver }: PlayProps<ShapeCodeResult>) {
   );
 }
 
-/** A missed item worked through: each code applied in turn, the rows between them revealed. */
 function Worked({ it, left }: { it: ItemReview; left: boolean }) {
   const steps = stepsOf(it);
   const hidden = steps[it.hidden];

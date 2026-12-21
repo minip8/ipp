@@ -21,7 +21,6 @@ const rehypePlugins: Options['rehypePlugins'] = [
   [rehypeKatex, { strict: 'ignore' }],
 ];
 const blockPlugins: Options['remarkPlugins'] = [remarkGfm, remarkMath];
-// A one-line summary is escaped plain text: math is the only Markdown in it.
 const inlinePlugins: Options['remarkPlugins'] = [remarkMath];
 const inlineComponents: Components = {
   ...markdownComponents,
@@ -49,10 +48,6 @@ export const MathMarkdown = memo(function MathMarkdown({
   );
 });
 
-/**
- * Plain text (a prompt's first line, say) shown as written, with its math typeset. Takes the text
- * or its segments (`splitMath`), when the caller has already decided what is math.
- */
 export const MathText = memo(function MathText({
   children,
   className,

@@ -3,7 +3,7 @@ import { PROVIDERS } from './providers';
 import type { InterviewerConfig } from './types';
 
 /** The Anthropic default (INTERVIEWER_MODEL). */
-export const DEFAULT_MODEL = PROVIDERS.anthropic.defaultModel;
+const DEFAULT_MODEL = PROVIDERS.anthropic.defaultModel;
 
 /**
  * Reads the interviewer config from an env object (`process.env` or a parsed .env): the default

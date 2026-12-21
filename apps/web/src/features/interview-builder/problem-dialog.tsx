@@ -1,8 +1,4 @@
 'use client';
-/**
- * Choosing a coding stage's problem: the problem library (the same component as the Practice
- * tab's and the room setup's) in a dialog. Picking a row chooses it and closes the dialog.
- */
 import {
   Dialog,
   DialogBody,
@@ -45,7 +41,6 @@ export function ProblemDialog({
           <DialogDescription>Its statement opens when the stage starts.</DialogDescription>
         </DialogHeader>
         <DialogBody className="px-0 pb-0 sm:px-0">
-          {/* Mounted only while open: the library reads its filters fresh each time. */}
           {open && (
             <Library
               selected={selected}

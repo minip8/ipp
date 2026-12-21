@@ -5,12 +5,12 @@
  * on the other. Loaded with `next/dynamic` from the pad page, so its math (KaTeX) never loads
  * with a coding pad, and Monaco never loads here.
  *
- * A quant room (§8.4) is the same frame with people instead of the AI: the chat is the room's,
+ * A quant room is the same frame with people instead of the AI: the chat is the room's,
  * and the host gets their desk (the open question's answer, hints and verdict, the queue, the
  * bank) in place of the question panel, plus their notes and the AI second opinion beside the
  * chat. The candidate sees the question panel, without a clock.
  */
-import { HelpCircleIcon, type LucideIcon, MessagesSquareIcon, NotebookPenIcon } from 'lucide-react';
+import { HelpCircleIcon, MessagesSquareIcon, NotebookPenIcon } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -21,10 +21,12 @@ import { type ChatHandle, ChatPanel } from '@/features/pad/chat-panel';
 import { EndDialog, ShareDialog } from '@/features/pad/dialogs';
 import { incomingMessages } from '@/features/pad/layout';
 import { EndedBanner, ResizeHandle } from '@/features/pad/pad-chrome';
+import { PaneTabs } from '@/features/pad/pane-tabs';
 import { usePad } from '@/features/pad/session';
 import { useShortcuts } from '@/features/pad/shortcuts';
 import { useStage } from '@/features/pad/stage';
 import { TopBar } from '@/features/pad/top-bar';
+import { useBlurTelemetry } from '@/features/pad/use-blur-telemetry';
 import { PortalSlot, useIsDesktop, useKeyboardBox, usePortalNode } from '@/features/pad/use-layout';
 import { HostDesk } from '@/features/quant-room/host-desk';
 import { HostRoomProvider } from '@/features/quant-room/host-room';
@@ -47,117 +49,23 @@ import { Scratchpad } from './scratchpad';
 
 const storage = typeof window === 'undefined' ? undefined : window.localStorage;
 
-const PANE_ICON: Record<QuantPane, LucideIcon> = {
-  question: HelpCircleIcon,
-  scratch: NotebookPenIcon,
-  chat: MessagesSquareIcon,
-};
-const PANE_LABEL: Record<QuantPane, string> = {
-  question: 'Question',
-  scratch: 'Scratchpad',
-  chat: 'Chat',
-};
-/** A quant room's host: their desk in the question pane, their notes beside the chat. */
-const HOST_PANE_LABEL: Record<QuantPane, string> = {
-  question: 'Desk',
-  scratch: 'Scratchpad',
-  chat: 'Chat & notes',
-};
-
-/** What a quant room's chat says before anyone writes. */
 const ROOM_CHAT_EMPTY = {
   host: 'Everyone in the room sees what is written here, and the questions you ask. Your desk, notes and the AI second opinion stay with you.',
   candidate:
     'Say hello, ask your interviewer anything, and think out loud here. Everyone in the room sees what you write.',
 };
 
-/** The phone layout's bottom bar, as the coding pad's: one tab per pane. */
-function PaneTabs({
-  pane,
-  onPane,
-  unread,
-  labels = PANE_LABEL,
-}: {
-  pane: QuantPane;
-  onPane: (p: QuantPane) => void;
-  unread: QuantUnread;
-  labels?: Record<QuantPane, string>;
-}) {
-  return (
-    <div
-      role="tablist"
-      aria-label="Pad sections"
-      className="flex shrink-0 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)]"
-    >
-      {QUANT_PANES.map((p) => {
-        const Icon = PANE_ICON[p];
-        const active = pane === p;
-        const dot = p === 'question' && unread.question;
-        const count = p === 'chat' ? unread.chat : 0;
-        return (
-          <button
-            key={p}
-            type="button"
-            role="tab"
-            id={`pane-tab-${p}`}
-            aria-controls={`pane-${p}`}
-            aria-selected={active}
-            data-testid={`pane-tab-${p}`}
-            onClick={() => onPane(p)}
-            className={cn(
-              'relative flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors select-none',
-              active ? 'text-accent-text' : 'text-fg-muted active:bg-surface-3',
-            )}
-          >
-            <span
-              aria-hidden
-              className={cn(
-                'absolute inset-x-4 top-0 h-0.5 rounded-b-full',
-                active ? 'bg-accent' : 'bg-transparent',
-              )}
-            />
-            <span className="relative">
-              <Icon className="size-5" aria-hidden />
-              {dot && (
-                <span
-                  className="absolute -top-0.5 -right-1 size-2 rounded-full bg-accent ring-2 ring-surface"
-                  data-testid="question-unread"
-                />
-              )}
-              {count > 0 && (
-                <span
-                  className="absolute -top-1.5 -right-2.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-2xs font-semibold text-accent-fg tabular ring-2 ring-surface"
-                  data-testid="chat-tab-unread"
-                  aria-hidden
-                >
-                  {count > 9 ? '9+' : count}
-                </span>
-              )}
-            </span>
-            <span className="max-w-full truncate px-1">{labels[p]}</span>
-            {dot && <span className="sr-only">(new question)</span>}
-            {count > 0 && <span className="sr-only">({count} new)</span>}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
 export function QuantWorkspace() {
   const pad = usePad();
-  const { state, readOnly, telemetry, endPad, isRoom, isHost } = pad;
+  const { state, endPad, isRoom, isHost } = pad;
   const router = useRouter();
   const chatRef = useRef<ChatHandle>(null);
   const [dialog, setDialog] = useState<null | 'end' | 'share'>(null);
   const [ending, setEnding] = useState(false);
 
-  // Below lg one pane at a time, as on the coding pad; each panel is rendered once into a node
-  // the current layout attaches (see usePortalNode), so crossing the breakpoint keeps them.
   const desktop = useIsDesktop();
   const compact = !desktop;
   const keyboard = useKeyboardBox(compact);
-  // The host of a room opens on their desk; everyone else on the chat.
   const [pane, setPaneState] = useState<QuantPane>(isHost ? 'question' : 'chat');
   const paneRef = useRef(pane);
   paneRef.current = pane;
@@ -174,7 +82,6 @@ export function QuantWorkspace() {
   const seenMessages = useRef(state.messages.length);
   const seenQuestions = useRef(state.round?.questions.length ?? 0);
   const posed = state.round?.questions.length ?? 0;
-  // A game's trades and reveals happen on the question pane too.
   const moves = gameMoves(state.round);
   const seenMoves = useRef(moves);
   useEffect(() => {
@@ -187,7 +94,6 @@ export function QuantWorkspace() {
     setUnread((u) => noteQuantActivity(u, paneRef.current, { messages, newQuestion }));
   }, [state.messages, state.me, posed, moves, compact]);
 
-  // The host's desk is wider than the candidate's question panel: a layout of its own.
   const layoutId = isHost ? 'ipp-quant-host' : 'ipp-quant-main';
   const mainLayout = useDefaultLayout({
     id: layoutId,
@@ -203,31 +109,10 @@ export function QuantWorkspace() {
     toggleMic: () => chatRef.current?.toggleMic(),
   });
 
-  // Blur telemetry, as on a coding pad: how long the candidate was away from the tab (in a room,
-  // the candidate's, never the host looking something up).
-  useEffect(() => {
-    if (readOnly || isHost) return;
-    let since: number | null = null;
-    const blur = () => {
-      since = Date.now();
-    };
-    const focus = () => {
-      if (since === null) return;
-      const ms = Date.now() - since;
-      since = null;
-      if (ms >= 2000) telemetry('blur', ms);
-    };
-    window.addEventListener('blur', blur);
-    window.addEventListener('focus', focus);
-    return () => {
-      window.removeEventListener('blur', blur);
-      window.removeEventListener('focus', focus);
-    };
-  }, [readOnly, isHost, telemetry]);
+  useBlurTelemetry();
 
   const stage = useStage();
   const toReport = () => router.push(`/pads/${state.pad.id}/report`);
-  // The last stage of an interview ends the interview: on to its results.
   const endNow = async () => {
     setEnding(true);
     const ok = await endPad();
@@ -341,8 +226,21 @@ export function QuantWorkspace() {
         <PaneTabs
           pane={pane}
           onPane={setPane}
-          unread={unread}
-          labels={isHost ? HOST_PANE_LABEL : PANE_LABEL}
+          tabs={[
+            {
+              id: 'question',
+              label: isHost ? 'Desk' : 'Question',
+              Icon: HelpCircleIcon,
+              mark: unread.question && { testId: 'question-unread', spoken: 'new question' },
+            },
+            { id: 'scratch', label: 'Scratchpad', Icon: NotebookPenIcon },
+            {
+              id: 'chat',
+              label: isHost ? 'Chat & notes' : 'Chat',
+              Icon: MessagesSquareIcon,
+              count: unread.chat,
+            },
+          ]}
         />
       )}
 
@@ -363,6 +261,5 @@ export function QuantWorkspace() {
       />
     </div>
   );
-  // The host's view of the round, shared by the desk, the bank and the second opinion.
   return isHost ? <HostRoomProvider>{workspace}</HostRoomProvider> : workspace;
 }

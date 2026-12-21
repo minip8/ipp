@@ -1,4 +1,3 @@
-/** Interview rooms: the user hosts, a candidate joins by the invite link with just a name. */
 import { expect, type Page, test } from '@playwright/test';
 import {
   aiKeyStatus,
@@ -19,7 +18,6 @@ async function editorReady(page: Page) {
   await expect(page.getByRole('status', { name: 'Connected' })).toBeVisible();
 }
 
-/** The signed-in user's own room, with a candidate already in it unless `alone`. */
 async function openAsHost(
   page: Page,
   opts: { alone?: boolean; configure?: (b: MockBackend) => void } = {},
@@ -39,7 +37,6 @@ async function openAsHost(
   return backend;
 }
 
-/** A room hosted by someone else, reachable only by its invite link. */
 function candidateRoom(b: MockBackend, pad: Parameters<typeof makeRoomDetail>[0] = {}) {
   b.pads.set(ROOM_PAD_ID, makeRoomDetail({ as: 'candidate', ...pad }));
   b.tokens.set(ROOM_TOKEN, ROOM_PAD_ID);
@@ -52,7 +49,6 @@ test.describe('hosting', () => {
     await page.getByRole('radio', { name: 'Interview someone' }).click();
     await expect(page).toHaveURL(/\/software\/interviews\?mode=host$/);
     await expect(page.getByRole('heading', { name: 'Host an interview' })).toBeVisible();
-    // No AI interviewer to configure: the host is the interviewer.
     await expect(page.getByText('You are the interviewer')).toBeVisible();
     await expect(page.getByLabel('AI interviewer')).toHaveCount(0);
     const create = page.getByRole('button', { name: 'Create room' });
@@ -69,7 +65,6 @@ test.describe('hosting', () => {
       durationMin: 45,
     });
     await expect(page.getByTestId('room-role')).toHaveText('· you are hosting');
-    // Alone in a new room: the next step is the invite link.
     await expect(page.getByTestId('invite-banner')).toContainText('Nobody has joined yet');
     await page.getByRole('button', { name: 'Invite', exact: true }).click();
     await expect(page.getByText('Invite your candidate')).toBeVisible();
@@ -124,7 +119,6 @@ test.describe('joining by the invite link', () => {
     expect(sent?.body).toEqual({ shareToken: ROOM_TOKEN, name: 'Casey Jones' });
     await editorReady(page);
 
-    // The candidate's room: the chat with the interviewer, and nothing that is the host's.
     await expect(page.getByTestId('room-role')).toHaveText('· interview with Grace Hopper');
     await expect(page.getByTestId('room-people')).toHaveText('with Grace Hopper');
     for (const name of ['Invite', 'End interview', 'Change'])
@@ -133,7 +127,6 @@ test.describe('joining by the invite link', () => {
       await expect(page.getByRole('tab', { name })).toHaveCount(0);
     await expect(page.getByRole('tab', { name: 'Shared notes' })).toBeVisible();
     await expect(page.getByTestId('invite-banner')).toHaveCount(0);
-    // A guest has no dashboard to go back to.
     await expect(page.getByRole('link', { name: 'Back to interviews' })).toHaveCount(0);
     expect(backend.requests.some((r) => r.path.endsWith('/host'))).toBe(false);
 
@@ -141,7 +134,6 @@ test.describe('joining by the invite link', () => {
     await page.keyboard.press('Enter');
     await expect(page.getByText('Hi, ready when you are.')).toBeVisible();
     expect(backend.received.at(-1)).toMatchObject({ type: 'chat.send' });
-    // What the host writes arrives under their name.
     backend.push({
       type: 'message.created',
       message: {
@@ -199,7 +191,6 @@ test.describe('joining by the invite link', () => {
     await expect(page).toHaveURL(new RegExp(`/pads/${ROOM_PAD_ID}$`));
     await page.goto('/dashboard');
     await expect(page).toHaveURL(/\/sign-in\?next=%2Fdashboard$/);
-    // The header's account menu does not ask for a key a guest cannot have (403 on the API).
     expect(backend.requests.filter((r) => r.path.startsWith('/api/ai-key'))).toEqual([]);
   });
 });
@@ -208,7 +199,7 @@ test.describe('the host in the room', () => {
   test('sees who joined and talks with them', async ({ page }) => {
     const backend = await openAsHost(page, { alone: true });
     await expect(page.getByTestId('invite-banner')).toBeVisible();
-    await expect(page.getByTestId('room-people')).toHaveCount(0); // tabs replace the chat header
+    await expect(page.getByTestId('room-people')).toHaveCount(0);
     backend.push({ type: 'member.joined', member: GUEST_MEMBER });
     await expect(page.getByTestId('invite-banner')).toHaveCount(0);
 
@@ -216,10 +207,8 @@ test.describe('the host in the room', () => {
     await page.keyboard.press('Enter');
     await expect(page.getByText('Welcome, Casey!')).toBeVisible();
     await expect(page.getByText('Sending…')).toHaveCount(0);
-    // No AI: nothing is thinking and nothing answers.
     await expect(page.getByTestId('interviewer-thinking')).toHaveCount(0);
 
-    // A message that arrives while the host is in their notes is counted on the tab.
     await page.getByRole('tab', { name: 'My notes' }).click();
     backend.push({
       type: 'message.created',
@@ -257,11 +246,9 @@ test.describe('the host in the room', () => {
     await expect(page.getByTestId('host-notes-status')).toHaveText('Saved');
     const saved = backend.requests.filter((r) => r.path.endsWith('/host/notes')).at(-1);
     expect(saved?.body).toEqual({ notes: 'Clear approach. Missed the duplicate case.' });
-    // Still there after looking at the chat and coming back.
     await page.getByRole('tab', { name: /Chat/ }).click();
     await page.getByRole('tab', { name: 'My notes' }).click();
     await expect(notes).toHaveValue('Clear approach. Missed the duplicate case.');
-    // The candidate's telemetry is theirs: the host pasting or looking away sends nothing.
     expect(backend.received.filter((e) => e.type === 'telemetry')).toEqual([]);
   });
 
@@ -284,7 +271,6 @@ test.describe('the host in the room', () => {
       'Yes: the loop visits every index once',
     );
     expect(backend.reviews).toEqual([undefined, 'Is the loop bound right?']);
-    // Nothing of it went into the chat.
     await page.getByRole('tab', { name: /Chat/ }).click();
     await expect(page.getByRole('region', { name: 'Chat' })).not.toContainText('Has a problem');
   });
@@ -307,7 +293,7 @@ test.describe('the host in the room', () => {
     await page.getByTestId('change-problem').click();
     const dialog = page.getByRole('dialog', { name: 'Change the problem' });
     const confirm = dialog.getByRole('button', { name: 'Change problem' });
-    await expect(confirm).toBeDisabled(); // the current problem is selected
+    await expect(confirm).toBeDisabled();
     await dialog.getByLabel('Search problems').fill('lru');
     await dialog.getByRole('radio', { name: /LRU Cache/ }).click();
     await confirm.click();
@@ -316,7 +302,6 @@ test.describe('the host in the room', () => {
     expect(backend.requests.find((r) => r.path.endsWith('/problem'))?.body).toEqual({
       problemSlug: 'lru-cache',
     });
-    // The guide follows the problem.
     await page.getByRole('tab', { name: 'Guide' }).click();
     await expect(page.getByRole('heading', { name: 'Interviewer notes' })).toBeVisible();
     expect(backend.requests.filter((r) => r.path.endsWith('/host')).length).toBeGreaterThan(0);
@@ -328,7 +313,7 @@ test.describe('the host in the room', () => {
     await expect(page.getByRole('heading', { name: 'Blank editor' })).toBeVisible();
     await expect(page.getByTestId('run-tests')).toHaveCount(0);
     await expect(page.getByTestId('change-problem')).toHaveText(/Choose a problem/);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Two Sum'); // the room's title
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Two Sum');
   });
 
   test('the candidate follows a change of problem', async ({ page }) => {

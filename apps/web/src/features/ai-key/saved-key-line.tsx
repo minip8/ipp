@@ -1,9 +1,4 @@
 'use client';
-/**
- * One line naming the saved key (provider and last four) with a way to change or remove it,
- * for places where the key is in use but its settings page is elsewhere: the interview setup
- * panel and the interviewer's options in a pad.
- */
 import { KeyRoundIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useAiKey } from '@/lib/queries';
@@ -11,11 +6,10 @@ import { cn } from '@/lib/utils';
 import { AiKeyDialog } from './ai-key-dialog';
 import { maskedKey, providerLabel } from './logic';
 
-export const MANAGE_KEY_TITLE = 'Your AI API key';
-export const MANAGE_KEY_DESCRIPTION =
+const MANAGE_KEY_TITLE = 'Your AI API key';
+const MANAGE_KEY_DESCRIPTION =
   'Replace it with another key (from any provider) or remove it. Removing it pauses the AI interviewer, assessments and AI grading until you add one again.';
 
-/** The manage dialog on its own, for callers that open it from a menu. */
 export function ManageKeyDialog({
   open,
   onOpenChange,
@@ -23,8 +17,6 @@ export function ManageKeyDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  // Removing the key is the end of "change or remove": close rather than fall through to the
-  // empty "add a key" form. The page underneath shows its own prompt for a key from then on.
   const key = useAiKey(open);
   const state = key.data?.state;
   const hadKey = useRef(false);
@@ -47,7 +39,6 @@ export function ManageKeyDialog({
   );
 }
 
-/** Renders nothing unless a key is saved. */
 export function SavedKeyLine({ className }: { className?: string }) {
   const key = useAiKey();
   const [open, setOpen] = useState(false);

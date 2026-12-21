@@ -3,7 +3,6 @@ import { join } from 'node:path';
 import type { NextConfig } from 'next';
 import { z } from 'zod';
 
-// One env file at the repo root (docs/ARCHITECTURE.md §2). Existing variables win.
 const rootEnv = join(import.meta.dirname, '..', '..', '.env');
 if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
 
@@ -21,15 +20,11 @@ const env = Env.parse(process.env);
 
 const config: NextConfig = {
   reactStrictMode: true,
-  // Lets the Playwright dev server run beside a normal `next dev` without sharing build output.
   distDir: process.env.NEXT_DIST_DIR ?? '.next',
   transpilePackages: ['@ipp/contracts'],
   env: { NEXT_PUBLIC_WS_URL: env.NEXT_PUBLIC_WS_URL },
   poweredByHeader: false,
   devIndicators: false,
-  // A track alone is its Interviews, and the old quant pages moved into the Quant track. These
-  // need nothing from the session; the query passes through (`?path=`, `?seed=`). The old pages
-  // that do (`/dashboard`, `/new`, `/quiz`) send on from the client: see src/features/track.
   async redirects() {
     return [
       { source: '/software', destination: '/software/interviews', permanent: false },

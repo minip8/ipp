@@ -1,5 +1,4 @@
 'use client';
-/** The drill's setup: length, level and categories, the best to beat, and Start. */
 import {
   DRILL_CATEGORIES,
   DRILL_CATEGORY_INFO,
@@ -21,10 +20,9 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import { bestFor, CATEGORY_HINT, DURATION_LABEL, LEVEL_HINT, toggleCategory } from './logic';
 
-/** Phones: segmented controls at a size a finger can hit (desktop keeps the compact size). */
 const TOUCH_SEGMENTS = 'max-sm:[&>*]:h-9';
 
-export function BestLine({
+function BestLine({
   config,
   history,
 }: {
@@ -125,7 +123,6 @@ export function DrillSetup({
           <div className="grid grid-cols-2 gap-2">
             {DRILL_CATEGORIES.map((c) => {
               const on = config.categories.includes(c);
-              // The last category on stays on: a run needs at least one.
               const locked = on && config.categories.length === 1;
               const id = `drill-cat-${c}`;
               return (

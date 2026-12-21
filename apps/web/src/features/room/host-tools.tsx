@@ -1,9 +1,4 @@
 'use client';
-/**
- * What only the host of an interview room sees: the problem's interviewer notes and reference
- * solutions, their own notes on the candidate, and the AI's second opinion on the code. None of
- * it is in the shared document or the event channel; it is fetched for the host alone.
- */
 import { HOST_NOTES_MAX, LANGUAGES, type Language, type SolutionReview } from '@ipp/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -49,7 +44,6 @@ export function OnlyYou({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** The problem's interviewer notes and reference solutions. */
 export function HostGuide() {
   const { state } = usePad();
   const view = useHostView(state.pad.id);
@@ -119,10 +113,6 @@ export function HostGuide() {
 
 type SaveState = 'saved' | 'dirty' | 'saving' | 'failed';
 
-/**
- * The host's own notes on the interview: saved as they type, kept with the report (which shows
- * this same editor, so they can be finished after the candidate has left).
- */
 export function PrivateNotes({ padId, className }: { padId: string; className?: string }) {
   const qc = useQueryClient();
   const view = useHostView(padId);
@@ -147,7 +137,6 @@ export function PrivateNotes({ padId, className }: { padId: string; className?: 
         old ? { ...old, notes: text } : old,
       );
       void qc.invalidateQueries({ queryKey: qk.report(padId) });
-      // Typed more while the request was out: that edit has its own save scheduled.
       setStatus(latest.current === text ? 'saved' : 'dirty');
     } catch {
       setStatus('failed');
@@ -161,7 +150,6 @@ export function PrivateNotes({ padId, className }: { padId: string; className?: 
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => void save(), 700);
   };
-  // Leaving the pad with a save still waiting: send it now.
   useEffect(
     () => () => {
       if (timer.current) {
@@ -288,7 +276,6 @@ function ReviewCard({ review, question }: { review: SolutionReview; question: st
   );
 }
 
-/** The AI reads the code as it is now and tells the host what it thinks. On the host's own key. */
 export function SecondOpinion() {
   const { state } = usePad();
   const key = useAiKey();
@@ -301,7 +288,6 @@ export function SecondOpinion() {
       setReviews((r) => [{ review, question: q || null }, ...r].slice(0, 6));
       setQuestion('');
     },
-    // A key that stopped working shows up as "needs a key" right away.
     onError: () => void qc.invalidateQueries({ queryKey: qk.aiKey }),
   });
   const wait = useRetryCountdown(ask.error);

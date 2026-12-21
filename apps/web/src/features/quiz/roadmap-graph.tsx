@@ -1,9 +1,4 @@
 'use client';
-/**
- * A topic's roadmap drawn as a layered graph: nodes are buttons laid over an SVG of the
- * prerequisite edges (decorative; the panel lists the same relationships as text). The layout is
- * computed in roadmap-logic.ts for the width of the container.
- */
 import type { QuizRoadmapNodeProgress } from '@ipp/contracts';
 import { CircleCheckIcon, CircleDashedIcon } from 'lucide-react';
 import { type KeyboardEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -19,7 +14,6 @@ import {
   stepFrom,
 } from './roadmap-logic';
 
-/** A ring filled to `value` (0..1, the share answered correctly): the in-progress icon. */
 function ProgressRing({ value, className }: { value: number; className?: string }) {
   const r = 5;
   const c = 2 * Math.PI * r;
@@ -56,7 +50,6 @@ export function StateIcon({
   return <CircleDashedIcon aria-hidden className={cn('text-fg-subtle', className)} />;
 }
 
-/** Answered (soft) and correct (solid) as one thin bar. */
 export function NodeBar({
   questionCount,
   answered,
@@ -91,7 +84,6 @@ export function NodeBar({
   );
 }
 
-/** The scroller's horizontal padding (px-1.5). */
 const GUTTER = 6;
 
 const KEY_STEP: Record<string, Step> = {
@@ -108,7 +100,6 @@ export function RoadmapGraph({
   selected,
   onSelect,
 }: {
-  /** the topic's title, for the graph's accessible name */
   title: string;
   nodes: QuizRoadmapNodeProgress[];
   statuses: Map<string, NodeStatus>;
@@ -120,7 +111,6 @@ export function RoadmapGraph({
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
-    // Inside the scroller's padding, which leaves room for the selection ring and the badges.
     const measure = () => setWidth(Math.max(0, el.clientWidth - 2 * GUTTER));
     measure();
     const ro = new ResizeObserver(measure);
@@ -155,7 +145,6 @@ export function RoadmapGraph({
   const o = fitted?.options;
   const placed = new Map(layout?.nodes.map((n) => [n.id, n]));
   const order = layout ? readingOrder(layout) : [];
-  // Edges touching the focused node are drawn last, on top.
   const edges = [...(layout?.edges ?? [])].sort(
     (a, b) =>
       Number(focus !== null && (a.from === focus || a.to === focus)) -

@@ -1,13 +1,4 @@
 'use client';
-/**
- * Software's Practice tab, Problems view (`?view=problems`): the problem library on the left (the
- * same component as the interview setup's, `features/new/problem-library.tsx`) and, on the right,
- * a card for the chosen problem (`?problem=`) with the start of its statement, its difficulty,
- * the user's standing on it and two actions: solve it on your own (a pad with no interviewer and
- * no clock, which needs no AI key: the way to practise a problem rather than be interviewed on
- * it), or set up an interview on it, on the Interviews tab with the problem chosen. The same
- * list-left, card-right skeleton as the Quizzes view.
- */
 import type { ProblemStatus } from '@ipp/contracts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowRightIcon, MousePointerClickIcon, PencilLineIcon } from 'lucide-react';
@@ -60,8 +51,6 @@ export function ProblemsView() {
   const [selected, setSelected] = useState<string | null>(params.get(PROBLEM_PARAM));
   const select = (slug: string) => {
     setSelected(slug);
-    // Kept in the URL (replaced: choosing is not a step to go back through), so a reload or a
-    // link keeps the problem.
     const q = new URLSearchParams(window.location.search);
     q.set(PROBLEM_PARAM, slug);
     window.history.replaceState(null, '', `?${q.toString()}`);
@@ -90,11 +79,9 @@ export function ProblemsView() {
       router.push(`/pads/${pad.id}`);
     },
   });
-  // An error was about the problem it was started on.
   const { reset } = solve;
   // biome-ignore lint/correctness/useExhaustiveDependencies: reset when the problem changes
   useEffect(() => reset(), [selected, reset]);
-  // Phones: the card is under a long list, so a bar keeps it in reach until it is on screen.
   const card = useRef<HTMLElement>(null);
   const cardOnScreen = useOnScreen(card);
 

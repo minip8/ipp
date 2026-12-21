@@ -6,7 +6,6 @@ import {
   FileTextIcon,
   FlaskConicalIcon,
   LockIcon,
-  type LucideIcon,
   MessagesSquareIcon,
   PenToolIcon,
   PlayIcon,
@@ -53,16 +52,17 @@ import {
   type Unread,
 } from './layout';
 import { EndedBanner, ResizeHandle } from './pad-chrome';
+import { PaneTabs } from './pane-tabs';
 import { ProblemPanel } from './problem-panel';
 import { usePad } from './session';
 import { SHORTCUTS, type ShortcutId, useShortcuts } from './shortcuts';
 import { TopBar } from './top-bar';
+import { useBlurTelemetry } from './use-blur-telemetry';
 import { PortalSlot, useIsDesktop, useKeyboardBox, usePortalNode } from './use-layout';
 import { Whiteboard } from './whiteboard';
 
 const storage = typeof window === 'undefined' ? undefined : window.localStorage;
 
-/** Under the editor on a phone: one row of big buttons where the thumb is. */
 function CompactRunButtons({
   onRun,
   onTests,
@@ -132,7 +132,6 @@ function RunButtons({
   const { state, running, readOnly, synced } = usePad();
   const disabled = readOnly || !synced || Boolean(running);
   const spin = (mode: string) => running?.mode === mode;
-  // A blank room has nothing to test against: the program is simply run.
   if (!state.problem)
     return (
       <Tooltip label="Run the file as written" shortcut="Mod+Enter">
@@ -207,98 +206,6 @@ function StatusBar({ cursor }: { cursor: { line: number; col: number } }) {
   );
 }
 
-const PANE_ICON: Record<Pane, LucideIcon> = {
-  problem: FileTextIcon,
-  code: CodeXmlIcon,
-  console: SquareTerminalIcon,
-  chat: MessagesSquareIcon,
-};
-
-/** The phone layout's bottom bar: one tab per pane. */
-function PaneTabs({
-  pane,
-  onPane,
-  unread,
-  chatLabel,
-}: {
-  pane: Pane;
-  onPane: (p: Pane) => void;
-  unread: Unread;
-  chatLabel: string;
-}) {
-  const { running } = usePad();
-  const label: Record<Pane, string> = {
-    problem: 'Problem',
-    code: 'Code',
-    console: 'Console',
-    chat: chatLabel,
-  };
-  return (
-    <div
-      role="tablist"
-      aria-label="Pad sections"
-      className="flex shrink-0 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)]"
-    >
-      {PANES.map((p) => {
-        const Icon = PANE_ICON[p];
-        const active = pane === p;
-        const busy = p === 'console' && Boolean(running);
-        const dot = p === 'console' && unread.console;
-        const count = p === 'chat' ? unread.chat : 0;
-        return (
-          <button
-            key={p}
-            type="button"
-            role="tab"
-            id={`pane-tab-${p}`}
-            aria-controls={`pane-${p}`}
-            aria-selected={active}
-            data-testid={`pane-tab-${p}`}
-            onClick={() => onPane(p)}
-            className={cn(
-              'relative flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors select-none',
-              active ? 'text-accent-text' : 'text-fg-muted active:bg-surface-3',
-            )}
-          >
-            <span
-              aria-hidden
-              className={cn(
-                'absolute inset-x-4 top-0 h-0.5 rounded-b-full',
-                active ? 'bg-accent' : 'bg-transparent',
-              )}
-            />
-            <span className="relative">
-              <Icon className="size-5" aria-hidden />
-              {busy && (
-                <span className="absolute -top-0.5 -right-1 size-2 animate-pulse rounded-full bg-accent ring-2 ring-surface" />
-              )}
-              {!busy && dot && (
-                <span
-                  className="absolute -top-0.5 -right-1 size-2 rounded-full bg-accent ring-2 ring-surface"
-                  data-testid="console-unread"
-                />
-              )}
-              {count > 0 && (
-                <span
-                  className="absolute -top-1.5 -right-2.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-2xs font-semibold text-accent-fg tabular ring-2 ring-surface"
-                  data-testid="chat-tab-unread"
-                  aria-hidden
-                >
-                  {count > 9 ? '9+' : count}
-                </span>
-              )}
-            </span>
-            <span className="max-w-full truncate px-1">{label[p]}</span>
-            {busy && <span className="sr-only">(running)</span>}
-            {!busy && dot && <span className="sr-only">(new result)</span>}
-            {count > 0 && <span className="sr-only">({count} new)</span>}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
 export function Workspace() {
   const pad = usePad();
   const { state, readOnly, collab, startRun, setLanguage, telemetry, running } = pad;
@@ -316,7 +223,6 @@ export function Workspace() {
   >(null);
   const problem = state.problem;
   const languages = problem?.languages ?? LANGUAGES;
-  // In a room the telemetry is about the candidate, not about the host looking something up.
   const watched = !readOnly && !pad.isHost;
   const [cursor, setCursor] = useState({ line: 1, col: 1 });
 
@@ -341,7 +247,6 @@ export function Workspace() {
   const consoleNode = usePortalNode(nodeClass);
   const chatNode = usePortalNode(nodeClass);
 
-  // What arrives on a pane that is not showing marks its tab.
   const seenMessages = useRef(state.messages.length);
   const finishedRuns = useRef(
     new Set(state.runs.filter((r) => r.status === 'finished').map((r) => r.id)),
@@ -465,26 +370,7 @@ export function Workspace() {
     [],
   );
 
-  // Blur telemetry: how long the candidate was away from the tab.
-  useEffect(() => {
-    if (!watched) return;
-    let since: number | null = null;
-    const blur = () => {
-      since = Date.now();
-    };
-    const focus = () => {
-      if (since === null) return;
-      const ms = Date.now() - since;
-      since = null;
-      if (ms >= 2000) telemetry('blur', ms);
-    };
-    window.addEventListener('blur', blur);
-    window.addEventListener('focus', focus);
-    return () => {
-      window.removeEventListener('blur', blur);
-      window.removeEventListener('focus', focus);
-    };
-  }, [watched, telemetry]);
+  useBlurTelemetry();
 
   const viewTab = (v: 'code' | 'board') =>
     cn(
@@ -494,7 +380,6 @@ export function Workspace() {
         : 'text-fg-muted hover:text-fg',
     );
 
-  // The four panels, each rendered once into its own node (see usePortalNode).
   const problemContent = <ProblemPanel onChangeProblem={() => setDialog('problem')} />;
   const editorContent = (
     <div className="flex h-full flex-col">
@@ -530,7 +415,6 @@ export function Workspace() {
             <Select
               value={lang}
               onValueChange={(v) => void setLanguage(v as Language)}
-              // A language-restricted problem offers only its own languages.
               disabled={readOnly || languages.length < 2}
             >
               <SelectTrigger
@@ -622,15 +506,9 @@ export function Workspace() {
   };
 
   return (
-    // `relative`: visually hidden (sr-only) labels are absolutely positioned. Without a positioned
-    // ancestor they sit in the document, outside every panel's clipping, at wherever their panel's
-    // content put them, and one far down a scrolled panel made the whole page scrollable.
-    // On a phone the pad is fixed to the screen, and while the on-screen keyboard is open it fits
-    // the part above it, so the chat's composer and the code being typed stay in view.
     <div
       className={cn(
         'flex h-dvh flex-col overflow-hidden bg-bg',
-        // viewport-fit=cover: keep clear of the notch (landscape) and the status bar (standalone).
         compact
           ? 'fixed inset-x-0 top-0 pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]'
           : 'relative',
@@ -721,18 +599,31 @@ export function Workspace() {
       {desktop ? (
         <StatusBar cursor={cursor} />
       ) : (
-        // The keyboard leaves little room: the tab bar steps aside until it closes.
         !keyboard && (
           <PaneTabs
             pane={pane}
             onPane={setPane}
-            unread={unread}
-            chatLabel={pad.isRoom && pad.isHost ? 'Chat & notes' : 'Chat'}
+            tabs={[
+              { id: 'problem', label: 'Problem', Icon: FileTextIcon },
+              { id: 'code', label: 'Code', Icon: CodeXmlIcon },
+              {
+                id: 'console',
+                label: 'Console',
+                Icon: SquareTerminalIcon,
+                busy: Boolean(running),
+                mark: unread.console && { testId: 'console-unread', spoken: 'new result' },
+              },
+              {
+                id: 'chat',
+                label: pad.isRoom && pad.isHost ? 'Chat & notes' : 'Chat',
+                Icon: MessagesSquareIcon,
+                count: unread.chat,
+              },
+            ]}
           />
         )
       )}
 
-      {/* After the layout, so each node is in the document before its content's layout effects. */}
       {problemNode && createPortal(problemContent, problemNode, 'problem')}
       {editorNode && createPortal(editorContent, editorNode, 'editor')}
       {consoleNode && createPortal(consoleContent, consoleNode, 'console')}

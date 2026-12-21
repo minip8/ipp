@@ -1,16 +1,10 @@
 'use client';
-/**
- * The requests behind each deletion and the caches they change. Lists update in place from what
- * is known (and the API's answer for the drill); everything that reads the user's answers
- * (topic stats, the roadmap, the question bank, the study paths) is refetched.
- */
 import type { DrillHistory, QuizAttemptSummary } from '@ipp/contracts';
 import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
 import { alreadyGone, withoutAttempt, withoutRun } from './logic';
 
-/** Every quiz query but the deleted attempt's own (its page may still be on screen). */
 function refreshQuiz(qc: QueryClient, except?: string) {
   return qc.invalidateQueries({
     queryKey: ['quiz'],

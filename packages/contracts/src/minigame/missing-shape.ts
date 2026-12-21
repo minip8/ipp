@@ -1,15 +1,3 @@
-/**
- * Missing shape: a square grid of n shapes, each once in every row and every column, is partly
- * filled in, and one empty cell is marked. Name the shape that must go there, against the clock.
- * The givens always force it: whatever the rest of the grid turns out to be, the marked cell can
- * hold one shape only. Early grids give it away by the marked cell's own row and column; later
- * ones need one or two other cells worked out first. +1 right, −1 wrong, 0 skipped.
- *
- * The grids are generated in the browser (apps/web/src/features/minigames/missing-shape); a result
- * carries each grid's givens and marked cell with the shape picked, and the answer is worked out
- * here by solving the grid (`missingShapeOptions`), so the score never rests on the client's
- * marking.
- */
 import { z } from 'zod';
 import { defineMinigame, MINIGAME_GRACE_MS } from './spec';
 
@@ -17,23 +5,18 @@ export const MISSING_SHAPE_MODES = {
   'grid-4': { side: 4, clockMs: 3 * 60_000 },
   'grid-5': { side: 5, clockMs: 4 * 60_000 },
 } as const;
-export type MissingShapeMode = keyof typeof MISSING_SHAPE_MODES;
+type MissingShapeMode = keyof typeof MISSING_SHAPE_MODES;
 
-/** The mode's settings, or null for an unknown id. */
 export const missingShapeMode = (mode: string) =>
   MISSING_SHAPE_MODES[mode as MissingShapeMode] ?? null;
 
-/** Grids in a run at most: a run that answers them all ends there. */
 export const MISSING_SHAPE_MAX_ITEMS = 60;
-/** The pause after an answer, the right shape shown in the cell, before the next grid. */
 export const MISSING_SHAPE_GAP_MS = 600;
-/** The 3-2-1 every run opens with (the shell's). */
 const COUNTDOWN_MS = 3000;
 
 const LONGEST_CLOCK_MS = Math.max(...Object.values(MISSING_SHAPE_MODES).map((m) => m.clockMs));
 const MAX_SIDE = Math.max(...Object.values(MISSING_SHAPE_MODES).map((m) => m.side));
 
-/** A grid's givens row by row: a digit from 0 for each shape given, `.` for an empty cell. */
 const GIVENS = /^[0-9.]+$/;
 
 export const MissingShapeItem = z.object({
@@ -44,31 +27,25 @@ export const MissingShapeItem = z.object({
       (g) => Object.values(MISSING_SHAPE_MODES).some((m) => g.length === m.side * m.side),
       'a whole grid of one of the modes',
     ),
-  /** The marked cell, row by row from 0. */
   cell: z
     .int()
     .min(0)
     .max(MAX_SIDE * MAX_SIDE - 1),
-  /** The shape picked; null for a skip. */
   given: z
     .int()
     .min(0)
     .max(MAX_SIDE - 1)
     .nullable(),
-  /** From the grid appearing to the answer, in milliseconds. */
   ms: z.int().min(0).max(LONGEST_CLOCK_MS),
 });
 export type MissingShapeItem = z.infer<typeof MissingShapeItem>;
 
 export const MissingShapeResult = z.object({
-  /** Every grid answered or skipped, in order (the one showing when the run ended is not). */
   items: z.array(MissingShapeItem).min(1).max(MISSING_SHAPE_MAX_ITEMS),
-  /** By the last grid, by the clock, or by Stop. */
   ended: z.enum(['done', 'time', 'stopped']),
 });
 export type MissingShapeResult = z.infer<typeof MissingShapeResult>;
 
-/** A grid's givens as numbers, −1 for an empty cell (a character that is not a shape is −2). */
 export function missingShapeCells(givens: string, side: number): number[] {
   return [...givens].map((ch) => {
     if (ch === '.') return -1;
@@ -77,11 +54,9 @@ export function missingShapeCells(givens: string, side: number): number[] {
   });
 }
 
-/** The cells as the result writes them. */
 export const missingShapeGivens = (cells: readonly number[]) =>
   cells.map((v) => (v < 0 ? '.' : String(v))).join('');
 
-/** Whether the givens are a grid of `side` with no shape twice in a row or a column. */
 export function missingShapeIsValid(givens: string, side: number): boolean {
   if (givens.length !== side * side) return false;
   const cells = missingShapeCells(givens, side);
@@ -101,7 +76,6 @@ export function missingShapeIsValid(givens: string, side: number): boolean {
   return true;
 }
 
-/** Whether the grid can be completed: a search on the cell with the fewest shapes left. */
 function completes(cells: number[], side: number, rows: number[], cols: number[]): boolean {
   const full = (1 << side) - 1;
   let best = -1;
@@ -184,13 +158,13 @@ export function missingShapeMark(item: MissingShapeItem, side: number): MissingS
   return item.given === missingShapeAnswer(item, side) ? 'right' : 'wrong';
 }
 
-export interface MissingShapeTally {
+interface MissingShapeTally {
   right: number;
   wrong: number;
   skipped: number;
 }
 
-export function missingShapeTally(r: MissingShapeResult, mode: string): MissingShapeTally {
+function missingShapeTally(r: MissingShapeResult, mode: string): MissingShapeTally {
   const side = missingShapeMode(mode)?.side ?? 0;
   const t = { right: 0, wrong: 0, skipped: 0 };
   for (const it of r.items) t[missingShapeMark(it, side)]++;

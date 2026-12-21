@@ -1,9 +1,3 @@
-/**
- * Fake platform for quant rounds: an in-memory round driven by the shared `advanceRound` (the
- * same transition the API wraps in a compare-and-swap), the fake model of ./harness.ts and a fake
- * clock. Every model call is recorded with the round's current question at the time, so tests can
- * assert what the model could and could not see.
- */
 import { randomUUID } from 'node:crypto';
 import {
   advanceRound,
@@ -53,10 +47,6 @@ import { FakeModel, type Reply, TEST_KEY } from './harness';
 
 const N = ['ZERO', 'ONE', 'TWO', 'THREE'] as const;
 
-/**
- * Four questions whose every private field carries a token naming the question (`HINT-TWO-1`,
- * `REFERENCE-ONE`, …), so a leak shows up as a plain substring.
- */
 export const BANK: QuantQuestion[] = [
   QuizQuestion.parse({
     id: 'q-zero',
@@ -117,10 +107,6 @@ export const BANK: QuantQuestion[] = [
   }),
 ] as QuantQuestion[];
 
-/**
- * Three fundamentals questions (a technical round), tokens as in `BANK`. Like the content's
- * fundamentals questions, they have no hint ladder and no follow-ups.
- */
 export const TECH_BANK: QuantQuestion[] = [
   QuizQuestion.parse({
     id: 't-zero',
@@ -157,7 +143,6 @@ export const TECH_BANK: QuantQuestion[] = [
   }),
 ] as QuantQuestion[];
 
-/** Every token of question `i` that only the server may know (its prompt is public once posed). */
 export function privateTokens(i: number): string[] {
   const n = N[i] as string;
   return [
@@ -171,7 +156,6 @@ export function privateTokens(i: number): string[] {
 }
 export const promptToken = (i: number) => `PROMPT-${N[i]}`;
 
-/** A turn as the model writes it, its keys in the schema's order (as structured output does). */
 export const turn = ({
   reason = 'test',
   action,
@@ -197,10 +181,6 @@ export const turn = ({
     note,
   });
 
-/**
- * A game whose every private field carries a token (`[GAME-COUNTERPARTY]`, …), and whose hidden
- * values are numbers no visible figure contains (the dice of the tests are drawn 6, 2, 5).
- */
 export const GAME = QuantGame.parse({
   id: 'mm-harness-game',
   topic: 'betting-market-making',
@@ -219,7 +199,6 @@ export const GAME = QuantGame.parse({
   expect: { fair: 10.5, sd: 2.958, min: 3, max: 18 },
 });
 
-/** The kind of call, from the task in the final system message ("reply", "nudge", "timeout", …). */
 export function taskOf(req: ModelRequest): string {
   const last = req.messages[req.messages.length - 1];
   const text = typeof last?.content === 'string' ? last.content : '';
@@ -240,7 +219,6 @@ export const ASSESSMENT = JSON.stringify({
   improvements: ['Practise $\u000crac{a}{b}$ manipulations.'],
 });
 
-/** Default script: a polite interviewer that never closes on its own. */
 export function defaultQuantRespond(req: ModelRequest, _n = 0): Reply {
   switch (taskOf(req)) {
     case 'opening':
@@ -285,20 +263,15 @@ export interface QuantHarnessOptions {
   budget?: () => { ok: true } | { ok: false; reason: string };
   clientFor?: InterviewerOptions['clientFor'];
   voiceSettleMs?: number;
-  /** Put a market-making game in slot `game.slot` (default `GAME` in slot 1, dice 6, 2, 5). */
   game?: { slot?: number; game?: QuantGame; values?: number[] };
-  /** The round's questions (default `BANK`), cut to `questions`. */
   bank?: QuantQuestion[];
-  /** The round's subject (default: none stored, i.e. quant) and path (default `trader`). */
   subject?: QuantSubject;
   path?: QuantPath | null;
-  /** The pad's place in a staged interview (`QuantContext.stage`). */
   stage?: StagePosition | null;
 }
 
 export interface RecordedCall {
   req: ModelRequest;
-  /** The round's `current` when the call was made (-1 pending, total when finished). */
   current: number;
   model: string;
 }
@@ -347,7 +320,6 @@ export function quantHarness(opts: QuantHarnessOptions = {}) {
   if (gameSlot >= 0) {
     const values = opts.game?.values ?? [6, 2, 5];
     let k = 0;
-    // Draws that land on `values`' faces.
     picks[gameSlot] = quantGamePick(game, 'Market making', () => {
       const c = game.components[k];
       const v = values[k++] as number;
@@ -363,7 +335,6 @@ export function quantHarness(opts: QuantHarnessOptions = {}) {
     ) as QuantRoundState,
     version: 0,
   };
-  /** Every game entry the round recorded (the API's `game` timeline events), in order. */
   const gameLog: QuantGameEntry[] = [];
   const model = new FakeModel(opts.respond ?? defaultQuantRespond);
   const calls: RecordedCall[] = [];
@@ -505,7 +476,6 @@ export function quantHarness(opts: QuantHarnessOptions = {}) {
         text: e.say.text,
       });
     if (e.quote) {
-      // As the API: the poster's chat message, at the step's time.
       const m: Message = {
         id: randomUUID(),
         padId,
@@ -641,7 +611,6 @@ export function quantHarness(opts: QuantHarnessOptions = {}) {
       iv.handle(padId, t);
       await iv.idle(padId);
     },
-    /** Advance the clock, ticking every 5 s. */
     async advance(seconds: number) {
       const end = state.clock + seconds * 1000;
       while (state.clock < end) {
@@ -649,7 +618,6 @@ export function quantHarness(opts: QuantHarnessOptions = {}) {
         await h.send({ type: 'tick' });
       }
     },
-    /** Advance to `ms` epoch (ticking). */
     async advanceTo(ms: number) {
       if (ms > state.clock) await h.advance(Math.ceil((ms - state.clock) / 1000));
     },
@@ -672,7 +640,6 @@ export function quantHarness(opts: QuantHarnessOptions = {}) {
       h.candidate(text, via);
       await h.send({ type: 'candidate_message', text, via, userId: 'u1' });
     },
-    /** The candidate works on the scratchpad for `seconds` (scratch_changed every second). */
     async work(seconds: number, text = 'working') {
       for (let i = 1; i <= seconds; i++) {
         state.clock += 1000;
@@ -684,30 +651,22 @@ export function quantHarness(opts: QuantHarnessOptions = {}) {
     async start() {
       await h.send({ type: 'session_started' });
     },
-    /** A new interviewer over the same platform (an API restart). */
     restart() {
       iv.release(padId);
       iv = make();
     },
-    /** The pad is ended (the API's endPad): the round's `end` step, then session_ended. */
     async endPad() {
       applyStep({ type: 'end' });
       pad.status = 'ended';
       pad.endedAt = iso();
       await h.send({ type: 'session_ended' });
     },
-    /** Another writer changed the round (the version moves, nothing else does). */
     bumpVersion() {
       platform.version += 1;
     },
-    /**
-     * The candidate posts a market through the quote box, as the API's quote route does: the
-     * `quote` step (its candidate message posted), with no trigger yet.
-     */
     postQuote(bid: number, ask: number, size = 1): QuantStepResult {
       return applyStep({ type: 'quote', index: platform.round.current, bid, ask, size });
     },
-    /** `postQuote`, then the trigger the API raises for it (a typed candidate message). */
     async quote(bid: number, ask: number, size = 1) {
       const r = h.postQuote(bid, ask, size);
       if (!r.ok) throw new Error(`quote refused: ${r.reason}`);
@@ -715,14 +674,12 @@ export function quantHarness(opts: QuantHarnessOptions = {}) {
       await h.send({ type: 'candidate_message', text, via: 'text', userId: 'u1' });
       return text;
     },
-    /** The game in slot `i` (the default game slot), as the round holds it. */
     game(i = gameSlot): QuantGameState {
       const g = platform.round.questions[i]?.game;
       if (!g) throw new Error(`no game in slot ${i}`);
       return g;
     },
     gameLog,
-    /** The current question's clock (epoch ms), throws unless asking. */
     clock() {
       const c = quantClock(platform.round, roundEndsAt);
       if (!c) throw new Error('not asking');

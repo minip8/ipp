@@ -1,5 +1,4 @@
 'use client';
-/** The user's bests (full-mix runs, by length and level) and their recent runs. */
 import {
   DRILL_DURATIONS,
   DRILL_LEVEL_LABEL,
@@ -25,7 +24,6 @@ import { formatPercent, formatRelative, plural } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { bestFor, DURATION_LABEL, runAccuracy, setupLabel } from './logic';
 
-/** Recent runs shown before "Show all". */
 const RECENT = 6;
 
 function BestsTable({ history, config }: { history: DrillHistory; config: DrillConfig }) {

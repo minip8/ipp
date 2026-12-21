@@ -1,10 +1,4 @@
 'use client';
-/**
- * The Games tab of the Quant track's Practice (`/quant/practice?view=games`): every game by what
- * it exercises, each with the user's best and how often they have played it. The mental math
- * drill is the first of the speed tests; it is not a minigame (its runs and bests are its own,
- * §8.1), but to the person practising it is one more game.
- */
 import {
   MINIGAME_GROUP_INFO,
   MINIGAME_GROUPS,

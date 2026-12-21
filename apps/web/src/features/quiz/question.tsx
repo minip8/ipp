@@ -40,21 +40,15 @@ export const PHONE_FIT = 'max-sm:[overflow-wrap:anywhere]';
 /** A text field on a phone: 16px text, so iOS does not zoom the page when it is focused. */
 export const PHONE_FIELD = 'max-sm:text-md';
 
-/**
- * The answer/next bar under a question: in the flow on a wide screen; below `lg`, where the page
- * itself scrolls, it sticks to the bottom of the viewport so the primary action stays under the
- * thumb, full bleed across the page gutter and clear of the home indicator.
- */
 export const ACTION_BAR =
   'max-lg:sticky max-lg:bottom-0 max-lg:z-10 max-lg:-mx-4 max-lg:bg-bg max-lg:px-4 max-lg:pt-3 max-lg:pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:max-lg:-mx-6 sm:max-lg:px-6';
 
-/** Where the page scrolls as a whole (below `lg`), bring new feedback into view. */
 export function revealOnNarrow(el: HTMLElement | null) {
   if (!el || !window.matchMedia('(max-width: 1023.98px)').matches) return;
   el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 
-export const OUTCOME_SOFT: Record<Outcome, string> = {
+const OUTCOME_SOFT: Record<Outcome, string> = {
   correct: 'bg-ok-soft text-ok-text border-ok/40',
   partial: 'bg-warn-soft text-warn-text border-warn/50',
   incorrect: 'bg-bad-soft text-bad-text border-bad/40',
@@ -408,7 +402,6 @@ export function AnswerInput(props: {
   setDraft: (d: Draft) => void;
   feedback: AnswerFeedback | undefined;
   locked: boolean;
-  /** Enter in a one-line field (a numeric answer): what the page's primary button does. */
   onSubmit?: () => void;
 }) {
   const { draft } = props;
@@ -519,7 +512,6 @@ export function FeedbackPanel({
                     {formatCorrect(q, feedback)}
                   </p>
                 ) : (
-                  // A reference answer or a numeric one: Markdown, maybe with math.
                   <div
                     className="rounded-md border-l-2 border-ok bg-surface-2 px-3 py-2"
                     data-testid="correct-answer"

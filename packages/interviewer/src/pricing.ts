@@ -1,5 +1,5 @@
 /**
- * What a model call costs, as an estimate from list prices (ARCHITECTURE §7, "Spend guard"). The
+ * What a model call costs, as an estimate from list prices. The
  * provider's bill is the truth; this only lets a user cap their day in dollars.
  *
  * - Anthropic, OpenAI and Gemini have no pricing API: a small static table for the models
@@ -15,13 +15,11 @@
 import type { AiModelPrice, AiProvider } from '@ipp/contracts';
 import type { ModelUsage } from './types';
 
-/** US dollars per million tokens, with the higher prices of a long prompt when it has them. */
-export interface ModelPrice extends AiModelPrice {
-  /** A request whose prompt (input, cache reads and writes) is over `above` tokens pays these. */
+interface ModelPrice extends AiModelPrice {
   longContext?: AiModelPrice & { above: number };
 }
 
-export type TokenCounts = Pick<
+type TokenCounts = Pick<
   ModelUsage,
   'inputTokens' | 'outputTokens' | 'cacheReadInputTokens' | 'cacheCreationInputTokens'
 >;
@@ -38,11 +36,8 @@ export function costMicros(price: ModelPrice, u: TokenCounts): number {
     p.output * u.outputTokens +
     p.cacheRead * u.cacheReadInputTokens +
     p.cacheWrite * u.cacheCreationInputTokens;
-  // Products of decimals carry binary noise (0.1 * 3); cut it before rounding.
   return Math.max(0, Math.round(Number(exact.toFixed(6))));
 }
-
-// ---------------------------------------------------------------- static table
 
 /**
  * Standard (not batch, not fast mode, global routing) list prices, USD per million tokens.
@@ -91,8 +86,7 @@ export const STATIC_PRICES: Record<
 
 const DATED = /-(\d{8}|\d{4}-\d{2}-\d{2})$/;
 
-/** A static table's price for `model`: exact id, or the id without a dated snapshot suffix. */
-export function staticPrice(provider: AiProvider, model: string): ModelPrice | null {
+function staticPrice(provider: AiProvider, model: string): ModelPrice | null {
   if (provider === 'openrouter') return null;
   const table = STATIC_PRICES[provider];
   if (Object.hasOwn(table, model)) return table[model] ?? null;
@@ -100,11 +94,8 @@ export function staticPrice(provider: AiProvider, model: string): ModelPrice | n
   return alias !== model && Object.hasOwn(table, alias) ? (table[alias] ?? null) : null;
 }
 
-// ---------------------------------------------------------------- OpenRouter catalogue
+const OPENROUTER_MODELS_URL = 'https://openrouter.ai/api/v1/models';
 
-export const OPENROUTER_MODELS_URL = 'https://openrouter.ai/api/v1/models';
-
-/** A per-token price string as dollars per million tokens; null when absent or not a price. */
 function perMillion(v: unknown): number | null {
   if (typeof v !== 'string' && typeof v !== 'number') return null;
   const n = Number(v);
@@ -123,7 +114,7 @@ function perMillion(v: unknown): number | null {
  * estimate. Each model is filed under its `id`, and a plain id (no `:variant`) also under its
  * `canonical_slug` (the dated name a response may carry).
  */
-export function parseOpenRouterPrices(body: unknown): Map<string, ModelPrice> {
+function parseOpenRouterPrices(body: unknown): Map<string, ModelPrice> {
   const out = new Map<string, ModelPrice>();
   const data = (body as { data?: unknown })?.data;
   if (!Array.isArray(data)) return out;
@@ -157,7 +148,6 @@ export function parseOpenRouterPrices(body: unknown): Map<string, ModelPrice> {
   return out;
 }
 
-/** One price tier of a catalogue entry; keys it lacks come from `base` (or input, for caches). */
 function tierOf(p: Record<string, unknown>, base: AiModelPrice | null): AiModelPrice | null {
   const input = perMillion(p.prompt) ?? base?.input ?? null;
   const output = perMillion(p.completion) ?? base?.output ?? null;
@@ -170,19 +160,16 @@ function tierOf(p: Record<string, unknown>, base: AiModelPrice | null): AiModelP
   };
 }
 
-export interface PriceBookOptions {
+interface PriceBookOptions {
   /** OpenRouter's catalogue is fetched with this (tests inject one). */
   fetch?: typeof fetch;
-  /** How long a fetched catalogue is used. */
   ttlMs?: number;
-  /** How long a failed fetch is remembered before trying again. */
   failedTtlMs?: number;
-  /** Deadline of one catalogue fetch. */
   timeoutMs?: number;
   now?: () => number;
 }
 
-export interface PriceLookup {
+interface PriceLookup {
   price: ModelPrice;
   /** `list`: a price table; the static one or OpenRouter's catalogue. */
   source: 'list';
@@ -209,7 +196,6 @@ export function createPriceBook(opts: PriceBookOptions = {}): PriceBook {
 
   async function fetchCatalogue(): Promise<Map<string, ModelPrice>> {
     try {
-      // Public: no key is sent anywhere for this.
       const res = await (opts.fetch ?? globalThis.fetch)(OPENROUTER_MODELS_URL, {
         headers: { accept: 'application/json' },
         signal: AbortSignal.timeout(timeoutMs),

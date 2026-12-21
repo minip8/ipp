@@ -11,6 +11,5 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function GameRoute({ params }: Props) {
   const { game } = await params;
-  // Keyed by game: a run, its mode and its results belong to one game.
   return isMinigame(game) ? <MinigamePage key={game} game={game} /> : <UnknownGame />;
 }

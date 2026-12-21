@@ -1,10 +1,4 @@
 'use client';
-/**
- * Saving the plan shown under a name (`POST /api/interview-templates`), or, for a draft started
- * from a saved plan, updating that one instead (`PUT` with the stages); and renaming a saved
- * plan. The dialogs stay open on a refusal and say why in plain words: a name taken on this
- * track (change it and try again), the most saved plans one may keep, a rate limit counting down.
- */
 import {
   INTERVIEW_TEMPLATE_NAME_MAX,
   type InterviewStage,
@@ -34,7 +28,6 @@ import { qk } from '@/lib/queries';
 import { useReturnFocus } from './return-focus';
 import { type SavedPlan, templateProblem } from './selection';
 
-/** A refusal's words under the form; a rate limit counts down. */
 function Problem({ error, name }: { error: unknown; name: string }) {
   const wait = useRetryCountdown(error);
   const p = templateProblem(error, name);
@@ -66,7 +59,6 @@ function NameField({
 }: {
   value: string;
   onChange: (v: string) => void;
-  /** The name's own problem (taken), shown under it. */
   error: string | null;
   inputRef: React.RefObject<HTMLInputElement | null>;
 }) {
@@ -115,9 +107,7 @@ export function SaveDialog({
   onOpenChange: (open: boolean) => void;
   track: Track;
   stages: InterviewStage[];
-  /** The name offered for a new saved plan. */
   suggested: string;
-  /** The saved plan the draft came from, which may be updated instead. */
   update: SavedPlan | null;
   onSaved: (t: InterviewTemplate, how: Mode) => void;
 }) {
@@ -131,14 +121,12 @@ export function SaveDialog({
         ? api.updateInterviewTemplate(update.id, { stages })
         : api.saveInterviewTemplate({ name: name.trim(), track, stages }),
     onSuccess: (t, how) => onSaved(t, how),
-    // Deleted meanwhile (another tab): the list loses it, and saving as new is what is left.
     onError: (e) => {
       if (e instanceof ApiRequestError && e.isNotFound)
         void qc.invalidateQueries({ queryKey: qk.interviewTemplates });
     },
   });
   const { reset } = save;
-  // Each opening starts afresh: the suggested name, and updating when that is offered.
   const wasOpen = useRef(false);
   useEffect(() => {
     if (open && !wasOpen.current) {
@@ -237,7 +225,6 @@ export function RenameDialog({
   onClose,
   onRenamed,
 }: {
-  /** The saved plan being renamed; null: closed. */
   plan: SavedPlan | null;
   onClose: () => void;
   onRenamed: (t: InterviewTemplate) => void;

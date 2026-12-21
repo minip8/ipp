@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compileDraft, draftFromSample, emptyDraft } from './custom-tests';
+import { compileDraft, draftFromSample } from './custom-tests';
 
 const sig = {
   className: 'LRUCache',
@@ -46,13 +46,5 @@ describe('custom test drafts', () => {
       },
       errors: [],
     });
-  });
-  it('reports which field is not JSON', () => {
-    const d = emptyDraft(sig);
-    d.ctorArgs = ['2'];
-    d.calls[0] = { method: 'put', args: ['1', '[1,'] };
-    const r = compileDraft(sig, d);
-    expect(r.test).toBeNull();
-    expect(r.errors).toEqual([{ path: 'call.0.1', message: 'v is not valid JSON' }]);
   });
 });

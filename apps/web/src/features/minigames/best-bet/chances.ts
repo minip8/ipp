@@ -1,23 +1,12 @@
-/**
- * The chances a wager can win on, each with the words its card uses and its exact probability.
- * They come in five kinds, and a round deals its wagers from different kinds, so comparing them
- * means turning a die, a coin count or a card into a number first: a plain percentage, a "k in
- * n" chance, dice, coins and a deck. Every probability here is recomputed by enumeration in
- * `logic.test.ts`.
- */
-
 export const CHANCE_KINDS = ['percent', 'odds', 'dice', 'coins', 'cards'] as const;
 export type ChanceKind = (typeof CHANCE_KINDS)[number];
 
 export interface Chance {
-  /** Unique: the template and its parameters. */
   key: string;
   template: string;
   params: readonly number[];
   kind: ChanceKind;
-  /** The end of the card's sentence: "if two dice sum to 7". */
   text: string;
-  /** The probability, `num / den` in lowest terms. */
   num: number;
   den: number;
 }
@@ -30,7 +19,6 @@ const choose = (n: number, k: number) => {
   return c;
 };
 
-/** Ways two dice make each sum, 2 to 12. */
 const twoDiceWays = (s: number) => (s < 2 || s > 12 ? 0 : 6 - Math.abs(s - 7));
 
 interface Template {
@@ -38,14 +26,11 @@ interface Template {
   kind: ChanceKind;
   params: readonly (readonly number[])[];
   text: (p: readonly number[]) => string;
-  /** The probability as hits over a total. */
   odds: (p: readonly number[]) => readonly [number, number];
 }
 
-/** "an 8 in 10 chance", "an 11 in 12", "an 80%": the article as the number is said. */
 const article = (n: number) => (/^8/.test(String(n)) || n === 11 || n === 18 ? 'an' : 'a');
 
-/** Small counts in words: "if three coins all land heads". */
 const words = (n: number) => ['', 'one', 'two', 'three', 'four', 'five', 'six'][n] ?? String(n);
 
 const range = (lo: number, hi: number, step = 1) => {
@@ -69,7 +54,6 @@ const CARD_EVENTS = [
   { text: 'if a card drawn is a spade or an ace', hits: 16 },
 ] as const;
 
-/** Two cards from a full deck, without replacement: the ordered pairs that win, of 52 · 51. */
 const TWO_CARD_EVENTS = [
   { text: 'if two cards drawn are both red', hits: 26 * 25 },
   { text: 'if two cards drawn are both hearts', hits: 13 * 12 },
@@ -192,7 +176,6 @@ export const CHANCE_TEMPLATES: readonly Template[] = [
   },
 ];
 
-/** Every chance of every template, in lowest terms. */
 export const CHANCES: readonly Chance[] = CHANCE_TEMPLATES.flatMap((t) =>
   t.params.map((params) => {
     const [hits, total] = t.odds(params);

@@ -1,15 +1,3 @@
-/**
- * Sliding blocks, in the browser: the puzzles of a run (from its seed), the run as a pure
- * reducer driven by the clock and the board, and what the review shows. The rules (a slide, its
- * legality, solved, the fewest moves, the points) are the contract's, so what this plays is what
- * the API replays.
- *
- * A puzzle is dealt by working backwards from the exit: blocks are scattered at random, every
- * position they can reach is found by search, and the positions at the run's depth from a solved
- * one (by a second search, outwards from the solved positions) are the starts on offer. One
- * scatter gives starts at every depth up to its farthest, so few scatters are needed even for
- * the expert puzzles, and the fewest moves are exact by construction.
- */
 import {
   SLIDING_BLOCKS_EXIT_ROW,
   SLIDING_BLOCKS_FEEDBACK_MS,
@@ -38,15 +26,11 @@ import { COUNTDOWN_MS, countdownDigit } from '../shell/logic';
 import { Rng } from '../shell/rng';
 
 export const FEEDBACK_MS = SLIDING_BLOCKS_FEEDBACK_MS;
-/** How long the note of a refused slide stays. */
-export const NOTE_MS = 1200;
+const NOTE_MS = 1200;
 export const SIZE = SLIDING_BLOCKS_SIZE;
 export const EXIT_ROW = SLIDING_BLOCKS_EXIT_ROW;
 export const KEY = SLIDING_BLOCKS_KEY;
 
-// ---------------------------------------------------------------- dealing a puzzle
-
-/** A block for the dealer: its axis, length, fixed line and position (no letter yet). */
 interface Piece {
   vertical: boolean;
   length: number;
@@ -54,26 +38,15 @@ interface Piece {
   at: number;
 }
 
-/** How many blocks besides the key a first scatter places, by mode. */
 const SCATTER: Record<'standard' | 'expert', readonly [number, number]> = {
   standard: [8, 11],
   expert: [10, 12],
 };
-/** Blocks besides the key, at most: thirteen in all keep a position's code in 32 bits. */
 const MAX_OTHERS = 12;
-/** The share of blocks three cells long. */
 const LONG_SHARE = 0.3;
-/** The share of changes to a layout that add a block (the rest take one away or move one). */
 const ADD_SHARE = 0.5;
-/**
- * A layout whose positions outnumber this is not used. It keeps a deal quick, and being below
- * the contract's search bound it guarantees that the API's search of any start dealt from it
- * ends inside that bound.
- */
 const COMPONENT_STATES = 2500;
-/** Changes tried on a layout without getting deeper before starting again from a new scatter. */
 const CLIMB_STEPS = 40;
-/** Layouts explored for one puzzle at most (a few hundred are ever needed; the tests say so). */
 const MAX_STEPS = 5000;
 
 const cellOf = (p: Piece, k: number) =>
@@ -90,14 +63,12 @@ function randomPiece(rng: Rng, taken: Uint8Array): Piece | null {
   const vertical = rng.chance(0.5);
   const length = rng.chance(LONG_SHARE) ? 3 : 2;
   const line = rng.int(0, SIZE - 1);
-  // A block across the exit row could only ever sit in the key's way, or uselessly behind it.
   if (!vertical && line === EXIT_ROW) return null;
   const p = { vertical, length, line, at: rng.int(0, SIZE - length) };
   for (let k = 0; k < length; k++) if (taken[cellOf(p, k)]) return null;
   return p;
 }
 
-/** Blocks at random: the key somewhere on the exit row (always first), the rest wherever they fit. */
 function scatter(rng: Rng, mode: string): Piece[] {
   const [lo, hi] = SCATTER[slidingBlocksModeOf(mode)];
   const want = rng.int(lo, hi);
@@ -111,7 +82,6 @@ function scatter(rng: Rng, mode: string): Piece[] {
   return pieces;
 }
 
-/** One small change to a layout: a block added, taken away, or put somewhere else. */
 function mutate(rng: Rng, pieces: readonly Piece[]): Piece[] {
   const out = [...pieces];
   const r = rng.float();
@@ -135,11 +105,8 @@ function mutate(rng: Rng, pieces: readonly Piece[]): Piece[] {
 interface Component {
   n: number;
   count: number;
-  /** Every position reachable from the layout, flat: one byte per block, the key's first. */
   pos: Uint8Array;
-  /** The fewest moves from each position to one with the key at the exit; -1 where there is none. */
   toExit: Int16Array;
-  /** The largest of `toExit`. */
   deepest: number;
 }
 
@@ -147,13 +114,6 @@ const POW5 = Array.from({ length: MAX_OTHERS + 1 }, (_, i) => 5 ** i);
 const TABLE_BITS = 14;
 const TABLE_MASK = (1 << TABLE_BITS) - 1;
 
-/**
- * Every position a layout can reach, by breadth-first search, then how far each is from the
- * exit, by a second search outwards from every position with the key there (a slide can be
- * slid back, so the distance either way is the same). Null when there are more than the bound.
- * Positions are coded in base 5 and kept in an open hash table: this runs a few hundred times
- * per deal, so it is written for speed rather than shared with the contract's search.
- */
 function explore(pieces: readonly Piece[]): Component | null {
   const n = pieces.length;
   const room = COMPONENT_STATES + 64;
@@ -251,11 +211,9 @@ function explore(pieces: readonly Piece[]): Component | null {
   return { n, count, pos, toExit, deepest };
 }
 
-/** The layout of a position of a component. */
 const layoutAt = (pieces: readonly Piece[], c: Component, s: number): Piece[] =>
   pieces.map((p, i) => ({ ...p, at: c.pos[s * c.n + i] as number }));
 
-/** The board of a layout, lettered the one way. */
 const boardOf = (pieces: readonly Piece[]) =>
   slidingBlocksCanonical(
     slidingBlocksDraw(pieces.map((p, i) => ({ ...p, letter: 'ABCDEFGHIJKLM'[i] as string }))),
@@ -266,16 +224,7 @@ export interface PuzzleSpec {
   optimum: number;
 }
 
-/**
- * The `index`-th puzzle of a run, the run's depth from the exit at the fewest, and none of
- * `earlier` (the run's puzzles before it). A function of the mode, seed, index and those alone.
- *
- * Random layouts deep enough for the expert puzzles are rare, so a layout is improved by a
- * climb: one block added, taken away or moved, kept when the layout's farthest position from
- * the exit is no nearer, until that is at least the depth wanted. Then a position exactly that
- * far is dealt.
- */
-export function puzzleAt(
+function puzzleAt(
   mode: string,
   seed: number,
   index: number,
@@ -290,10 +239,6 @@ export function puzzleAt(
   return p;
 }
 
-/**
- * Puzzles already dealt. A deal of an expert puzzle takes a few tens of milliseconds, so the
- * play screen deals the next one while the last one's mark shows, and the run finds it here.
- */
 const dealt = new Map<string, PuzzleSpec>();
 
 function deal(mode: string, seed: number, index: number, earlier: readonly string[]): PuzzleSpec {
@@ -333,7 +278,6 @@ function deal(mode: string, seed: number, index: number, earlier: readonly strin
   throw new Error(`no puzzle ${depth} moves deep`);
 }
 
-/** The first `count` puzzles of a run, each dealt knowing the ones before it, as the run deals them. */
 export function runPuzzles(mode: string, seed: number, count = SLIDING_BLOCKS_PUZZLES) {
   const out: PuzzleSpec[] = [];
   for (let i = 0; i < count; i++)
@@ -348,18 +292,13 @@ export function runPuzzles(mode: string, seed: number, count = SLIDING_BLOCKS_PU
   return out;
 }
 
-/** The most positions a dealt puzzle's layout has: below the contract's search bound. */
 export const DEAL_STATES = COMPONENT_STATES;
 
-// ---------------------------------------------------------------- the board, for the screen
-
 export interface Block extends SlidingBlocksBlock {
-  /** The block's top row and left column. */
   row: number;
   col: number;
 }
 
-/** The blocks of a board with their places on it, the key first. */
 export function blocksOf(board: string): Block[] {
   const blocks = slidingBlocksBlocks(board) ?? [];
   return blocks.map((b) => ({
@@ -369,7 +308,6 @@ export function blocksOf(board: string): Block[] {
   }));
 }
 
-/** The cells a block can slide to cover, with the slide that gets it there. */
 export function destinations(board: string, letter: string): { cell: number; by: number }[] {
   const b = blocksOf(board).find((x) => x.letter === letter);
   const range = slidingBlocksRange(board, letter);
@@ -381,15 +319,13 @@ export function destinations(board: string, letter: string): { cell: number; by:
   return out;
 }
 
-/** "B ↓2": a move in a line of moves. */
-export function moveText(board: string, [letter, by]: SlidingBlocksMove): string {
+function moveText(board: string, [letter, by]: SlidingBlocksMove): string {
   const b = blocksOf(board).find((x) => x.letter === letter);
   const arrow = b?.vertical ? (by < 0 ? '↑' : '↓') : by < 0 ? '←' : '→';
   // A no-break space: a line of moves wraps between moves, never inside one.
   return `${letter}\u00a0${arrow}${Math.abs(by)}`;
 }
 
-/** A line of moves from a start, each named on the board it is made on. */
 export function movesText(start: string, moves: readonly SlidingBlocksMove[]): string[] {
   let board = start;
   return moves.map((m) => {
@@ -399,30 +335,21 @@ export function movesText(start: string, moves: readonly SlidingBlocksMove[]): s
   });
 }
 
-// ---------------------------------------------------------------- the run
-
 export type Phase = 'countdown' | 'puzzle' | 'feedback' | 'over';
 
 export interface RunState {
   mode: string;
   seed: number;
   phase: Phase;
-  /** When the phase began (`performance.now()`). */
   phaseAt: number;
-  /** The countdown's digit, or the seconds left on the puzzle's clock. */
   frame: number;
-  /** The puzzle being played (the last one, between puzzles and at the end). */
   index: number;
   puzzle: PuzzleSpec;
   board: string;
-  /** The block picked to slide. */
   selected: string | null;
   moves: SlidingBlocksMove[];
-  /** When the first block of the puzzle was slid. */
   firstSlideAt: number | null;
-  /** A refused slide: what to say, and until when. */
   note: { text: string; until: number } | null;
-  /** Every puzzle finished, in order. */
   puzzles: SlidingBlocksPuzzle[];
 }
 
@@ -430,11 +357,8 @@ export type Direction = 'left' | 'right' | 'up' | 'down';
 
 export type RunAction =
   | { type: 'tick'; now: number }
-  /** Pick a block to slide (again to put it down), or none. */
   | { type: 'select'; block: string | null; now: number }
-  /** Slide a block this far along its axis. */
   | { type: 'slide'; block: string; by: number; now: number }
-  /** The picked block one cell this way (an arrow key). */
   | { type: 'nudge'; dir: Direction; now: number }
   | { type: 'skip'; now: number }
   | { type: 'stop' };
@@ -534,11 +458,6 @@ const noted = (s: RunState, text: string, now: number): RunState => ({
   note: { text, until: now + NOTE_MS },
 });
 
-/**
- * Slide a block. Sliding the block slid last is the same move made longer (or undone, when it
- * comes back to where it was): arrow keys move one cell at a time, and a slide in steps counts
- * once.
- */
 function slide(s: RunState, block: string, by: number, now: number): RunState {
   const range = slidingBlocksRange(s.board, block);
   if (!range || by === 0) return s;
@@ -580,10 +499,7 @@ function select(s: RunState, block: string | null): RunState {
 
 export function runReducer(s: RunState, a: RunAction): RunState {
   if (s.phase === 'over') return s;
-  if (a.type === 'stop')
-    // The puzzle being played is dropped: only finished ones are reported.
-    return { ...s, phase: 'over' };
-  // The clock first: a slide after it ran out is too late.
+  if (a.type === 'stop') return { ...s, phase: 'over' };
   const t = tick(s, a.now);
   if (a.type === 'tick' || t.phase !== 'puzzle') return t;
   switch (a.type) {
@@ -615,15 +531,12 @@ export function dealNext(s: RunState): void {
     );
 }
 
-/** What the run reports: null when it was stopped before a puzzle was finished. */
 export const resultOf = (s: RunState): SlidingBlocksResult | null =>
   s.puzzles.length > 0 ? { puzzles: s.puzzles } : null;
 
-/** The running score, the spec's own. */
 export const scoreOf = (s: RunState) =>
   s.puzzles.length > 0 ? slidingBlocksScore({ puzzles: s.puzzles }) : 0;
 
-/** What the puzzle's clock shows, to the second: what was left when the last one ended, between puzzles. */
 export function clockMs(s: RunState): number {
   const clock = slidingBlocksClockMs(s.mode);
   return s.phase === 'puzzle'
@@ -633,9 +546,6 @@ export function clockMs(s: RunState): number {
       : clock - (s.puzzles.at(-1)?.totalMs ?? 0);
 }
 
-// ---------------------------------------------------------------- marks and the review
-
-/** The short mark after a puzzle: "Solved in 6, the fewest". */
 export function markOf(p: SlidingBlocksPuzzle): string {
   const n = p.moves.length;
   if (p.end === 'solved') {
@@ -649,19 +559,17 @@ export function markOf(p: SlidingBlocksPuzzle): string {
   return 'Skipped';
 }
 
-export interface PuzzleReview extends SlidingBlocksPuzzle {
+interface PuzzleReview extends SlidingBlocksPuzzle {
   points: number;
   extra: number | null;
 }
 
-export interface SlidingBlocksSummary {
+interface SlidingBlocksSummary {
   score: number;
   puzzles: PuzzleReview[];
   solved: number;
   fewest: number;
-  /** Moves past the fewest, over the puzzles solved. */
   extraMoves: number;
-  /** Average time to the first slide, over puzzles where a block was slid. */
   avgPlanMs: number | null;
   outOfTime: number;
   outOfMoves: number;

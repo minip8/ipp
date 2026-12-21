@@ -1,8 +1,3 @@
-/**
- * The signed-in user's own AI provider API key. No endpoint ever returns the key; status shows at
- * most its last four characters. Saving checks the key with one real call to its provider first.
- * Listing models uses the key against the provider's fixed endpoint and returns only model ids.
- */
 import {
   AI_KEY_ERROR_CODES,
   AI_PROVIDERS,
@@ -20,12 +15,7 @@ import { type Env, parseBody, requireAccount } from '../http/app';
 import { conflict, HttpError, rateLimited, unavailable } from '../http/errors';
 import { defaultModel } from '../interviewer/wiring';
 
-/** What to tell the user when `provider` refuses a key (on save). */
-export function rejectedMessage(
-  provider: AiProvider,
-  problem: AiKeyProblem,
-  model: string,
-): string {
+function rejectedMessage(provider: AiProvider, problem: AiKeyProblem, model: string): string {
   const { label, consoleName } = AI_PROVIDERS[provider];
   switch (problem) {
     case 'invalid':
@@ -40,13 +30,6 @@ export function rejectedMessage(
 }
 
 /** Kept for callers that only know Anthropic. */
-export const REJECTED_MESSAGES: Record<AiKeyProblem, string> = {
-  invalid: rejectedMessage('anthropic', 'invalid', 'claude-opus-5-5'),
-  permission: rejectedMessage('anthropic', 'permission', 'claude-opus-5-5'),
-  billing: rejectedMessage('anthropic', 'billing', 'claude-opus-5-5'),
-  spend_limit: rejectedMessage('anthropic', 'spend_limit', 'claude-opus-5-5'),
-};
-
 const MODELS_TTL_MS = 10 * 60_000;
 const MODELS_FAILED_TTL_MS = 30_000;
 const MODELS_CACHE_MAX = 500;

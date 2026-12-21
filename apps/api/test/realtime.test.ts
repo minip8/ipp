@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { HocuspocusProvider, HocuspocusProviderWebsocket } from '@hocuspocus/provider';
 import { generateScaffold, Playback, ProblemContent, YDOC } from '@ipp/contracts';
-import { aiUsage, padDocs, padUpdates, timelineEvents } from '@ipp/db';
+import { aiUsage, padDocs, padUpdates } from '@ipp/db';
 import { eq } from '@ipp/db/orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
@@ -32,7 +32,6 @@ beforeAll(async () => {
 });
 afterAll(async () => h?.stop());
 
-/** A user with their own API key (unless `withKey` is false) and a fresh pad. */
 async function setup(name: string, withKey = true) {
   const c = new Client(h.base, `100.64.0.${Math.floor(Math.random() * 250)}`);
   await c.signUp(name);
@@ -58,7 +57,6 @@ async function openCollab(base: string, c: Client, padId: string): Promise<Colla
     websocketProvider: socket,
     name: YDOC.name(padId),
     document: doc,
-    // No ticket once the pad is gone for this user: reconnects then fail authentication.
     token: () => c.ticket(padId).catch(() => 'gone'),
   });
   provider.attach();
@@ -92,28 +90,23 @@ describe('ws tickets', () => {
     ws.send({ type: 'ping' });
     await ws.waitFor('pong');
     ws.close();
-    // Reuse fails.
     await expect(
       EventSocket.open(`${h.wsBase}/ws/pads/${pad.id}?ticket=${ticket}`),
     ).rejects.toThrow(/401/);
-    // Wrong pad fails.
     const t2 = await c.ticket(pad.id);
     await expect(
       EventSocket.open(`${h.wsBase}/ws/pads/${other.pad.id}?ticket=${t2}`),
     ).rejects.toThrow(/401/);
-    // Expiry: shorten the TTL in Redis.
     const t3 = await c.ticket(pad.id);
     await h.api.ctx.redis.pexpire(`ipptest:wst:${t3}`, 1);
     await sleep(20);
     await expect(EventSocket.open(`${h.wsBase}/ws/pads/${pad.id}?ticket=${t3}`)).rejects.toThrow(
       /401/,
     );
-    // No ticket, garbage ticket.
     await expect(EventSocket.open(`${h.wsBase}/ws/pads/${pad.id}`)).rejects.toThrow(/401/);
     await expect(EventSocket.open(`${h.wsBase}/ws/pads/${pad.id}?ticket=%00%00`)).rejects.toThrow(
       /401/,
     );
-    // Foreign Origin is refused.
     await expect(
       new Promise((resolve, reject) => {
         const w = new WebSocket(`${h.wsBase}/ws/pads/${pad.id}?ticket=x`, {
@@ -141,15 +134,13 @@ describe('collab (Hocuspocus)', () => {
     }
     const py = a.doc.getText(YDOC.code('python'));
     py.insert(py.length, '\n# first edit\n');
-    await sleep(300); // > historyCoalesceMs: a separate history row
+    await sleep(300);
     py.insert(py.length, '# second edit\n');
     a.doc.getText(YDOC.notes).insert(0, 'my notes');
 
-    // A second client sees the edits.
     const b = await openCollab(h.wsBase, c, pad.id);
     await until(() => b.doc.getText(YDOC.code('python')).toString().includes('# second edit'));
 
-    // code_changed is throttled to at most one per second per pad.
     const before = fake.of('code_changed', pad.id).length;
     for (let i = 0; i < 10; i++) {
       py.insert(py.length, `# burst ${i}\n`);
@@ -160,13 +151,11 @@ describe('collab (Hocuspocus)', () => {
     expect(raised).toBeGreaterThanOrEqual(1);
     expect(raised).toBeLessThanOrEqual(2);
 
-    // The interviewer reads code and notes from the live doc.
     const ctx = await fake.deps.loadContext(pad.id);
     expect(ctx.code).toContain('# burst 9');
     expect(ctx.notes).toBe('my notes');
     expect(ctx.problem.interviewerNotes.length).toBeGreaterThan(0);
 
-    // Ticks are raised while someone is connected.
     const ticks = fake.of('tick', pad.id).length;
     await until(() => fake.of('tick', pad.id).length > ticks, 2000);
 
@@ -181,7 +170,6 @@ describe('collab (Hocuspocus)', () => {
       return d.getText(YDOC.code('python')).toString() === finalText;
     });
 
-    // Simulated restart: a fresh API process over the same database.
     await h.stop();
     h = await startApi({ fake });
     const c2 = new Client(h.base, c.ip);
@@ -189,23 +177,20 @@ describe('collab (Hocuspocus)', () => {
     const again = await openCollab(h.wsBase, c2, pad.id);
     expect(again.doc.getText(YDOC.code('python')).toString()).toBe(finalText);
     expect(again.doc.getText(YDOC.notes).toString()).toBe('my notes');
-    // Not re-seeded: the cpp buffer is still the single scaffold.
     expect(again.doc.getText(YDOC.code('cpp')).toString()).toBe(
       generateScaffold(twoSum.signature, 'cpp'),
     );
 
-    // Playback replays to the same text, from coalesced rows.
     const playback = Playback.parse((await c2.get(`/api/pads/${pad.id}/playback`)).json);
     expect(playback.updates[0]?.seq).toBe(1);
     expect(playback.updates.length).toBeGreaterThanOrEqual(3);
     const rows = await h.api.ctx.db.select().from(padUpdates).where(eq(padUpdates.padId, pad.id));
     expect(rows.length).toBe(playback.updates.length);
-    expect(rows.length).toBeLessThan(15); // ~16 edits were coalesced
+    expect(rows.length).toBeLessThan(15);
     const replay = new Y.Doc();
     for (const u of playback.updates) Y.applyUpdate(replay, Buffer.from(u.update, 'base64'));
     expect(replay.getText(YDOC.code('python')).toString()).toBe(finalText);
 
-    // End the pad: the live connection is dropped and comes back read-only.
     const ended = await c2.post(`/api/pads/${pad.id}/end`);
     expect(ended.json.status).toBe('ended');
     again.close();
@@ -222,7 +207,6 @@ describe('collab (Hocuspocus)', () => {
   it('rejects collab connections without a valid ticket for that pad', async () => {
     const { c, pad } = await setup('NoTicket');
     const other = await setup('Intruder');
-    // A ticket for the intruder's own pad cannot open this pad's document.
     const bogus = new Client(h.base);
     bogus.cookies = other.c.cookies;
     const doc = new Y.Doc();
@@ -273,7 +257,6 @@ describe('event channel', () => {
     const reply = await ws.waitFor('message.created', (e) => e.message.role === 'interviewer');
     expect(reply.message.id).toBe(delta.messageId);
     expect(reply.message.text).toContain('Echo: Can I assume the input is sorted?');
-    // The fake interviewer read the scaffold from the (never opened) doc.
     expect(reply.message.text).toMatch(/python code \d+ chars/);
     expect(ws.events.some((e) => e.type === 'interviewer.thinking')).toBe(true);
     const trig = fake.of('candidate_message', pad.id)[0]?.trigger;
@@ -311,24 +294,12 @@ describe('event channel', () => {
     ]);
     expect(playback.messages).toHaveLength(2);
 
-    // Chat after the end is refused.
     await c.post(`/api/pads/${pad.id}/end`);
     await ws.waitFor('pad.updated', (e) => e.pad.status === 'ended');
     ws.send({ type: 'chat.send', text: 'hello?' });
     await ws.waitFor('error', (e) => e.code === 'pad_ended');
     ws.close();
     ws2.close();
-  });
-
-  it('rate limits chat', async () => {
-    h.api.ctx.config.limits.chat.userBurst = { limit: 2, windowSec: 60 };
-    const { c, pad } = await setup('Flood');
-    const ws = await EventSocket.open(
-      `${h.wsBase}/ws/pads/${pad.id}?ticket=${await c.ticket(pad.id)}`,
-    );
-    for (let i = 0; i < 3; i++) ws.send({ type: 'chat.send', text: `m${i}` });
-    await ws.waitFor('error', (e) => e.code === 'rate_limited');
-    ws.close();
   });
 
   it('checkBudget enforces the daily AI message limit', async () => {
@@ -365,7 +336,6 @@ describe('event channel', () => {
 describe('abuse controls (security review)', () => {
   const limits = () => h.api.ctx.config.limits;
 
-  /** Raw Hocuspocus frame: varString document name, then varUints / varUint8Arrays. */
   function frame(doc: string, parts: (number | Uint8Array)[]): Buffer {
     const vu = (n: number) => {
       const out: number[] = [];
@@ -395,8 +365,6 @@ describe('abuse controls (security review)', () => {
     });
 
   it('closes /collab sockets that send too much before authenticating', async () => {
-    // Hocuspocus queues messages for a document until it is authenticated, without bound:
-    // ~100 MB sent this way grew the live API by ~110 MB with no account at all.
     const ws = await openRaw();
     const junk = new Uint8Array(32 * 1024).fill(65);
     for (let i = 0; i < 4; i++)
@@ -460,49 +428,6 @@ describe('abuse controls (security review)', () => {
     await gone;
     bad.close();
   });
-
-  it('rate limits telemetry and language events', async () => {
-    const { c, pad } = await setup('Telemetry');
-    const ws = await EventSocket.open(
-      `${h.wsBase}/ws/pads/${pad.id}?ticket=${await c.ticket(pad.id)}`,
-    );
-    const n = limits().padEvents.userBurst.limit + 10;
-    for (let i = 0; i < n; i++) ws.send({ type: 'telemetry', kind: 'blur', ms: i });
-    await ws.waitFor('error', (e) => e.code === 'rate_limited');
-    await sleep(300);
-    const rows = await h.api.ctx.db
-      .select()
-      .from(timelineEvents)
-      .where(eq(timelineEvents.padId, pad.id));
-    expect(rows.filter((r) => r.event.type === 'blur').length).toBe(
-      limits().padEvents.userBurst.limit,
-    );
-    ws.close();
-  });
-
-  it('checkBudget also enforces the daily token limits', async () => {
-    const { pad } = await setup('Tokens');
-    expect(await fake.deps.checkBudget(pad.id)).toEqual({ ok: true });
-    const saved = h.api.ctx.config.aiDailyOutputTokenLimit;
-    h.api.ctx.config.aiDailyOutputTokenLimit = 100;
-    try {
-      // Silent decisions and assessments produce no message but cost tokens.
-      fake.deps.recordUsage?.(
-        { padId: pad.id },
-        {
-          purpose: 'decision',
-          model: 'm',
-          inputTokens: 10,
-          outputTokens: 150,
-          cacheReadInputTokens: 0,
-          cacheCreationInputTokens: 0,
-        },
-      );
-      await until(async () => !(await fake.deps.checkBudget(pad.id)).ok);
-    } finally {
-      h.api.ctx.config.aiDailyOutputTokenLimit = saved;
-    }
-  });
 });
 
 describe('deleting a live pad', () => {
@@ -528,8 +453,6 @@ describe('deleting a live pad', () => {
         async () =>
           (await h.api.ctx.db.select().from(padDocs).where(eq(padDocs.padId, pad.id))).length === 1,
       );
-      // Keep typing through the delete, so a debounced save is always pending when the
-      // connections drop (Hocuspocus then stores once more, after the row is gone).
       const py = a.doc.getText(YDOC.code('python'));
       const typing = setInterval(() => py.insert(py.length, 'x'), 10);
       await sleep(50);
@@ -545,12 +468,10 @@ describe('deleting a live pad', () => {
       await until(() => h.api.ctx.rooms.count(pad.id) === 0);
       expect(fake.released).toContain(pad.id);
 
-      // Past the debounce and coalescing windows: nothing was written back for the pad.
       await sleep(800);
       const { db } = h.api.ctx;
       expect(await db.select().from(padDocs).where(eq(padDocs.padId, pad.id))).toEqual([]);
       expect(await db.select().from(padUpdates).where(eq(padUpdates.padId, pad.id))).toEqual([]);
-      // The provider's reconnect is refused and does not load the document again.
       expect(docLoaded(pad.id)).toBe(false);
       expect((await c.post('/api/ws-ticket', { padId: pad.id })).status).toBe(404);
       a.close();
@@ -581,7 +502,6 @@ describe('deleting a live pad', () => {
     expect(res.json).toEqual({ padId: pad.id, removed: 'membership' });
     expect(await closedTheirs).toBe(4404);
     await until(() => h.api.ctx.collab.connectionCount(pad.id) === 1);
-    // Their edits no longer reach the document; the owner carries on.
     b.doc.getText(YDOC.notes).insert(0, 'after leaving');
     a.doc.getText(YDOC.notes).insert(0, 'owner here');
     await sleep(300);

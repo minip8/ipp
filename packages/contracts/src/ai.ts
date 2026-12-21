@@ -1,5 +1,5 @@
 /**
- * Bring-your-own API key (docs/ARCHITECTURE.md §7). The operator pays for no model usage: the
+ * Bring-your-own API key. The operator pays for no model usage: the
  * interviewer, the end-of-interview assessment and AI grading of short answers run only on a key
  * the user saved, from one of the supported providers. The key itself never crosses back to the
  * browser; only these shapes do.
@@ -11,28 +11,23 @@
 import { z } from 'zod';
 import { IsoDate } from './common';
 
-/** Model providers a user can bring a key for. */
 export const AiProvider = z.enum(['anthropic', 'openai', 'gemini', 'openrouter']);
 export type AiProvider = z.infer<typeof AiProvider>;
 
-export interface AiProviderInfo {
+interface AiProviderInfo {
   id: AiProvider;
   /** "Anthropic", "OpenAI", … */
   label: string;
   /** Where the key is created ("Anthropic Console"). */
   consoleName: string;
   consoleKeysUrl: string;
-  /** Where spend limits are set, when the provider has such a page. */
   consoleLimitsUrl: string | null;
-  /** Prefix shown in placeholders and masks. */
   keyPrefix: string;
-  /** Every prefix a key of this provider can start with. */
   keyPrefixes: string[];
-  /** The whole key (after trimming). */
   keyPattern: RegExp;
 }
 
-export const AI_KEY_MAX_CHARS = 260;
+const AI_KEY_MAX_CHARS = 260;
 
 /**
  * One entry per provider. Order is the order the UI offers them in. Patterns are deliberately
@@ -68,8 +63,6 @@ export const AI_PROVIDERS: Record<AiProvider, AiProviderInfo> = {
     consoleKeysUrl: 'https://aistudio.google.com/app/apikey',
     consoleLimitsUrl: null,
     keyPrefix: 'AIza',
-    // Classic API keys (AIza…) and the newer AI Studio auth keys (AQ.…). Google documents no
-    // fixed format for the latter, so the check is loose.
     keyPrefixes: ['AIza', 'AQ.'],
     keyPattern: /^(AIza[A-Za-z0-9_-]{30,60}|AQ\.[A-Za-z0-9._-]{20,250})$/,
   },
@@ -85,12 +78,9 @@ export const AI_PROVIDERS: Record<AiProvider, AiProviderInfo> = {
   },
 };
 
-export const AI_PROVIDER_IDS = AiProvider.options;
-
 /** "an Anthropic", "a Google Gemini". */
 const an = (label: string) => `${/^[AEIOU]/i.test(label) ? 'an' : 'a'} ${label}`;
 
-/** The provider a key belongs to, judged by its shape alone; null when it fits none. */
 export function inferAiProvider(rawKey: string): AiProvider | null {
   const key = rawKey.trim();
   if (key.startsWith('sk-ant-')) return 'anthropic';
@@ -117,61 +107,42 @@ export function aiKeyShapeError(provider: AiProvider, rawKey: string): string | 
   return null;
 }
 
-/**
- * `active` = stored and usable; `missing` = none saved (or it expired after a day unused);
- * `rejected` = the provider refused it while it was in use (revoked, out of credit, no access
- * to the model). A rejected key is discarded; only its last four characters are kept to show
- * the user.
- */
 export const AiKeyState = z.enum(['active', 'missing', 'rejected']);
 export type AiKeyState = z.infer<typeof AiKeyState>;
 
-/** Why the provider refused a key (on save, or later while it was in use). */
 export const AiKeyProblem = z.enum([
-  /** 401: not a valid key, or revoked. */
   'invalid',
   /** 403 / 404: the key cannot use the provider's default interviewer model. */
   'permission',
-  /** 402, a "credit balance too low" 400, or an exhausted quota. */
   'billing',
-  /** The organization's monthly spend limit is reached. */
   'spend_limit',
 ]);
 export type AiKeyProblem = z.infer<typeof AiKeyProblem>;
 
-/** Model ids as providers spell them (`claude-opus-5-5`, `gpt-…`, `vendor/model:variant`). */
 export const AiModelId = z
   .string()
   .min(1)
   .max(200)
   .regex(/^[A-Za-z0-9][A-Za-z0-9._:/@-]*$/, 'Not a model id');
 
-/** A model the user picked; used only while their key is from the same provider. */
 export const AiModelChoice = z.object({ provider: AiProvider, id: AiModelId });
 export type AiModelChoice = z.infer<typeof AiModelChoice>;
 
 export const AiKeyStatus = z.object({
   state: AiKeyState,
-  /** Whose key it is (also for a rejected key); null without one. */
   provider: AiProvider.nullable().default(null),
   /** Last four characters of the saved (or rejected) key; never more. */
   last4: z.string().length(4).nullable(),
-  /** When an active key is deleted if it is not used again (sliding expiry). */
   expiresAt: IsoDate.nullable(),
-  /** Present when `state` is `rejected`. */
   problem: AiKeyProblem.nullable(),
   /**
    * The provider's default interviewer model (Anthropic's without a key), so the user knows what
    * the key is billed for unless they choose another model for an interview.
    */
   model: z.string(),
-  /** Hours an unused key is kept. */
   ttlHours: z.int(),
 });
 export type AiKeyStatus = z.infer<typeof AiKeyStatus>;
-
-/** Anthropic keys start with `sk-ant-` (kept for callers that only know Anthropic). */
-export const AI_KEY_PATTERN = AI_PROVIDERS.anthropic.keyPattern;
 
 /**
  * `provider` is what the user chose in the UI. Without it the provider is inferred from the
@@ -206,12 +177,9 @@ export const SaveAiKeyRequest = z
   });
 export type SaveAiKeyRequest = z.input<typeof SaveAiKeyRequest>;
 
-/** One selectable model for the user's key (`GET /api/ai-key/models`). */
 export const AiModelOption = z.object({
   id: AiModelId,
-  /** Human name when the provider gives one, else the id. */
   label: z.string(),
-  /** The provider's default interviewer model. */
   default: z.boolean(),
 });
 export type AiModelOption = z.infer<typeof AiModelOption>;
@@ -220,18 +188,14 @@ export const AiModelList = z.object({
   provider: AiProvider,
   defaultModel: AiModelId,
   models: z.array(AiModelOption),
-  /** `live` = listed by the provider for this key; `fallback` = a built-in list (listing failed). */
   source: z.enum(['live', 'fallback']),
 });
 export type AiModelList = z.infer<typeof AiModelList>;
 
-/** The model the interviewer of a pad actually runs on (the owner's key provider). */
 export const InterviewerModel = z.object({
   provider: AiProvider,
   id: AiModelId,
-  /** true when it is the pad's chosen model, false for the provider default. */
   chosen: z.boolean(),
-  /** The provider's default, so a client can recompute this when the pad's choice changes. */
   defaultModel: AiModelId,
 });
 export type InterviewerModel = z.infer<typeof InterviewerModel>;
@@ -250,27 +214,15 @@ export function effectiveModel(
     : { provider, id: defaultModel, chosen: false, defaultModel };
 }
 
-/**
- * Error codes of a refused save (status 422 for a key the provider refused, 503 when the
- * provider could not be reached, 429 for the save rate limit). The message is safe to show.
- */
 export const AI_KEY_ERROR_CODES = {
   rejected: 'ai_key_rejected',
   unverifiable: 'ai_key_unverifiable',
-  /** GET /api/ai-key/models without a usable key. */
   missing: 'ai_key_missing',
 } as const;
 
-// ---------------------------------------------------------------- daily limits (spend guard)
-
-/**
- * Bounds of a user's own daily caps (ARCHITECTURE §7, "Spend guard"). A cap this low can stop an
- * interview in its first minute; the settings page warns about that rather than refusing it.
- */
 export const AI_LIMIT_BOUNDS = {
   /** Micro-dollars (1,000,000 = one US dollar): one cent to one thousand dollars. */
   costMicros: { min: 10_000, max: 1_000_000_000 },
-  /** Input and output tokens together, cache reads and writes included. */
   tokens: { min: 1_000, max: 1_000_000_000 },
   messages: { min: 1, max: 100_000 },
 } as const;
@@ -291,9 +243,7 @@ export const AiDailyLimits = z
   .strictObject({
     /** Estimated cost from list prices, in micro-dollars. */
     costMicros: capOf(AI_LIMIT_BOUNDS.costMicros, 'cost'),
-    /** Input + output tokens, cache reads and writes included. */
     tokens: capOf(AI_LIMIT_BOUNDS.tokens, 'token'),
-    /** Interviewer messages and AI gradings, as the server defaults count them. */
     messages: capOf(AI_LIMIT_BOUNDS.messages, 'message'),
   })
   .refine((l) => l.costMicros !== null || l.tokens !== null || l.messages !== null, {
@@ -301,11 +251,9 @@ export const AiDailyLimits = z
   });
 export type AiDailyLimits = z.infer<typeof AiDailyLimits>;
 
-/** `PUT /api/ai-limits`. */
 export const SetAiLimitsRequest = AiDailyLimits;
 export type SetAiLimitsRequest = AiDailyLimits;
 
-/** The server's daily limits, which apply to a user who has saved none (0 tokens: that cap is off). */
 export const AiDefaultLimits = z.object({
   messages: z.int().min(0),
   inputTokens: z.int().min(0),
@@ -318,18 +266,15 @@ export const AiUsageToday = z.object({
   /** `YYYY-MM-DD`, UTC. */
   day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   messages: z.int().min(0),
-  /** Input tokens, cache reads and writes included. */
   inputTokens: z.int().min(0),
   outputTokens: z.int().min(0),
   totalTokens: z.int().min(0),
   /** Estimated from list prices (or as the provider reported it); never the bill. */
   costMicros: z.int().min(0),
-  /** Tokens of calls whose model had no known price: the estimate leaves them out. */
   unpricedTokens: z.int().min(0),
 });
 export type AiUsageToday = z.infer<typeof AiUsageToday>;
 
-/** List prices of a model in US dollars per million tokens. */
 export const AiModelPrice = z.object({
   input: z.number().min(0),
   output: z.number().min(0),
@@ -353,13 +298,10 @@ export const AiCostTracking = z.object({
 });
 export type AiCostTracking = z.infer<typeof AiCostTracking>;
 
-/** `GET /api/ai-usage`, and the answer of `PUT` and `DELETE /api/ai-limits`. */
 export const AiUsageStatus = z.object({
   usage: AiUsageToday,
-  /** The user's own caps; null when the server defaults apply. */
   limits: AiDailyLimits.nullable(),
   defaults: AiDefaultLimits,
-  /** Null without a saved key (no provider to price). */
   costTracking: AiCostTracking.nullable(),
   /** When today's usage starts again from zero (the next UTC midnight). */
   resetsAt: IsoDate,

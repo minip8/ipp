@@ -1,14 +1,8 @@
 /**
  * Missing shape, in the browser: the grids (from the run's seed, one at a time as the run reaches
- * them), the deduction that explains each (which shapes the marked cell's row and column rule
- * out, and which other cells must be worked out first), the run as a pure reducer handed the
- * time, and what the review shows. The answer and the score are the contract's
- * (`missingShapeAnswer`, `missingShapeScore`), which solve the grid rather than trust this file.
- *
- * A grid's difficulty is the number of other cells its explanation works out before the marked
- * one: 0 when the marked cell's own row and column already hold every other shape, 1 or 2 when a
- * cell (or two) has to be found first, each by its own row and column, and the shapes found then
- * rule out what the givens left open in the marked cell.
+ * them), the deduction that explains each (which shapes the marked cell's row and column rule out,
+ * and which other cells must be worked out first), the run as a pure reducer handed the time, and
+ * what the review shows.
  */
 import {
   MISSING_SHAPE_GAP_MS,
@@ -26,7 +20,6 @@ import {
 import { COUNTDOWN_MS, countdownDigit } from '../shell/logic';
 import { Rng, shuffled } from '../shell/rng';
 
-/** The shapes, in the order of their digits in a grid (a 4 × 4 grid uses the first four). */
 export const MISSING_SHAPE_NAMES = ['Circle', 'Square', 'Triangle', 'Cross', 'Star'] as const;
 
 export const shapeName = (v: number) => MISSING_SHAPE_NAMES[v] ?? '?';
@@ -34,40 +27,29 @@ export const shapeName = (v: number) => MISSING_SHAPE_NAMES[v] ?? '?';
 export const sideOf = (mode: string) => missingShapeMode(mode)?.side ?? 4;
 export const clockOf = (mode: string) => missingShapeMode(mode)?.clockMs ?? 0;
 
-/** "row 2, column 3", from 1, for the review and a screen reader. */
 export const cellName = (cell: number, side: number) =>
   `row ${Math.floor(cell / side) + 1}, column ${(cell % side) + 1}`;
 
-/** The difficulty of the `index`-th grid: four direct ones, then eight of one cell, then two. */
 export const levelAt = (index: number) => (index < 4 ? 0 : index < 12 ? 1 : 2);
-export const MISSING_SHAPE_LEVELS = [0, 1, 2] as const;
+const MISSING_SHAPE_LEVELS = [0, 1, 2] as const;
 
-/** How full a grid is, about, once its decoy givens are back: enough not to point at the answer. */
 const FILL: Record<number, number> = { 4: 7, 5: 11 };
 
-// ---------------------------------------------------------------- the deduction
-
-/** A shape ruled out in a cell, and the cell in its row or column that holds it. */
-export interface RuledOut {
+interface RuledOut {
   shape: number;
   by: number;
-  /** The cell holding it was given (else it was worked out first). */
   given: boolean;
 }
 
-/** A cell worked out by its own row and column. */
 export interface Step {
   cell: number;
   value: number;
-  /** Every other shape, each with the cell that rules it out. */
   ruledOut: RuledOut[];
 }
 
 export interface Explanation {
   answer: number;
-  /** The marked cell's own deduction. */
   target: Step;
-  /** The cells worked out first, in the order they can be found. */
   steps: Step[];
 }
 
@@ -87,7 +69,6 @@ export function explain(
 ): Explanation | null {
   const known = [...cells];
   if ((known[target] ?? 0) !== -1) return null;
-  /** 0 for a given, the wave a cell was worked out in after that. */
   const wave: number[] = known.map((v) => (v >= 0 ? 0 : -1));
   const full = (1 << side) - 1;
   const lines = (i: number) => {
@@ -143,14 +124,10 @@ export function explain(
   }
 }
 
-/** The difficulty of a grid: the cells worked out before the marked one, or null. */
-export const levelOf = (cells: readonly number[], side: number, target: number) =>
+const levelOf = (cells: readonly number[], side: number, target: number) =>
   explain(cells, side, target)?.steps.length ?? null;
 
-// ---------------------------------------------------------------- the grids
-
-/** A complete grid: each of `side` shapes once in every row and column, at random. */
-export function latinSquare(rng: Rng, side: number): number[] {
+function latinSquare(rng: Rng, side: number): number[] {
   const cells = new Array<number>(side * side).fill(-1);
   const fill = (i: number): boolean => {
     if (i === cells.length) return true;
@@ -176,26 +153,20 @@ export function latinSquare(rng: Rng, side: number): number[] {
 
 export interface Grid {
   side: number;
-  /** The givens, −1 for an empty cell. */
   cells: number[];
-  /** The marked cell. */
   target: number;
   answer: number;
   level: number;
-  /** As the result stores it. */
   givens: string;
 }
 
-export const gridKey = (g: Pick<Grid, 'givens' | 'target'>) => `${g.givens}:${g.target}`;
+const gridKey = (g: Pick<Grid, 'givens' | 'target'>) => `${g.givens}:${g.target}`;
 
-/** Draws a grid of difficulty `level`, or null when this draw ends at another difficulty. */
 function draw(rng: Rng, side: number, level: number): Grid | null {
   const solution = latinSquare(rng, side);
   const target = rng.int(0, side * side - 1);
   const cells = [...solution];
   cells[target] = -1;
-  // Take givens away while the marked cell stays within the difficulty: what is left is about
-  // as few givens as explain it at that difficulty.
   const others = shuffled(
     cells.map((_, i) => i).filter((i) => i !== target),
     rng,
@@ -218,7 +189,6 @@ function draw(rng: Rng, side: number, level: number): Grid | null {
   }
   const givens = missingShapeGivens(cells);
   const answer = solution[target] as number;
-  // The deduction is sound, so the solver agrees; checked all the same, as the API will.
   if (missingShapeAnswer({ givens, cell: target }, side) !== answer) return null;
   return { side, cells, target, answer, level, givens };
 }
@@ -243,17 +213,13 @@ export function gridAt(
   }
 }
 
-/** A grid back from the result, for the review. */
-export function gridOfItem(item: Pick<MissingShapeItem, 'givens' | 'cell'>, side: number) {
+function gridOfItem(item: Pick<MissingShapeItem, 'givens' | 'cell'>, side: number) {
   const cells = missingShapeCells(item.givens, side);
   return { side, cells, target: item.cell, explanation: explain(cells, side, item.cell) };
 }
 
-// ---------------------------------------------------------------- the run
-
 export type Phase = 'countdown' | 'item' | 'gap' | 'over';
 
-/** The clock is shown in steps of this. */
 export const CLOCK_STEP_MS = 250;
 
 export interface RunState {
@@ -263,9 +229,7 @@ export interface RunState {
   clockMs: number;
   phase: Phase;
   phaseAt: number;
-  /** The countdown's digit, then the clock's steps gone. */
   frame: number;
-  /** When the clock started (the end of the countdown). */
   startedAt: number;
   index: number;
   grid: Grid | null;
@@ -305,7 +269,6 @@ const show = (s: RunState, index: number, at: number): RunState => ({
   grid: gridAt(s.seed, s.mode, index, keysOf(s.items)),
 });
 
-/** The clock's state at `now`: the end when it has run out, else the step it shows. */
 function clock(s: RunState, now: number): RunState {
   const gone = now - s.startedAt;
   if (gone >= s.clockMs) return { ...s, phase: 'over', ended: 'time' };
@@ -360,14 +323,12 @@ export function runReducer(s: RunState, a: RunAction): RunState {
 export const remainingMs = (s: RunState) =>
   s.phase === 'countdown' ? s.clockMs : Math.max(0, s.clockMs - s.frame * CLOCK_STEP_MS);
 
-/** What the run reports: null when nothing was answered. */
 export const resultOf = (s: RunState): MissingShapeResult | null =>
   s.items.length > 0 ? { items: s.items, ended: s.ended } : null;
 
 export const scoreOf = (s: RunState) =>
   s.items.length ? missingShapeScore({ items: s.items, ended: s.ended }, s.mode) : 0;
 
-/** The last answer's mark and the right shape, for the line under the grid. */
 export function lastMark(s: RunState): { mark: MissingShapeMark; answer: number } | null {
   const last = s.items.at(-1);
   if (!last) return null;
@@ -376,8 +337,6 @@ export function lastMark(s: RunState): { mark: MissingShapeMark; answer: number 
     answer: missingShapeAnswer(last, s.side) ?? 0,
   };
 }
-
-// ---------------------------------------------------------------- the review
 
 export interface ItemReview {
   index: number;
@@ -389,15 +348,14 @@ export interface ItemReview {
   level: number;
 }
 
-export interface LevelStats {
+interface LevelStats {
   level: number;
   played: number;
   right: number;
-  /** Mean time of the answers (right or wrong), null when there were none. */
   meanMs: number | null;
 }
 
-export interface RunReview {
+interface RunReview {
   right: number;
   wrong: number;
   skipped: number;
@@ -405,7 +363,6 @@ export interface RunReview {
   meanMs: number | null;
   byLevel: LevelStats[];
   items: ItemReview[];
-  /** Wrong and skipped grids. */
   missed: ItemReview[];
   advice: string[];
 }

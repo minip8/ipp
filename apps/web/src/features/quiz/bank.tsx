@@ -1,12 +1,4 @@
 'use client';
-/**
- * The question bank: every question of a topic, answerable in place (immediate feedback, answer
- * again any time). No attempt to set up, start or finish.
- *
- * The page is at one of three places: the overview (subtopics as cards), a subtopic (its question
- * list) or a question (beside its subtopic's list on a wide screen, alone on a phone).
- * URL: /quiz/topics/:slug?status=&difficulty=&type=&subtopic=|question=
- */
 import type { AnswerFeedback, QuizBankItem, QuizBankQuestion, QuizResponse } from '@ipp/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -85,16 +77,12 @@ import {
   revealOnNarrow,
 } from './question';
 
-/** What happened to a question on this page since it was opened (survives moving between questions). */
 interface Local {
   draft?: Draft;
-  /** feedback for an answer given on this page */
   feedback?: AnswerFeedback;
-  /** "answer again": hide the previous answer and start from an empty draft */
   retry?: boolean;
 }
 
-/** From this width the list and the question sit side by side (Tailwind's `lg`). */
 const SIDE_BY_SIDE = '(min-width: 1024px)';
 
 const backLink =
@@ -151,16 +139,12 @@ export function QuestionBank({ topic }: { topic: string }) {
   const subtopicParam = params.get('subtopic');
   const bank = useQuery({ queryKey: qk.quizBank(topic), queryFn: () => api.quizBank(topic) });
   const topics = useQuery({ queryKey: qk.quizTopics, queryFn: api.quizTopics, staleTime: 60_000 });
-  // The bank's track: the current one when the topic is in it, else the topic's home. The picker
-  // lists that track's topics, one flat list in study order, and the way back is its Practice.
   const current = useTrack();
   const here = topics.data?.find((t) => t.slug === topic);
   const track = here ? trackForTopic(here, current) : current;
   const pickable = useMemo(() => topicsOf(topics.data ?? [], track), [topics.data, track]);
-  // Questions answered here stay in the filtered list until the filters change.
   const [keep, setKeep] = useState<Set<string>>(() => new Set(selected ? [selected] : []));
   const [session, setSession] = useState<Record<string, Local>>({});
-  // Search is not part of the URL: it is for finding something now, not a place to link to.
   const [query, setQuery] = useState('');
 
   const items = bank.data?.items ?? [];
@@ -168,7 +152,6 @@ export function QuestionBank({ topic }: { topic: string }) {
     () => filterItems(items, { difficulty, type, status }, keep, query),
     [items, difficulty, type, status, keep, query],
   );
-  // Counts for the status filter: over the questions the other filters leave.
   const counts = useMemo(
     () =>
       statusCounts(
@@ -196,13 +179,10 @@ export function QuestionBank({ topic }: { topic: string }) {
   );
   const listed = summaries.find((s) => s.subtopic === subtopic)?.items ?? [];
   const around = subtopicNeighbours(summaries, subtopic);
-  // The subtopic last looked at, so the overview can return to its card.
   const [lastOpened, setLastOpened] = useState<string | null>(null);
   if (subtopic !== null && subtopic !== lastOpened) setLastOpened(subtopic);
-  // The overview counts what matches now: nothing is kept for having been answered on the way.
   if (!selected && subtopic === null && keep.size > 0) setKeep(new Set());
 
-  /** Next's router follows history.pushState / replaceState, so useSearchParams stays in sync. */
   const navigate = useCallback(
     (
       next: { filters?: BankFilters; question?: string | null; subtopic?: string | null },
@@ -226,7 +206,6 @@ export function QuestionBank({ topic }: { topic: string }) {
   const search = (text: string) => {
     setQuery(text);
     if (normalizeQuery(text) === normalizeQuery(query)) return;
-    // What a search finds is shown as subtopics, so searching from a question goes back to them.
     if (view !== 'overview' && normalizeQuery(text))
       navigate({ question: null, subtopic: null }, 'push');
     else setKeep(new Set(selected ? [selected] : []));
@@ -240,17 +219,12 @@ export function QuestionBank({ topic }: { topic: string }) {
       }
     : undefined;
 
-  // The question opened from the list or by stepping: its pane takes focus when it mounts.
   const [focusId, setFocusId] = useState<string | null>(null);
   const open = (id: string, mode: 'push' | 'replace') => {
     setKeep((k) => (k.has(id) ? k : new Set([...k, id])));
     setFocusId(id);
     navigate({ question: id }, mode);
   };
-  /**
-   * Go to a subtopic. Beside the list there is room for a question, so a wide screen opens the
-   * first one still to get right; a phone shows the list.
-   */
   const enterSubtopic = (name: string) => {
     const first = entryQuestion(summaries.find((s) => s.subtopic === name)?.items ?? []);
     if (first && window.matchMedia(SIDE_BY_SIDE).matches) open(first, 'push');
@@ -258,8 +232,6 @@ export function QuestionBank({ topic }: { topic: string }) {
   };
   const toOverview = () => navigate({ question: null, subtopic: null }, 'push');
 
-  // A new place starts at its top: the page on a phone, the question pane (which scrolls on its
-  // own) on a wide screen. The overview is left alone: it returns to the card that was opened.
   const pane = useRef<HTMLElement>(null);
   const place = `${view}:${selected ?? subtopic ?? ''}`;
   const placed = useRef<string | null>(null);
@@ -282,7 +254,6 @@ export function QuestionBank({ topic }: { topic: string }) {
       qc.setQueryData(qk.quizBankQuestion(questionId), (old: QuizBankQuestion | undefined) =>
         old ? { ...itemWithFeedback(old, feedback, at), response, feedback } : old,
       );
-      // Answers here count toward topic stats (Practice, Roadmap).
       void qc.invalidateQueries({ queryKey: qk.quizTopics });
     },
     [qc, topic],
@@ -290,7 +261,6 @@ export function QuestionBank({ topic }: { topic: string }) {
 
   const title = bank.data?.topic.title ?? humanize(topic);
   const loaded = bank.isSuccess && items.length > 0;
-  // The question could not be found: nothing to put beside a list.
   const missing = loaded && Boolean(selected) && !item;
   // Beside-the-list layout: the list and the question each scroll, the page itself does not.
   const split = bank.isPending ? Boolean(selected || subtopicParam) : loaded && view !== 'overview';
@@ -301,7 +271,6 @@ export function QuestionBank({ topic }: { topic: string }) {
       className={cn(
         'mx-auto max-w-6xl px-4 pt-6 pb-16 sm:px-6 max-sm:pt-3',
         split && 'lg:flex lg:h-[calc(100dvh-3.25rem-1px)] lg:flex-col lg:pt-4 lg:pb-0',
-        // A question's answer bar sticks to the foot of the screen below lg: no gap under it.
         view === 'question' && loaded && 'max-lg:pb-0',
         PHONE_FIT,
       )}
@@ -545,7 +514,6 @@ export function QuestionBank({ topic }: { topic: string }) {
                   onClear={clear}
                 />
               </aside>
-              {/* The side padding leaves room for focus rings, which a scroll container clips. */}
               <section
                 ref={pane}
                 aria-label="Question"
@@ -639,7 +607,6 @@ function QuestionPane({
   const headingRef = useRef<HTMLHeadingElement>(null);
   const feedbackRef = useRef<HTMLDivElement>(null);
   const [grading, setGrading] = useState<number | null>(null);
-  // Previous answer and its feedback: only exists once a response was recorded.
   const detail = useQuery({
     queryKey: qk.quizBankQuestion(q.id),
     queryFn: () => api.quizBankQuestion(q.id),
@@ -657,7 +624,6 @@ function QuestionPane({
   // A typed number that cannot be sent: Submit explains why instead of sending it.
   const unsendable = isUnsendable(draft);
 
-  // Warm the neighbours so stepping through feels instant.
   useEffect(() => {
     for (const id of [next, prev])
       if (id)
@@ -674,7 +640,6 @@ function QuestionPane({
       if (q.type === 'short') void qc.invalidateQueries({ queryKey: qk.aiKey });
       onAnswered(q.id, r, fb);
       setGrading(null);
-      // On a phone the feedback lands below the choices, often off screen: bring it up.
       requestAnimationFrame(() => revealOnNarrow(feedbackRef.current));
     },
     onError: () => setGrading(null),
@@ -684,8 +649,6 @@ function QuestionPane({
   const go = (id: string | null) => {
     if (id) onGo(id);
   };
-  // Moving between questions remounts the pane; bring focus to the question (the page has
-  // already gone to its top).
   useEffect(() => {
     if (focus) headingRef.current?.focus({ preventScroll: true });
   }, [focus]);
@@ -699,13 +662,11 @@ function QuestionPane({
   const primary = () => {
     if (submit.isPending || wait > 0 || waitingForPrior) return;
     if (settled) return go(forward);
-    if (locked) return; // waiting for a self-grade
+    if (locked) return;
     if (response) submit.mutate(response);
     else if (unsendable && draft.type === 'numeric') setDraft({ ...draft, checked: true });
   };
 
-  // Same keys as an attempt: 1-9 / A-Z choose, Enter submits or moves on, arrows and J/K step
-  // through the list, R answers again.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.altKey) return;
@@ -876,7 +837,6 @@ function QuestionPane({
 
         <InlineError error={submit.error} className="mt-4" />
 
-        {/* Beside the list the pane scrolls on its own, and the actions stay at its foot. */}
         <div
           className={cn(
             'mt-6 border-t border-border bg-bg pt-4 lg:sticky lg:bottom-0 lg:z-10 lg:-mx-1 lg:px-1 lg:pb-4',

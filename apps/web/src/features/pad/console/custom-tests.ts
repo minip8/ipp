@@ -34,7 +34,7 @@ export function draftFromSample(t: TestCase): DraftTest {
   };
 }
 
-export type DraftError = { path: string; message: string };
+type DraftError = { path: string; message: string };
 
 function parseJson(text: string): { ok: true; value: Json } | { ok: false } {
   if (text.trim() === '') return { ok: false };
@@ -45,7 +45,6 @@ function parseJson(text: string): { ok: true; value: Json } | { ok: false } {
   }
 }
 
-/** Validates a draft against the signature (arity, JSON) and converts it to the API shape. */
 export function compileDraft(
   sig: ProblemSignature,
   d: DraftTest,

@@ -1,12 +1,4 @@
 'use client';
-/**
- * The problem library: the list of coding problems with its search, category tabs, difficulty,
- * topic, company and status filters, the solved / attempted / new marks and the display options. One
- * component for both places it is listed: the Interviews tab's setup (features/new/new-interview)
- * and the Practice tab's Problems view (features/quiz/problems-view). The state lives in
- * `useProblemLibrary`, so a page can use what the filters leave (a random pick, a count) beside
- * the list; the pure filtering is in `logic.ts`.
- */
 import {
   CATEGORY_INFO,
   COMPANY_INFO,
@@ -68,7 +60,6 @@ import {
   subtopicOptions,
 } from './logic';
 
-/** Phones: segmented controls at a size a finger can hit (desktop keeps the compact size). */
 const TOUCH_SEGMENTS = 'max-sm:[&>*]:h-9';
 
 const CATEGORY_TABS: { value: CategoryFilter; label: string }[] = [
@@ -76,11 +67,6 @@ const CATEGORY_TABS: { value: CategoryFilter; label: string }[] = [
   ...PROBLEM_CATEGORIES.map((c) => ({ value: c, label: CATEGORY_INFO[c].short })),
 ];
 
-/**
- * The library and its filters. The category, difficulty and company start from the URL
- * (`?category=`, `?difficulty=`, `?company=`, `&similar=1`), as links into either page set them; the rest starts empty,
- * and whether topics and company tags are shown is remembered in this browser.
- */
 export function useProblemLibrary() {
   const params = useSearchParams();
   const [query, setQuery] = useState('');
@@ -103,10 +89,8 @@ export function useProblemLibrary() {
     setShowCompanies(loadShowCompanies());
   }, []);
 
-  // Load the whole library once and filter locally: it is small and filtering feels instant.
   const problems = useQuery({ queryKey: qk.problems({}), queryFn: () => api.problems() });
   const library = useMemo(() => problems.data ?? [], [problems.data]);
-  // The user's own solved and attempted problems: marks and a filter once they are here.
   const progressQuery = useProblemProgress();
   const known = progressQuery.data !== undefined;
   const progress = useMemo(() => progressMap(progressQuery.data), [progressQuery.data]);
@@ -179,7 +163,6 @@ export function useProblemLibrary() {
     setShowCompanies(on);
     saveShowCompanies(on);
   };
-  /** The user's standing on a problem, or null while it is not known. */
   const statusFor = (slug: string): ProblemStatus | null =>
     known ? statusOf(progress, slug) : null;
 
@@ -220,7 +203,7 @@ export function useProblemLibrary() {
   };
 }
 
-export type ProblemLibraryState = ReturnType<typeof useProblemLibrary>;
+type ProblemLibraryState = ReturnType<typeof useProblemLibrary>;
 
 function ProblemRow({
   p,
@@ -232,7 +215,6 @@ function ProblemRow({
   showCompanies,
 }: {
   p: ProblemSummary;
-  /** null while the user's progress is unknown (loading, or it could not be loaded) */
   status: ProblemStatus | null;
   selected: boolean;
   onSelect: () => void;
@@ -240,8 +222,6 @@ function ProblemRow({
   showTopics: boolean;
   showCompanies: boolean;
 }) {
-  // Topics hint at the approach, so they stay hidden unless the user asks for them; companies
-  // give nothing away and always show.
   const details = [
     ...(showCategory ? [CATEGORY_INFO[p.category].short] : []),
     ...(showCompanies ? reportedCompanies(p).map(companyTagLabel) : []),
@@ -309,7 +289,6 @@ export function RestrictionBadge({ p }: { p: ProblemSummary }) {
   );
 }
 
-/** The start of a problem's statement, faded out at the bottom. */
 export function ProblemPreview({ slug, unavailable }: { slug: string; unavailable: string }) {
   const q = useQuery({ queryKey: qk.problem(slug), queryFn: () => api.problem(slug) });
   if (q.isPending)
@@ -329,7 +308,6 @@ export function ProblemPreview({ slug, unavailable }: { slug: string; unavailabl
   );
 }
 
-/** What the rows show besides titles: topics (spoilers, off by default) and company tags. */
 function DisplayMenu({ lib }: { lib: ProblemLibraryState }) {
   return (
     <Menu>
@@ -360,10 +338,6 @@ function DisplayMenu({ lib }: { lib: ProblemLibraryState }) {
   );
 }
 
-/**
- * The library list with its filters. `leading` goes above the problems, inside the list (the
- * interview setup's random pick). Selecting a row calls `onSelect`; what that does is the page's.
- */
 export function ProblemLibrary({
   lib,
   selected,
@@ -399,7 +373,6 @@ export function ProblemLibrary({
         Problem library
       </h2>
       <Tabs value={lib.category} onValueChange={(v) => lib.setCategory(v as CategoryFilter)}>
-        {/* Scrolls sideways on narrow phones rather than wrapping; the underline stays inside. */}
         <TabsList
           aria-label="Category"
           className="h-10 overflow-x-auto overflow-y-hidden border-b border-border px-1 sm:px-2"

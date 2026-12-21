@@ -1,7 +1,3 @@
-/**
- * The site tracks: the first-visit question, the header's track switch and tabs, remembering the
- * track, and the old URLs (`/dashboard`, `/new`, `/quiz`, `/quant`) sending people on.
- */
 import { expect, type Page, test } from '@playwright/test';
 import { ENDED_PAD_ID, QUIZ_ATTEMPT_ID } from './fixtures';
 import { setup } from './helpers';
@@ -31,7 +27,6 @@ test.describe('the first visit', () => {
     await expect(current(page)).toHaveText('Quant');
     expect(b.trackSaves).toEqual(['quant']);
 
-    // Remembered: the home goes straight on, and never asks again.
     await page.goto('/dashboard');
     await expect(page).toHaveURL(/\/quant\/interviews$/);
     await expect(page.getByTestId('track-chooser')).toHaveCount(0);
@@ -73,7 +68,6 @@ test.describe('the first visit', () => {
     await expect(current(page)).toHaveCount(0);
     await expect(trackSwitch(page).getByRole('link')).toHaveText(['Software', 'Quant']);
     await expect(tabs(page).locator('[aria-current]')).toHaveCount(0);
-    // Once chosen, that track and its Interviews are.
     await page.getByTestId('choose-quant').click();
     await expect(page).toHaveURL(/\/quant\/interviews$/);
     await expect(current(page)).toHaveText('Quant');
@@ -122,7 +116,6 @@ test.describe('the switch', () => {
       'true',
     );
     await expect.poll(() => b.trackSaves).toEqual(['quant']);
-    // The tabs now lead into the Quant track.
     await expect(tabs(page).getByRole('link', { name: 'Interviews' })).toHaveAttribute(
       'href',
       '/quant/interviews',
@@ -132,7 +125,6 @@ test.describe('the switch', () => {
       '/quant/roadmap',
     );
 
-    // A leaf page names no track: the header shows the one just used, after a reload too.
     await page.goto(`/quiz/${QUIZ_ATTEMPT_ID}`);
     await expect(current(page)).toHaveText('Quant');
     await expect(tabs(page).getByRole('link', { name: 'Practice' })).toHaveAttribute(
@@ -143,7 +135,6 @@ test.describe('the switch', () => {
       'href',
       '/quant/practice',
     );
-    // From a leaf page the switch goes to that tab of the other track.
     await trackSwitch(page).getByRole('link', { name: 'Software' }).click();
     await expect(page).toHaveURL(/\/software\/practice$/);
     await expect.poll(() => b.trackSaves).toEqual(['quant', 'software']);
@@ -210,7 +201,6 @@ test.describe('old links', () => {
       'software',
       /\/software\/roadmap\?view=maps&roadmap=cpp&node=cpp-move-semantics$/,
     ],
-    // A topic of the other track only goes on to that track.
     ['/quiz?topic=probability', 'software', /\/quant\/practice\?topic=probability$/],
     [
       '/quiz?view=roadmap&roadmap=probability',
@@ -261,13 +251,10 @@ test.describe('the header on a phone', () => {
       });
       expect(box.overflow, path).toBeLessThanOrEqual(0);
       expect(box.pageOverflow, path).toBeLessThanOrEqual(0);
-      // Inside the 16px gutter.
       expect(box.right, path).toBeLessThanOrEqual(344);
-      // Everything sits on the one row (centred within a pixel or two of each other).
       expect(Math.max(...box.tops) - Math.min(...box.tops), path).toBeLessThanOrEqual(2);
       for (const name of ['Interviews', 'Practice', 'Roadmap'])
         await expect(tabs(page).getByRole('link', { name })).toBeVisible();
-      // The switch is a menu behind the track's icon here.
       await expect(trackSwitch(page)).toBeHidden();
       await expect(header(page).getByRole('button', { name: /^Track: / })).toBeVisible();
     }

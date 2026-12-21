@@ -115,7 +115,6 @@ function SampleTests() {
   );
 }
 
-/** A room's host can move everyone on to another problem. */
 function ChangeProblemButton({ onClick, label }: { onClick?: () => void; label: string }) {
   const { isHost, readOnly } = usePad();
   if (!isHost || readOnly || !onClick) return null;
@@ -148,9 +147,7 @@ function BlankProblem({ onChangeProblem }: { onChangeProblem?: () => void }) {
 
 function ProblemTab({ onChangeProblem }: { onChangeProblem?: () => void }) {
   const { problem } = usePad().state;
-  // Topics can give the approach away; they stay hidden until asked for.
   const [showTopics, setShowTopics] = useState(false);
-  // Company tags follow the library's display option (remembered in this browser).
   const [showCompanies, setShowCompanies] = useState(true);
   useEffect(() => setShowCompanies(loadShowCompanies()), []);
   if (!problem) return <BlankProblem onChangeProblem={onChangeProblem} />;

@@ -1,9 +1,3 @@
-/**
- * Roadmap fixtures (GET /api/quiz/roadmap): the real topics and areas from
- * packages/content/quiz/roadmap.yaml with their question counts at the time of writing, and a
- * made-up mix of progress (C++ well under way, computer architecture and concurrency untouched),
- * and a made-up quant topic (probability) to go with fixtures-quiz-quant.ts.
- */
 import { QuizRoadmapTopic } from '@ipp/contracts';
 
 type Sub = [subtopic: string, questions: number, open: number];
@@ -44,7 +38,6 @@ const CONTENT = [
   {
     slug: "python",
     track: "fundamentals",
-    // Shared into the Quant track, as in quiz/topics.yaml: the same topic and progress in both.
     also: ["quant"],
     title: "Python",
     description: "Language semantics, the data model, the standard library, and common gotchas.",
@@ -148,7 +141,6 @@ const CONTENT = [
       n("net-debugging", "Debugging end to end", "What happens when you type a URL, and the tools that show each step.", ["net-http","net-sockets"], [["Debugging tools", 8, 3], ["What happens when you type a URL", 2, 1]]),
     ],
   },
-  // The quant track: made up to match fixtures-quiz-quant.ts, not content from roadmap.yaml.
   {
     slug: "probability",
     track: "quant",
@@ -163,7 +155,6 @@ const CONTENT = [
   },
 ];
 
-/** The `related` links of roadmap.yaml (each written on one side, as there). */
 const RELATED: Record<string, string[]> = {
   'cpp-build-model': ['os-linking'],
   'cpp-memory-performance': ['ca-caches', 'os-allocators'],
@@ -177,7 +168,6 @@ const RELATED: Record<string, string[]> = {
   'net-sockets': ['os-files'],
 };
 
-/** answered and correct as fractions of the node's questions. */
 const PROGRESS: Record<string, [answered: number, correct: number]> = {
   'cpp-initialization': [1, 0.88],
   'cpp-conversions': [1, 0.8],
@@ -205,7 +195,6 @@ function build(progress: Record<string, [number, number]>) {
         const [a, c] = progress[node.id] ?? [0, 0];
         let answered = Math.round(total * a);
         let correct = Math.min(answered, Math.round(total * c));
-        // Fill the subtopics in order: the first ones are answered first.
         const subtopics = node.subs.map(([subtopic, questionCount, shortCount]) => {
           const ans = Math.min(questionCount, answered);
           const cor = Math.min(ans, correct);
@@ -255,9 +244,6 @@ function build(progress: Record<string, [number, number]>) {
   );
 }
 
-/** Progress as described above. */
 export const QUIZ_ROADMAP = build(PROGRESS);
-/** A first visit: nothing answered anywhere. */
 export const QUIZ_ROADMAP_FRESH = build({});
-/** The roadmap before any quant content: one track, so no track headings. */
 export const QUIZ_ROADMAP_FUNDAMENTALS = QUIZ_ROADMAP.filter((t) => t.track === 'fundamentals');

@@ -1,12 +1,4 @@
 'use client';
-/**
- * Quick estimates: the play screen and the review. One stage of fixed height holds the item (its
- * rule and kind above, the question below), then the field, a row of keys for the suffixes a
- * phone's number pad lacks, the line where the reading of the draft, a note or the last mark
- * appears, and Skip and Submit. The field keeps focus throughout: every press elsewhere is
- * cancelled, so a tap never takes it and a phone keeps its keyboard up between items; the field
- * is read-only, never disabled, while a mark shows.
- */
 import {
   QUICK_ESTIMATES_ITEM_MS,
   type QuickEstimatesResult,
@@ -14,7 +6,7 @@ import {
   quickEstimatesMode,
 } from '@ipp/contracts';
 import { AlertCircleIcon, CheckIcon, MinusIcon, XIcon } from 'lucide-react';
-import { useCallback, useEffect, useLayoutEffect, useReducer, useRef } from 'react';
+import { useCallback, useReducer, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { fieldClass } from '@/components/ui/input';
 import { Kbd } from '@/components/ui/kbd';
@@ -27,6 +19,8 @@ import {
   PlayFrame,
   ReviewSection,
   ReviewStats,
+  useKeepFocus,
+  useReportOver,
   useTicker,
 } from '../shell/kit';
 import { defineMinigameModule, type PlayProps } from '../shell/types';
@@ -48,7 +42,6 @@ import {
   runScore,
 } from './logic';
 
-/** The keys under the field: what each appends to the draft, and what it means. */
 const SUFFIX_KEYS = [
   { add: 'k', label: 'k', means: 'thousand' },
   { add: 'M', label: 'M', means: 'million' },
@@ -61,29 +54,9 @@ function Play({ mode, seed, onOver }: PlayProps<QuickEstimatesResult>) {
   useTicker(useCallback((t: number) => dispatch({ type: 'tick', now: t }), []));
   const input = useRef<HTMLInputElement>(null);
 
-  const reported = useRef(false);
-  useEffect(() => {
-    if (state.phase !== 'over' || reported.current) return;
-    reported.current = true;
-    onOver(resultOf(state));
-  }, [state, onOver]);
+  useReportOver(state, resultOf, onOver);
 
-  // The field has focus from the first frame (Start's tap is still the user's gesture), and a
-  // press anywhere else is cancelled so it keeps it. Clicks still go through.
-  useLayoutEffect(() => {
-    input.current?.focus({ preventScroll: true });
-  }, []);
-  useEffect(() => {
-    const keep = (e: Event) => {
-      if (e.target !== input.current) e.preventDefault();
-    };
-    document.addEventListener('pointerdown', keep);
-    document.addEventListener('mousedown', keep);
-    return () => {
-      document.removeEventListener('pointerdown', keep);
-      document.removeEventListener('mousedown', keep);
-    };
-  }, []);
+  useKeepFocus(input);
 
   const q = currentItem(state);
   const asking = state.phase === 'asking';

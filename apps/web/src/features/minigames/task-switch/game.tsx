@@ -1,13 +1,7 @@
 'use client';
-/**
- * Task switching: the play screen and the review. The stage has a fixed height (the cue and the
- * digit, or the two panels), the mark of the last answer has its own line, and the two answer
- * buttons stay where they are, their words following the cue; in the blank between trials the
- * stage empties. Answers come from the arrow keys (or F and J) or the buttons.
- */
 import { TASK_SWITCH_DURATION_MS, type TaskSwitchResult, taskSwitch } from '@ipp/contracts';
 import { ArrowLeftIcon, ArrowRightIcon } from 'lucide-react';
-import { useCallback, useEffect, useReducer, useRef } from 'react';
+import { useCallback, useEffect, useReducer } from 'react';
 import { cn } from '@/lib/utils';
 import {
   ChoiceButton,
@@ -19,6 +13,7 @@ import {
   ReviewSection,
   ReviewStats,
   useGameKeys,
+  useReportOver,
   useTicker,
 } from '../shell/kit';
 import { defineMinigameModule, type PlayProps } from '../shell/types';
@@ -68,7 +63,6 @@ function Arrows({ row, label }: { row: string; label: string }) {
   );
 }
 
-/** One of the two panels of `dual`: its question, and its content while a trial is up. */
 function Panel({
   task,
   question,
@@ -157,7 +151,6 @@ function Play({ mode, seed, onOver }: PlayProps<TaskSwitchResult>) {
   const [state, dispatch] = useReducer(runReducer, null, () => initRun(mode, seed, now()));
   useTicker(useCallback((t: number) => dispatch({ type: 'tick', now: t }), []));
 
-  // The ticker keeps the clock; a timer at the next due moment puts each trial up on time.
   const due = nextEventAt(state);
   useEffect(() => {
     if (due === null) return;
@@ -168,12 +161,7 @@ function Play({ mode, seed, onOver }: PlayProps<TaskSwitchResult>) {
     return () => window.clearTimeout(id);
   }, [due]);
 
-  const reported = useRef(false);
-  useEffect(() => {
-    if (state.phase !== 'over' || reported.current) return;
-    reported.current = true;
-    onOver(resultOf(state));
-  }, [state, onOver]);
+  useReportOver(state, resultOf, onOver);
 
   const answer = (side: Side) => dispatch({ type: 'answer', side, now: now() });
   useGameKeys((key) => {
@@ -184,7 +172,6 @@ function Play({ mode, seed, onOver }: PlayProps<TaskSwitchResult>) {
   });
 
   const trial = currentTrial(state);
-  // The buttons keep the last cue's words through the blank (hidden), so nothing reflows.
   const shownTask = (trial ?? state.deck[state.index])?.task ?? 0;
   const [left, right] = labels(mode, shownTask);
   const mark = state.mark;

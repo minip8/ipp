@@ -60,8 +60,6 @@ const bytea = customType<{ data: Uint8Array; driverData: Buffer }>({
 
 const tsz = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
 
-// ---------------------------------------------------------------- Better Auth
-
 export const user = pgTable('user', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
@@ -131,16 +129,12 @@ export const verification = pgTable(
   (t) => [index('verification_identifier_idx').on(t.identifier)],
 );
 
-// ---------------------------------------------------------------- problems
-
 export const problems = pgTable('problems', {
   slug: text('slug').primaryKey(),
   title: text('title').notNull(),
   difficulty: text('difficulty').$type<'easy' | 'medium' | 'hard'>().notNull(),
-  /** Default only so the column can be added to a populated table; the seed writes the real one. */
   category: text('category').$type<ProblemCategory>().notNull().default('dsa'),
   tags: text('tags').array().notNull().default(sql`'{}'::text[]`),
-  /** Companies the problem was reported at (@ipp/contracts `company.ts`). */
   companies: jsonb('companies').$type<ProblemCompany[]>().notNull().default([]),
   statement: text('statement').notNull(),
   signature: jsonb('signature').$type<ProblemSignature>().notNull(),
@@ -149,7 +143,6 @@ export const problems = pgTable('problems', {
   referenceSolutions: jsonb('reference_solutions')
     .$type<Partial<Record<Language, string>>>()
     .notNull(),
-  /** The languages the problem offers (defaults: every language, no starter code, no harness). */
   languages: text('languages')
     .array()
     .$type<Language[]>()
@@ -163,7 +156,6 @@ export const problems = pgTable('problems', {
   /** Server-only: test harness per language, appended to the candidate's source for judged runs. */
   harness: jsonb('harness').$type<Partial<Record<Language, string>>>().notNull().default({}),
   source: jsonb('source').$type<{ name: string; url?: string; license?: string } | null>(),
-  /** false when the problem has disappeared from content; existing pads keep working. */
   active: boolean('active').notNull().default(true),
   updatedAt: tsz('updated_at').notNull().defaultNow(),
 });
@@ -181,16 +173,10 @@ export const problemTests = pgTable(
   (t) => [primaryKey({ columns: [t.problemSlug, t.idx] })],
 );
 
-// ---------------------------------------------------------------- pads
-
 export type PadStatus = 'active' | 'ended';
 export type PadRole = 'owner' | 'collaborator';
 export type PadKind = 'practice' | 'room';
 
-/**
- * A staged interview (@ipp/contracts `interview.ts`): the plan and which stage is under way. Each
- * stage that has started is a pad (`pads.interview_id`, `pads.stage_index`).
- */
 export const interviews = pgTable(
   'interviews',
   {
@@ -199,14 +185,11 @@ export const interviews = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: 'cascade' }),
     title: text('title').notNull(),
-    /** The site track whose Interviews tab it was built in. */
     track: text('track').$type<Track>().notNull(),
-    /** The preset it started from; null when built from nothing. */
     preset: text('preset'),
     stages: jsonb('stages').$type<InterviewStage[]>().notNull(),
     interviewer: jsonb('interviewer').$type<InterviewSettings>().notNull(),
     status: text('status').$type<PadStatus>().notNull().default('active'),
-    /** The index of the latest stage started. */
     current: integer('current').notNull().default(0),
     startedAt: tsz('started_at').notNull().defaultNow(),
     endedAt: tsz('ended_at'),
@@ -214,7 +197,6 @@ export const interviews = pgTable(
   (t) => [index('interviews_owner_idx').on(t.ownerId, t.startedAt)],
 );
 
-/** A plan saved under a name, to start staged interviews from (`InterviewTemplate`). */
 export const interviewTemplates = pgTable(
   'interview_templates',
   {
@@ -229,7 +211,6 @@ export const interviewTemplates = pgTable(
     updatedAt: tsz('updated_at').notNull().defaultNow(),
   },
   (t) => [
-    // A name is unique per user and track, whatever its case.
     uniqueIndex('interview_templates_name_idx').on(t.ownerId, t.track, sql`lower(${t.name})`),
   ],
 );
@@ -242,15 +223,11 @@ export const pads = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: 'cascade' }),
     title: text('title').notNull(),
-    /** practice: the owner is the candidate; room: the owner hosts and interviews whoever joins. */
     kind: text('kind').$type<PadKind>().notNull().default('practice'),
-    /** coding: a problem in the editor; quant: a live quant round (`quant_rounds`). */
     format: text('format').$type<PadFormat>().notNull().default('coding'),
-    /** null: a room with a blank editor. A room's host can change it during the interview. */
     problemSlug: text('problem_slug').references(() => problems.slug),
     language: text('language').$type<Language>().notNull(),
     status: text('status').$type<PadStatus>().notNull().default('active'),
-    /** null: no time limit. */
     durationMin: integer('duration_min'),
     interviewer: jsonb('interviewer').$type<InterviewerSettings>().notNull(),
     shareToken: text('share_token').notNull().unique(),
@@ -258,7 +235,6 @@ export const pads = pgTable(
     hostNotes: text('host_notes').notNull().default(''),
     startedAt: tsz('started_at').notNull().defaultNow(),
     endedAt: tsz('ended_at'),
-    /** Set when session_started was sent to the interviewer (first time the pad is opened). */
     sessionStartedAt: tsz('session_started_at'),
     /** The staged interview this pad is a stage of, and which stage; both null otherwise. */
     interviewId: uuid('interview_id').references(() => interviews.id, { onDelete: 'cascade' }),
@@ -368,8 +344,6 @@ export const timelineEvents = pgTable(
   (t) => [index('timeline_events_pad_idx').on(t.padId, t.at)],
 );
 
-// ---------------------------------------------------------------- runs
-
 export type RunStatus = 'queued' | 'running' | 'finished';
 
 export const runs = pgTable(
@@ -382,7 +356,6 @@ export const runs = pgTable(
     userId: text('user_id')
       .notNull()
       .references(() => user.id, { onDelete: 'cascade' }),
-    /** The pad's problem when the run was queued (a room's problem can change). */
     problemSlug: text('problem_slug'),
     mode: text('mode').$type<'file' | 'samples' | 'custom' | 'submit'>().notNull(),
     language: text('language').$type<Language>().notNull(),
@@ -391,11 +364,8 @@ export const runs = pgTable(
     verdict: text('verdict'),
     /** Full, unredacted JudgeResult. Never sent to a client as-is. */
     result: jsonb('result').$type<JudgeResult>(),
-    /** Ids of the job's tests that are hidden. */
     hiddenIds: text('hidden_ids').array().notNull().default(sql`'{}'::text[]`),
-    /** Number of tests in the job (0 for file mode). */
     testCount: integer('test_count').notNull().default(0),
-    /** When the watchdog gives up waiting for the judge. */
     deadlineAt: tsz('deadline_at').notNull(),
     createdAt: tsz('created_at').notNull().defaultNow(),
     finishedAt: tsz('finished_at'),
@@ -407,8 +377,6 @@ export const runs = pgTable(
   ],
 );
 
-// ---------------------------------------------------------------- reports
-
 export const reports = pgTable('reports', {
   padId: uuid('pad_id')
     .primaryKey()
@@ -419,19 +387,13 @@ export const reports = pgTable('reports', {
   generatedAt: tsz('generated_at'),
 });
 
-// ---------------------------------------------------------------- quizzes
-
 export const quizTopics = pgTable('quiz_topics', {
   slug: text('slug').primaryKey(),
   title: text('title').notNull(),
   description: text('description').notNull(),
-  /** Study order (the order of quiz/topics.yaml); the roadmap lists topics by it. */
   position: integer('position').notNull().default(0),
-  /** The topic's home (`QUIZ_TRACKS`), from quiz/topics.yaml: its content rules and quant rounds. */
   track: text('track').$type<QuizTrack>().notNull().default('fundamentals'),
-  /** The other site tracks the topic also shows in (`QuizTopic.also`), from quiz/topics.yaml. */
   also: text('also').array().$type<Track[]>().notNull().default(sql`'{}'::text[]`),
-  /** The topic's study areas from quiz/roadmap.yaml; empty when it has none. */
   roadmap: jsonb('roadmap').$type<QuizRoadmapNode[]>().notNull().default([]),
 });
 
@@ -446,14 +408,13 @@ export const quizQuestions = pgTable(
     difficulty: text('difficulty').$type<'easy' | 'medium' | 'hard'>().notNull(),
     type: text('type').$type<QuizQuestion['type']>().notNull(),
     data: jsonb('data').$type<QuizQuestion>().notNull(),
-    /** false when the question was removed from content (answers that reference it are kept). */
     active: boolean('active').notNull().default(true),
   },
   (t) => [index('quiz_questions_topic_idx').on(t.topic)],
 );
 
 /**
- * Market-making games (packages/content/games, ARCHITECTURE §8.3), played in quant rounds. Not
+ * Market-making games (packages/content/games), played in quant rounds. Not
  * quiz questions: never in the question bank, a quiz attempt or the stats. SERVER-ONLY (`data`
  * holds the counterparty notes, hints and figures). A round snapshots what it plays, so a game
  * removed from content is only marked inactive, like a quiz question.
@@ -467,7 +428,6 @@ export const quantGames = pgTable(
       .references(() => quizTopics.slug),
     difficulty: text('difficulty').$type<QuizDifficulty>().notNull(),
     data: jsonb('data').$type<QuantGame>().notNull(),
-    /** false when the game was removed from content. */
     active: boolean('active').notNull().default(true),
   },
   (t) => [index('quant_games_topic_idx').on(t.topic)],
@@ -481,7 +441,6 @@ export const quizAttempts = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: 'cascade' }),
     mode: text('mode').$type<'practice' | 'exam' | 'discussion'>().notNull(),
-    /** discussion mode: questionId -> turns so far (candidate replies and interviewer follow-ups). */
     transcript: jsonb('transcript').$type<Record<string, DiscussionTurn[]>>().notNull().default({}),
     topics: text('topics').array().notNull(),
     questionIds: text('question_ids').array().notNull(),
@@ -507,7 +466,6 @@ export const quizAnswers = pgTable(
     correct: boolean('correct').notNull(),
     feedback: text('feedback'),
     gradedBy: text('graded_by').$type<'auto' | 'ai' | 'self'>().notNull(),
-    /** Short answer recorded without a model and without a self-grade yet. */
     needsSelfGrade: boolean('needs_self_grade').notNull().default(false),
     answeredAt: tsz('answered_at').notNull().defaultNow(),
   },
@@ -517,10 +475,6 @@ export const quizAnswers = pgTable(
   ],
 );
 
-/**
- * Answers given in the question bank, outside any attempt: the latest one per user and question
- * (answering again replaces it). Same grading columns as `quiz_answers`.
- */
 export const quizStandaloneAnswers = pgTable(
   'quiz_standalone_answers',
   {
@@ -535,7 +489,6 @@ export const quizStandaloneAnswers = pgTable(
     correct: boolean('correct').notNull(),
     feedback: text('feedback'),
     gradedBy: text('graded_by').$type<'auto' | 'ai' | 'self'>().notNull(),
-    /** Short answer recorded without a model and without a self-grade yet. */
     needsSelfGrade: boolean('needs_self_grade').notNull().default(false),
     answeredAt: tsz('answered_at').notNull().defaultNow(),
   },
@@ -545,12 +498,6 @@ export const quizStandaloneAnswers = pgTable(
   ],
 );
 
-/**
- * A quant round's judged questions as quiz answers of the pad's owner (ARCHITECTURE §8.2):
- * written when the pad has ended, in the transaction that finishes its round, and by any
- * `verdict` step after that; once per pad and question. Same grading columns as `quiz_answers`
- * (always AI-graded). The pad may be deleted later; the answer stays, like any quiz answer.
- */
 export const quantRoundAnswers = pgTable(
   'quant_round_answers',
   {
@@ -558,19 +505,16 @@ export const quantRoundAnswers = pgTable(
     userId: text('user_id')
       .notNull()
       .references(() => user.id, { onDelete: 'cascade' }),
-    /** null once the pad was deleted. */
     padId: uuid('pad_id').references(() => pads.id, { onDelete: 'set null' }),
     questionId: text('question_id')
       .notNull()
       .references(() => quizQuestions.id),
-    /** What the owner said while the question was open, as a short answer. */
     response: jsonb('response').$type<QuizResponse>().notNull(),
     score: real('score').notNull(),
     correct: boolean('correct').notNull(),
     feedback: text('feedback'),
     gradedBy: text('graded_by').$type<'auto' | 'ai' | 'self'>().notNull(),
     needsSelfGrade: boolean('needs_self_grade').notNull().default(false),
-    /** When the question was closed. */
     answeredAt: tsz('answered_at').notNull(),
   },
   (t) => [
@@ -580,13 +524,6 @@ export const quantRoundAnswers = pgTable(
   ],
 );
 
-// ---------------------------------------------------------------- mental math drill
-
-/**
- * One finished drill run. Questions are generated and marked in the browser, so this is the
- * client's result (checked for consistency by the contract); the totals and score are computed
- * by the API. `full_mix` (every category) marks the runs that count towards a best.
- */
 export const drillRuns = pgTable(
   'drill_runs',
   {
@@ -596,7 +533,6 @@ export const drillRuns = pgTable(
       .references(() => user.id, { onDelete: 'cascade' }),
     durationSec: integer('duration_sec').notNull(),
     level: text('level').$type<DrillLevel>().notNull(),
-    /** In `DRILL_CATEGORIES` order. */
     categories: text('categories').array().$type<DrillCategory[]>().notNull(),
     fullMix: boolean('full_mix').notNull(),
     byCategory: jsonb('by_category').$type<DrillCategoryResult[]>().notNull(),
@@ -610,14 +546,6 @@ export const drillRuns = pgTable(
   (t) => [index('drill_runs_user_idx').on(t.userId, t.finishedAt.desc())],
 );
 
-// ---------------------------------------------------------------- assessment games
-
-/**
- * One finished run of an assessment game (a "minigame"). Like a drill run it is played and marked
- * in the browser: `result` is the game's own report, accepted by its spec in the contract, and
- * `score` is computed from it by the API. `mode` is one of the game's modes when the run was
- * recorded; bests are per game and mode.
- */
 export const minigameRuns = pgTable(
   'minigame_runs',
   {
@@ -635,8 +563,6 @@ export const minigameRuns = pgTable(
   (t) => [index('minigame_runs_user_game_idx').on(t.userId, t.game, t.finishedAt.desc())],
 );
 
-// ---------------------------------------------------------------- spend guard
-
 export const aiUsage = pgTable(
   'ai_usage',
   {
@@ -649,16 +575,11 @@ export const aiUsage = pgTable(
     outputTokens: bigint('output_tokens', { mode: 'number' }).notNull().default(0),
     /** Estimated cost in micro-dollars, from list prices or the provider's reported cost. */
     costMicros: bigint('cost_micros', { mode: 'number' }).notNull().default(0),
-    /** Tokens of calls whose model had no known price (left out of `costMicros`). */
     unpricedTokens: bigint('unpriced_tokens', { mode: 'number' }).notNull().default(0),
   },
   (t) => [primaryKey({ columns: [t.userId, t.day] })],
 );
 
-/**
- * A user's own daily caps (`AiDailyLimits`), replacing the server defaults for them; no row means
- * the defaults apply. At least one cap is set (the API refuses a row with none).
- */
 export const aiLimits = pgTable('ai_limits', {
   userId: text('user_id')
     .primaryKey()

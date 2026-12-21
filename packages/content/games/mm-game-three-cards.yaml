@@ -1,4 +1,4 @@
-# A market-making game played live in a trader round (ARCHITECTURE §8.3). The server draws the
+# A market-making game played live in a trader round. The server draws the
 # cards, keeps the books and settles; the interviewer only trades and reveals. Each card comes
 # from its own deck, so the cards are independent: 13 ranks with tens weighted four times.
 id: mm-game-three-cards
