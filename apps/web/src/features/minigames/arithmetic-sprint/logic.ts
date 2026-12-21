@@ -1,7 +1,3 @@
-/**
- * Arithmetic sprint, in the browser: the questions of a run (from its seed), the four options of
- * each in the choice modes, marking, the run as a pure reducer, and what the review says.
- */
 import {
   ARITHMETIC_SPRINT_ANSWER_MAX,
   ARITHMETIC_SPRINT_KINDS,

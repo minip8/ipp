@@ -1,7 +1,4 @@
 'use client';
-/**
- * Quick estimates: the play screen and the review.
- */
 import {
   QUICK_ESTIMATES_ITEM_MS,
   type QuickEstimatesResult,

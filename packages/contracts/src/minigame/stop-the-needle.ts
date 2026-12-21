@@ -1,7 +1,3 @@
-/**
- * Stop the needle: a needle sweeps round a dial at a steady speed and the player stops it inside a
- * marked zone.
- */
 import { z } from 'zod';
 import { defineMinigame, MINIGAME_GRACE_MS } from './spec';
 

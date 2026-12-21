@@ -1,6 +1,3 @@
-/**
- * Order book: arbitrage spotting against the clock.
- */
 import { z } from 'zod';
 import { defineMinigame } from './spec';
 

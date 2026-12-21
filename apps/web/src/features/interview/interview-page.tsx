@@ -115,16 +115,11 @@ function Hub({ interview }: { interview: Interview }) {
               </p>
             </>
           ) : action.kind === 'start' ? (
-            <>
-              <p className="font-medium">
-                {done === 0
-                  ? 'Ready for the first stage'
-                  : `${plural(done, 'stage')} done, ${interview.stages.length - done} to go`}
-              </p>
-              <p className="mt-0.5 text-sm text-fg-muted">
-                Take a breath. The next stage’s clock starts when you open it.
-              </p>
-            </>
+            <p className="font-medium">
+              {done === 0
+                ? 'Ready for the first stage'
+                : `${plural(done, 'stage')} done, ${interview.stages.length - done} to go`}
+            </p>
           ) : (
             <p className="font-medium">Every stage is done.</p>
           )}
@@ -380,7 +375,7 @@ export function InterviewPage({ id }: { id: string }) {
             </h2>
             <ol className="space-y-3">
               {q.data.stages.map((s) => (
-                <StageResult key={s.index} view={s} names={names} previous={Math.max(1, s.index)} />
+                <StageResult key={s.index} view={s} names={names} />
               ))}
             </ol>
           </section>

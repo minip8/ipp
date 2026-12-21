@@ -1,7 +1,3 @@
-/**
- * Arrows (the flanker task), in the browser: the rows of a run (from its seed), the run as a pure
- * reducer driven by the clock and the presses, and what the review shows.
- */
 import {
   FLANKER_CLOCK_MS,
   FLANKER_FIXATION_MAX_MS,

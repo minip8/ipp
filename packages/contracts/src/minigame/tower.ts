@@ -1,7 +1,3 @@
-/**
- * Tower planning: coloured discs on three pegs, moved one top disc at a time until the pegs match
- * a target arrangement, in as few moves as possible.
- */
 import { z } from 'zod';
 import { defineMinigame, MINIGAME_GRACE_MS } from './spec';
 

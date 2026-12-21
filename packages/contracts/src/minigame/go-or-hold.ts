@@ -1,7 +1,3 @@
-/**
- * Go or hold (a go/no-go task with a changing rule): shapes appear one at a time, each a circle, a
- * square or a triangle, solid or outlined.
- */
 import { z } from 'zod';
 import { defineMinigame, MINIGAME_GRACE_MS } from './spec';
 

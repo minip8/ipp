@@ -153,9 +153,6 @@ export function ProblemsView() {
               <h2 id="problem-card-heading" className="font-medium">
                 No problem selected
               </h2>
-              <p className="mt-0.5 text-fg-muted">
-                Choose one from the library to read the start of it and set up an interview on it.
-              </p>
             </div>
           </div>
         )}

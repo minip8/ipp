@@ -29,7 +29,6 @@ import { interviewsHref } from '@/lib/track';
 import { cn } from '@/lib/utils';
 import {
   interviewPool,
-  listTitles,
   type PathStep,
   pathSteps,
   pathTopicSlugs,
@@ -159,11 +158,9 @@ function InterviewCard({ track, steps }: { track: Track; steps: PathStep[] }) {
         <h2 id="path-interview-heading" className="text-sm font-semibold">
           Talk it through with the interviewer
         </h2>
-        <p className="text-sm text-fg-muted">
-          {pool.topics.length === 0
-            ? 'None of these topics has open questions yet.'
-            : `An interview of open questions from ${listTitles(pool.titles)}: the interviewer follows up on your reasoning, then grades it. It runs on your AI key.`}
-        </p>
+        {pool.topics.length === 0 && (
+          <p className="text-sm text-fg-muted">None of these topics has open questions yet.</p>
+        )}
       </div>
       {pool.topics.length > 0 && (
         <Button asChild variant="secondary" className="w-full max-sm:h-10">
@@ -192,14 +189,7 @@ function PathView({
   const start = useStartAttempt();
   const wait = useRetryCountdown(start.error);
   const blocked = start.isPending || wait > 0;
-  const intro = (
-    <div className="mb-4 space-y-3">
-      {picker}
-      <p className="text-sm text-fg-muted" data-testid="path-description">
-        {path.description}
-      </p>
-    </div>
-  );
+  const intro = picker ? <div className="mb-4">{picker}</div> : null;
   if (steps.length === 0)
     return (
       <>

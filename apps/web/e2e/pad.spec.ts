@@ -48,9 +48,7 @@ test('a room without a time limit shows the time elapsed instead of a countdown'
   const backend = await setup(page);
   await page.goto('/software/interviews?mode=host');
   await page.getByRole('button', { name: /^LRU Cache/ }).click();
-  await expect(page.getByTestId('duration-note')).toHaveCount(0);
   await page.getByRole('radio', { name: 'No limit' }).click();
-  await expect(page.getByTestId('duration-note')).toContainText('never counts down');
   await page.getByRole('button', { name: 'Create room' }).click();
   await expect(page).toHaveURL(/\/pads\/[0-9a-f-]{36}$/);
   const create = backend.requests.find((r) => r.method === 'POST' && r.path === '/api/pads');

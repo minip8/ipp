@@ -1,6 +1,3 @@
-/**
- * Target number: four numbers and a target.
- */
 import { z } from 'zod';
 import { defineMinigame, MINIGAME_GRACE_MS } from './spec';
 

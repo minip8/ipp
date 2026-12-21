@@ -79,17 +79,17 @@ export function InterviewerOptions({
       </div>
       <ModelPicker value={value.model} onChange={(model) => onChange({ model })} />
       <SavedKeyLine />
-      <div className="flex items-start gap-3">
-        <MicIcon className="mt-0.5 size-4 text-fg-subtle" aria-hidden />
+      <div className={cn('flex gap-3', voiceOk ? 'items-center' : 'items-start')}>
+        <MicIcon className={cn('size-4 text-fg-subtle', !voiceOk && 'mt-0.5')} aria-hidden />
         <div className="min-w-0 flex-1">
           <label htmlFor="voice" className="block text-sm font-medium">
             Voice
           </label>
-          <p className="text-xs text-fg-muted">
-            {voiceOk
-              ? 'Talk to the interviewer and hear replies. You can turn this on or off later.'
-              : 'This browser does not support speech. Chrome and Edge do.'}
-          </p>
+          {!voiceOk && (
+            <p className="text-xs text-fg-muted">
+              This browser does not support speech. Chrome and Edge do.
+            </p>
+          )}
         </div>
         <Switch
           id="voice"

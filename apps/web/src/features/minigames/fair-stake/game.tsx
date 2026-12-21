@@ -1,7 +1,4 @@
 'use client';
-/**
- * Fair stake: the play screen and the review.
- */
 import { type FairStakeResult, fairStake, fairStakeMode } from '@ipp/contracts';
 import { AlertCircleIcon, MinusIcon, SkipForwardIcon, XIcon } from 'lucide-react';
 import { useCallback, useReducer, useRef } from 'react';

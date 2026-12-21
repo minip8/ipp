@@ -7,21 +7,22 @@ import { roadmapHref, topicsOf } from '@/lib/track';
 export interface StudyPath {
   id: string;
   label: string;
-  description: string;
   topics: readonly string[] | null;
 }
 
 const SOFTWARE_PATH: StudyPath = {
   id: 'software',
   label: 'Software',
-  description:
-    'The languages first, then the machine, the operating system and the network under your code.',
   topics: null,
 };
 
 function trackPaths(track: Track): [StudyPath, ...StudyPath[]] {
   if (track === 'software') return [SOFTWARE_PATH];
-  const [first, ...rest] = QUANT_PATHS.map((p) => ({ id: p, ...QUANT_PATH_INFO[p] }));
+  const [first, ...rest] = QUANT_PATHS.map((p) => ({
+    id: p,
+    label: QUANT_PATH_INFO[p].label,
+    topics: QUANT_PATH_INFO[p].topics,
+  }));
   if (!first) throw new Error('no quant paths');
   return [first, ...rest];
 }
@@ -67,11 +68,6 @@ export function interviewPool(steps: readonly PathStep[]): { topics: string[]; t
     (slug) => steps.find((s) => s.topic.slug === slug)?.topic.title ?? slug,
   );
   return { topics, titles };
-}
-
-export function listTitles(titles: readonly string[]): string {
-  if (titles.length <= 1) return titles[0] ?? '';
-  return `${titles.slice(0, -1).join(', ')} and ${titles.at(-1)}`;
 }
 
 export const topicBankHref = (slug: string) => bankHref(slug);

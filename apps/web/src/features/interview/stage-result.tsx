@@ -9,7 +9,6 @@ import {
 } from '@ipp/contracts';
 import { useQuery } from '@tanstack/react-query';
 import {
-  ArrowRightIcon,
   BotOffIcon,
   CircleAlertIcon,
   FileBarChartIcon,
@@ -138,18 +137,13 @@ function StageReport({ padId }: { padId: string }) {
   return <Brief report={report.data} onRetry={() => report.refetch()} />;
 }
 
-export function StageResult({
-  view,
-  names,
-  previous,
-}: {
-  view: InterviewStageView;
-  names: Names;
-  previous: number;
-}) {
+export function StageResult({ view, names }: { view: InterviewStageView; names: Names }) {
   const Icon = STAGE_ICON[view.stage.kind];
   const number = view.index + 1;
   const summary = stageDetail(view.stage, names, view.pad?.problemTitle);
+  const upcoming =
+    !(view.pad && (view.status === 'done' || view.status === 'active')) &&
+    view.status !== 'skipped';
   return (
     <li
       className={cn(
@@ -160,7 +154,12 @@ export function StageResult({
       data-status={view.status}
       aria-labelledby={`stage-${number}-title`}
     >
-      <div className="flex items-center gap-3 border-b border-border px-4 py-3 max-sm:flex-wrap">
+      <div
+        className={cn(
+          'flex items-center gap-3 px-4 py-3 max-sm:flex-wrap',
+          !upcoming && 'border-b border-border',
+        )}
+      >
         <span
           className="flex size-6 shrink-0 items-center justify-center rounded-full bg-surface-3 text-2xs font-semibold text-fg-muted tabular"
           aria-hidden
@@ -186,37 +185,34 @@ export function StageResult({
           {STAGE_STATUS_LABEL[view.status]}
         </Badge>
       </div>
-      <div className="px-4 py-3.5">
-        {view.status === 'done' && view.pad ? (
-          <div className="space-y-3">
-            <StageReport padId={view.pad.id} />
-            <Button asChild size="sm" variant="ghost" className="-ml-2">
-              <Link href={`/pads/${view.pad.id}/report`}>
-                <FileBarChartIcon /> Full report
-                <span className="sr-only"> of stage {number}</span>
-              </Link>
-            </Button>
-          </div>
-        ) : view.status === 'active' && view.pad ? (
-          <div className="flex flex-wrap items-center gap-3">
-            <p className="min-w-0 flex-1 text-sm text-fg-muted">
-              Under way since {formatTimeOfDay(view.pad.startedAt)}.
-            </p>
-            <Button asChild size="sm" variant="primary">
-              <Link href={`/pads/${view.pad.id}`}>
-                <PlayIcon /> Continue
-              </Link>
-            </Button>
-          </div>
-        ) : view.status === 'skipped' ? (
-          <p className="text-sm text-fg-muted">Not taken: the interview ended before it.</p>
-        ) : (
-          <p className="flex items-center gap-1.5 text-sm text-fg-muted">
-            <ArrowRightIcon className="size-3.5" aria-hidden /> Starts when you move on from stage{' '}
-            {previous}. What it draws is chosen then.
-          </p>
-        )}
-      </div>
+      {!upcoming && (
+        <div className="px-4 py-3.5">
+          {view.status === 'done' && view.pad ? (
+            <div className="space-y-3">
+              <StageReport padId={view.pad.id} />
+              <Button asChild size="sm" variant="ghost" className="-ml-2">
+                <Link href={`/pads/${view.pad.id}/report`}>
+                  <FileBarChartIcon /> Full report
+                  <span className="sr-only"> of stage {number}</span>
+                </Link>
+              </Button>
+            </div>
+          ) : view.status === 'active' && view.pad ? (
+            <div className="flex flex-wrap items-center gap-3">
+              <p className="min-w-0 flex-1 text-sm text-fg-muted">
+                Under way since {formatTimeOfDay(view.pad.startedAt)}.
+              </p>
+              <Button asChild size="sm" variant="primary">
+                <Link href={`/pads/${view.pad.id}`}>
+                  <PlayIcon /> Continue
+                </Link>
+              </Button>
+            </div>
+          ) : (
+            <p className="text-sm text-fg-muted">Not taken: the interview ended before it.</p>
+          )}
+        </div>
+      )}
     </li>
   );
 }

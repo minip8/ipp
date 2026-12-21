@@ -38,9 +38,7 @@ export function ProblemDialog({
       <DialogContent className="max-w-3xl" data-testid="problem-dialog">
         <DialogHeader>
           <DialogTitle>Choose a problem for stage {stageNumber}</DialogTitle>
-          <DialogDescription>
-            Pick one from the library. Its statement opens with the stage, when the stage starts.
-          </DialogDescription>
+          <DialogDescription>Its statement opens when the stage starts.</DialogDescription>
         </DialogHeader>
         <DialogBody className="px-0 pb-0 sm:px-0">
           {open && (

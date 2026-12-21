@@ -1,7 +1,4 @@
 'use client';
-/**
- * Interval estimation: the play screen and the review.
- */
 import {
   INTERVALS_QUESTION_MS,
   INTERVALS_QUESTIONS,

@@ -1,7 +1,4 @@
 'use client';
-/**
- * Arithmetic sprint: the play screen and the review.
- */
 import {
   type ArithmeticSprintResult,
   arithmeticSprint,

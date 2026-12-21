@@ -47,9 +47,6 @@ function TrackChooser({ onChoose }: { onChoose: (t: Track) => void }) {
       <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
         What are you preparing for?
       </h1>
-      <p className="mt-1.5 text-sm text-fg-muted">
-        The site shows one side at a time. You can switch whenever you like from the header.
-      </p>
       <div className="mt-8 grid gap-4 sm:grid-cols-2" data-testid="track-chooser">
         {TRACKS.map((t) => (
           <TrackChoice key={t} track={t} onChoose={onChoose} />

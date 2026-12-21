@@ -1,7 +1,3 @@
-/**
- * Task switching, in the browser: the trials (a pure function of the seed), the run as a reducer
- * driven by the clock and the two answer keys, and what the review reads from a result.
- */
 import {
   TASK_SWITCH_BLANK_MS,
   TASK_SWITCH_DURATION_MS,

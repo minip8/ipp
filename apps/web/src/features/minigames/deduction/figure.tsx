@@ -1,8 +1,4 @@
 'use client';
-/**
- * The figures of hidden figure, drawn in SVG: the shape, in its colour and fill, one to four
- * times, inside its frame, with its mark in the corner.
- */
 import type { DeductionAttribute } from '@ipp/contracts';
 import { type ReactNode, useId } from 'react';
 import { cn } from '@/lib/utils';

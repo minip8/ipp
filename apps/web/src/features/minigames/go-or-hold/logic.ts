@@ -1,7 +1,3 @@
-/**
- * Go or hold, in the browser: the shapes of a run (from its seed), the run as a pure reducer
- * driven by the clock and the presses, and what the review reads from a result.
- */
 import {
   GO_OR_HOLD_FILLS,
   GO_OR_HOLD_MAX_BLOCK,

@@ -31,25 +31,11 @@ import {
   useProblemLibrary,
 } from './problem-library';
 
-function randomHint(
-  matching: number | null,
-  filtersActive: boolean,
-  inLanguage: Language | null = null,
-): string {
-  const lang = inLanguage ? ` in ${LANG_LABEL[inLanguage]}` : '';
-  if (matching === 0)
-    return inLanguage
-      ? `No problems that match your filters can be solved${lang}.`
-      : 'No problems match your filters.';
-  const which =
-    matching === null
-      ? 'One of the problems that match your filters.'
-      : matching === 1
-        ? `The only problem${lang} that matches your filters.`
-        : filtersActive || inLanguage
-          ? `One of the ${matching} problems${lang} that match your filters.`
-          : `One of all ${matching} problems in the library.`;
-  return `${which} You see it before you start.`;
+function randomHint(matching: number | null, inLanguage: Language | null = null): string | null {
+  if (matching !== 0) return null;
+  return inLanguage
+    ? `No problems that match your filters can be solved in ${LANG_LABEL[inLanguage]}.`
+    : 'No problems match your filters.';
 }
 
 const DURATIONS = [30, 45, 60, 90] as const;
@@ -74,6 +60,10 @@ export function HostSetup({ header }: { header?: ReactNode }) {
 
   const current = library.find((p) => p.slug === selected);
   const pool = useMemo(() => randomPool(filtered, prefs.language), [filtered, prefs.language]);
+  const randomUnavailable = randomHint(
+    problems.data ? pool.length : null,
+    pool.length < filtered.length ? prefs.language : null,
+  );
   const language = effectiveLanguage(prefs.language, current);
   const offered = current?.languages ?? LANGUAGES;
   const blank = blankChosen && !current;
@@ -151,13 +141,9 @@ export function HostSetup({ header }: { header?: ReactNode }) {
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block font-medium">Pick a random problem</span>
-                  <span className="block text-xs text-fg-muted">
-                    {randomHint(
-                      problems.data ? pool.length : null,
-                      lib.filtersActive,
-                      pool.length < filtered.length ? prefs.language : null,
-                    )}
-                  </span>
+                  {randomUnavailable && (
+                    <span className="block text-xs text-fg-muted">{randomUnavailable}</span>
+                  )}
                 </span>
               </button>
             </li>
@@ -200,9 +186,6 @@ export function HostSetup({ header }: { header?: ReactNode }) {
             ) : !current ? (
               <div className="mt-2">
                 <p className="font-medium">No problem selected</p>
-                <p className="mt-0.5 text-sm text-fg-muted">
-                  Choose one from the library, pick one at random, or start with a blank editor.
-                </p>
                 <div className="mt-3 flex flex-wrap gap-2">
                   <Button
                     size="sm"
@@ -263,10 +246,11 @@ export function HostSetup({ header }: { header?: ReactNode }) {
                 onValueChange={(l: Language) => update({ language: l })}
                 options={offered.map((l) => ({ value: l, label: LANG_LABEL[l] }))}
               />
-              <p className="text-xs text-fg-muted" data-testid="language-note">
-                {languageNote(prefs.language, current) ??
-                  'You or your candidate can switch languages during the interview.'}
-              </p>
+              {languageNote(prefs.language, current) && (
+                <p className="text-xs text-fg-muted" data-testid="language-note">
+                  {languageNote(prefs.language, current)}
+                </p>
+              )}
             </div>
 
             <div className="space-y-1.5">
@@ -281,11 +265,6 @@ export function HostSetup({ header }: { header?: ReactNode }) {
                   { value: NO_LIMIT, label: 'No limit' },
                 ]}
               />
-              {prefs.durationMin === null && (
-                <p className="text-xs text-fg-muted" data-testid="duration-note">
-                  The clock shows the time elapsed and never counts down.
-                </p>
-              )}
             </div>
 
             <div className="rounded-md border border-border bg-surface-2 px-3 py-2.5">

@@ -49,26 +49,13 @@ export function MinigameLobby() {
   const played = new Map(overview.data?.games.map((g) => [g.game, g]));
   return (
     <div data-testid="mg-lobby">
-      <p className="max-w-2xl text-sm text-fg-muted">
-        The short tests of trading firms' online assessments: speed, memory, attention, planning and
-        judgement under uncertainty. Each takes a few minutes, is scored the same way every time,
-        and keeps your best.
-        {played.size > 0 && (
-          <span data-testid="mg-played">
-            {' '}
-            You have played <span className="font-semibold text-fg tabular">{played.size}</span> of{' '}
-            {MINIGAMES.length}.
-          </span>
-        )}
-      </p>
-      <InlineError error={overview.error} className="mt-4" />
-      <div className="mt-6 space-y-8">
+      <InlineError error={overview.error} className="mb-4" />
+      <div className="space-y-8">
         {MINIGAME_GROUPS.map((group) => (
           <section key={group} aria-labelledby={`mg-group-${group}`}>
             <h2 id={`mg-group-${group}`} className="text-sm font-semibold">
               {MINIGAME_GROUP_INFO[group].label}
             </h2>
-            <p className="mt-0.5 text-sm text-fg-muted">{MINIGAME_GROUP_INFO[group].hint}</p>
             <ul className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {group === 'speed' && <DrillTile />}
               {MINIGAMES.filter((g) => MINIGAME_SPECS[g].group === group).map((g) => (

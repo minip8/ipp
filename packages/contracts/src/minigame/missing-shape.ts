@@ -1,7 +1,3 @@
-/**
- * Missing shape: a square grid of n shapes, each once in every row and every column, is partly
- * filled in, and one empty cell is marked.
- */
 import { z } from 'zod';
 import { defineMinigame, MINIGAME_GRACE_MS } from './spec';
 

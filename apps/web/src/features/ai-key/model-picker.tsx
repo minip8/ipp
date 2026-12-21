@@ -65,7 +65,7 @@ export function ModelPicker({
     hint = `Could not get the model list from ${providerLabel(provider)}; the default is used unless you pick another.`;
   else if (stale)
     hint = `Your earlier choice (${stale.id}) was for ${providerLabel(stale.provider)}; with your ${providerLabel(provider)} key the default is used.`;
-  else hint = `Models your ${providerLabel(provider)} key can use. Billed to your account.`;
+  else hint = null;
 
   return (
     <div className={cn('space-y-1.5', className)} data-testid="model-picker">
@@ -84,7 +84,7 @@ export function ModelPicker({
         <SelectTrigger
           id={`${id}-trigger`}
           aria-labelledby={`${id}-label`}
-          aria-describedby={`${id}-hint`}
+          aria-describedby={hint ? `${id}-hint` : undefined}
           className="h-8"
         >
           <span className="flex min-w-0 items-center gap-2">
@@ -102,9 +102,11 @@ export function ModelPicker({
           ))}
         </SelectContent>
       </Select>
-      <p id={`${id}-hint`} className="text-xs text-fg-muted">
-        {hint}
-      </p>
+      {hint && (
+        <p id={`${id}-hint`} className="text-xs text-fg-muted">
+          {hint}
+        </p>
+      )}
     </div>
   );
 }

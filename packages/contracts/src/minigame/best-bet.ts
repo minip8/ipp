@@ -1,7 +1,3 @@
-/**
- * Best bet: each round offers three or four wagers side by side, and the player takes the one
- * worth most on average, or passes when none is worth taking.
- */
 import { z } from 'zod';
 import { defineMinigame } from './spec';
 
