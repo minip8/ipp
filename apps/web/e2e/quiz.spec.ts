@@ -257,7 +257,6 @@ test.describe('quiz setup', () => {
       name: 'Talk open questions through in an interview',
     });
     await expect(link).toHaveAttribute('href', '/software/interviews');
-    await expect(line).toContainText('It runs on your AI key; quizzes do not.');
     await page.getByRole('button', { name: /^Networking/ }).click();
     await page.getByRole('button', { name: /^Concurrency/ }).click();
     // In the order chosen, as the quiz takes them.
@@ -265,7 +264,6 @@ test.describe('quiz setup', () => {
       'href',
       '/software/interviews?topics=networking%2Cconcurrency',
     );
-    await expect(line).toContainText('On the topics you selected.');
 
     await page.goto('/quant/practice');
     await page.getByRole('button', { name: /^Probability/ }).click();

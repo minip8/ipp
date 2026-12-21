@@ -68,18 +68,12 @@ import {
   subtopicOptions,
 } from './logic';
 
-const TOPICS_HINT = 'Topics can give away the intended approach, so they are hidden by default.';
-
 /** Phones: segmented controls at a size a finger can hit (desktop keeps the compact size). */
 const TOUCH_SEGMENTS = 'max-sm:[&>*]:h-9';
 
-const CATEGORY_TABS: { value: CategoryFilter; label: string; description: string }[] = [
-  { value: ALL, label: 'All', description: 'Every problem in the library, of all three kinds.' },
-  ...PROBLEM_CATEGORIES.map((c) => ({
-    value: c,
-    label: CATEGORY_INFO[c].short,
-    description: CATEGORY_INFO[c].description,
-  })),
+const CATEGORY_TABS: { value: CategoryFilter; label: string }[] = [
+  { value: ALL, label: 'All' },
+  ...PROBLEM_CATEGORIES.map((c) => ({ value: c, label: CATEGORY_INFO[c].short })),
 ];
 
 /**
@@ -354,7 +348,6 @@ function DisplayMenu({ lib }: { lib: ProblemLibraryState }) {
         >
           Topics
         </MenuCheckboxItem>
-        <p className="px-2 pb-1.5 pl-7 text-xs text-fg-subtle">{TOPICS_HINT}</p>
         <MenuCheckboxItem
           checked={lib.showCompanies}
           onCheckedChange={(v) => lib.toggleCompanies(v === true)}
@@ -362,9 +355,6 @@ function DisplayMenu({ lib }: { lib: ProblemLibraryState }) {
         >
           Companies
         </MenuCheckboxItem>
-        <p className="px-2 pb-1.5 pl-7 text-xs text-fg-subtle">
-          Firms where candidates reported the problem.
-        </p>
       </MenuContent>
     </Menu>
   );
@@ -400,7 +390,6 @@ export function ProblemLibrary({
       showCompanies={lib.showCompanies}
     />
   );
-  const tab = CATEGORY_TABS.find((t) => t.value === lib.category) ?? CATEGORY_TABS[0];
   return (
     <section
       aria-labelledby="library-heading"
@@ -427,7 +416,6 @@ export function ProblemLibrary({
           ))}
         </TabsList>
         <div className="space-y-2.5 border-b border-border p-3">
-          <p className="px-0.5 text-xs text-fg-muted">{tab?.description}</p>
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative min-w-48 flex-1 max-sm:min-w-0">
               <SearchIcon

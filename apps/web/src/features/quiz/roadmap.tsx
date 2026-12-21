@@ -413,11 +413,11 @@ function NodeDetails({
           {start.isPending ? <Spinner /> : <PlayIcon />}
           {wait > 0 ? `Try again in ${wait}s` : 'Practise'}
         </Button>
-        <p className="text-center text-xs text-fg-muted">
-          {auto === 0
-            ? 'Only open questions here: answer them in the question bank.'
-            : `${plural(Math.min(PRACTICE_ROUND, auto), 'question')}, the ones you have not got right first.`}
-        </p>
+        {auto === 0 && (
+          <p className="text-center text-xs text-fg-muted">
+            Only open questions here: answer them in the question bank.
+          </p>
+        )}
         {browse && (
           <Button asChild className="w-full max-sm:h-10">
             <Link
@@ -448,10 +448,6 @@ function NodeDetails({
             <MessagesSquareIcon className="size-3.5 shrink-0" />
             {interviewLabel(1)}
           </Link>
-          <p className="text-xs text-fg-muted">
-            The interviewer asks open questions from all of {topic.title}, not only this area, and
-            follows up on your reasoning. It runs on your AI key.
-          </p>
         </section>
       )}
 

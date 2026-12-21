@@ -2,7 +2,6 @@ import { QUANT_PATH_INFO, type QuizTopicStats } from '@ipp/contracts';
 import { describe, expect, it } from 'vitest';
 import {
   interviewPool,
-  listTitles,
   pathSteps,
   pathTopicSlugs,
   pickPath,
@@ -104,13 +103,6 @@ describe('the rest', () => {
       titles: ['probability', 'options'],
     });
     expect(interviewPool([])).toEqual({ topics: [], titles: [] });
-  });
-
-  it('joins titles for a sentence', () => {
-    expect(listTitles([])).toBe('');
-    expect(listTitles(['Probability'])).toBe('Probability');
-    expect(listTitles(['Probability', 'Options'])).toBe('Probability and Options');
-    expect(listTitles(['A', 'B', 'C'])).toBe('A, B and C');
   });
 
   it('links to the bank and to the topic maps of the track', () => {

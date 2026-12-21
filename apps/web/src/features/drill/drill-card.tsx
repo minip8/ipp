@@ -26,10 +26,6 @@ export function DrillCard() {
         <h2 id="quant-drill-heading" className="text-sm font-semibold">
           Mental math drill
         </h2>
-        <p className="text-sm text-fg-muted">
-          Timed arithmetic answered from the keyboard, the speed test trading interviews often start
-          with.
-        </p>
       </div>
       {best && setup && (
         <p className="flex items-center gap-1.5 text-sm" data-testid="drill-card-best">

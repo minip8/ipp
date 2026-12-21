@@ -214,10 +214,6 @@ export function QuantRoomSetup({
           <h2 id="quant-bank-heading" className="text-sm font-semibold">
             Question bank
           </h2>
-          <p className="mt-0.5 text-xs text-fg-muted">
-            Line up questions for the interview, from any topic of either track. Optional: you can
-            pick more, or all of them, in the room, where each one shows its answer and hints.
-          </p>
         </div>
         <BankBrowser
           className="min-h-0 flex-1"
@@ -291,10 +287,6 @@ export function QuantRoomSetup({
               </span>
               <div className="min-w-0 text-sm">
                 <p className="font-medium">Nothing lined up</p>
-                <p className="mt-0.5 text-fg-muted">
-                  That is fine: start with an empty room, then pick questions during the interview,
-                  or none and just talk. To line some up now, queue them from the bank.
-                </p>
               </div>
             </div>
           ) : (
@@ -320,10 +312,6 @@ export function QuantRoomSetup({
                 { value: NO_LIMIT, label: 'No limit' },
               ]}
             />
-            <p className="text-xs text-fg-muted">
-              Only the clock in the top bar: questions have no time limits, and nothing ends on its
-              own.
-            </p>
           </div>
           <div className="rounded-md border border-border bg-surface-2 px-3 py-2.5">
             <p className="flex items-center gap-2 text-sm font-medium">
@@ -355,11 +343,11 @@ export function QuantRoomSetup({
             {create.isPending ? <Spinner /> : <UsersIcon />}
             {picks.length ? 'Create room' : 'Create an empty room'}
           </Button>
-          <p className="text-center text-xs text-fg-muted" data-testid="create-quant-room-note">
-            {picks.length
-              ? `${plural(picks.length, 'question')} lined up. Nobody sees them until you ask.`
-              : 'No questions lined up: pick them in the room, or none at all.'}
-          </p>
+          {picks.length > 0 && (
+            <p className="text-center text-xs text-fg-muted" data-testid="create-quant-room-note">
+              {plural(picks.length, 'question')} lined up. Nobody sees them until you ask.
+            </p>
+          )}
         </div>
       </section>
     </div>

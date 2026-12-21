@@ -264,7 +264,6 @@ export function MinigamePage({ game }: { game: Minigame }) {
       <div className={PAGE}>
         <BackToGames />
         <h1 className="mt-2 text-xl font-semibold tracking-tight">{spec.title}</h1>
-        <p className="mt-1 max-w-2xl text-sm text-fg-muted">{spec.blurb}</p>
         <div className="mt-6 grid items-start gap-x-6 gap-y-4 lg:grid-cols-[minmax(0,1fr)_360px]">
           <section
             aria-labelledby="mg-setup-heading"

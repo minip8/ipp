@@ -154,9 +154,7 @@ export function DrillPage() {
           <BackToGames />
           <h1 className="mt-2 text-xl font-semibold tracking-tight">Mental math</h1>
           <p className="mt-1 max-w-2xl text-sm text-fg-muted">
-            Arithmetic against the clock, answered from the keyboard: the speed test trading
-            interviews often begin with. A right answer scores a point and a wrong one loses a
-            point.
+            A right answer scores a point and a wrong one loses a point.
           </p>
           <div className="mt-6 grid items-start gap-x-6 gap-y-4 lg:grid-cols-[minmax(0,1fr)_360px]">
             <DrillSetup

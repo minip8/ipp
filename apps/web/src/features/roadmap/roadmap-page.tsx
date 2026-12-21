@@ -18,13 +18,6 @@ import { qk } from '@/lib/queries';
 import { ROADMAP_VIEWS, topicsOf } from '@/lib/track';
 import { PathSkeleton, StudyPathView } from './study-path';
 
-const BLURB: Record<Track, string> = {
-  software:
-    'The software topics in the order to study them, and a map of the areas inside each one.',
-  quant:
-    'The quant topics in the order to study them for a trading or research interview, and a map of the areas inside each one.',
-};
-
 export function RoadmapPage({ track }: { track: Track }) {
   const [view, setView] = usePageView(ROADMAP_VIEWS);
   const topics = useQuery({ queryKey: qk.quizTopics, queryFn: api.quizTopics });
@@ -34,7 +27,6 @@ export function RoadmapPage({ track }: { track: Track }) {
     <div className={TAB_PAGE}>
       <PageHeader
         title="Roadmap"
-        description={BLURB[track]}
         stats={
           topics.data && mine.length > 0
             ? [

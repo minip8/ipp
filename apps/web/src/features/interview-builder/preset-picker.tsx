@@ -166,11 +166,6 @@ export function PresetPicker({
         data-testid="preset-custom"
       >
         <span className={cn('block text-sm font-medium', !draft && 'text-fg-muted')}>Custom</span>
-        <span className="mt-0.5 line-clamp-2 block text-xs text-fg-muted max-sm:hidden">
-          {draft
-            ? 'Your own plan, kept while you look at the others.'
-            : 'Start from the plan shown and make it your own.'}
-        </span>
         {draft && <Total stages={draft} />}
       </RadioCard>
     </RadioRoot>

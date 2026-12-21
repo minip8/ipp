@@ -197,7 +197,7 @@ function CodingEditor({
             </div>
             <p className="flex items-center gap-1.5 text-xs text-fg-muted sm:col-span-2">
               <ShuffleIcon className="size-3.5 shrink-0" aria-hidden /> Picked when the stage
-              starts, so you see it for the first time then.
+              starts.
             </p>
           </div>
         )}
@@ -205,12 +205,7 @@ function CodingEditor({
       <Field
         label="Language"
         id={ids.lang}
-        note={
-          languageNote(stage.language, problem) ??
-          (stage.problemSlug
-            ? 'You can switch languages during the stage.'
-            : 'A random pick is always a problem you can solve in it.')
-        }
+        note={languageNote(stage.language, problem) ?? undefined}
       >
         <Segmented
           aria-label={`Stage ${number} language`}

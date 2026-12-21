@@ -370,23 +370,12 @@ export const SETUP_MODES = ['practice', 'exam'] as const satisfies readonly Quiz
 export type SetupMode = (typeof SETUP_MODES)[number];
 
 const MODE_HINT: Record<SetupMode, string> = {
-  practice:
-    'Multiple choice, numeric answers and "what does this print". You see the answer after each question.',
-  exam: 'The same kind of questions, with the answers held back until you finish.',
+  practice: 'You see the answer after each question.',
+  exam: 'Answers are held back until you finish.',
 };
 
-/** What else the track offers beside a mode (Quant's drill); nothing in Software. */
-const MODE_ASIDE: Partial<Record<Track, Partial<Record<SetupMode, string>>>> = {
-  quant: {
-    practice: 'For speed at arithmetic, try the mental math drill under Games.',
-  },
-};
-
-/** The line under the mode choice: what the mode is, and in Quant where the drill is. */
-export function modeHint(mode: SetupMode, track: Track): string {
-  const aside = MODE_ASIDE[track]?.[mode];
-  return aside ? `${MODE_HINT[mode]} ${aside}` : MODE_HINT[mode];
-}
+/** The line under the mode choice: when the answers show. */
+export const modeHint = (mode: SetupMode): string => MODE_HINT[mode];
 
 export const QUIZ_COUNTS = ['5', '10', '20', '30'] as const;
 

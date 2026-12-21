@@ -72,16 +72,14 @@ test('each track lists its own topics first, one flat grid in study order, Pytho
   await expect(page.getByTestId('mg-card-drill')).toHaveAttribute('href', '/quant/practice/drill');
 });
 
-test('the mode hint names the drill only in Quant', async ({ page }) => {
+test('the mode hint says when the answers show', async ({ page }) => {
   await setup(page);
   await page.goto('/software/practice');
   const setup_ = page.getByRole('region', { name: 'Mode' });
   await expect(setup_).toContainText('You see the answer after each question.');
-  await expect(setup_).not.toContainText('drill');
   await page.goto('/quant/practice');
-  await expect(setup_).toContainText('try the mental math drill under Games');
   await page.getByRole('radio', { name: 'Exam' }).click();
-  await expect(setup_).not.toContainText('drill');
+  await expect(setup_).toContainText('Answers are held back until you finish.');
   // No discussion among the modes: open questions are an interview's, linked from the setup.
   await expect(page.getByRole('radio', { name: 'Discussion' })).toHaveCount(0);
   await expect(
