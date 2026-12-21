@@ -1,0 +1,19 @@
+slug: common-bit-group
+title: Largest Group Sharing a Bit
+difficulty: medium
+category: dsa
+tags: [bit-manipulation, counting]
+companies:
+  - { company: jump, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: largestGroup
+      params:
+        - { name: nums, type: { array: int } }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Jump Trading online assessments (largest subset with a non-zero bitwise AND; compare LeetCode 2275)
+  url: https://leetcode.com/problems/largest-combination-with-bitwise-and-greater-than-zero/

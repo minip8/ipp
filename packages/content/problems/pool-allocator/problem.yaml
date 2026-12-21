@@ -1,0 +1,40 @@
+slug: pool-allocator
+title: Fixed-Size Pool Allocator
+difficulty: medium
+category: data-structure
+languages: [cpp]
+tags: [design, memory-management, linked-list]
+companies:
+  - { company: hrt, round: interview, match: reported }
+signature:
+  className: PoolHarness
+  kind: design
+  ctorParams: []
+  methods:
+    - name: create
+      params:
+        - { name: blockSize, type: int }
+        - { name: blockCount, type: int }
+      returns: int
+    - name: allocate
+      params: []
+      returns: int
+    - name: free
+      params:
+        - { name: handle, type: int }
+      returns: void
+    - name: freeNull
+      params: []
+      returns: void
+    - name: available
+      params: []
+      returns: int
+    - name: destroy
+      params: []
+      returns: void
+    - name: errors
+      params: []
+      returns: { list: string }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Hudson River Trading live interviews (implement a pool allocator in C++)

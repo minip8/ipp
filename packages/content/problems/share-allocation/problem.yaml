@@ -1,0 +1,19 @@
+slug: share-allocation
+title: Share Allocation in an Offering
+difficulty: medium
+category: implementation
+tags: [sorting, simulation, trading]
+companies:
+  - { company: citadel-securities, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: unfilledBidders
+      params:
+        - { name: bids, type: { array: { array: int } } }
+        - { name: totalShares, type: int }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Citadel Securities online assessments (bid allocation in a public offering)

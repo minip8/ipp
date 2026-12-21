@@ -1,0 +1,20 @@
+slug: kth-permutation
+title: K-th Permutation
+difficulty: medium
+category: dsa
+tags: [math, recursion]
+companies:
+  - { company: jump, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: kthPermutation
+      params:
+        - { name: n, type: int }
+        - { name: k, type: long }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Jump Trading online assessments (k-th permutation via the factorial number system; compare LeetCode 60)
+  url: https://leetcode.com/problems/permutation-sequence/

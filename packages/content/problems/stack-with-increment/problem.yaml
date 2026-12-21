@@ -1,0 +1,29 @@
+slug: stack-with-increment
+title: Stack With Bulk Increment
+difficulty: medium
+category: data-structure
+tags: [design, stack, array]
+companies:
+  - { company: imc, round: oa, match: reported }
+signature:
+  className: IncrementStack
+  kind: design
+  ctorParams:
+    - { name: maxSize, type: int }
+  methods:
+    - name: push
+      params:
+        - { name: x, type: int }
+      returns: void
+    - name: pop
+      params: []
+      returns: long
+    - name: increment
+      params:
+        - { name: k, type: int }
+        - { name: val, type: int }
+      returns: void
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in IMC Trading online assessments (a stack with increment on the bottom k elements; compare LeetCode 1381)
+  url: https://leetcode.com/problems/design-a-stack-with-increment-operation/

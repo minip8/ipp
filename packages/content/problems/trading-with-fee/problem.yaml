@@ -1,0 +1,20 @@
+slug: trading-with-fee
+title: Trading With a Fee
+difficulty: medium
+category: dsa
+tags: [array, dynamic-programming, greedy]
+companies:
+  - { company: citadel-securities, round: oa, match: similar }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: maxProfit
+      params:
+        - { name: prices, type: { array: int } }
+        - { name: fee, type: int }
+      returns: long
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Close to the profit-maximising problems reported in Citadel Securities online assessments (compare LeetCode 714)
+  url: https://leetcode.com/problems/best-time-to-buy-and-sell-stock-with-transaction-fee/

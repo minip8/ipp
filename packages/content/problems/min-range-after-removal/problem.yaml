@@ -1,0 +1,19 @@
+slug: min-range-after-removal
+title: Smallest Range After Removing a Block
+difficulty: medium
+category: dsa
+tags: [array, prefix-sum]
+companies:
+  - { company: hrt, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: minRangeAfterRemoval
+      params:
+        - { name: nums, type: { array: int } }
+        - { name: k, type: int }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Hudson River Trading online assessments (prefix and suffix minimum / maximum)

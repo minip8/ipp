@@ -1,0 +1,19 @@
+slug: local-minimum
+title: Local Minimum With Few Probes
+difficulty: medium
+category: dsa
+tags: [array, binary-search]
+companies:
+  - { company: hrt, round: oa, match: reported }
+signature:
+  className: LocalMinimumCheck
+  kind: function
+  methods:
+    - name: check
+      params:
+        - { name: nums, type: { array: int } }
+      returns: string
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Hudson River Trading online assessments (local minimum by binary search; compare LeetCode 162)
+  url: https://leetcode.com/problems/find-peak-element/

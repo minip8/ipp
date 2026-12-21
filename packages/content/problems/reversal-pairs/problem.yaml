@@ -1,0 +1,19 @@
+slug: reversal-pairs
+title: Pairs Balanced Under Reversal
+difficulty: medium
+category: dsa
+tags: [array, hash-table, counting, math]
+companies:
+  - { company: hrt, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: countBalancedPairs
+      params:
+        - { name: nums, type: { array: int } }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Hudson River Trading online assessments (canonicalise, then count; compare LeetCode 1814)
+  url: https://leetcode.com/problems/count-nice-pairs-in-an-array/

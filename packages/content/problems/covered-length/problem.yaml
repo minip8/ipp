@@ -1,0 +1,18 @@
+slug: covered-length
+title: Total Covered Length
+difficulty: easy
+category: dsa
+tags: [intervals, sorting]
+companies:
+  - { company: jump, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: coveredLength
+      params:
+        - { name: intervals, type: { array: { array: int } } }
+      returns: long
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Jump Trading online assessments (total length of a union of intervals)

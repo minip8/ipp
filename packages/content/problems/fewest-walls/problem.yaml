@@ -1,0 +1,19 @@
+slug: fewest-walls
+title: Fewest Walls to Break
+difficulty: hard
+category: dsa
+tags: [graph, bfs, shortest-path, matrix]
+companies:
+  - { company: imc, round: oa, match: similar }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: fewestWalls
+      params:
+        - { name: grid, type: { array: { array: int } } }
+      returns: int
+limits: { timeMs: 2000, memoryMb: 256 }
+source:
+  name: Close to the grid problems reported in IMC Trading online assessments (0-1 BFS on a grid; compare LeetCode 2290)
+  url: https://leetcode.com/problems/minimum-obstacle-removal-to-reach-corner/

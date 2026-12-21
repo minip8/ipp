@@ -1,0 +1,20 @@
+slug: chain-of-command
+title: Message Down the Chain of Command
+difficulty: medium
+category: dsa
+tags: [graph, dfs, bfs]
+companies:
+  - { company: imc, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: timeToInformAll
+      params:
+        - { name: manager, type: { array: int } }
+        - { name: informTime, type: { array: int } }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in IMC Trading online assessments (chain of command; compare LeetCode 1376)
+  url: https://leetcode.com/problems/time-needed-to-inform-all-employees/

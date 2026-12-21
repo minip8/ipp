@@ -1,0 +1,20 @@
+slug: largest-square-under-budget
+title: Largest Square Plot Within Budget
+difficulty: medium
+category: dsa
+tags: [matrix, prefix-sum, binary-search]
+companies:
+  - { company: imc, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: largestSquare
+      params:
+        - { name: cost, type: { array: { array: int } } }
+        - { name: budget, type: int }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in IMC Trading online assessments (largest square subgrid with every block under a budget; compare LeetCode 1292)
+  url: https://leetcode.com/problems/maximum-side-length-of-a-square-with-sum-less-than-or-equal-to-threshold/

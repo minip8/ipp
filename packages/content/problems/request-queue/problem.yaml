@@ -1,0 +1,20 @@
+slug: request-queue
+title: Request Queue With a Waiting Room
+difficulty: medium
+category: implementation
+tags: [queue, simulation]
+companies:
+  - { company: hrt, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: completionTimes
+      params:
+        - { name: arrivals, type: { array: int } }
+        - { name: durations, type: { array: int } }
+        - { name: capacity, type: int }
+      returns: { array: long }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Hudson River Trading online assessments (completion times for a single-server request queue)

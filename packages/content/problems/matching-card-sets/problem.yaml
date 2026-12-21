@@ -1,0 +1,18 @@
+slug: matching-card-sets
+title: Counting Matching Card Sets
+difficulty: medium
+category: dsa
+tags: [hash-table, counting, string, parsing, math]
+companies:
+  - { company: jump, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: countSets
+      params:
+        - { name: cards, type: { array: string } }
+      returns: long
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Jump Trading online assessments (string parsing and detecting a valid card set)

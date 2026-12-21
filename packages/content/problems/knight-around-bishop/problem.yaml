@@ -1,0 +1,21 @@
+slug: knight-around-bishop
+title: Knight Around a Bishop
+difficulty: medium
+category: dsa
+tags: [graph, bfs, matrix]
+companies:
+  - { company: imc, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: minKnightMoves
+      params:
+        - { name: n, type: int }
+        - { name: knight, type: { array: int } }
+        - { name: target, type: { array: int } }
+        - { name: bishop, type: { array: int } }
+      returns: int
+limits: { timeMs: 2000, memoryMb: 256 }
+source:
+  name: Reported by candidates in IMC Trading online assessments (shortest knight path avoiding or capturing a bishop)

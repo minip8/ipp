@@ -446,8 +446,10 @@ return `invalid_submission` with a specific message if not ("class `LRUCache` ha
 Compiler diagnostics must point at the candidate's own line numbers (`#line` in C++, an offset map
 elsewhere), and must not show driver source.
 
-**Problems with a harness** (language-restricted ones such as a C++ `UniquePtr<T>`; content files
-`harness.<ext>` / `starter.<ext>`, `languages:` in `problem.yaml`). The candidate writes what the
+**Problems with a harness** (language-restricted ones such as a C++ `UniquePtr<T>`, and problems
+whose answer a checker must judge, such as `local-minimum`, where any local minimum is accepted
+and the harness counts the candidate's probes; content files `harness.<ext>` / `starter.<ext>`, one
+pair per language that has a harness, and `languages:` in `problem.yaml` for a restricted one). The candidate writes what the
 statement asks for, starting from the problem's starter code; the signature describes a harness
 class that drives their code. For judged runs the API appends the harness to the candidate's
 source before queueing (`composeJudgedSource` in `contracts/src/harness.ts`, also used by
