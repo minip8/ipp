@@ -1,0 +1,122 @@
+slug: small-vector
+title: Small-Buffer Vector
+difficulty: hard
+category: data-structure
+languages: [cpp]
+tags: [design, array, memory-management, move-semantics]
+companies:
+  - { company: jump, round: interview, match: reported }
+signature:
+  className: SmallVectorHarness
+  kind: design
+  ctorParams: []
+  methods:
+    - name: create
+      params:
+        - { name: slot, type: int }
+      returns: void
+    - name: pushCopy
+      params:
+        - { name: slot, type: int }
+        - { name: value, type: int }
+      returns: void
+    - name: pushMove
+      params:
+        - { name: slot, type: int }
+        - { name: value, type: int }
+      returns: void
+    - name: emplace
+      params:
+        - { name: slot, type: int }
+        - { name: value, type: int }
+      returns: int
+    - name: pushOwn
+      params:
+        - { name: slot, type: int }
+        - { name: index, type: int }
+      returns: void
+    - name: pop
+      params:
+        - { name: slot, type: int }
+      returns: void
+    - name: get
+      params:
+        - { name: slot, type: int }
+        - { name: index, type: int }
+      returns: int
+    - name: at
+      params:
+        - { name: slot, type: int }
+        - { name: index, type: int }
+      returns: int
+    - name: size
+      params:
+        - { name: slot, type: int }
+      returns: int
+    - name: capacity
+      params:
+        - { name: slot, type: int }
+      returns: int
+    - name: isInline
+      params:
+        - { name: slot, type: int }
+      returns: bool
+    - name: reserve
+      params:
+        - { name: slot, type: int }
+        - { name: n, type: int }
+      returns: void
+    - name: clear
+      params:
+        - { name: slot, type: int }
+      returns: void
+    - name: contents
+      params:
+        - { name: slot, type: int }
+      returns: { list: int }
+    - name: copyConstruct
+      params:
+        - { name: from, type: int }
+        - { name: to, type: int }
+      returns: void
+    - name: copyAssign
+      params:
+        - { name: from, type: int }
+        - { name: to, type: int }
+      returns: void
+    - name: moveConstruct
+      params:
+        - { name: from, type: int }
+        - { name: to, type: int }
+      returns: void
+    - name: moveAssign
+      params:
+        - { name: from, type: int }
+        - { name: to, type: int }
+      returns: void
+    - name: destroy
+      params:
+        - { name: slot, type: int }
+      returns: void
+    - name: destroyAll
+      params: []
+      returns: void
+    - name: alive
+      params: []
+      returns: int
+    - name: copies
+      params: []
+      returns: int
+    - name: moves
+      params: []
+      returns: int
+    - name: heapBlocks
+      params: []
+      returns: int
+    - name: errors
+      params: []
+      returns: { list: string }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Jump Trading live interviews (a vector that keeps its first elements on the stack and spills to the heap; compare llvm::SmallVector, boost::container::small_vector)
+  url: https://www.boost.org/doc/libs/release/doc/html/container/non_standard_containers.html#container.non_standard_containers.small_vector

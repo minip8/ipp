@@ -1,0 +1,26 @@
+slug: round-robin-iterator
+title: Round-Robin Iterator
+difficulty: medium
+category: data-structure
+tags: [design, iterator, queue]
+companies:
+  - { company: jump, round: oa, match: reported }
+signature:
+  className: RoundRobinIterator
+  kind: design
+  ctorParams:
+    - { name: lists, type: { array: { array: int } } }
+  methods:
+    - name: hasNext
+      params: []
+      returns: bool
+    - name: peek
+      params: []
+      returns: int
+    - name: next
+      params: []
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Jump Trading online assessments (implement an iterator interface; compare LeetCode 281 and 284)
+  url: https://leetcode.com/problems/peeking-iterator/
