@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { ACTIVE_PAD_ID } from './fixtures';
-import { setup } from './helpers';
+import { setup, toggleLibraryDisplay } from './helpers';
 
 const rows = (page: Page) =>
   page.getByRole('region', { name: 'Problem library' }).locator('button[aria-pressed]');
@@ -53,13 +53,14 @@ test.describe('problem library', () => {
     await search.fill('hash');
     await expect(page.getByText('No problems match these filters')).toBeVisible();
 
-    await page.getByRole('switch', { name: 'Show topics' }).click();
+    await toggleLibraryDisplay(page, 'Topics');
     await expect(rows(page)).toHaveCount(4);
     await search.fill('');
     await expect(lru).toContainText('Linked list');
     // The choice is remembered.
     await page.reload();
-    await expect(page.getByRole('switch', { name: 'Show topics' })).toHaveAttribute(
+    await page.getByRole('button', { name: 'Display options' }).click();
+    await expect(page.getByRole('menuitemcheckbox', { name: 'Topics' })).toHaveAttribute(
       'aria-checked',
       'true',
     );
@@ -240,7 +241,7 @@ test.describe('problem library', () => {
     await expect(page.getByRole('button', { name: 'Create room' })).toBeEnabled();
   });
 
-  test('companies show on the rows with topics hidden, and a company filter narrows the library', async ({
+  test('reported companies show on the rows; a company filter narrows the library', async ({
     page,
   }) => {
     await setup(page);
@@ -248,30 +249,66 @@ test.describe('problem library', () => {
     await expect(page.getByRole('button', { name: /^LRU Cache/ })).toContainText(
       'Optiver interview',
     );
-    await expect(page.getByRole('button', { name: /^Min Stack/ })).toContainText('Like IMC OA');
+    await expect(page.getByRole('button', { name: /^Min Stack/ })).toContainText('IMC OA');
+    // A merely similar problem carries no company tag.
+    await expect(page.getByRole('button', { name: /^Merge Intervals/ })).not.toContainText(
+      'Citadel',
+    );
     await page.getByRole('combobox', { name: 'Company', exact: true }).click();
-    // Only companies some problem was reported at.
     await expect(page.getByRole('option')).toHaveText([
       'All companies',
       'Citadel Securities',
       'IMC Trading',
       'Optiver',
     ]);
-    await page.getByRole('option', { name: 'IMC Trading' }).click();
-    await expect.poll(() => titles(page)).toEqual(['Min Stack']);
-    // A search for a company finds its problems.
+    await page.getByRole('option', { name: 'Citadel Securities' }).click();
+    await expect.poll(() => titles(page)).toEqual(['Two Sum']);
+    await expect(page.getByTestId('similar-divider')).toHaveCount(0);
+
+    // Similar practice problems come after the reported ones, under their own heading.
+    await page.getByRole('checkbox', { name: 'Include similar' }).click();
+    await expect(page.getByTestId('similar-divider')).toContainText('Similar practice');
+    const list = page.getByRole('region', { name: 'Problem library' }).getByRole('listitem');
+    await expect(list.filter({ hasText: /Two Sum|Similar practice|Merge Intervals/ })).toHaveText([
+      /^Two Sum/,
+      /^Similar practice/,
+      /^Merge Intervals/,
+    ]);
+
+    // A search for a company finds the problems reported there.
     await chooseOption(page, 'Company', 'All companies');
+    await expect(page.getByRole('checkbox', { name: 'Include similar' })).toHaveCount(0);
     await page.getByRole('searchbox', { name: 'Search problems' }).fill('optiver');
     await expect.poll(() => titles(page)).toEqual(['LRU Cache']);
   });
 
-  test('a link can choose the company', async ({ page }) => {
+  test('a link can choose the company and include similar problems', async ({ page }) => {
     await setup(page);
-    await page.goto(`${LIBRARY}&company=citadel-securities`);
+    await page.goto(`${LIBRARY}&company=citadel-securities&similar=1`);
     await expect(page.getByRole('combobox', { name: 'Company', exact: true })).toHaveText(
       'Citadel Securities',
     );
-    await expect.poll(() => titles(page)).toEqual(['Two Sum']);
+    await expect(page.getByRole('checkbox', { name: 'Include similar' })).toBeChecked();
+    await expect.poll(() => titles(page)).toEqual(['Merge Intervals', 'Two Sum']);
+  });
+
+  test('company tags can be hidden, and stay hidden', async ({ page }) => {
+    await setup(page);
+    await page.goto(LIBRARY);
+    const lru = page.getByRole('button', { name: /^LRU Cache/ });
+    await expect(lru).toContainText('Optiver');
+    await toggleLibraryDisplay(page, 'Companies');
+    await expect(lru).not.toContainText('Optiver');
+    // Hidden tags are not searched either.
+    await page.getByRole('searchbox', { name: 'Search problems' }).fill('optiver');
+    await expect(page.getByText('No problems match these filters')).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole('button', { name: /^LRU Cache/ })).not.toContainText('Optiver');
+    // The interview's problem panel follows the same choice.
+    await page.goto(`/pads/${ACTIVE_PAD_ID}`);
+    const panel = page.getByRole('tabpanel', { name: 'Problem' });
+    await expect(panel.getByRole('heading', { name: 'Two Sum' })).toBeVisible({ timeout: 20_000 });
+    await expect(panel.getByTestId('company-tag')).toHaveCount(0);
   });
 
   test('the interview problem panel hides topics until revealed', async ({ page }) => {
@@ -281,7 +318,7 @@ test.describe('problem library', () => {
     await expect(panel.getByRole('heading', { name: 'Two Sum' })).toBeVisible({ timeout: 20_000 });
     await expect(panel).toContainText('DSA');
     // Companies are not spoilers.
-    await expect(panel.getByTestId('company-tag')).toHaveText('Like Citadel OA');
+    await expect(panel.getByTestId('company-tag')).toHaveText('Citadel OA');
     await expect(panel).not.toContainText('Hash table');
     await panel.getByRole('button', { name: 'Show topics' }).click();
     await expect(panel).toContainText('Hash table');

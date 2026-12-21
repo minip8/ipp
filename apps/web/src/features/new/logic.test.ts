@@ -17,6 +17,7 @@ import {
   progressMap,
   randomPool,
   restrictionLabel,
+  splitSimilar,
   statusCounts,
   statusOf,
   subtopicOptions,
@@ -110,7 +111,7 @@ describe('problem progress', () => {
 });
 
 describe('filterProblems', () => {
-  it('filters by company, and a search for the company finds its problems with topics hidden', () => {
+  it('filters by reported company; similar problems only when asked, listed after the reported ones', () => {
     const lib = [
       ...LIB,
       P('stack-machine', 'implementation', 'medium', ['stack'], undefined, [
@@ -118,20 +119,46 @@ describe('filterProblems', () => {
       ]),
       P('order-backlog', 'dsa', 'medium', ['heap'], undefined, [
         { company: 'optiver', round: 'oa', match: 'similar' },
-        { company: 'citadel-securities', round: 'interview', match: 'similar' },
+        { company: 'citadel-securities', round: 'oa', match: 'reported' },
+      ]),
+      P('covered-length', 'dsa', 'easy', ['intervals'], undefined, [
+        { company: 'jump', round: 'oa', match: 'similar' },
       ]),
     ];
-    expect(slugs(filterProblems(lib, f({ company: 'citadel-securities' })))).toEqual([
-      'order-backlog',
-    ]);
+    expect(slugs(filterProblems(lib, f({ company: 'jump' })))).toEqual(['stack-machine']);
+    const withSimilar = filterProblems(lib, f({ company: 'jump', includeSimilar: true }));
+    expect(slugs(withSimilar)).toEqual(['stack-machine', 'covered-length']);
+    const parts = splitSimilar(withSimilar, { company: 'jump', includeSimilar: true });
+    expect(slugs(parts.reported)).toEqual(['stack-machine']);
+    expect(slugs(parts.similar)).toEqual(['covered-length']);
+    // Without a company, or without similar problems, nothing is split off.
+    expect(splitSimilar(withSimilar, { company: 'all', includeSimilar: true }).similar).toEqual([]);
+    expect(splitSimilar(withSimilar, { company: 'jump', includeSimilar: false }).similar).toEqual(
+      [],
+    );
     expect(slugs(filterProblems(lib, f({ company: 'jump', category: 'dsa' })))).toEqual([]);
     expect(filterProblems(lib, f({ company: 'all' }))).toHaveLength(lib.length);
-    expect(slugs(filterProblems(lib, f({ query: 'jump trading' })))).toEqual(['stack-machine']);
-    expect(slugs(filterProblems(lib, f({ query: 'Citadel' })))).toEqual(['order-backlog']);
-    expect(companyOptions(lib)).toEqual(['citadel-securities', 'jump', 'optiver']);
+    // Only companies with a reported problem are offered.
+    expect(companyOptions(lib)).toEqual(['citadel-securities', 'jump']);
     expect(parseCompany('imc')).toBe('imc');
     expect(parseCompany('acme')).toBe('all');
   });
+
+  it('a search finds problems by a reported company, unless company tags are hidden', () => {
+    const lib = [
+      ...LIB,
+      P('stack-machine', 'implementation', 'medium', ['stack'], undefined, [
+        { company: 'jump', round: 'oa', match: 'reported' },
+      ]),
+      P('covered-length', 'dsa', 'easy', ['intervals'], undefined, [
+        { company: 'jump', round: 'oa', match: 'similar' },
+      ]),
+    ];
+    expect(slugs(filterProblems(lib, f({ query: 'jump trading' })))).toEqual(['stack-machine']);
+    expect(slugs(filterProblems(lib, f({ query: 'Jump' })))).toEqual(['stack-machine']);
+    expect(filterProblems(lib, f({ query: 'jump', showCompanies: false }))).toEqual([]);
+  });
+
   it('filters by category and difficulty', () => {
     expect(slugs(filterProblems(LIB, f({ category: 'implementation' })))).toEqual([
       'text-justification',

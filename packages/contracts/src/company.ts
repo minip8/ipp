@@ -46,10 +46,9 @@ export const ProblemCompanies = z
 
 const ROUND_LABEL: Record<CompanyRound, string> = { oa: 'OA', interview: 'interview' };
 
-/** "Citadel OA", "Like Jump interview". */
-export function companyTagLabel(c: ProblemCompany): string {
-  const base = `${COMPANY_INFO[c.company].short} ${ROUND_LABEL[c.round]}`;
-  return c.match === 'similar' ? `Like ${base}` : base;
+/** "Citadel OA", "Jump interview": where it was reported. (A similar tag is shown only as such.) */
+export function companyTagLabel(c: Pick<ProblemCompany, 'company' | 'round'>): string {
+  return `${COMPANY_INFO[c.company].short} ${ROUND_LABEL[c.round]}`;
 }
 
 /** A longer description for a title attribute. */

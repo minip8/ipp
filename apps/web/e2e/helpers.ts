@@ -22,3 +22,10 @@ export async function shoot(page: Page, name: string, opts: { fullPage?: boolean
     });
   }
 }
+
+/** Turns a display option of the problem library ("Topics" or "Companies") on or off. */
+export async function toggleLibraryDisplay(page: Page, option: 'Topics' | 'Companies') {
+  await page.getByRole('button', { name: 'Display options' }).click();
+  await page.getByRole('menuitemcheckbox', { name: option }).click();
+  await page.keyboard.press('Escape');
+}

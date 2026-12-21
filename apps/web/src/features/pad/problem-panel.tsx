@@ -10,11 +10,12 @@ import {
   FileTextIcon,
   NotebookPenIcon,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CategoryBadge, CompanyBadge, DifficultyBadge } from '@/components/domain';
 import { Markdown } from '@/components/markdown';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { loadShowCompanies, reportedCompanies } from '@/features/new/logic';
 import { HostGuide } from '@/features/room/host-tools';
 import { formatMs, humanize, plural } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -149,6 +150,9 @@ function ProblemTab({ onChangeProblem }: { onChangeProblem?: () => void }) {
   const { problem } = usePad().state;
   // Topics can give the approach away; they stay hidden until asked for.
   const [showTopics, setShowTopics] = useState(false);
+  // Company tags follow the library's display option (remembered in this browser).
+  const [showCompanies, setShowCompanies] = useState(true);
+  useEffect(() => setShowCompanies(loadShowCompanies()), []);
   if (!problem) return <BlankProblem onChangeProblem={onChangeProblem} />;
   return (
     <div className="space-y-5 px-4 py-4">
@@ -160,9 +164,10 @@ function ProblemTab({ onChangeProblem }: { onChangeProblem?: () => void }) {
         <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
           <DifficultyBadge difficulty={problem.difficulty} />
           <CategoryBadge category={problem.category} />
-          {problem.companies.map((c) => (
-            <CompanyBadge key={`${c.company}/${c.round}`} tag={c} />
-          ))}
+          {showCompanies &&
+            reportedCompanies(problem).map((c) => (
+              <CompanyBadge key={`${c.company}/${c.round}`} tag={c} />
+            ))}
           {showTopics
             ? problem.tags.map((t) => (
                 <span

@@ -85,7 +85,7 @@ export function CategoryBadge({
   );
 }
 
-/** Where a problem was reported: "Citadel OA", or "Like Citadel OA" for a close match. */
+/** Where a problem was reported, e.g. "Citadel OA". */
 export function CompanyBadge({ tag, className }: { tag: ProblemCompany; className?: string }) {
   return (
     <span
