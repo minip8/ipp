@@ -57,7 +57,7 @@ export function uuid(seed?: number): string {
 
 const twoSumContent = ProblemContent.parse({
   ...twoSumJson,
-  companies: [{ company: 'citadel-securities', round: 'oa', match: 'similar' }],
+  companies: [{ company: 'citadel-securities', round: 'oa' }],
   statement: `Given an array of integers \`nums\` and an integer \`target\`, return the indices of the two numbers that add up to \`target\`.
 
 Exactly one answer exists, and you may not use the same element twice. Return the indices in any order.
@@ -126,7 +126,7 @@ export const PROBLEMS = ProblemSummary.array().parse([
     difficulty: 'easy',
     category: 'dsa',
     tags: ['array', 'hash-table'],
-    companies: [{ company: 'citadel-securities', round: 'oa', match: 'similar' }],
+    companies: [{ company: 'citadel-securities', round: 'oa' }],
   },
   {
     slug: 'valid-parentheses',
@@ -141,7 +141,7 @@ export const PROBLEMS = ProblemSummary.array().parse([
     difficulty: 'easy',
     category: 'data-structure',
     tags: ['design', 'stack'],
-    companies: [{ company: 'imc', round: 'oa', match: 'similar' }],
+    companies: [{ company: 'imc', round: 'oa' }],
   },
   {
     slug: 'lru-cache',
@@ -157,6 +157,7 @@ export const PROBLEMS = ProblemSummary.array().parse([
     difficulty: 'medium',
     category: 'dsa',
     tags: ['array', 'intervals', 'sorting'],
+    companies: [{ company: 'citadel-securities', round: 'oa', match: 'similar' }],
   },
   {
     slug: 'number-of-islands',

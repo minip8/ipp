@@ -46,6 +46,10 @@ export interface LibraryFilters {
   status?: StatusFilter;
   /** A company the problem was reported at (`ProblemSummary.companies`); absent means 'all'. */
   company?: CompanyFilter;
+  /** With a company: also the closest public problems to the ones reported there (`match: 'similar'`). */
+  includeSimilar?: boolean;
+  /** Whether company tags are shown, and so searched; absent means shown. */
+  showCompanies?: boolean;
 }
 
 export const NO_FILTERS: Omit<LibraryFilters, 'showTopics'> = {
@@ -56,6 +60,7 @@ export const NO_FILTERS: Omit<LibraryFilters, 'showTopics'> = {
   subtopic: ALL,
   status: ALL,
   company: ALL,
+  includeSimilar: false,
 };
 
 // ---------------------------------------------------------------- the user's progress
@@ -96,8 +101,38 @@ export const parseDifficulty = (v: string | null): DifficultyFilter =>
 export const parseCompany = (v: string | null): CompanyFilter =>
   COMPANY_SLUGS.includes(v as CompanySlug) ? (v as CompanySlug) : ALL;
 
-const matchesCompany = (p: ProblemSummary, company: CompanyFilter): boolean =>
-  company === ALL || p.companies.some((c) => c.company === company);
+/** The companies a problem was reported at; `similar` tags are not shown on their own. */
+export const reportedCompanies = (p: ProblemSummary): ProblemSummary['companies'] =>
+  p.companies.filter((c) => c.match === 'reported');
+
+/** Whether the problem was reported at the company (not merely similar to one that was). */
+export const reportedAt = (p: ProblemSummary, company: CompanySlug): boolean =>
+  p.companies.some((c) => c.company === company && c.match === 'reported');
+
+function matchesCompany(
+  p: ProblemSummary,
+  company: CompanyFilter,
+  includeSimilar: boolean,
+): boolean {
+  if (company === ALL) return true;
+  return includeSimilar ? p.companies.some((c) => c.company === company) : reportedAt(p, company);
+}
+
+/**
+ * The filtered list split for display: with a company and similar problems included, the problems
+ * reported there come first and the similar ones after them; otherwise everything is `reported`.
+ */
+export function splitSimilar(
+  problems: readonly ProblemSummary[],
+  f: Pick<LibraryFilters, 'company' | 'includeSimilar'>,
+): { reported: ProblemSummary[]; similar: ProblemSummary[] } {
+  const company = f.company ?? ALL;
+  if (company === ALL || !f.includeSimilar) return { reported: [...problems], similar: [] };
+  return {
+    reported: problems.filter((p) => reportedAt(p, company)),
+    similar: problems.filter((p) => !reportedAt(p, company)),
+  };
+}
 
 function matchesTopic(p: ProblemSummary, group: string, subtopic: string): boolean {
   if (group === ALL) return true;
@@ -108,12 +143,19 @@ function matchesTopic(p: ProblemSummary, group: string, subtopic: string): boole
   return p.tags.some((t) => tags.includes(t));
 }
 
-function matchesQuery(p: ProblemSummary, text: string, showTopics: boolean): boolean {
+function matchesQuery(
+  p: ProblemSummary,
+  text: string,
+  showTopics: boolean,
+  showCompanies: boolean,
+): boolean {
   if (!text) return true;
   if (p.title.toLowerCase().includes(text)) return true;
-  // Companies are not spoilers: a search for "citadel" finds its problems with topics hidden.
+  // Companies are not spoilers: a search for "citadel" finds its problems with topics hidden
+  // (but not with company tags hidden, nor by a merely similar tag).
   if (
-    p.companies.some((c) => {
+    showCompanies &&
+    reportedCompanies(p).some((c) => {
       const info = COMPANY_INFO[c.company];
       return info.name.toLowerCase().includes(text) || info.short.toLowerCase().includes(text);
     })
@@ -138,9 +180,9 @@ export function filterProblems(
       (f.category === ALL || p.category === f.category) &&
       (f.difficulty === ALL || p.difficulty === f.difficulty) &&
       (status === ALL || statusOf(progress, p.slug) === status) &&
-      matchesCompany(p, f.company ?? ALL) &&
+      matchesCompany(p, f.company ?? ALL, f.includeSimilar ?? false) &&
       matchesTopic(p, f.group, f.subtopic) &&
-      matchesQuery(p, text, f.showTopics),
+      matchesQuery(p, text, f.showTopics, f.showCompanies ?? true),
   );
 }
 
@@ -164,7 +206,7 @@ export function groupOptions(problems: readonly ProblemSummary[]): TopicGroup[] 
 
 /** The companies at least one problem in the library was reported at, in registry order. */
 export const companyOptions = (problems: readonly ProblemSummary[]): CompanySlug[] =>
-  companiesOf(problems);
+  companiesOf(problems.map((p) => ({ companies: reportedCompanies(p) })));
 
 /** The group's subtopics that at least one problem in the library has. */
 export function subtopicOptions(problems: readonly ProblemSummary[], group: string): Subtopic[] {
@@ -231,3 +273,9 @@ export const randomPool = (problems: readonly ProblemSummary[], language: Langua
 const SHOW_TOPICS_KEY = 'ipp:library-show-topics';
 export const loadShowTopics = (): boolean => storage.get<unknown>(SHOW_TOPICS_KEY, false) === true;
 export const saveShowTopics = (v: boolean) => storage.set(SHOW_TOPICS_KEY, v);
+
+const SHOW_COMPANIES_KEY = 'ipp:library-show-companies';
+/** Company tags are shown unless the user has hidden them in this browser. */
+export const loadShowCompanies = (): boolean =>
+  storage.get<unknown>(SHOW_COMPANIES_KEY, true) !== false;
+export const saveShowCompanies = (v: boolean) => storage.set(SHOW_COMPANIES_KEY, v);

@@ -5,7 +5,7 @@
  */
 import { expect, type Page, test } from '@playwright/test';
 import { aiKeyStatus } from './fixtures';
-import { setup } from './helpers';
+import { setup, toggleLibraryDisplay } from './helpers';
 
 const library = (page: Page) => page.getByRole('region', { name: 'Problem library' });
 const row = (page: Page, name: RegExp) => library(page).getByRole('button', { name });
@@ -34,7 +34,7 @@ test('lists the library with its filters and marks, the chosen problem in a card
   await page.getByRole('tab', { name: /^DSA/ }).click();
   await page.getByRole('radio', { name: 'Hard', exact: true }).click();
   await expect(library(page).locator('button[aria-pressed]')).toHaveCount(1);
-  await page.getByRole('switch', { name: 'Show topics' }).click();
+  await toggleLibraryDisplay(page, 'Topics');
   await expect(row(page, /^Trapping Rain Water/)).toContainText('Two pointers');
 
   await row(page, /^Trapping Rain Water/).click();

@@ -24,9 +24,7 @@ describe('problem companies', () => {
     expect(companyTagLabel({ company: 'citadel-securities', round: 'oa', match: 'reported' })).toBe(
       'Citadel OA',
     );
-    expect(companyTagLabel({ company: 'jump', round: 'interview', match: 'similar' })).toBe(
-      'Like Jump interview',
-    );
+    expect(companyTagLabel({ company: 'jump', round: 'interview' })).toBe('Jump interview');
     expect(
       companiesOf([
         { companies: [{ company: 'optiver', round: 'oa', match: 'reported' }] },

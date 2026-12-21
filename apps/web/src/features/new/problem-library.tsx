@@ -1,7 +1,7 @@
 'use client';
 /**
  * The problem library: the list of coding problems with its search, category tabs, difficulty,
- * topic, company and status filters, the solved / attempted / new marks and the show-topics toggle. One
+ * topic, company and status filters, the solved / attempted / new marks and the display options. One
  * component for both places it is listed: the Interviews tab's setup (features/new/new-interview)
  * and the Practice tab's Problems view (features/quiz/problems-view). The state lives in
  * `useProblemLibrary`, so a page can use what the filters leave (a random pick, a count) beside
@@ -16,7 +16,7 @@ import {
   type ProblemSummary,
 } from '@ipp/contracts';
 import { useQuery } from '@tanstack/react-query';
-import { SearchIcon, XIcon } from 'lucide-react';
+import { SearchIcon, SlidersHorizontalIcon, XIcon } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { type ReactNode, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { DifficultyBadge, LANG_LABEL } from '@/components/domain';
@@ -24,7 +24,9 @@ import { Markdown } from '@/components/markdown';
 import { EmptyState, ErrorState } from '@/components/states';
 import { PROBLEM_STATUS_LABEL, ProblemStatusIcon } from '@/components/status-icon';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
+import { Menu, MenuCheckboxItem, MenuContent, MenuLabel, MenuTrigger } from '@/components/ui/menu';
 import { Segmented } from '@/components/ui/segmented';
 import {
   Select,
@@ -34,7 +36,6 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { api } from '@/lib/api';
 import { humanize } from '@/lib/format';
@@ -50,14 +51,18 @@ import {
   filterProblems,
   groupOptions,
   type LibraryFilters,
+  loadShowCompanies,
   loadShowTopics,
   parseCategory,
   parseCompany,
   parseDifficulty,
   progressMap,
+  reportedCompanies,
   restrictionLabel,
   type StatusFilter,
+  saveShowCompanies,
   saveShowTopics,
+  splitSimilar,
   statusCounts,
   statusOf,
   subtopicOptions,
@@ -79,8 +84,8 @@ const CATEGORY_TABS: { value: CategoryFilter; label: string; description: string
 
 /**
  * The library and its filters. The category, difficulty and company start from the URL
- * (`?category=`, `?difficulty=`, `?company=`), as links into either page set them; the rest starts empty, and whether topics
- * are shown is remembered in this browser.
+ * (`?category=`, `?difficulty=`, `?company=`, `&similar=1`), as links into either page set them; the rest starts empty,
+ * and whether topics and company tags are shown is remembered in this browser.
  */
 export function useProblemLibrary() {
   const params = useSearchParams();
@@ -96,8 +101,13 @@ export function useProblemLibrary() {
   const [subtopic, setSubtopic] = useState<string>(ALL);
   const [status, setStatus] = useState<StatusFilter>(ALL);
   const [company, setCompany] = useState<CompanyFilter>(() => parseCompany(params.get('company')));
+  const [includeSimilar, setIncludeSimilar] = useState(() => params.get('similar') === '1');
   const [showTopics, setShowTopics] = useState(false);
-  useEffect(() => setShowTopics(loadShowTopics()), []);
+  const [showCompanies, setShowCompanies] = useState(true);
+  useEffect(() => {
+    setShowTopics(loadShowTopics());
+    setShowCompanies(loadShowCompanies());
+  }, []);
 
   // Load the whole library once and filter locally: it is small and filtering feels instant.
   const problems = useQuery({ queryKey: qk.problems({}), queryFn: () => api.problems() });
@@ -116,13 +126,27 @@ export function useProblemLibrary() {
       showTopics,
       status,
       company,
+      includeSimilar,
+      showCompanies,
     }),
-    [deferredQuery, category, difficulty, group, subtopic, showTopics, status, company],
+    [
+      deferredQuery,
+      category,
+      difficulty,
+      group,
+      subtopic,
+      showTopics,
+      status,
+      company,
+      includeSimilar,
+      showCompanies,
+    ],
   );
   const filtered = useMemo(
     () => filterProblems(library, filters, progress),
     [library, filters, progress],
   );
+  const sections = useMemo(() => splitSimilar(filtered, filters), [filtered, filters]);
   const counts = useMemo(
     () => categoryCounts(library, filters, progress),
     [library, filters, progress],
@@ -151,10 +175,15 @@ export function useProblemLibrary() {
     setSubtopic(ALL);
     setStatus(ALL);
     setCompany(ALL);
+    setIncludeSimilar(false);
   };
   const toggleTopics = (on: boolean) => {
     setShowTopics(on);
     saveShowTopics(on);
+  };
+  const toggleCompanies = (on: boolean) => {
+    setShowCompanies(on);
+    saveShowCompanies(on);
   };
   /** The user's standing on a problem, or null while it is not known. */
   const statusFor = (slug: string): ProblemStatus | null =>
@@ -164,6 +193,7 @@ export function useProblemLibrary() {
     problems,
     library,
     filtered,
+    sections,
     counts,
     byStatus,
     groups,
@@ -174,6 +204,7 @@ export function useProblemLibrary() {
     filtersActive,
     clearFilters,
     toggleTopics,
+    toggleCompanies,
     query,
     setQuery,
     category,
@@ -188,7 +219,10 @@ export function useProblemLibrary() {
     setStatus,
     company,
     setCompany,
+    includeSimilar,
+    setIncludeSimilar,
     showTopics,
+    showCompanies,
   };
 }
 
@@ -201,6 +235,7 @@ function ProblemRow({
   onSelect,
   showCategory,
   showTopics,
+  showCompanies,
 }: {
   p: ProblemSummary;
   /** null while the user's progress is unknown (loading, or it could not be loaded) */
@@ -209,12 +244,13 @@ function ProblemRow({
   onSelect: () => void;
   showCategory: boolean;
   showTopics: boolean;
+  showCompanies: boolean;
 }) {
   // Topics hint at the approach, so they stay hidden unless the user asks for them; companies
   // give nothing away and always show.
   const details = [
     ...(showCategory ? [CATEGORY_INFO[p.category].short] : []),
-    ...p.companies.map(companyTagLabel),
+    ...(showCompanies ? reportedCompanies(p).map(companyTagLabel) : []),
     ...(showTopics ? p.tags.map(humanize) : []),
   ];
   return (
@@ -299,6 +335,41 @@ export function ProblemPreview({ slug, unavailable }: { slug: string; unavailabl
   );
 }
 
+/** What the rows show besides titles: topics (spoilers, off by default) and company tags. */
+function DisplayMenu({ lib }: { lib: ProblemLibraryState }) {
+  return (
+    <Menu>
+      <MenuTrigger asChild>
+        <Button variant="ghost" aria-label="Display options" className="max-sm:size-10 max-sm:px-0">
+          <SlidersHorizontalIcon />
+          <span className="max-sm:sr-only">Display</span>
+        </Button>
+      </MenuTrigger>
+      <MenuContent align="end" className="w-64">
+        <MenuLabel>Show on each problem</MenuLabel>
+        <MenuCheckboxItem
+          checked={lib.showTopics}
+          onCheckedChange={(v) => lib.toggleTopics(v === true)}
+          onSelect={(e) => e.preventDefault()}
+        >
+          Topics
+        </MenuCheckboxItem>
+        <p className="px-2 pb-1.5 pl-7 text-xs text-fg-subtle">{TOPICS_HINT}</p>
+        <MenuCheckboxItem
+          checked={lib.showCompanies}
+          onCheckedChange={(v) => lib.toggleCompanies(v === true)}
+          onSelect={(e) => e.preventDefault()}
+        >
+          Companies
+        </MenuCheckboxItem>
+        <p className="px-2 pb-1.5 pl-7 text-xs text-fg-subtle">
+          Firms where candidates reported the problem.
+        </p>
+      </MenuContent>
+    </Menu>
+  );
+}
+
 /**
  * The library list with its filters. `leading` goes above the problems, inside the list (the
  * interview setup's random pick). Selecting a row calls `onSelect`; what that does is the page's.
@@ -316,7 +387,19 @@ export function ProblemLibrary({
   leading?: ReactNode;
   className?: string;
 }) {
-  const { problems, filtered, counts, byStatus, groups, subtopics, companies } = lib;
+  const { problems, filtered, sections, counts, byStatus, groups, subtopics, companies } = lib;
+  const row = (p: ProblemSummary) => (
+    <ProblemRow
+      key={p.slug}
+      p={p}
+      status={lib.statusFor(p.slug)}
+      selected={selected === p.slug}
+      onSelect={() => onSelect(p.slug)}
+      showCategory={lib.category === ALL}
+      showTopics={lib.showTopics}
+      showCompanies={lib.showCompanies}
+    />
+  );
   const tab = CATEGORY_TABS.find((t) => t.value === lib.category) ?? CATEGORY_TABS[0];
   return (
     <section
@@ -346,7 +429,7 @@ export function ProblemLibrary({
         <div className="space-y-2.5 border-b border-border p-3">
           <p className="px-0.5 text-xs text-fg-muted">{tab?.description}</p>
           <div className="flex flex-wrap items-center gap-2">
-            <div className="relative min-w-48 flex-1 max-sm:min-w-full">
+            <div className="relative min-w-48 flex-1 max-sm:min-w-0">
               <SearchIcon
                 className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-fg-subtle"
                 aria-hidden
@@ -363,7 +446,7 @@ export function ProblemLibrary({
             </div>
             <Segmented
               aria-label="Difficulty"
-              className={cn('max-sm:flex max-sm:w-full', TOUCH_SEGMENTS)}
+              className={cn('max-sm:order-last max-sm:flex max-sm:w-full', TOUCH_SEGMENTS)}
               value={lib.difficulty}
               onValueChange={lib.setDifficulty}
               options={[
@@ -373,6 +456,7 @@ export function ProblemLibrary({
                 { value: 'hard', label: 'Hard' },
               ]}
             />
+            <DisplayMenu lib={lib} />
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Select
@@ -430,6 +514,21 @@ export function ProblemLibrary({
                 </SelectContent>
               </Select>
             )}
+            {lib.company !== ALL && (
+              <div
+                className="flex items-center gap-2 max-sm:min-h-10"
+                title="Also list the closest public problems to the ones reported there, to practise the same patterns"
+              >
+                <Checkbox
+                  id="include-similar"
+                  checked={lib.includeSimilar}
+                  onCheckedChange={(v) => lib.setIncludeSimilar(v === true)}
+                />
+                <label htmlFor="include-similar" className="text-sm text-fg-muted select-none">
+                  Include similar
+                </label>
+              </div>
+            )}
             {lib.known && (
               <Segmented<StatusFilter>
                 aria-label="Status"
@@ -452,23 +551,6 @@ export function ProblemLibrary({
                 ]}
               />
             )}
-            <div className="ml-auto flex items-center gap-2 max-sm:min-h-10" title={TOPICS_HINT}>
-              <Switch
-                id="show-topics"
-                checked={lib.showTopics}
-                onCheckedChange={lib.toggleTopics}
-                aria-describedby="show-topics-hint"
-              />
-              <label
-                htmlFor="show-topics"
-                className="text-sm text-fg-muted select-none max-sm:py-2.5"
-              >
-                Show topics
-              </label>
-              <span id="show-topics-hint" className="sr-only">
-                {TOPICS_HINT}
-              </span>
-            </div>
           </div>
         </div>
 
@@ -493,17 +575,20 @@ export function ProblemLibrary({
                 </EmptyState>
               </li>
             )}
-            {filtered.map((p) => (
-              <ProblemRow
-                key={p.slug}
-                p={p}
-                status={lib.statusFor(p.slug)}
-                selected={selected === p.slug}
-                onSelect={() => onSelect(p.slug)}
-                showCategory={lib.category === ALL}
-                showTopics={lib.showTopics}
-              />
-            ))}
+            {sections.reported.map(row)}
+            {sections.similar.length > 0 && lib.company !== ALL && (
+              <li
+                data-testid="similar-divider"
+                className="bg-surface-2 px-4 py-2 text-xs font-medium text-fg-muted"
+              >
+                Similar practice
+                <span className="font-normal">
+                  {' '}
+                  · close to problems reported at {COMPANY_INFO[lib.company].name}
+                </span>
+              </li>
+            )}
+            {sections.similar.map(row)}
             {problems.data && problems.data.length > 0 && filtered.length === 0 && (
               <li>
                 <EmptyState
