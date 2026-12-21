@@ -2,6 +2,7 @@ import type { ProblemSummary } from '@ipp/contracts';
 import { describe, expect, it } from 'vitest';
 import {
   categoryCounts,
+  companyOptions,
   effectiveLanguage,
   filterProblems,
   groupOptions,
@@ -10,6 +11,7 @@ import {
   languageNote,
   NO_FILTERS,
   parseCategory,
+  parseCompany,
   parseDifficulty,
   pickRandom,
   progressMap,
@@ -26,12 +28,14 @@ const P = (
   difficulty: ProblemSummary['difficulty'],
   tags: string[],
   languages: ProblemSummary['languages'] = ['cpp', 'python', 'java'],
+  companies: ProblemSummary['companies'] = [],
 ): ProblemSummary => ({
   slug,
   title: slug.replace(/-/g, ' '),
   category,
   difficulty,
   tags,
+  companies,
   languages,
 });
 
@@ -106,6 +110,28 @@ describe('problem progress', () => {
 });
 
 describe('filterProblems', () => {
+  it('filters by company, and a search for the company finds its problems with topics hidden', () => {
+    const lib = [
+      ...LIB,
+      P('stack-machine', 'implementation', 'medium', ['stack'], undefined, [
+        { company: 'jump', round: 'oa', match: 'reported' },
+      ]),
+      P('order-backlog', 'dsa', 'medium', ['heap'], undefined, [
+        { company: 'optiver', round: 'oa', match: 'similar' },
+        { company: 'citadel-securities', round: 'interview', match: 'similar' },
+      ]),
+    ];
+    expect(slugs(filterProblems(lib, f({ company: 'citadel-securities' })))).toEqual([
+      'order-backlog',
+    ]);
+    expect(slugs(filterProblems(lib, f({ company: 'jump', category: 'dsa' })))).toEqual([]);
+    expect(filterProblems(lib, f({ company: 'all' }))).toHaveLength(lib.length);
+    expect(slugs(filterProblems(lib, f({ query: 'jump trading' })))).toEqual(['stack-machine']);
+    expect(slugs(filterProblems(lib, f({ query: 'Citadel' })))).toEqual(['order-backlog']);
+    expect(companyOptions(lib)).toEqual(['citadel-securities', 'jump', 'optiver']);
+    expect(parseCompany('imc')).toBe('imc');
+    expect(parseCompany('acme')).toBe('all');
+  });
   it('filters by category and difficulty', () => {
     expect(slugs(filterProblems(LIB, f({ category: 'implementation' })))).toEqual([
       'text-justification',

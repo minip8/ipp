@@ -3,6 +3,8 @@ title: Word Break
 difficulty: medium
 category: dsa
 tags: [dynamic-programming, string, hash-table, trie]
+companies:
+  - { company: hrt, round: oa, match: similar }
 signature:
   className: Solution
   kind: function

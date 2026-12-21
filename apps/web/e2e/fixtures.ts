@@ -57,6 +57,7 @@ export function uuid(seed?: number): string {
 
 const twoSumContent = ProblemContent.parse({
   ...twoSumJson,
+  companies: [{ company: 'citadel-securities', round: 'oa', match: 'similar' }],
   statement: `Given an array of integers \`nums\` and an integer \`target\`, return the indices of the two numbers that add up to \`target\`.
 
 Exactly one answer exists, and you may not use the same element twice. Return the indices in any order.
@@ -94,6 +95,7 @@ function toDetail(c: ProblemContent): ProblemDetail {
     difficulty: c.difficulty,
     category: c.category,
     tags: c.tags,
+    companies: c.companies,
     statement: c.statement,
     signature: c.signature,
     limits: c.limits,
@@ -124,6 +126,7 @@ export const PROBLEMS = ProblemSummary.array().parse([
     difficulty: 'easy',
     category: 'dsa',
     tags: ['array', 'hash-table'],
+    companies: [{ company: 'citadel-securities', round: 'oa', match: 'similar' }],
   },
   {
     slug: 'valid-parentheses',
@@ -138,6 +141,7 @@ export const PROBLEMS = ProblemSummary.array().parse([
     difficulty: 'easy',
     category: 'data-structure',
     tags: ['design', 'stack'],
+    companies: [{ company: 'imc', round: 'oa', match: 'similar' }],
   },
   {
     slug: 'lru-cache',
@@ -145,6 +149,7 @@ export const PROBLEMS = ProblemSummary.array().parse([
     difficulty: 'medium',
     category: 'data-structure',
     tags: ['design', 'hash-table', 'linked-list'],
+    companies: [{ company: 'optiver', round: 'interview' }],
   },
   {
     slug: 'merge-intervals',

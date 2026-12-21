@@ -11,7 +11,7 @@ import {
   NotebookPenIcon,
 } from 'lucide-react';
 import { useState } from 'react';
-import { CategoryBadge, DifficultyBadge } from '@/components/domain';
+import { CategoryBadge, CompanyBadge, DifficultyBadge } from '@/components/domain';
 import { Markdown } from '@/components/markdown';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -160,6 +160,9 @@ function ProblemTab({ onChangeProblem }: { onChangeProblem?: () => void }) {
         <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
           <DifficultyBadge difficulty={problem.difficulty} />
           <CategoryBadge category={problem.category} />
+          {problem.companies.map((c) => (
+            <CompanyBadge key={`${c.company}/${c.round}`} tag={c} />
+          ))}
           {showTopics
             ? problem.tags.map((t) => (
                 <span

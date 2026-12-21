@@ -3,6 +3,8 @@ title: Ring Buffer Deque
 difficulty: medium
 category: data-structure
 tags: [design, deque, array]
+companies:
+  - { company: optiver, round: interview, match: reported }
 signature:
   className: RingDeque
   kind: design

@@ -3,6 +3,8 @@ title: Flatten 2D Vector Iterator
 difficulty: medium
 category: data-structure
 tags: [design, iterator, array]
+companies:
+  - { company: jump, round: oa, match: similar }
 signature:
   className: Vector2D
   kind: design

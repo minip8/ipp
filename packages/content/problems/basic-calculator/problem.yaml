@@ -3,6 +3,8 @@ title: Basic Calculator
 difficulty: hard
 category: implementation
 tags: [string, stack, recursion, parsing, math]
+companies:
+  - { company: jump, round: oa, match: similar }
 signature:
   className: Solution
   kind: function

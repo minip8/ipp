@@ -3,6 +3,8 @@ title: LRU Cache
 difficulty: medium
 category: data-structure
 tags: [design, hash-table, linked-list]
+companies:
+  - { company: optiver, round: interview, match: reported }
 signature:
   className: LRUCache
   kind: design

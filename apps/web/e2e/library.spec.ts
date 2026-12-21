@@ -240,12 +240,48 @@ test.describe('problem library', () => {
     await expect(page.getByRole('button', { name: 'Create room' })).toBeEnabled();
   });
 
+  test('companies show on the rows with topics hidden, and a company filter narrows the library', async ({
+    page,
+  }) => {
+    await setup(page);
+    await page.goto(LIBRARY);
+    await expect(page.getByRole('button', { name: /^LRU Cache/ })).toContainText(
+      'Optiver interview',
+    );
+    await expect(page.getByRole('button', { name: /^Min Stack/ })).toContainText('Like IMC OA');
+    await page.getByRole('combobox', { name: 'Company', exact: true }).click();
+    // Only companies some problem was reported at.
+    await expect(page.getByRole('option')).toHaveText([
+      'All companies',
+      'Citadel Securities',
+      'IMC Trading',
+      'Optiver',
+    ]);
+    await page.getByRole('option', { name: 'IMC Trading' }).click();
+    await expect.poll(() => titles(page)).toEqual(['Min Stack']);
+    // A search for a company finds its problems.
+    await chooseOption(page, 'Company', 'All companies');
+    await page.getByRole('searchbox', { name: 'Search problems' }).fill('optiver');
+    await expect.poll(() => titles(page)).toEqual(['LRU Cache']);
+  });
+
+  test('a link can choose the company', async ({ page }) => {
+    await setup(page);
+    await page.goto(`${LIBRARY}&company=citadel-securities`);
+    await expect(page.getByRole('combobox', { name: 'Company', exact: true })).toHaveText(
+      'Citadel Securities',
+    );
+    await expect.poll(() => titles(page)).toEqual(['Two Sum']);
+  });
+
   test('the interview problem panel hides topics until revealed', async ({ page }) => {
     await setup(page);
     await page.goto(`/pads/${ACTIVE_PAD_ID}`);
     const panel = page.getByRole('tabpanel', { name: 'Problem' });
     await expect(panel.getByRole('heading', { name: 'Two Sum' })).toBeVisible({ timeout: 20_000 });
     await expect(panel).toContainText('DSA');
+    // Companies are not spoilers.
+    await expect(panel.getByTestId('company-tag')).toHaveText('Like Citadel OA');
     await expect(panel).not.toContainText('Hash table');
     await panel.getByRole('button', { name: 'Show topics' }).click();
     await expect(panel).toContainText('Hash table');

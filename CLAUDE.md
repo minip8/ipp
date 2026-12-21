@@ -222,7 +222,10 @@ browser ── /api/* (Next rewrite, same origin, cookie session) ──▶ apps
   candidate's code for judged runs, see ARCHITECTURE §6.1). `problem.yaml` needs a `category`
   (`dsa`, `implementation`, `data-structure`), and every tag must belong to a topic group in
   `packages/contracts/src/taxonomy.ts` or be listed in its excluded tags; a content test fails
-  otherwise.
+  otherwise. `companies` (`packages/contracts/src/company.ts`) names the firms candidates reported
+  the problem at, by round (`oa`, `interview`) and match (`reported`, or `similar` for the closest
+  public problem to a reported one); a problem with companies needs a `source`. Firms are named
+  only there: titles and statements are our own words, never a firm's problem name.
 - Quiz questions are YAML arrays under `packages/content/quiz/<topic>/`; topics are declared in
   `quiz/topics.yaml` (in study order), each with a `track`, its home: `fundamentals` (the default)
   or `quant`. A topic shows in its home's site track; `also: [quant]` (or `[software]`) on its

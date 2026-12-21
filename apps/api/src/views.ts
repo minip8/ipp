@@ -61,6 +61,7 @@ export function problemSummary(row: ProblemRow): ProblemSummary {
     difficulty: row.difficulty,
     category: row.category,
     tags: row.tags,
+    companies: row.companies,
     languages: row.languages,
   };
 }

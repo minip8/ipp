@@ -3,6 +3,9 @@ title: Limit Order Book
 difficulty: hard
 category: implementation
 tags: [design, heap, ordered-map, simulation, trading]
+companies:
+  - { company: imc, round: interview, match: reported }
+  - { company: citadel-securities, round: interview, match: similar }
 signature:
   className: OrderBook
   kind: design

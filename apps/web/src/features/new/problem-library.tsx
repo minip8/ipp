@@ -1,7 +1,7 @@
 'use client';
 /**
  * The problem library: the list of coding problems with its search, category tabs, difficulty,
- * topic and status filters, the solved / attempted / new marks and the show-topics toggle. One
+ * topic, company and status filters, the solved / attempted / new marks and the show-topics toggle. One
  * component for both places it is listed: the Interviews tab's setup (features/new/new-interview)
  * and the Practice tab's Problems view (features/quiz/problems-view). The state lives in
  * `useProblemLibrary`, so a page can use what the filters leave (a random pick, a count) beside
@@ -9,6 +9,8 @@
  */
 import {
   CATEGORY_INFO,
+  COMPANY_INFO,
+  companyTagLabel,
   PROBLEM_CATEGORIES,
   type ProblemStatus,
   type ProblemSummary,
@@ -41,13 +43,16 @@ import { cn } from '@/lib/utils';
 import {
   ALL,
   type CategoryFilter,
+  type CompanyFilter,
   categoryCounts,
+  companyOptions,
   type DifficultyFilter,
   filterProblems,
   groupOptions,
   type LibraryFilters,
   loadShowTopics,
   parseCategory,
+  parseCompany,
   parseDifficulty,
   progressMap,
   restrictionLabel,
@@ -73,8 +78,8 @@ const CATEGORY_TABS: { value: CategoryFilter; label: string; description: string
 ];
 
 /**
- * The library and its filters. The category and difficulty start from the URL (`?category=`,
- * `?difficulty=`), as links into either page set them; the rest starts empty, and whether topics
+ * The library and its filters. The category, difficulty and company start from the URL
+ * (`?category=`, `?difficulty=`, `?company=`), as links into either page set them; the rest starts empty, and whether topics
  * are shown is remembered in this browser.
  */
 export function useProblemLibrary() {
@@ -90,6 +95,7 @@ export function useProblemLibrary() {
   const [group, setGroup] = useState<string>(ALL);
   const [subtopic, setSubtopic] = useState<string>(ALL);
   const [status, setStatus] = useState<StatusFilter>(ALL);
+  const [company, setCompany] = useState<CompanyFilter>(() => parseCompany(params.get('company')));
   const [showTopics, setShowTopics] = useState(false);
   useEffect(() => setShowTopics(loadShowTopics()), []);
 
@@ -101,8 +107,17 @@ export function useProblemLibrary() {
   const known = progressQuery.data !== undefined;
   const progress = useMemo(() => progressMap(progressQuery.data), [progressQuery.data]);
   const filters = useMemo<LibraryFilters>(
-    () => ({ query: deferredQuery, category, difficulty, group, subtopic, showTopics, status }),
-    [deferredQuery, category, difficulty, group, subtopic, showTopics, status],
+    () => ({
+      query: deferredQuery,
+      category,
+      difficulty,
+      group,
+      subtopic,
+      showTopics,
+      status,
+      company,
+    }),
+    [deferredQuery, category, difficulty, group, subtopic, showTopics, status, company],
   );
   const filtered = useMemo(
     () => filterProblems(library, filters, progress),
@@ -118,6 +133,7 @@ export function useProblemLibrary() {
   );
   const groups = useMemo(() => groupOptions(library), [library]);
   const subtopics = useMemo(() => subtopicOptions(library, group), [library, group]);
+  const companies = useMemo(() => companyOptions(library), [library]);
 
   const filtersActive =
     query !== '' ||
@@ -125,7 +141,8 @@ export function useProblemLibrary() {
     difficulty !== ALL ||
     group !== ALL ||
     subtopic !== ALL ||
-    status !== ALL;
+    status !== ALL ||
+    company !== ALL;
   const clearFilters = () => {
     setQuery('');
     setCategory(ALL);
@@ -133,6 +150,7 @@ export function useProblemLibrary() {
     setGroup(ALL);
     setSubtopic(ALL);
     setStatus(ALL);
+    setCompany(ALL);
   };
   const toggleTopics = (on: boolean) => {
     setShowTopics(on);
@@ -150,6 +168,7 @@ export function useProblemLibrary() {
     byStatus,
     groups,
     subtopics,
+    companies,
     known,
     statusFor,
     filtersActive,
@@ -167,6 +186,8 @@ export function useProblemLibrary() {
     setSubtopic,
     status,
     setStatus,
+    company,
+    setCompany,
     showTopics,
   };
 }
@@ -189,9 +210,11 @@ function ProblemRow({
   showCategory: boolean;
   showTopics: boolean;
 }) {
-  // Topics hint at the approach, so they stay hidden unless the user asks for them.
+  // Topics hint at the approach, so they stay hidden unless the user asks for them; companies
+  // give nothing away and always show.
   const details = [
     ...(showCategory ? [CATEGORY_INFO[p.category].short] : []),
+    ...p.companies.map(companyTagLabel),
     ...(showTopics ? p.tags.map(humanize) : []),
   ];
   return (
@@ -293,7 +316,7 @@ export function ProblemLibrary({
   leading?: ReactNode;
   className?: string;
 }) {
-  const { problems, filtered, counts, byStatus, groups, subtopics } = lib;
+  const { problems, filtered, counts, byStatus, groups, subtopics, companies } = lib;
   const tab = CATEGORY_TABS.find((t) => t.value === lib.category) ?? CATEGORY_TABS[0];
   return (
     <section
@@ -389,6 +412,24 @@ export function ProblemLibrary({
                 </SelectContent>
               </Select>
             )}
+            {companies.length > 0 && (
+              <Select value={lib.company} onValueChange={(c) => lib.setCompany(c as CompanyFilter)}>
+                <SelectTrigger
+                  className="w-auto min-w-36 max-w-full max-sm:h-10"
+                  aria-label="Company"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={ALL}>All companies</SelectItem>
+                  {companies.map((c) => (
+                    <SelectItem key={c} value={c}>
+                      {COMPANY_INFO[c].name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
             {lib.known && (
               <Segmented<StatusFilter>
                 aria-label="Status"
@@ -476,7 +517,7 @@ export function ProblemLibrary({
                     )
                   }
                 >
-                  Try a different search, category or topic.
+                  Try a different search, category, topic or company.
                 </EmptyState>
               </li>
             )}

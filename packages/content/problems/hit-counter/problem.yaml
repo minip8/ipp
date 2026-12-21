@@ -3,6 +3,9 @@ title: Hit Counter
 difficulty: medium
 category: implementation
 tags: [design, queue]
+companies:
+  - { company: citadel-securities, round: oa, match: similar }
+  - { company: optiver, round: oa, match: similar }
 signature:
   className: HitCounter
   kind: design

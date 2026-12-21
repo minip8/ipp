@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { Identifier, IsoDate, Json, LANGUAGES, Language, Slug } from './common';
+import { ProblemCompanies, ProblemCompany } from './company';
 import { ProblemCategory } from './taxonomy';
 
 /**
@@ -106,6 +107,8 @@ export const ProblemContent = z
     category: ProblemCategory,
     /** Fine-grained topics; each is in a TOPIC_GROUPS group or in EXCLUDED_TAGS. */
     tags: z.array(Slug),
+    /** Companies candidates reported the problem (or one like it) at; see company.ts. */
+    companies: ProblemCompanies.default([]),
     /** Markdown shown to the candidate. */
     statement: z.string(),
     /**
@@ -184,6 +187,8 @@ export const ProblemSummary = z.object({
   difficulty: Difficulty,
   category: ProblemCategory,
   tags: z.array(z.string()),
+  /** Companies it was reported at (company.ts). Not a spoiler: shown with topics hidden. */
+  companies: z.array(ProblemCompany).default([]),
   /** The languages the problem can be solved in (all unless it is restricted). */
   languages: z
     .array(Language)

@@ -1,0 +1,1 @@
+ALTER TABLE "problems" ADD COLUMN "companies" jsonb DEFAULT '[]'::jsonb NOT NULL;

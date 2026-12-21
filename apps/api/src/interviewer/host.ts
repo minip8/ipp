@@ -95,6 +95,7 @@ function problemContent(problem: typeof problems.$inferSelect): Omit<ProblemCont
     difficulty: problem.difficulty,
     category: problem.category,
     tags: problem.tags,
+    companies: problem.companies,
     statement: problem.statement,
     signature: problem.signature,
     limits: problem.limits,

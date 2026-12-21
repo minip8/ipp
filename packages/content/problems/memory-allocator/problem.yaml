@@ -3,6 +3,8 @@ title: Memory Allocator
 difficulty: medium
 category: implementation
 tags: [design, array, simulation, ordered-map]
+companies:
+  - { company: hrt, round: interview, match: similar }
 signature:
   className: Allocator
   kind: design
