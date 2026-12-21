@@ -73,7 +73,6 @@ describe('markdownMathErrors', () => {
     expect(markdownMathErrors('The answer is $\\frac{1}{2} and no more.', 'quant')).toEqual([
       expect.stringContaining('unmatched $'),
     ]);
-    // One formula is fine; the third dollar is left over.
     expect(markdownMathErrors('$p$ is the chance and $q = 1 - p', 'quant')).toEqual([
       expect.stringContaining('unmatched $'),
     ]);

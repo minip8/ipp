@@ -42,7 +42,6 @@ type MessageParam = Anthropic.Beta.BetaMessageParam;
 type TextBlock = Anthropic.Beta.BetaTextBlockParam;
 
 export const QUANT_LIMITS = {
-  /** The scratchpad is where the working is; far more of it matters than of a coding pad's notes. */
   scratchChars: 8_000,
   chatChars: LIMITS.chatChars,
   privateNotes: LIMITS.privateNotes,
@@ -70,7 +69,6 @@ type Part = string | Variant;
 const pick = (part: Part, subject: QuantSubject): string | null =>
   typeof part === 'string' ? part : part[subject];
 
-/** A section: its heading line, then its lines (a `null` variant leaves the line out). */
 const section = (subject: QuantSubject, lines: readonly Part[]): string =>
   lines
     .map((l) => pick(l, subject))
@@ -102,7 +100,6 @@ const QUANT_FOLLOW_UP = `- Once they have committed to a correct answer (or a we
 const MARKET_MAKING = `- Market-making and betting questions are a dialogue, not a single answer. Ask for a market (a bid and an offer, or a width) or a bet, and respond the way a counterparty would: trade against a quote that is off, ask them to tighten a wide one, tell them you are buying or selling and ask what they do next. Use the authored follow-ups as your next moves. The first of them you use is recorded as the follow-up ("follow_up"); after it, keep trading with "stay" turns, the later authored follow-ups as your next moves, while the question's time allows. Close once they have shown how they handle fair value, width and new information, or when time is up, not after the first exchange. Judge how they think about fair value, edge, risk and updating on information, not only the final number.`;
 const QUANT_CLOSING = `- Closing a question: one or two sentences to move on. You may say whether their final answer was right ("That's right." / "Not quite, but let's move on."), and nothing more about the solution: no answer, no method, no worked steps. They get full solutions in the written report.`;
 
-/** The probes that fit an explain-and-reason question. */
 const TECH_PROBES = `"why?", "what happens if…?" (a failure, a race, a full buffer, another input), "what does that cost?", "can you give me a concrete example?", or "what's the trade-off against the alternative?"`;
 
 const CONDUCT: readonly Part[] = [
@@ -254,17 +251,12 @@ const CORES: Record<QuantSubject, string> = Object.fromEntries(
   ]),
 ) as Record<QuantSubject, string>;
 
-/** The core prompt of a round on this subject (system[0]): the same for every pad of the subject. */
 export const quantCore = (subject: QuantSubject = 'quant'): string => CORES[subject];
 
-/** The core of a quant round: exactly what it was before rounds had a subject. */
 export const QUANT_CORE = CORES.quant;
 
-/** A round's subject, as `roundSubject` reads the stored state: absent is `quant`. */
 export const subjectOf = (ctx: { round: { subject?: QuantSubject | undefined } }): QuantSubject =>
   ctx.round.subject ?? 'quant';
-
-// ---------------------------------------------------------------- the question block
 
 const numberedList = (items: readonly string[]) =>
   items.map((k, i) => `${i + 1}. ${k.trim()}`).join('\n');
@@ -272,7 +264,6 @@ const numberedList = (items: readonly string[]) =>
 /** Slugs that do not read as their name with the dashes taken out. */
 const TOPIC_NAMES: Readonly<Record<string, string>> = { cpp: 'C++' };
 
-/** "betting-market-making" → "betting market making", "cpp" → "C++" */
 export const topicName = (slug: string) => TOPIC_NAMES[slug] ?? slug.replace(/-/g, ' ');
 
 function numericAnswer(q: Extract<QuantQuestion, { type: 'numeric' }>): string {
@@ -294,14 +285,7 @@ function numericAnswer(q: Extract<QuantQuestion, { type: 'numeric' }>): string {
   return lines.join(' ');
 }
 
-/**
- * A market-making game (ARCHITECTURE §8.3): its prompt and mechanics, the author's playbook for
- * the counterparty, the explanation and the hint ladder. The same on every turn of the question
- * (it is cached): the hidden values and everything that changes are in the per-turn books
- * (`gameBooksLines`). For the verdict and the assessment (`played`), the game's review as played
- * (`gameReview`, code-built) follows.
- */
-export function gameBlock(
+function gameBlock(
   entry: QuantGameSlotEntry,
   total: number,
   heading: string,
@@ -332,12 +316,10 @@ export function gameBlock(
   return parts.join('\n\n');
 }
 
-/** Everything about one question, private material included, as the model sees it. */
 export function questionBlock(
   entry: QuantContext['questions'][number],
   total: number,
   heading = 'The question in front of the candidate',
-  /** A game's review as played follows its block (the verdict, the assessment). */
   played: { startedAt: number } | null = null,
 ): string {
   if (isGameEntry(entry)) return gameBlock(entry, total, heading, played);
@@ -375,7 +357,6 @@ export function questionBlock(
   return parts.join('\n\n');
 }
 
-/** What a round without a path is called, by its subject. */
 const SUBJECT_ROUND: Record<QuantSubject, string> = {
   quant: 'a quant round',
   technical: 'a technical fundamentals round',
@@ -395,8 +376,7 @@ export function isGameRound(ctx: QuantContext): boolean {
   return !ctx.round.path && subjectOf(ctx) === 'quant';
 }
 
-/** The round in outline, for calls with no current question (the opening, after the round). */
-export function roundBlock(ctx: QuantContext): string {
+function roundBlock(ctx: QuantContext): string {
   const path = ctx.round.path ? QUANT_PATH_INFO[ctx.round.path].label : null;
   const length = ctx.pad.durationMin ? `${ctx.pad.durationMin} minutes` : 'a fixed time';
   const what = isGameRound(ctx)
@@ -419,16 +399,12 @@ export function quantSystem(ctx: QuantContext): TextBlock[] {
   ];
 }
 
-// ---------------------------------------------------------------- history
-
 const at = (iso: string, startedAt: number) => clock(Date.parse(iso) - startedAt);
 
-/** `quote`: the message is a market posted through the quote box (`isPostedQuote`). */
 function candidateBlock(text: string, at: string, via: 'text' | 'voice', quote = false): string {
   return `<candidate_message at="${at}"${via === 'voice' ? ' via="voice"' : ''}${quote ? ' source="quote"' : ''}>\n${neutralise(truncate(text, QUANT_LIMITS.chatChars))}\n</candidate_message>`;
 }
 
-/** Which candidate messages are quotes posted through the quote box (a game only). */
 function quoteTest(ctx: QuantContext): (m: Pick<Message, 'text' | 'createdAt'>) => boolean {
   const entry = ctx.round.phase === 'asking' ? ctx.questions[0] : undefined;
   if (!entry || !isGameEntry(entry)) return () => false;
@@ -441,11 +417,6 @@ export function scratchBlock(scratch: string, label = 'candidate_scratchpad'): s
     : `<${label}>\n(empty)\n</${label}>`;
 }
 
-/**
- * Turns of a transcript. `markers` maps the id of a posted question to the platform fact that
- * replaces it (e.g. "Question 2 of 4 was posted"); a question message without a marker is left
- * out (in a live turn the question is in the system block).
- */
 function turnsOf(
   transcript: Message[],
   startedAt: number,
@@ -503,14 +474,12 @@ function turnsOf(
   return { messages, open: candidate, openEvents: events };
 }
 
-export interface QuantFinal {
+interface QuantFinal {
   state: string;
   task: string;
-  /** Candidate messages the transcript may not hold yet (the trigger raced the write). */
   extra?: { text: string; via: 'text' | 'voice'; at: number }[];
 }
 
-/** The messages of a live turn: this question's conversation, then the final turn. */
 export function quantMessages(ctx: QuantContext, final: QuantFinal): MessageParam[] {
   const startedAt = Date.parse(ctx.pad.startedAt);
   const isQuote = quoteTest(ctx);
@@ -547,9 +516,7 @@ export function quantMessages(ctx: QuantContext, final: QuantFinal): MessagePara
   return messages;
 }
 
-// ---------------------------------------------------------------- per-call operator text
-
-export interface QuantFacts {
+interface QuantFacts {
   now: number;
   lastScratchAt: number | null;
   lastCandidateMsgAt: number | null;
@@ -557,8 +524,7 @@ export interface QuantFacts {
   silentDecisions: { at: number; kind: string; reason: string }[];
 }
 
-/** "Round clock: …" — from the round's clock, or the pad's length before the first question. */
-export function roundClock(ctx: QuantContext, now: number): string {
+function roundClock(ctx: QuantContext, now: number): string {
   const startedAt = Date.parse(ctx.pad.startedAt);
   const elapsed = now - startedAt;
   const endsAt =
@@ -569,11 +535,9 @@ export function roundClock(ctx: QuantContext, now: number): string {
   return `Round clock: ${clock(elapsed)} elapsed; ${left > 0 ? `${duration(left)} left in the round` : "the round's time is up"}.`;
 }
 
-/** Topics run as a dialogue (QUANT_CORE): the recorded follow-up is only the first move. */
 const DIALOGUE_TOPICS: ReadonlySet<string> = new Set(['betting-market-making']);
 
-/** The books of the current question, in words. */
-export function booksText(ctx: QuantContext, now: number): string[] {
+function booksText(ctx: QuantContext, now: number): string[] {
   const entry = ctx.questions[0];
   const c = ctx.round.clock;
   if (ctx.round.phase !== 'asking' || !entry || !c) return [];
@@ -610,7 +574,7 @@ export function booksText(ctx: QuantContext, now: number): string[] {
 }
 
 /** Earlier questions in numbers only: never their text, answers or verdict wording. */
-export function earlierText(ctx: QuantContext): string | null {
+function earlierText(ctx: QuantContext): string | null {
   if (!ctx.round.closed.length) return null;
   const rows = ctx.round.closed.map(
     (q) =>
@@ -645,13 +609,6 @@ export function quantStateText(ctx: QuantContext, f: QuantFacts): string {
   return lines.join('\n');
 }
 
-// ---------------------------------------------------------------- tasks
-
-/*
- * Every task reads as it always has on a quant round of a pad on its own: `subject` and `stage`
- * only add to it or swap a sentence for a technical question.
- */
-
 const ANSWER_FORMAT =
   'Answer with the JSON object described in "Your answer each turn"; double every backslash inside the JSON strings.';
 
@@ -680,10 +637,8 @@ const REPLY_ANSWER: Record<QuantSubject, string> = {
 export function replyTask(o: {
   via: 'text' | 'voice';
   voice: boolean;
-  /** The budget is up and nobody has said so: this reply says it. */
   nudge: boolean;
   forced: 'timeout' | 'round_time' | null;
-  /** The question is a market-making game. */
   game?: boolean;
   subject?: QuantSubject;
   stage?: StagePosition | null;
@@ -769,7 +724,6 @@ export function stallTask(
   ].join('\n');
 }
 
-/** How the round works, in the opening's words, by its shape. */
 function openingHow(o: { total: number; game: boolean }): string {
   if (o.game)
     return 'one market-making game, posted on their screen: they post their markets through the quote box and you trade against them; think aloud; the scratchpad is for working';
@@ -783,9 +737,7 @@ function openingHow(o: { total: number; game: boolean }): string {
 export function openingTask(o: {
   voice: boolean;
   candidateSpoke: boolean;
-  /** Questions in the round (absent: as for a few). */
   total?: number;
-  /** The round is one market-making game (`isGameRound`). */
   game?: boolean;
   subject?: QuantSubject;
   stage?: StagePosition | null;

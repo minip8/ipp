@@ -1,9 +1,4 @@
 'use client';
-/**
- * Discussion mode: each open question is talked through with the AI interviewer. The question is
- * the interviewer's first message; after each reply it either asks a follow-up or closes the
- * question with a grade, the reference answer and the explanation.
- */
 import {
   type AnswerFeedback,
   DISCUSSION_MAX_TURNS,
@@ -165,23 +160,17 @@ export function DiscussionFlow({
     else setConfirmOpen(true);
   };
 
-  // Keep the newest message in view, and the cursor in the box while the question is open.
   const shown = said.length + (sending ? 1 : 0) + (fb ? 1 : 0);
   // biome-ignore lint/correctness/useExhaustiveDependencies: scroll when the thread grows or changes
   useEffect(() => {
     if (shown === 0) return;
-    // Below lg the box is stuck to the foot of the screen; the thread ends at the page's end.
     if (window.matchMedia('(max-width: 1023.98px)').matches)
       window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' });
     else endRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }, [shown, q.id]);
-  // On a touch screen focusing the box opens the keyboard over the question, so a new question
-  // waits for a tap; after a reply the box is refocused as on a desktop.
   // biome-ignore lint/correctness/useExhaustiveDependencies: refocus when the question changes
   useEffect(() => {
     if (fb) return;
-    // On a touch screen focusing opens the keyboard over the question, so wait until the
-    // candidate has started replying (the interviewer's opening turn also lands here).
     if (replies === 0 && window.matchMedia('(pointer: coarse)').matches) return;
     inputRef.current?.focus({ preventScroll: true });
   }, [q.id, said.length]);
@@ -245,8 +234,6 @@ export function DiscussionFlow({
           {said.map((t, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: turns are only ever appended
             <Bubble key={i} who={t.role}>
-              {/* The interviewer writes Markdown and may use math; the candidate's words stay
-                  exactly as typed. */}
               {t.role === 'interviewer' ? (
                 <MathMarkdown className="text-base break-words">{t.text}</MathMarkdown>
               ) : (
@@ -285,9 +272,6 @@ export function DiscussionFlow({
           </AiKeyPrompt>
         ) : null}
 
-        {/* Below lg (where the page scrolls as a whole) the reply box and the actions stick to the
-            foot of the screen, so the box stays in reach as the thread grows. From lg the wrapper
-            is `display: contents` and its children lay out as before. */}
         <div
           className={cn('max-lg:mt-5 max-lg:border-t max-lg:border-border lg:contents', ACTION_BAR)}
         >

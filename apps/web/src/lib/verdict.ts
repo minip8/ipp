@@ -33,7 +33,6 @@ export const MODE_LABEL: Record<Run['mode'], string> = {
   submit: 'Submission',
 };
 
-/** Headline for a finished run, specialised by mode. */
 export function runHeadline(run: Run): { label: string; tone: Tone } {
   if (!run.verdict)
     return { label: run.status === 'queued' ? 'Queued' : 'Running', tone: 'neutral' };
@@ -47,17 +46,4 @@ export function runHeadline(run: Run): { label: string; tone: Tone } {
       return { label: `Exited with code ${f.exitCode}`, tone: 'bad' };
   }
   return RUN_VERDICT[run.verdict];
-}
-
-export function summarizeTests(run: Run) {
-  const counts = { pass: 0, fail: 0, error: 0, limit: 0, skipped: 0, ran: 0 };
-  for (const t of run.tests) {
-    if (t.verdict === 'pass') counts.pass++;
-    else if (t.verdict === 'fail') counts.fail++;
-    else if (t.verdict === 'runtime_error') counts.error++;
-    else if (t.verdict === 'skipped') counts.skipped++;
-    else if (t.verdict === 'ran') counts.ran++;
-    else counts.limit++;
-  }
-  return counts;
 }

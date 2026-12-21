@@ -36,9 +36,8 @@ type StreamEntry = [id: string, fields: string[]];
 type StreamReply = [key: string, entries: StreamEntry[]][] | null;
 
 const MAX_CALLS_PER_CUSTOM_TEST = 100;
-/** What the API will parse from Redis (the judge caps frames and `actual` at 4 MiB per run). */
 export const MAX_RESULT_BYTES = 16 * 1024 * 1024;
-export const MAX_PROGRESS_BYTES = 64 * 1024;
+const MAX_PROGRESS_BYTES = 64 * 1024;
 const JOBS_MAXLEN = 10_000;
 
 export class RunService {
@@ -47,7 +46,6 @@ export class RunService {
   private stopped = false;
   private loopDone: Promise<void> = Promise.resolve();
   private watchdogTimer: NodeJS.Timeout | null = null;
-  /** runId -> what progress forwarding needs; dropped when the run finishes. */
   private readonly live = new Map<string, { padId: string; mode: RunMode; running: boolean }>();
 
   constructor(private readonly ctx: Ctx) {}
@@ -56,15 +54,11 @@ export class RunService {
     return `${this.ctx.config.redisPrefix}inflight:${userId}`;
   }
 
-  // ------------------------------------------------------------------ create
-
   async create(args: {
     userId: string;
-    /** Whose run allowance is used: a room candidate's runs count against the host's. */
     chargeUserId?: string;
     ip: string;
     padId: string;
-    /** null: a blank room, where only `file` runs exist. */
     problemSlug: string | null;
     body: CreateRunRequest;
   }): Promise<Run> {
@@ -84,12 +78,10 @@ export class RunService {
     if (args.problemSlug && !found) throw badRequest('Problem not found');
     if (!found && body.mode !== 'file')
       throw badRequest('This room has no problem, so there are no tests to run', 'no_problem');
-    // `file` runs are just the candidate's program; judged runs need a language the problem offers.
     if (found && body.mode !== 'file') assertLanguageOffered(found, body.language);
     // Judged modes always have a problem (checked above); `file` runs never read it.
     const problem = found as NonNullable<typeof found>;
 
-    // Choose tests and limits. The API decides; the client only picks the mode.
     let tests: JudgeTest[] = [];
     let hiddenIds: string[] = [];
     if (body.mode === 'samples' || body.mode === 'submit') {
@@ -145,7 +137,6 @@ export class RunService {
         ? limitsForFile(body.language)
         : limitsForTests(body.language, problem.limits);
 
-    // Abuse controls.
     const inflightKey = this.inflightKey(userId);
     if (await ctx.redis.exists(inflightKey)) {
       throw rateLimited(2, 'run_in_flight', 'Wait for your current run to finish');
@@ -170,9 +161,6 @@ export class RunService {
       throw rateLimited(2, 'run_in_flight', 'Wait for your current run to finish');
 
     const now = new Date();
-    // Judged runs of a problem with a harness: the harness goes after the candidate's code (the
-    // judge sees one file). The run row keeps only what the candidate wrote. CAPS.sourceBytes
-    // applies to the candidate's part; the judge has no source cap of its own.
     const source =
       body.mode === 'file'
         ? body.source
@@ -234,16 +222,11 @@ export class RunService {
       return run;
     } catch (err) {
       await this.releaseInflight(userId, runId);
-      // The pad was deleted between the membership check and the insert.
       if (isForeignKeyViolation(err)) throw notFound('Pad');
       throw err;
     }
   }
 
-  /**
-   * Unfinished runs of a deleted pad (their rows are gone with it): forget them and give their
-   * users back the in-flight slot. A result the judge still sends finds no row and is dropped.
-   */
   async forget(unfinished: { id: string; userId: string }[]): Promise<void> {
     for (const r of unfinished) {
       this.live.delete(r.id);
@@ -251,7 +234,6 @@ export class RunService {
     }
   }
 
-  /** Jobs waiting or being processed: the judge group's lag + pending, or XLEN before the group exists. */
   async queueDepth(): Promise<number> {
     const { redis } = this.ctx;
     try {
@@ -280,8 +262,6 @@ export class RunService {
       runId,
     );
   }
-
-  // ------------------------------------------------------------------ finish
 
   syntheticFailure(runId: string, message: string): JudgeResult {
     return {
@@ -323,7 +303,6 @@ export class RunService {
         },
       });
     } catch (err) {
-      // The pad was deleted between the update above and this insert: nobody to tell.
       if (isForeignKeyViolation(err)) return false;
       throw err;
     }
@@ -340,13 +319,9 @@ export class RunService {
     return true;
   }
 
-  // ------------------------------------------------------------------ background work
-
   async start(): Promise<void> {
     const { ctx } = this;
     const opts = { maxRetriesPerRequest: null, lazyConnect: false } as const;
-    // The API creates both groups from the start of the stream so nothing enqueued before a
-    // consumer first starts is skipped. BUSYGROUP means it already exists.
     for (const [stream, group] of [
       [JUDGE_KEYS.resultsStream, JUDGE_KEYS.resultsGroup],
       [JUDGE_KEYS.jobsStream, JUDGE_KEYS.jobsGroup],
@@ -360,7 +335,6 @@ export class RunService {
     this.blocking.on('error', (err) => ctx.log.warn({ err }, 'redis (results) error'));
     this.subscriber.on('error', (err) => ctx.log.warn({ err }, 'redis (progress) error'));
     await this.subscriber.subscribe(JUDGE_KEYS.progressChannel);
-    // Handle progress strictly in arrival order.
     let chain = Promise.resolve();
     this.subscriber.on('message', (_channel, message) => {
       chain = chain.then(() =>

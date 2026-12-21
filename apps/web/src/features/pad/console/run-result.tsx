@@ -24,7 +24,7 @@ import { linkifyLocations, mentionsTestHarness } from '../editor/diagnostics';
 import { usePad } from '../session';
 import { describeTest } from '../tests-format';
 
-export function OutputBlock({
+function OutputBlock({
   label,
   text,
   tone,
@@ -82,7 +82,6 @@ export function OutputBlock({
   );
 }
 
-/** Highlights which top-level array elements differ, so long outputs are readable at a glance. */
 function DiffValue({
   value,
   other,

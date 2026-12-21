@@ -24,11 +24,10 @@ export const COMPANY_INFO: Record<CompanySlug, { name: string; short: string }> 
   optiver: { name: 'Optiver', short: 'Optiver' },
 };
 
-export const CompanyRound = z.enum(['oa', 'interview']);
-export type CompanyRound = z.infer<typeof CompanyRound>;
+const CompanyRound = z.enum(['oa', 'interview']);
+type CompanyRound = z.infer<typeof CompanyRound>;
 
-export const CompanyMatch = z.enum(['reported', 'similar']);
-export type CompanyMatch = z.infer<typeof CompanyMatch>;
+const CompanyMatch = z.enum(['reported', 'similar']);
 
 export const ProblemCompany = z.object({
   company: CompanySlug,
@@ -37,7 +36,6 @@ export const ProblemCompany = z.object({
 });
 export type ProblemCompany = z.infer<typeof ProblemCompany>;
 
-/** A problem's companies: at most one entry per company and round. */
 export const ProblemCompanies = z
   .array(ProblemCompany)
   .refine((cs) => new Set(cs.map((c) => `${c.company}/${c.round}`)).size === cs.length, {
@@ -46,12 +44,10 @@ export const ProblemCompanies = z
 
 const ROUND_LABEL: Record<CompanyRound, string> = { oa: 'OA', interview: 'interview' };
 
-/** "Citadel OA", "Jump interview": where it was reported. (A similar tag is shown only as such.) */
 export function companyTagLabel(c: Pick<ProblemCompany, 'company' | 'round'>): string {
   return `${COMPANY_INFO[c.company].short} ${ROUND_LABEL[c.round]}`;
 }
 
-/** A longer description for a title attribute. */
 export function companyTagTitle(c: ProblemCompany): string {
   const where = `${COMPANY_INFO[c.company].name} ${c.round === 'oa' ? 'online assessments' : 'live interviews'}`;
   return c.match === 'similar'
@@ -59,7 +55,6 @@ export function companyTagTitle(c: ProblemCompany): string {
     : `Reported by candidates in ${where}`;
 }
 
-/** The distinct companies of some problems, in COMPANY_SLUGS order. */
 export function companiesOf(problems: readonly { companies: readonly ProblemCompany[] }[]) {
   const used = new Set(problems.flatMap((p) => p.companies.map((c) => c.company)));
   return COMPANY_SLUGS.filter((s) => used.has(s));

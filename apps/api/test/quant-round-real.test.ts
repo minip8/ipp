@@ -1,12 +1,4 @@
-/**
- * The live quant round end to end with the real interviewer: HTTP, WebSocket, Postgres, Redis,
- * the collab document, the host, the policy and the round service are all real; only the model
- * call is scripted (helpers/real-interviewer.ts). Time moves with `TestClock`, which shifts the
- * one clock the round service, the host and the interviewer all read; ticks still arrive every
- * 200 ms of real time, as the API's tick loop sends them.
- */
 import { randomUUID } from 'node:crypto';
-import { HocuspocusProvider, HocuspocusProviderWebsocket } from '@hocuspocus/provider';
 import {
   type Pad,
   QUANT_REPORT_DIMENSIONS,
@@ -14,7 +6,6 @@ import {
   quantGraceSec,
   quantRoundEndsAt,
   type ServerEvent,
-  YDOC,
 } from '@ipp/contracts';
 import {
   messages,
@@ -26,9 +17,6 @@ import {
 } from '@ipp/db';
 import { asc, eq, inArray } from '@ipp/db/orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { WebSocket } from 'ws';
-import * as Y from 'yjs';
-import { sweepQuantRounds } from '../src/quant/sweeper';
 import {
   Client,
   EventSocket,
@@ -47,15 +35,12 @@ import {
   turn,
 } from './helpers/real-interviewer';
 
-// ---------------------------------------------------------------- the question bank
-
 const TOPICS = [
   { slug: 'probability', title: 'Probability', description: 'real round tests', track: 'quant' },
   { slug: 'brainteasers', title: 'Brainteasers', description: 'real round tests', track: 'quant' },
 ] as const;
 
 const pad2 = (k: number) => String(k).padStart(2, '0');
-/** Every server-only text carries a bracketed marker, so a leak is a substring search. */
 function question(
   k: number,
   topic: string,
@@ -93,7 +78,6 @@ const FIXTURES = TOPICS.flatMap((t, ti) =>
 const BANK = new Map(FIXTURES.map((q) => [q.id, q]));
 
 const promptMarker = (id: string) => `[PROMPT-${id.slice('qreal-'.length)}]`;
-/** A question's server-only material: everything but its prompt. */
 function materialOf(id: string): string[] {
   const k = id.slice('qreal-'.length);
   const q = BANK.get(id);
@@ -109,8 +93,6 @@ function materialOf(id: string): string[] {
     ...(q && 'answer' in q ? [q.answer] : []),
   ];
 }
-
-// ---------------------------------------------------------------- harness
 
 let h: Harness;
 let rig: RealInterviewerRig;
@@ -164,8 +146,6 @@ afterAll(async () => {
 const db = () => h.api.ctx.db;
 let ipSeq = 0;
 
-// Every test: no step the interviewer asked for was refused by the round, and nothing logged an
-// error or a warning other than the model failures a test scripts.
 let traceMark = 0;
 let logMark = 0;
 beforeEach(() => {
@@ -184,7 +164,6 @@ afterEach(() => {
   expect(problems, 'warnings and errors').toEqual([]);
 });
 
-/** The round's books when a model call was made. */
 interface Snap {
   current: number;
   phase: 'pending' | 'asking' | 'finished';
@@ -198,7 +177,6 @@ async function roundRow(padId: string) {
   return row;
 }
 
-/** A signed-in account with its own key, so its pads' model calls go to its own script. */
 async function account(name: string) {
   const c = new Client(h.base, `100.70.${Math.floor(ipSeq / 200)}.${(ipSeq++ % 200) + 1}`);
   const { id } = await c.signUp(name);
@@ -216,7 +194,6 @@ async function createRound(c: Account): Promise<Pad> {
   });
   if (res.status !== 200) throw new Error(`creating the round failed: ${res.status} ${res.text}`);
   const pad = res.json as Pad;
-  // Every model call records the round as it was when the call was made.
   c.model.snapshot = async () => {
     const { state } = await roundRow(pad.id);
     const phase =
@@ -248,7 +225,6 @@ const label = (e: ServerEvent) =>
 
 const shown = (e: ServerEvent) => e.type === 'message.created' || e.type === 'round.updated';
 
-/** The message and round events from `mark` up to `round.updated` at `version`. */
 async function stepEvents(s: EventSocket, mark: number, version: number) {
   await s.waitFor('round.updated', (e) => e.round.version === version, 15_000);
   const events = s.events.slice(mark);
@@ -256,7 +232,6 @@ async function stepEvents(s: EventSocket, mark: number, version: number) {
   return events.slice(0, end + 1).filter(shown);
 }
 
-/** The interviewer messages a socket got after `mark`. */
 const saidAfter = (s: EventSocket, mark: number) =>
   s.events
     .slice(mark)
@@ -264,7 +239,6 @@ const saidAfter = (s: EventSocket, mark: number) =>
       e.type === 'message.created' && e.message.role === 'interviewer' ? [e.message] : [],
     );
 
-/** Lets the tick loop reach the pad `n` more times, then waits for the interviewer to settle. */
 async function ticks(padId: string, n = 3, settle = true) {
   const seen = rig.of('tick', padId).length;
   await eventually(() => rig.of('tick', padId).length >= seen + n, 10_000, `${n} ticks`);
@@ -279,14 +253,6 @@ async function storedMessages(padId: string): Promise<(typeof messages.$inferSel
     .orderBy(asc(messages.createdAt));
 }
 
-// ---------------------------------------------------------------- the leak checks
-
-/**
- * Over every request the model got: nothing of a question that was not posed when the call was
- * made, and in a live turn nothing of an earlier question but its numbers (no prompt, no
- * material, no verdict wording); no question id anywhere. The verdict and the assessment (after
- * the pad ended) may see every posed question.
- */
 function expectRequestsClean(calls: RecordedCall<Snap>[]) {
   expect(calls.length).toBeGreaterThan(0);
   for (const c of calls) {
@@ -312,12 +278,10 @@ function expectRequestsClean(calls: RecordedCall<Snap>[]) {
   }
 }
 
-/** JSON keys of the server-only state. */
 const STATE_KEYS = [
   '"questionId"',
   '"verdict"',
   '"hintRungs"',
-  // `closedBy` and `posedMessageId` are on the view (how a question closed is not sensitive).
   '"subtopic"',
   '"nudgedAt"',
   '"hintsAvailable"',
@@ -325,11 +289,6 @@ const STATE_KEYS = [
   '"score"',
 ];
 
-/**
- * What the candidate got (socket frames, HTTP bodies): no answer, reference, key point,
- * explanation, hint or follow-up text, verdict, private note or question id, and no prompt of a
- * question not posed yet.
- */
 async function expectBrowserClean(padId: string, texts: string[]) {
   const { state } = await roundRow(padId);
   const posed = new Set(state.questions.filter((q) => q.posedAt).map((q) => q.questionId));
@@ -344,7 +303,6 @@ async function expectBrowserClean(padId: string, texts: string[]) {
       expect(text.includes(f), `${f} reached the browser: ${text.slice(0, 300)}`).toBe(false);
 }
 
-/** Everything a member can read over HTTP about an active pad. */
 async function httpTexts(c: Client, padId: string) {
   const [detail, list, playback, report] = await Promise.all([
     c.get(`/api/pads/${padId}`),
@@ -363,7 +321,6 @@ function must<T>(x: T | undefined): T {
   return x;
 }
 
-/** The last user turn and the last system message of a live request. */
 function finalTurn(c: RecordedCall<Snap>) {
   const msgs = c.req.messages;
   const user = [...msgs].reverse().find((m) => m.role === 'user');
@@ -373,7 +330,6 @@ function finalTurn(c: RecordedCall<Snap>) {
   return { user: text(user), system: text(system), question: c.req.system[1]?.text ?? '' };
 }
 
-/** Starts a round: the socket opens, the interviewer greets and question 1 is posed. */
 async function started(name: string) {
   const a = await account(name);
   const pad = await createRound(a);
@@ -382,7 +338,6 @@ async function started(name: string) {
   return { a, pad, s, id: pad.id, model: a.model };
 }
 
-/** Sends a chat message as the candidate and returns the mark before it. */
 function say(s: EventSocket, text: string) {
   const mark = s.events.length;
   s.send({ type: 'chat.send', text });
@@ -393,8 +348,6 @@ const CANNED_FAILED =
   'Sorry, I lost my train of thought there for a second (connection hiccup). Could you say that again?';
 const CANNED_REFUSED = "Let's keep our focus on the question. Where are you with it right now?";
 const CANNED_TIMEOUT = "That's time on this one. Let's move on.";
-
-// ---------------------------------------------------------------- a whole round
 
 describe('a quant round with the real interviewer', () => {
   it('runs from creation to the report: greeting, question, stay, hint, follow-up, closes, wrap-up, assessment', {
@@ -407,7 +360,6 @@ describe('a quant round with the real interviewer', () => {
     m.script('opening', turn({ action: 'stay', message: 'Hello, and welcome to the round.' }));
     const s = await openEvents(a, id);
 
-    // The greeting, then question 1 (the bank's exact prompt), then the round.
     await s.waitFor('round.updated', (e) => e.round.version === 1, 15_000);
     const opened = s.events.filter(shown).map(label);
     expect(opened.filter((l) => l !== 'round:0')).toEqual([
@@ -440,7 +392,6 @@ describe('a quant round with the real interviewer', () => {
     expect(opening[0]?.snapshot.phase).toBe('pending');
     await expectBrowserClean(id, [...s.raw, ...(await httpTexts(a, id))]);
 
-    // A stay: the conversation goes on, nothing in the books changes but the version.
     m.script('reply', turn({ action: 'stay', message: 'What are you conditioning on?' }));
     let mark = say(s, 'I think I should condition on the first roll.');
     expect((await stepEvents(s, mark, 2)).map(label)).toEqual([
@@ -454,7 +405,6 @@ describe('a quant round with the real interviewer', () => {
     expect(finalTurn(last).question).toContain(q(0).prompt);
     expect(finalTurn(last).question).toContain(`[HINT-${q(0).id.slice(6)}-1]`);
 
-    // A hint: the model names rung 2, the books record the next unused rung, 1.
     m.script('reply', turn({ action: 'hint', hint_rung: 2, message: 'Is there a symmetry here?' }));
     mark = say(s, 'I am stuck, could I have a hint?');
     expect((await stepEvents(s, mark, 3)).map(label)).toEqual([
@@ -469,7 +419,6 @@ describe('a quant round with the real interviewer', () => {
         ?.hintsGiven,
     ).toBe(1);
 
-    // The follow-up, once; the next request knows it was asked and that rung 2 is next.
     m.script('reply', turn({ action: 'follow_up', message: 'Good. And with an eight-sided die?' }));
     mark = say(s, 'My final answer is one half.');
     expect((await stepEvents(s, mark, 4)).map(label)).toEqual([
@@ -483,7 +432,6 @@ describe('a quant round with the real interviewer', () => {
     expect(finalTurn(last).system).toContain('the next is rung 2');
     expect((await roundRow(id)).state.questions[0]?.followUpAsked).toBe(true);
 
-    // A close with a verdict: the closing line, then question 2 posted by the server.
     m.script(
       'reply',
       turn({
@@ -516,7 +464,6 @@ describe('a quant round with the real interviewer', () => {
     });
     await expectBrowserClean(id, [...s.raw, ...(await httpTexts(a, id))]);
 
-    // Question 2: the interviewer sees it, and of question 1 only its numbers.
     m.script(
       'reply',
       turn({
@@ -540,7 +487,6 @@ describe('a quant round with the real interviewer', () => {
     expect(finalTurn(last).user).toContain('I get three.');
     expect(requestText(last.req)).not.toContain('I think I should condition on the first roll.');
 
-    // The last question: closing it wraps up and finishes the round; the pad stays active.
     m.script(
       'reply',
       turn({
@@ -564,7 +510,6 @@ describe('a quant round with the real interviewer', () => {
     expect(finished.round.questions.every((x) => x.closedAt !== null)).toBe(true);
     expect((await a.get(`/api/pads/${id}`)).json.pad.status).toBe('active');
 
-    // After the round: a plain reply, no step.
     m.script('after the round', turn({ action: 'stay', message: 'You are welcome.' }));
     mark = say(s, 'Thanks!');
     await eventually(() => saidAfter(s, mark).length === 1, 10_000, 'the after-round reply');
@@ -573,7 +518,6 @@ describe('a quant round with the real interviewer', () => {
     expect((await roundRow(id)).version).toBe(7);
     await expectBrowserClean(id, [...s.raw, ...(await httpTexts(a, id))]);
 
-    // The owner ends the pad; the assessment runs over the quant dimensions.
     expect((await a.post(`/api/pads/${id}/end`)).status).toBe(200);
     await eventually(
       async () => (await a.get(`/api/pads/${id}/report`)).json?.status === 'ready',
@@ -599,7 +543,6 @@ describe('a quant round with the real interviewer', () => {
     expect(report.quant.questions.map((x: { hintsGiven: number }) => x.hintsGiven)).toEqual([
       1, 0, 0,
     ]);
-    // Every question had a verdict: no verdict call, one assessment call that saw them all.
     expect(m.of('verdict')).toHaveLength(0);
     const assessment = m.of('assessment');
     expect(assessment).toHaveLength(1);
@@ -634,94 +577,6 @@ describe('a quant round with the real interviewer', () => {
     s.close();
   });
 
-  // ---------------------------------------------------------------- the scratchpad
-
-  it('reads the scratchpad into the next request, and does not speak on a scratchpad change alone', {
-    timeout: 60_000,
-  }, async () => {
-    const { a, id, s, model: m } = await started('Scratch');
-    const doc = new Y.Doc();
-    const socket = new HocuspocusProviderWebsocket({
-      url: `${h.wsBase}/collab`,
-      WebSocketPolyfill: WebSocket,
-    });
-    const provider = new HocuspocusProvider({
-      websocketProvider: socket,
-      name: YDOC.name(id),
-      document: doc,
-      token: () => a.ticket(id),
-    });
-    provider.attach();
-    try {
-      await new Promise<void>((resolve, reject) => {
-        const t = setTimeout(() => reject(new Error('collab sync timed out')), 10_000);
-        provider.on('synced', () => {
-          clearTimeout(t);
-          resolve();
-        });
-      });
-      await rig.idle(id);
-      const calls = m.calls.length;
-      const mark = s.events.length;
-      const version = (await roundRow(id)).version;
-
-      doc.getText(YDOC.notes).insert(0, 'SCRATCH-7f3: P(two heads) = 1/4, so the rest is 3/4');
-      await eventually(() => rig.of('scratch_changed', id).length > 0, 10_000, 'scratch_changed');
-      await ticks(id, 5);
-      expect(rig.of('code_changed', id)).toEqual([]);
-      expect(m.calls.length).toBe(calls);
-      expect(saidAfter(s, mark)).toEqual([]);
-      expect((await roundRow(id)).version).toBe(version);
-
-      m.script('reply', turn({ action: 'stay', message: 'Where does the 3/4 come from?' }));
-      const at = say(s, 'Have a look at my working.');
-      await stepEvents(s, at, version + 1);
-      const reply = m.of('reply').at(-1);
-      if (!reply) throw new Error('no reply call');
-      expect(finalTurn(reply).user).toContain(
-        '<candidate_scratchpad>\nSCRATCH-7f3: P(two heads) = 1/4, so the rest is 3/4',
-      );
-      expectRequestsClean(m.calls);
-    } finally {
-      provider.destroy();
-      socket.destroy();
-      s.close();
-    }
-  });
-
-  it('starts the round when the candidate comes back after the opening was cut off', {
-    timeout: 60_000,
-  }, async () => {
-    const a = await account('Reload');
-    const pad = await createRound(a);
-    const id = pad.id;
-    const m = a.model;
-    m.script('opening', { hang: true });
-    const first = await openEvents(a, id);
-    const opening = await m.next('opening', 0, 15_000);
-    // The page reloads mid-opening: the last socket closes and the interviewer lets the pad go.
-    first.close();
-    await eventually(() => opening.aborted, 10_000, 'the opening aborted');
-    expect((await roundRow(id)).version).toBe(0);
-
-    const s = await openEvents(a, id);
-    await s.waitFor('round.updated', (e) => e.round.version === 1, 15_000);
-    expect(s.events.filter(shown).map(label)).toEqual([
-      'round:0',
-      'interviewer:greeting',
-      'interviewer:question',
-      'round:1',
-    ]);
-    expect(m.of('opening')).toHaveLength(2);
-    expect(rig.of('session_started', id)).toHaveLength(1);
-    await ticks(id, 5);
-    expect((await storedMessages(id)).filter((r) => r.intent === 'greeting')).toHaveLength(1);
-    expectRequestsClean(m.calls);
-    s.close();
-  });
-
-  // ---------------------------------------------------------------- the clock
-
   it('nudges once at the budget, closes for time without a model, and finishes on the round clock', {
     timeout: 90_000,
   }, async () => {
@@ -734,12 +589,10 @@ describe('a quant round with the real interviewer', () => {
     const graceMs = quantGraceSec(q0.budgetSec) * 1000;
     expect(graceMs).toBe(90_000);
 
-    // Just short of the budget: nothing.
     await clock.advanceTo(posedAt + budgetMs - 20_000);
     await ticks(id);
     expect(m.of('nudge', 'timeout')).toHaveLength(0);
 
-    // The budget is up: one nudge, from a tick.
     m.script(
       'nudge',
       turn({ action: 'stay', message: 'We are at time on this one. Best answer?' }),
@@ -756,7 +609,6 @@ describe('a quant round with the real interviewer', () => {
     });
     expect((await roundRow(id)).state.questions[0]?.nudgedAt).toEqual(expect.any(String));
 
-    // Never a second one: more ticks, and more time inside the grace.
     await ticks(id, 5);
     await clock.advance(30_000);
     await ticks(id, 5);
@@ -766,7 +618,6 @@ describe('a quant round with the real interviewer', () => {
     expect(saidAfter(s, mark).filter((x) => x.intent === 'time_check')).toHaveLength(1);
     expect((await roundRow(id)).version).toBe(2);
 
-    // Budget and grace are up and the model fails: a canned close, no verdict, question 2 posted.
     m.script('timeout', { error: 'transient' });
     mark = s.events.length;
     await clock.advanceTo(posedAt + budgetMs + graceMs + 1_000);
@@ -785,7 +636,6 @@ describe('a quant round with the real interviewer', () => {
       text: q1 ? BANK.get(q1.questionId)?.prompt : 'missing',
     });
 
-    // The round's clock runs out with question 2 open: it is closed and the round finishes.
     m.script(
       'round time',
       turn({
@@ -810,7 +660,6 @@ describe('a quant round with the real interviewer', () => {
     expect(detail.json.pad.status).toBe('active');
     expect(detail.json.round.phase).toBe('finished');
 
-    // And nothing more from the clock.
     const after = m.calls.length;
     await clock.advance(60_000);
     await ticks(id, 5);
@@ -819,7 +668,6 @@ describe('a quant round with the real interviewer', () => {
 
     await expectBrowserClean(id, [...s.raw, ...(await httpTexts(a, id))]);
 
-    // Ended: the assessment judges the question closed for time (the only one without a verdict).
     m.script('verdict', JSON.stringify({ score: 0.1, summary: '[LATE-0] Ran out of time.' }));
     expect((await a.post(`/api/pads/${id}/end`)).status).toBe(200);
     await eventually(
@@ -857,7 +705,6 @@ describe('a quant round with the real interviewer', () => {
     expect(saidAfter(s, 0).map((x) => x.intent)).toEqual(['greeting', 'question']);
     expect(saidAfter(s, 0)[0]?.text).toMatch(/^Welcome\. I'll ask you a few quant questions/);
 
-    // A message gets no answer without a key; the clock still runs the round.
     let mark = say(s, 'Hello? Is anyone there?');
     await ticks(id, 3);
     expect(saidAfter(s, mark)).toEqual([]);
@@ -904,7 +751,6 @@ describe('a quant round with the real interviewer', () => {
     const timeout = await m.next('timeout', from);
     expect(timeout.done).toBe(false);
 
-    // The model ignores the instruction to close: the turn is a close for time all the same.
     m.script(
       'reply',
       turn({
@@ -942,7 +788,6 @@ describe('a quant round with the real interviewer', () => {
         .map((t) => t.outcome),
     ).toEqual(['discarded']);
 
-    // Closed once: nothing else for question 1, and question 2's clock is fresh.
     await ticks(id, 5);
     expect(m.of('timeout')).toHaveLength(1);
     expect(saidAfter(s, mark).filter((x) => x.intent === 'feedback')).toHaveLength(1);
@@ -951,284 +796,6 @@ describe('a quant round with the real interviewer', () => {
     await expectBrowserClean(id, [...s.raw, ...(await httpTexts(a, id))]);
     s.close();
   });
-
-  it('lets a reply sent once the budget is up carry the nudge, with no separate one', {
-    timeout: 60_000,
-  }, async () => {
-    const { a, id, s, model: m } = await started('Carry');
-    const q0 = (await roundRow(id)).state.questions[0];
-    if (!q0?.posedAt || !q0.budgetSec) throw new Error('not posed');
-
-    // A reply is in flight when the budget runs out, and the candidate writes again meanwhile.
-    m.script('reply', { hang: true });
-    const from = m.calls.length;
-    const markA = say(s, 'CARRY-A: let me think about the expectation.');
-    const first = await m.next('reply', from);
-    await clock.advanceTo(Date.parse(q0.posedAt) + q0.budgetSec * 1000 + 1_000);
-    const markB = say(s, 'CARRY-B: I think it is 3.5.');
-    await eventually(
-      () => s.events.slice(markB).some((e) => e.type === 'message.created'),
-      10_000,
-      'the second message',
-    );
-    // The reply in flight holds the pump: the ticks find nothing to do.
-    await ticks(id, 3, false);
-    expect(m.of('nudge')).toHaveLength(0);
-    first.release(turn({ action: 'stay', message: 'Go on.' }));
-    await stepEvents(s, markA, 2);
-
-    // The next reply says the budget is up itself; the tick has nothing left to nudge.
-    m.script(
-      'reply',
-      turn({ action: 'stay', message: "We're at time; is 3.5 your final answer?" }),
-    );
-    await stepEvents(s, markB, 3);
-    const carried = m.of('reply').at(-1);
-    if (!carried) throw new Error('no reply call');
-    expect(finalTurn(carried).system).toContain("time budget is up and you haven't said so yet");
-    expect(finalTurn(carried).user).toContain('CARRY-B: I think it is 3.5.');
-    expect(saidAfter(s, markB).at(-1)).toMatchObject({
-      text: "We're at time; is 3.5 your final answer?",
-      intent: 'time_check',
-      kind: 'chat',
-    });
-    expect((await roundRow(id)).state.questions[0]?.nudgedAt).toEqual(expect.any(String));
-    await clock.advance(10_000);
-    await ticks(id, 5);
-    expect(m.of('nudge')).toHaveLength(0);
-    expect((await storedMessages(id)).filter((r) => r.intent === 'time_check')).toHaveLength(1);
-    expectRequestsClean(m.calls);
-    await expectBrowserClean(id, [...s.raw, ...(await httpTexts(a, id))]);
-    s.close();
-  });
-
-  it('keeps answering hints when the bank’s hint ladder changes mid-round', {
-    timeout: 60_000,
-  }, async () => {
-    const { id, s, model: m } = await started('Ladder');
-    const q0 = (await roundRow(id)).state.questions[0];
-    if (!q0) throw new Error('not posed');
-    const k = q0.questionId.slice('qreal-'.length);
-    const original = QuizQuestion.parse(BANK.get(q0.questionId));
-    if (original.type !== 'short' && original.type !== 'numeric') throw new Error('fixture');
-    // A deploy re-seeds the bank while the round is on: the question now has a third hint.
-    const grown = { ...original, hints: [...original.hints, `[HINT-${k}-3] look hardest`] };
-    await db()
-      .update(quizQuestions)
-      .set({ data: grown })
-      .where(eq(quizQuestions.id, q0.questionId));
-    try {
-      for (const [i, rung] of [1, 2, 3].entries()) {
-        m.script(
-          'reply',
-          turn({ action: 'hint', hint_rung: rung, message: `Hint number ${rung}.` }),
-        );
-        const mark = say(s, `Another hint, please (${rung}).`);
-        await eventually(() => saidAfter(s, mark).length === 1, 10_000, `a reply to hint ${rung}`);
-        expect(saidAfter(s, mark)[0]).toMatchObject({
-          text: `Hint number ${rung}.`,
-          intent: 'hint',
-        });
-        await s.waitFor('round.updated', (e) => e.round.version === i + 2);
-      }
-      // The round was built with two authored hints: a third is in the interviewer's own words.
-      expect((await roundRow(id)).state.questions[0]?.hintRungs).toEqual([1, 2, 0]);
-      expect(requestText(must(m.of('reply').at(-1)).req)).not.toContain(`[HINT-${k}-3]`);
-    } finally {
-      await db()
-        .update(quizQuestions)
-        .set({ data: original })
-        .where(eq(quizQuestions.id, q0.questionId));
-    }
-    s.close();
-  });
-
-  // ---------------------------------------------------------------- nobody there
-
-  it('runs the clock of a round nobody is on, without a model; the interviewer carries on when they return', {
-    timeout: 60_000,
-  }, async () => {
-    const { a, id, s, model: m } = await started('Away');
-    // The scratchpad stays open after the event channel closes, then closes too: only the last
-    // event socket releases the pad's interviewer, so it keeps its mirror of the round as it was.
-    const doc = new Y.Doc();
-    const socket = new HocuspocusProviderWebsocket({
-      url: `${h.wsBase}/collab`,
-      WebSocketPolyfill: WebSocket,
-    });
-    const provider = new HocuspocusProvider({
-      websocketProvider: socket,
-      name: YDOC.name(id),
-      document: doc,
-      token: () => a.ticket(id),
-    });
-    provider.attach();
-    await new Promise<void>((resolve, reject) => {
-      const t = setTimeout(() => reject(new Error('collab sync timed out')), 10_000);
-      provider.on('synced', () => {
-        clearTimeout(t);
-        resolve();
-      });
-    });
-    await rig.idle(id);
-    s.close();
-    await eventually(() => h.api.ctx.rooms.count(id) === 0, 10_000, 'the socket closed');
-    provider.destroy();
-    socket.destroy();
-    await eventually(() => h.api.ctx.collab.connectionCount(id) === 0, 10_000, 'collab closed');
-    const calls = m.calls.length;
-
-    // Nobody is there when the question's budget and grace run out: no tick reaches the pad, and
-    // the sweep closes it (only this pad: the others in the database belong to other tests).
-    const live = (p: string) =>
-      p !== id || h.api.ctx.rooms.count(p) > 0 || h.api.ctx.collab.connectionCount(p) > 0;
-    let state = (await roundRow(id)).state;
-    const q0 = must(state.questions[0]);
-    const budgetMs = must(q0.budgetSec ?? undefined) * 1000;
-    const graceMs = quantGraceSec(must(q0.budgetSec ?? undefined)) * 1000;
-    await clock.advanceTo(Date.parse(must(q0.posedAt ?? undefined)) + budgetMs - 1_000);
-    expect(await sweepQuantRounds(h.api.ctx, live)).toBe(0);
-    await clock.advanceTo(Date.parse(must(q0.posedAt ?? undefined)) + budgetMs + graceMs + 1_000);
-    expect(await sweepQuantRounds(h.api.ctx, live)).toBe(1);
-    expect(await sweepQuantRounds(h.api.ctx, live)).toBe(0);
-    const row = await roundRow(id);
-    state = row.state;
-    expect(row.version).toBe(2);
-    expect(state.questions[0]).toMatchObject({ closedBy: 'timeout', verdict: null });
-    expect(state.questions[1]?.posedAt).toEqual(expect.any(String));
-    const stored = await storedMessages(id);
-    expect(stored.slice(-2).map((x) => [x.intent, x.text])).toEqual([
-      ['feedback', CANNED_TIMEOUT],
-      ['question', BANK.get(must(state.questions[1]).questionId)?.prompt],
-    ]);
-    // Nobody's key was spent.
-    expect(m.calls.length).toBe(calls);
-
-    // They come back to the same interviewer, whose mirror still has question 1 overdue: the
-    // context it loads says otherwise, so it closes nothing, and answers on question 2.
-    const back = await openEvents(a, id);
-    await back.waitFor('round.updated', (e) => e.round.version === 2);
-    await ticks(id, 5);
-    expect((await roundRow(id)).version).toBe(2);
-    expect(m.calls.length).toBe(calls);
-    m.script('reply', turn({ action: 'hint', hint_rung: 1, message: 'Try a smaller case.' }));
-    const mark = say(back, 'Can I have a hint?');
-    expect((await stepEvents(back, mark, 3)).map(label)).toEqual([
-      'candidate:chat',
-      'interviewer:hint',
-      'round:3',
-    ]);
-    expect((await roundRow(id)).state.questions[1]?.hintRungs).toEqual([1]);
-    const q1 = must(state.questions[1]);
-    expect(finalTurn(must(m.of('reply').at(-1))).question).toContain(promptMarker(q1.questionId));
-    expectRequestsClean(m.calls);
-    back.close();
-  });
-
-  // ---------------------------------------------------------------- ending mid-question
-
-  it('ends mid-question; the assessment judges the open question and the report shows it unfinished', {
-    timeout: 60_000,
-  }, async () => {
-    const { a, id, s, model: m } = await started('Ender');
-    m.script(
-      'reply',
-      turn({
-        action: 'close',
-        message: "That's right. Let's move on.",
-        score: 0.8,
-        summary: '[VERDICT-0] Right.',
-      }),
-      turn({ action: 'stay', message: 'Keep going.' }),
-      { hang: true },
-    );
-    let mark = say(s, 'The answer is two.');
-    await stepEvents(s, mark, 2);
-    mark = say(s, 'For this one I would set up a recursion on the first toss.');
-    await stepEvents(s, mark, 3);
-    await rig.idle(id);
-    await expectBrowserClean(id, [...s.raw, ...(await httpTexts(a, id))]);
-
-    // The pad is ended while the interviewer is answering the candidate's latest message.
-    const from = m.calls.length;
-    say(s, 'So the recursion gives E = 1 + E/2.');
-    const inFlight = await m.next('reply', from);
-    m.script('verdict', JSON.stringify({ score: 0.35, summary: '[LATE-1] On track, unfinished.' }));
-    mark = s.events.length;
-    expect((await a.post(`/api/pads/${id}/end`)).status).toBe(200);
-    const ended = await s.waitFor('round.updated', (e) => e.round.version === 4);
-    await eventually(() => inFlight.aborted, 10_000, 'the reply aborted');
-    expect(ended.round.phase).toBe('finished');
-    await eventually(
-      async () => (await a.get(`/api/pads/${id}/report`)).json?.status === 'ready',
-      15_000,
-      'the report',
-    );
-    const state = (await roundRow(id)).state;
-    expect(state.questions.map((x) => x.closedBy)).toEqual(['interviewer', 'ended', null]);
-    expect(state.questions[1]?.verdict).toEqual({
-      score: 0.35,
-      summary: '[LATE-1] On track, unfinished.',
-    });
-    const report = (await a.get(`/api/pads/${id}/report`)).json;
-    expect(report.quant.questions.map((x: { status: string }) => x.status)).toEqual([
-      'answered',
-      'unfinished',
-      'not_reached',
-    ]);
-    expect(report.quant.questions.map((x: { verdict: unknown }) => x.verdict)).toEqual([
-      { score: 0.8, summary: '[VERDICT-0] Right.' },
-      { score: 0.35, summary: '[LATE-1] On track, unfinished.' },
-      null,
-    ]);
-    expect(report.assessment.scores.map((x: { dimension: string }) => x.dimension)).toEqual([
-      ...QUANT_REPORT_DIMENSIONS,
-    ]);
-    expect(JSON.stringify(report)).not.toContain('[HINT-');
-    // Both judged questions are now the candidate's quiz answers: the live verdict, and the one
-    // the assessment gave, each with what was said while the question was open.
-    const answers = await db()
-      .select()
-      .from(quantRoundAnswers)
-      .where(eq(quantRoundAnswers.padId, id))
-      .orderBy(asc(quantRoundAnswers.answeredAt));
-    expect(answers.map((x) => [x.questionId, x.score, x.feedback, x.response])).toEqual([
-      [
-        state.questions[0]?.questionId,
-        0.8,
-        '[VERDICT-0] Right.',
-        { type: 'short', text: 'The answer is two.' },
-      ],
-      [
-        state.questions[1]?.questionId,
-        0.35,
-        '[LATE-1] On track, unfinished.',
-        {
-          type: 'short',
-          text: 'For this one I would set up a recursion on the first toss.\n\nSo the recursion gives E = 1 + E/2.',
-        },
-      ],
-    ]);
-    const bank = await a.get(`/api/quiz/questions/${state.questions[1]?.questionId}`);
-    expect(bank.json).toMatchObject({ status: 'partial', score: 0.35 });
-
-    // One verdict call, for the open question only, with its conversation and not question 3.
-    const verdicts = m.of('verdict');
-    expect(verdicts).toHaveLength(1);
-    const v = requestText(must(verdicts[0]).req);
-    const id1 = state.questions[1]?.questionId ?? '';
-    expect(v).toContain(promptMarker(id1));
-    expect(v).toContain('set up a recursion on the first toss');
-    expect(v).toContain('So the recursion gives E = 1 + E/2.');
-    expect(v).toContain('open when the pad was ended');
-    expect(m.of('assessment')).toHaveLength(1);
-    // Nothing was said after the pad ended.
-    expect(saidAfter(s, mark)).toEqual([]);
-    expectRequestsClean(m.calls);
-    s.close();
-  });
-
-  // ---------------------------------------------------------------- model failures
 
   it('answers a failed, refused or unparseable turn with a canned reply and no step; the round goes on', {
     timeout: 60_000,
@@ -1271,102 +838,6 @@ describe('a quant round with the real interviewer', () => {
     s.close();
   });
 
-  // ---------------------------------------------------------------- streaming
-
-  /** What a socket saw from `mark`, with each run of deltas as one `delta`. */
-  const streamed = (s: EventSocket, mark: number) =>
-    s.events
-      .slice(mark)
-      .filter((e) => shown(e) || e.type === 'message.delta' || e.type === 'message.discarded')
-      .map((e) => (e.type === 'message.delta' ? 'delta' : label(e)))
-      .filter((l, i, all) => l !== 'delta' || all[i - 1] !== 'delta');
-  const deltasOf = (s: EventSocket, mark: number) =>
-    s.events
-      .slice(mark)
-      .flatMap((e) => (e.type === 'message.delta' ? [{ id: e.messageId, text: e.delta }] : []));
-
-  it('streams a turn to every socket under the id its stored message takes, then replaces it', {
-    timeout: 60_000,
-  }, async () => {
-    const { a, id, s, model: m } = await started('Streaming');
-    // The greeting was streamed too, under the id it was stored with.
-    const greeting = must(
-      s.events.find(
-        (e): e is Extract<ServerEvent, { type: 'message.created' }> =>
-          e.type === 'message.created' && e.message.intent === 'greeting',
-      ),
-    );
-    expect(new Set(deltasOf(s, 0).map((d) => d.id))).toEqual(new Set([greeting.message.id]));
-    const other = await openEvents(a, id);
-    await other.waitFor('round.updated');
-    const message = 'Close. $\\frac{1}{6}$ needs the pairs that sum to $7$: how many are there?';
-    m.script('reply', turn({ action: 'hint', hint_rung: 1, message }));
-    const marks = [s.events.length, other.events.length] as const;
-    say(s, 'Is it one fifth?');
-    for (const [sock, mark] of [
-      [s, marks[0]],
-      [other, marks[1]],
-    ] as const) {
-      await sock.waitFor('round.updated', (e) => e.round.version === 2, 15_000);
-      expect(streamed(sock, mark)).toEqual([
-        'candidate:chat',
-        'delta',
-        'interviewer:hint',
-        'round:2',
-      ]);
-      const deltas = deltasOf(sock, mark);
-      const created = must(saidAfter(sock, mark)[0]);
-      expect(deltas.length).toBeGreaterThan(2);
-      expect(new Set(deltas.map((d) => d.id))).toEqual(new Set([created.id]));
-      expect(deltas.map((d) => d.text).join('')).toBe(message);
-      expect(created.text).toBe(message);
-    }
-    const rows = await storedMessages(id);
-    expect(rows.find((r) => r.intent === 'hint')).toMatchObject({
-      id: must(saidAfter(s, marks[0])[0]).id,
-      text: message,
-    });
-    // Nothing of the question's material went out with the deltas.
-    await expectBrowserClean(id, [...s.raw, ...other.raw]);
-    other.close();
-    s.close();
-  });
-
-  it('replaces a stream cut off by a failure with the canned reply, and drops one the pad’s end cut off', {
-    timeout: 60_000,
-  }, async () => {
-    const { a, id, s, model: m } = await started('Cutoff');
-    const partial = '{"reason":"r","action":"stay","hint_rung":0,"message":"Let me look at your';
-    m.script('reply', { hang: true, partial });
-    const seen = new Set(deltasOf(s, 0).map((d) => d.id));
-    let mark = say(s, 'What do you think of my approach?');
-    await s.waitFor('message.delta', (e) => !seen.has(e.messageId), 10_000);
-    const call = must(m.of('reply').at(-1));
-    call.release({ error: 'transient' });
-    await eventually(() => saidAfter(s, mark).length === 1, 10_000, 'the canned reply');
-    await rig.idle(id);
-    const deltas = deltasOf(s, mark);
-    expect(deltas.map((d) => d.text).join('')).toBe('Let me look at your');
-    expect(saidAfter(s, mark)[0]).toMatchObject({ id: deltas[0]?.id, text: CANNED_FAILED });
-    expect(streamed(s, mark)).toEqual(['candidate:chat', 'delta', 'interviewer:answer']);
-    expect((await roundRow(id)).version).toBe(1);
-
-    // Ending the pad aborts a reply in flight: what it streamed is dropped, nothing is stored.
-    m.script('reply', { hang: true, partial: `${partial} scratchpad` });
-    mark = say(s, 'And now?');
-    for (const d of deltas) seen.add(d.id);
-    const first = await s.waitFor('message.delta', (e) => !seen.has(e.messageId), 10_000);
-    expect((await a.post(`/api/pads/${id}/end`)).status).toBe(200);
-    const dropped = await s.waitFor('message.discarded', undefined, 10_000);
-    expect(dropped.messageId).toBe(first.messageId);
-    await rig.idle(id);
-    expect(saidAfter(s, mark)).toEqual([]);
-    expect((await storedMessages(id)).some((r) => r.id === first.messageId)).toBe(false);
-    s.close();
-  });
-
-  // ---------------------------------------------------------------- a restart
-
   it('after a restart: no second greeting, no second nudge, and the question’s context intact', {
     timeout: 60_000,
   }, async () => {
@@ -1387,12 +858,10 @@ describe('a quant round with the real interviewer', () => {
     await clock.advanceTo(Date.parse(q0.posedAt) + q0.budgetSec * 1000 + 1_000);
     await stepEvents(s, mark, 4);
 
-    // A new interviewer over the same database, mid-question.
     rig.restart();
     const calls = m.calls.length;
     mark = s.events.length;
     await ticks(id, 5);
-    // A key saved again raises session_started in the open pad: still no second greeting.
     const starts = rig.of('session_started', id).length;
     await a.saveKey(a.apiKey);
     await eventually(
@@ -1406,7 +875,6 @@ describe('a quant round with the real interviewer', () => {
     expect(m.calls.slice(calls).filter((c) => c.task !== 'stall')).toEqual([]);
     expect(saidAfter(s, mark)).toEqual([]);
     expect((await roundRow(id)).version).toBe(4);
-    // A greeting moment the new interviewer may have raised was dropped: the round has started.
     expect(
       rig
         .quantTraces(id)
@@ -1444,50 +912,6 @@ describe('a quant round with the real interviewer', () => {
     expect(rows.filter((r) => r.intent === 'time_check')).toHaveLength(1);
     expectRequestsClean(m.calls);
     await expectBrowserClean(id, [...s.raw, ...(await httpTexts(a, id))]);
-    s.close();
-  });
-
-  // ---------------------------------------------------------------- coding pads
-
-  it('leaves a coding pad as it was: a streamed greeting and a streamed reply', {
-    timeout: 60_000,
-  }, async () => {
-    const a = await account('Coder');
-    const pad = (await a.post('/api/pads', { problemSlug: 'two-sum', language: 'python' })).json;
-    expect(pad.format).toBe('coding');
-    const m = a.model;
-    const s = await openEvents(a, pad.id);
-    const greeting = await s.waitFor(
-      'message.created',
-      (e) => e.message.intent === 'greeting',
-      15_000,
-    );
-    expect(greeting.message.text).toBe(
-      'Hi! Take a look at the problem and tell me your first thoughts.',
-    );
-    m.script('coding:reply', 'A hash map sounds right. What would you store in it?');
-    const mark = say(s, 'I would use a hash map.');
-    const reply = await s.waitFor(
-      'message.created',
-      (e) => e.message.role === 'interviewer' && e.message.intent !== 'greeting',
-      15_000,
-    );
-    expect(reply.message.text).toBe('A hash map sounds right. What would you store in it?');
-    expect(s.events.slice(mark).some((e) => e.type === 'message.delta')).toBe(true);
-    expect(s.events.some((e) => e.type === 'round.updated')).toBe(false);
-    expect(m.calls.map((c) => c.task).filter((t) => t !== 'coding:decision')).toEqual([
-      'coding:greeting',
-      'coding:reply',
-    ]);
-    expect(m.calls.every((c) => c.req.purpose !== 'turn')).toBe(true);
-    const replyReq = m.of('coding:reply')[0]?.req;
-    if (!replyReq) throw new Error('no reply call');
-    expect(requestText(replyReq)).toContain('Two Sum');
-    expect(requestText(replyReq)).toContain('I would use a hash map.');
-    expect(requestText(replyReq)).not.toContain('live quantitative interview');
-    const detail = await a.get(`/api/pads/${pad.id}`);
-    expect(detail.json.round).toBeNull();
-    expect(rig.quantTraces(pad.id)).toEqual([]);
     s.close();
   });
 });

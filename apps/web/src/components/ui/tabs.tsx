@@ -6,7 +6,6 @@ import { cn } from '@/lib/utils';
 export const Tabs = T.Root;
 export const TabsContent = T.Content;
 
-/** Underlined tabs used for panel headers. */
 export function TabsList({ className, ...props }: React.ComponentProps<typeof T.List>) {
   return <T.List className={cn('flex items-stretch gap-1', className)} {...props} />;
 }

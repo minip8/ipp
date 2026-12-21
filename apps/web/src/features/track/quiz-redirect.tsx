@@ -1,9 +1,4 @@
 'use client';
-/**
- * The old Quizzes page (`/quiz`, `/quiz/topics`): on to the current track's Practice with the
- * query kept, or for `?view=roadmap` to its Roadmap's topic maps (`quizTarget`). A topic of the
- * other track there is sent on again by that page.
- */
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect } from 'react';
 import { Spinner } from '@/components/ui/spinner';

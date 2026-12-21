@@ -1,5 +1,5 @@
 /**
- * Content checks of market-making games beyond their schema (ARCHITECTURE §8.3). Run by `check`
+ * Content checks of market-making games beyond their schema. Run by `check`
  * and the content tests; the seed does not run them, so a game whose figures are off still loads
  * (as a quiz question with a wrong answer would) but cannot pass CI.
  */
@@ -7,16 +7,11 @@ import { gameStats, numericToNumber, parseNumeric, type QuantGame } from '@ipp/c
 
 /** `fair`, `min` and `max` are authored exactly; they must agree with the engine to this. */
 const EXACT_REL = 1e-9;
-/** `sd` is authored to at least four significant figures. */
 const SD_REL = 5e-4;
 
 const agrees = (authored: number, computed: number, rel: number) =>
   Math.abs(authored - computed) <= rel * Math.max(Math.abs(computed), 1e-12);
 
-/**
- * Where the authored `expect` disagrees with what the engine computes from the game's own
- * components and payoff (`gameStats`), as "game-id: message" strings (empty: nothing wrong).
- */
 export function quantGameErrors(game: QuantGame): string[] {
   const stats = gameStats(game);
   const errors: string[] = [];
@@ -37,7 +32,6 @@ export function quantGameErrors(game: QuantGame): string[] {
   return errors;
 }
 
-/** Game ids that are also quiz question ids: a round names either by `questionId`, so none may. */
 export function gameIdCollisions(
   games: readonly Pick<QuantGame, 'id'>[],
   questions: readonly { id: string }[],

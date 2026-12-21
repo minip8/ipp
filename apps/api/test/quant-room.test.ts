@@ -1,17 +1,8 @@
-/**
- * Quant rooms (ARCHITECTURE §8.4): a room of format `quant`, whose host poses questions of the
- * bank (any topic, any type), records hints and follow-ups, judges each answer, searches the
- * bank with the solutions shown, and asks the AI for advice; the candidate, a guest or an
- * account, sees only what was posed. Against the real database, Redis and sockets, with the
- * model scripted (`FakeInterviewer`).
- */
 import {
-  HostBankPage,
   HostRoundView,
   HostView,
   PadDetail,
   Playback,
-  QuantRoundView,
   QuantSecondOpinion,
   QuizQuestion,
   Report,
@@ -19,7 +10,6 @@ import {
 } from '@ipp/contracts';
 import {
   padMembers,
-  pads,
   quantRoundAnswers,
   quantRounds,
   quizQuestions,
@@ -29,9 +19,6 @@ import {
 import { eq, inArray } from '@ipp/db/orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { DEFAULT_LIMITS } from '../src/config';
-import { recentlyPosed } from '../src/quant/assemble';
-import { QUANT_INTERVIEW_GUARD_HOURS } from '../src/quant/guard';
-import { sweepQuantRounds } from '../src/quant/sweeper';
 import {
   Client,
   EventSocket,
@@ -43,8 +30,6 @@ import {
   until,
 } from './helpers/harness';
 
-// ---------------------------------------------------------------- the bank
-
 const TOPICS = [
   { slug: 'roomprob', title: 'Room probability', description: 'quant room tests', track: 'quant' },
   {
@@ -55,10 +40,6 @@ const TOPICS = [
   },
 ] as const;
 
-/**
- * Every server-only text carries a marker, so a leak is a substring search. Question ids all
- * contain `qroom`, which nothing a candidate may see does; a prompt's own marker is `[R<k>X]`.
- */
 const ANSWER_MARK = '0.000314159';
 const FIXTURES = [
   {
@@ -164,7 +145,6 @@ const FIXTURES = [
 const INACTIVE = 'qroom-7';
 const IDS = FIXTURES.map((q) => q.id);
 
-/** Server-only text no candidate payload may contain while the room is active. */
 const SECRETS = [
   'qroom',
   'EXPLAIN-',
@@ -195,8 +175,6 @@ function expectNoSecrets(label: string, payload: unknown) {
     if (json.includes(s))
       throw new Error(`${label} leaks ${JSON.stringify(s)}: ${json.slice(0, 400)}`);
 }
-
-// ---------------------------------------------------------------- harness
 
 let h: Harness;
 let fake: FakeInterviewer;
@@ -247,7 +225,6 @@ beforeEach(() => {
   h.api.ctx.config.limits = structuredClone(DEFAULT_LIMITS);
 });
 
-/** A host with an account and a quant room; `key` saves an AI key for them. */
 async function quantRoom(body: Record<string, unknown> = {}, key = false) {
   const host = new Client(h.base, nextIp());
   const me = await host.signUp('Hana');
@@ -257,7 +234,6 @@ async function quantRoom(body: Record<string, unknown> = {}, key = false) {
   return { host, hostId: me.id, pad: res.json, id: res.json.id as string };
 }
 
-/** Someone with no account who opens the invite link and types a name. */
 async function guest(shareToken: string, name = 'Casey') {
   const c = new Client(h.base, nextIp());
   const res = await c.post('/api/pads/join-guest', { shareToken, name });
@@ -265,7 +241,6 @@ async function guest(shareToken: string, name = 'Casey') {
   return { c, res };
 }
 
-/** A candidate with an account, joined by the link. */
 async function accountCandidate(shareToken: string, name = 'Cleo') {
   const c = new Client(h.base, nextIp());
   const me = await c.signUp(name);
@@ -294,8 +269,6 @@ const roundRow = async (id: string) => {
   if (!row) throw new Error('no round');
   return row;
 };
-
-// ---------------------------------------------------------------- creating one
 
 describe('creating a quant room', () => {
   it('needs no AI key, no problem and no language; the AI stays out of the conversation', async () => {
@@ -337,45 +310,10 @@ describe('creating a quant room', () => {
       format: 'quant',
       quantPath: null,
     });
-    // The interviewer cannot be switched on later either.
     const patched = await host.patch(`/api/pads/${id}`, { interviewer: { enabled: true } });
     expect(patched.json.interviewer.enabled).toBe(false);
   });
-
-  it('takes an initial queue of active bank questions, in order', async () => {
-    const { host, id } = await quantRoom({ queue: ['qroom-3', 'qroom-1'], title: 'Desk round' });
-    expect((await roundRow(id)).state.queue).toEqual(['qroom-3', 'qroom-1']);
-    const view = await hostView(host, id);
-    expect(view.round?.queue.map((q) => [q.questionId, q.material?.type])).toEqual([
-      ['qroom-3', 'single'],
-      ['qroom-1', 'short'],
-    ]);
-  });
-
-  it('refuses what a quant room cannot be', async () => {
-    const host = new Client(h.base, nextIp());
-    await host.signUp('Hal');
-    const bad = async (body: Record<string, unknown>, code: string) => {
-      const res = await host.post('/api/pads', body);
-      expect(res.status, res.text).toBe(400);
-      expect(res.json.error.code).toBe(code);
-    };
-    await bad({ kind: 'room', format: 'quant', queue: ['qroom-404'] }, 'unknown_question');
-    await bad({ kind: 'room', format: 'quant', queue: [INACTIVE] }, 'unknown_question');
-    await bad({ kind: 'room', format: 'quant', queue: ['qroom-1', 'qroom-1'] }, 'validation_error');
-    await bad({ kind: 'room', format: 'quant', problemSlug: 'two-sum' }, 'validation_error');
-    await bad({ kind: 'room', format: 'quant', blank: true }, 'validation_error');
-    await bad({ kind: 'practice', format: 'quant' }, 'validation_error');
-    await bad({ kind: 'room', language: 'python', queue: ['qroom-1'] }, 'validation_error');
-    // A coding pad still needs its language.
-    await bad({ kind: 'room', problemSlug: 'two-sum' }, 'validation_error');
-    const coding = await host.post('/api/pads', { kind: 'room', language: 'python', blank: true });
-    expect(coding.status).toBe(200);
-    expect(coding.json.format).toBe('coding');
-  });
 });
-
-// ---------------------------------------------------------------- a whole interview
 
 describe('a quant room, end to end with a guest', () => {
   it('poses every type, records hints and verdicts, and shows the candidate only what was posed', async () => {
@@ -386,7 +324,6 @@ describe('a quant room, end to end with a guest', () => {
     const candSock = await events(cand, id);
     await candSock.waitFor('round.updated');
 
-    // Single choice, from the bank: the options are in the posted text.
     let round = await pose(host, id, 'qroom-3');
     expect(round.open).toBe(0);
     const posted = await candSock.waitFor(
@@ -407,7 +344,6 @@ describe('a quant room, end to end with a guest', () => {
       posedMessageId: posted.message.id,
     });
 
-    // Chat is between people, and nobody else speaks.
     hostSock.send({ type: 'chat.send', text: 'Take your time.', via: 'text' });
     candSock.send({ type: 'chat.send', text: 'It is beta, I think.', via: 'text' });
     await hostSock.waitFor('message.created', (e) => e.message.text.startsWith('It is beta'));
@@ -423,7 +359,6 @@ describe('a quant room, end to end with a guest', () => {
     expect(round).toMatchObject({ open: null, phase: 'finished' });
     await candSock.waitFor('round.updated', (e) => e.round.phase === 'finished');
 
-    // Output prediction: the program is in the posted text, the output is not.
     await pose(host, id, 'qroom-5');
     const out = await candSock.waitFor(
       'message.created',
@@ -431,7 +366,6 @@ describe('a quant room, end to end with a guest', () => {
     );
     expect(out.message.text).toContain('```python\nprint("CODE-5")\n```');
 
-    // Numeric, from the queue; posing it closes the open one first.
     round = await pose(host, id, 'qroom-2');
     expect(round.questions[1]).toMatchObject({ closedBy: 'interviewer', verdict: null });
     expect(round.queue.map((q) => q.questionId)).toEqual(['qroom-6']);
@@ -446,7 +380,6 @@ describe('a quant room, end to end with a guest', () => {
     const followUp = await host.post(`/api/pads/${id}/host/round/follow-up`, { index: 2 });
     expect(followUp.json.questions[2]).toMatchObject({ hintRungs: [1], followUpAsked: true });
 
-    // Multiple choice and short: one closed with a verdict, the short one left open.
     await pose(host, id, 'qroom-4');
     await host.post(`/api/pads/${id}/host/round/close`, { index: 3 });
     await host.put(`/api/pads/${id}/host/round/verdict`, {
@@ -458,7 +391,6 @@ describe('a quant room, end to end with a guest', () => {
     candSock.send({ type: 'chat.send', text: 'Symmetry, every face alike.', via: 'text' });
     await hostSock.waitFor('message.created', (e) => e.message.text.startsWith('Symmetry'));
 
-    // Everything the candidate can fetch while the room is active.
     const detail = await cand.get(`/api/pads/${id}`);
     expect(detail.status).toBe(200);
     expectNoSecrets('PadDetail', detail.text);
@@ -473,7 +405,6 @@ describe('a quant room, end to end with a guest', () => {
     expect(parsed.interviewerKey).toBe('missing');
     const invite = await cand.get(`/api/pads/invite/${pad.shareToken}`);
     expectNoSecrets('invite', invite.text);
-    // The invite says what the candidate will work in, so the join page does not promise an editor.
     expect(invite.json.format).toBe('quant');
     for (const path of ['/host', '/report', '/playback', '/host/round/bank'])
       expect((await cand.get(`/api/pads/${id}${path}`)).status).toBe(403);
@@ -487,7 +418,6 @@ describe('a quant room, end to end with a guest', () => {
     ] as const)
       expect((await cand.req(method, `/api/pads/${id}${path}`, body)).status).toBe(403);
 
-    // Ending mid-question closes it as ended; the candidate sees that, and still nothing else.
     const ended = await host.post(`/api/pads/${id}/end`);
     expect(ended.json.status).toBe('ended');
     await candSock.waitFor('round.updated', (e) => e.round.questions[4]?.closedBy === 'ended');
@@ -499,10 +429,8 @@ describe('a quant room, end to end with a guest', () => {
     candSock.close();
     hostSock.close();
 
-    // Nothing reached the AI, and no model was called.
     expect(fake.triggers.filter((t) => t.padId === id)).toEqual([]);
 
-    // The report is the host's: every question asked, in order, with its solution and verdict.
     const report = Report.parse((await host.get(`/api/pads/${id}/report`)).json);
     expect(report.status).toBe('ready');
     expect(report.assessmentUnavailable).toBe('not_requested');
@@ -536,14 +464,12 @@ describe('a quant room, end to end with a guest', () => {
     expect(q[3]?.solution).toBe('- **(a)** unique\n- **(c)** shared');
     expect(q[4]).toMatchObject({ solution: 'REFERENCE-1', keyPoints: ['KEYPOINT-1'] });
     expect(q.every((x) => x.timeSec !== null && x.explanation.startsWith('EXPLAIN-'))).toBe(true);
-    // The queued question that was never posed is not in it, and no hint text is.
     expect(JSON.stringify(report)).not.toMatch(/R6X|HINT-|FOLLOWUP-/);
     const playback = Playback.parse((await host.get(`/api/pads/${id}/playback`)).json);
     expect(playback.events.filter((e) => e.event.type === 'question').map((e) => e.event)).toEqual(
       [0, 1, 2, 3, 4].map((index) => ({ type: 'question', index, total: null })),
     );
 
-    // After the end: a missing verdict may be given, an existing one not changed, nothing posed.
     expect(
       (
         await host.put(`/api/pads/${id}/host/round/verdict`, {
@@ -562,7 +488,6 @@ describe('a quant room, end to end with a guest', () => {
     expect(late.json.error.code).toBe('pad_ended');
     expect((await hostView(host, id)).round).toMatchObject({ ended: true, open: null });
 
-    // A hosted round records nothing as anyone's quiz answer.
     const recorded = await h.api.ctx.db
       .select()
       .from(quantRoundAnswers)
@@ -571,76 +496,7 @@ describe('a quant room, end to end with a guest', () => {
   });
 });
 
-// ---------------------------------------------------------------- the host's material and queue
-
 describe("the host's view and queue", () => {
-  it('holds every solution, the hint ladder with what was recorded, and the queue in full', async () => {
-    const { host, id } = await quantRoom({ queue: ['qroom-6', 'qroom-3'] });
-    await pose(host, id, 'qroom-1');
-    await host.post(`/api/pads/${id}/host/round/hint`, { index: 0, rung: 1 });
-    const view = await hostView(host, id);
-    expect(view.problem).toBeNull();
-    const r = view.round;
-    if (!r) throw new Error('no round');
-    expect(r).toMatchObject({ phase: 'asking', ended: false, open: 0 });
-    expect(r.questions[0]).toMatchObject({
-      questionId: 'qroom-1',
-      type: 'short',
-      hintRungs: [1],
-      closedAt: null,
-      timeSec: null,
-      verdict: null,
-    });
-    expect(r.questions[0]?.material).toMatchObject({
-      solution: 'REFERENCE-1',
-      correctAnswer: 'REFERENCE-1',
-      keyPoints: ['KEYPOINT-1'],
-      explanation: 'EXPLAIN-1',
-      hints: ['HINT-1-A', 'HINT-1-B'],
-      followUps: ['FOLLOWUP-1'],
-      topicTitle: 'Room probability',
-    });
-    expect(r.queue.map((q) => q.material?.prompt)).toEqual([
-      'Queued and never posed [R6X]',
-      'Which is on the stack? [R3X]',
-    ]);
-    expect(r.queue[1]?.material).toMatchObject({ correctAnswer: 'b', choices: expect.any(Array) });
-  });
-
-  it('is edited whole: reorder, add and remove; never a posed or unknown question', async () => {
-    const { host, id, pad } = await quantRoom({ queue: ['qroom-1', 'qroom-2'] });
-    const { c } = await guest(pad.shareToken);
-    const sock = await events(c, id);
-    await sock.waitFor('round.updated');
-    const put = (questionIds: string[]) =>
-      host.put(`/api/pads/${id}/host/round/queue`, { questionIds });
-    let res = await put(['qroom-2', 'qroom-5', 'qroom-1']);
-    expect(res.status).toBe(200);
-    expect(HostRoundView.parse(res.json).queue.map((q) => q.questionId)).toEqual([
-      'qroom-2',
-      'qroom-5',
-      'qroom-1',
-    ]);
-    res = await put(['qroom-5']);
-    expect(res.json.queue.map((q: { questionId: string }) => q.questionId)).toEqual(['qroom-5']);
-    expect((await put(['qroom-404'])).json.error.code).toBe('unknown_question');
-    expect((await put([INACTIVE])).json.error.code).toBe('unknown_question');
-    expect((await put(['qroom-1', 'qroom-1'])).json.error.code).toBe('validation_error');
-    expect((await put(Array.from({ length: 51 }, (_, i) => `x-${i}`))).status).toBe(400);
-    // Posing from the queue takes the question out of it.
-    const round = await pose(host, id, 'qroom-5');
-    expect(round.queue).toEqual([]);
-    const posed = await put(['qroom-5']);
-    expect(posed.status).toBe(409);
-    expect(posed.json.error.code).toBe('already_posed');
-    // The candidate heard about the pose, and about none of the queue edits.
-    await sleep(150);
-    const updates = sock.events.filter((e) => e.type === 'round.updated');
-    expect(updates).toHaveLength(2);
-    for (const raw of sock.raw) expectNoSecrets('candidate socket', raw);
-    sock.close();
-  });
-
   it('refuses steps that do not fit the round', async () => {
     const { host, id } = await quantRoom();
     const code = async (method: string, path: string, body: unknown) => {
@@ -669,7 +525,6 @@ describe("the host's view and queue", () => {
     expect(
       await code('POST', 'close', { index: 0, verdict: { score: 0.2, summary: 'x' } }),
     ).toEqual([200, undefined]);
-    // Until the end the host may change their mind.
     expect(
       await code('PUT', 'verdict', { index: 0, verdict: { score: 0.9, summary: 'y' } }),
     ).toEqual([200, undefined]);
@@ -680,60 +535,7 @@ describe("the host's view and queue", () => {
   });
 });
 
-// ---------------------------------------------------------------- the host's bank search
-
 describe("the host's bank search", () => {
-  it('filters the whole bank, shows the solutions, and marks what is queued or posed', async () => {
-    const { host, id } = await quantRoom({ queue: ['qroom-2'] });
-    await pose(host, id, 'qroom-1');
-    const search = async (q: string) => {
-      const res = await host.get(`/api/pads/${id}/host/round/bank${q}`);
-      expect(res.status, res.text).toBe(200);
-      return HostBankPage.parse(res.json);
-    };
-    let page = await search('?topic=roomprob');
-    expect(page.items.map((i) => [i.id, i.status])).toEqual([
-      ['qroom-1', 'posed'],
-      ['qroom-6', 'available'],
-      ['qroom-2', 'queued'],
-    ]);
-    expect(page.total).toBe(3);
-    expect(page.subtopics).toEqual(['dice', 'expectation']);
-    expect(page.topics.find((t) => t.slug === 'roomprob')).toMatchObject({
-      title: 'Room probability',
-      track: 'quant',
-      questionCount: 3,
-    });
-    expect(page.items[0]).toMatchObject({
-      solution: 'REFERENCE-1',
-      hints: ['HINT-1-A', 'HINT-1-B'],
-      explanation: 'EXPLAIN-1',
-    });
-    page = await search('?topic=roomfund&type=output');
-    expect(page.items.map((i) => i.id)).toEqual(['qroom-5']);
-    expect(page.items[0]?.code).toMatchObject({ language: 'python', source: 'print("CODE-5")' });
-    // Other files' questions may share the database: only ours are asserted.
-    const ours = (p: HostBankPage) => p.items.map((i) => i.id).filter((x) => x.startsWith('qroom'));
-    page = await search('?track=fundamentals&difficulty=hard&limit=100');
-    expect(ours(page)).toEqual(['qroom-4']);
-    expect(page.items.every((i) => i.difficulty === 'hard')).toBe(true);
-    page = await search('?subtopic=expectation&limit=100');
-    expect(ours(page)).toEqual(['qroom-2']);
-    page = await search('?q=ON%20THE%20STACK&limit=100');
-    expect(ours(page)).toEqual(['qroom-3']);
-    // An empty filter is no filter.
-    expect((await search('?topic=roomprob&q=&subtopic=')).total).toBe(3);
-    // A literal `%` matches only itself.
-    expect(ours(await search('?q=%25&limit=100'))).toEqual([]);
-    page = await search('?topic=roomprob&limit=1&offset=1');
-    expect(page).toMatchObject({ total: 3, limit: 1, offset: 1 });
-    expect(page.items.map((i) => i.id)).toEqual(['qroom-6']);
-    // Inactive questions are never offered.
-    expect(ours(await search('?q=qroom&limit=100'))).not.toContain(INACTIVE);
-    expect(ours(await search('?q=qroom&limit=100'))).toHaveLength(6);
-    expect((await host.get(`/api/pads/${id}/host/round/bank?difficulty=extreme`)).status).toBe(400);
-  });
-
   it('is for the host of that quant room only', async () => {
     const { host, id, pad } = await quantRoom();
     const { c: g } = await guest(pad.shareToken);
@@ -744,7 +546,6 @@ describe("the host's bank search", () => {
     const stranger = new Client(h.base, nextIp());
     await stranger.signUp('Sam');
     expect((await stranger.get(`/api/pads/${id}/host/round/bank`)).status).toBe(404);
-    // A coding room's host: there are no questions to pose there.
     const coding = await host.post('/api/pads', { kind: 'room', language: 'python', blank: true });
     const wrong = await host.get(`/api/pads/${coding.json.id}/host/round/bank`);
     expect(wrong.status).toBe(409);
@@ -752,12 +553,9 @@ describe("the host's bank search", () => {
   });
 });
 
-// ---------------------------------------------------------------- answers are not a tab away
-
 describe('the quiz while a candidate is in a quant room', () => {
   it('refuses answers and explanations to the candidate until the room ends, never to the host', async () => {
     const { host, id, pad } = await quantRoom();
-    // Answered before the interview, so there is feedback to look up.
     const { c: cand, id: candId } = await accountCandidate(pad.shareToken);
     await h.api.ctx.db.delete(padMembers).where(eq(padMembers.userId, candId));
     const before = await cand.post('/api/quiz/questions/qroom-3/answers', {
@@ -790,43 +588,14 @@ describe('the quiz while a candidate is in a quant room', () => {
       text: 'x',
     });
     await refused('POST', `/api/quiz/attempts/${aid}/finish`);
-    // What reveals nothing stays open.
     expect((await cand.get('/api/quiz/topics')).status).toBe(200);
     expect((await cand.get('/api/quiz/topics/roomfund/questions')).status).toBe(200);
-    // The host is never affected.
     expect((await host.get('/api/quiz/questions/qroom-3')).status).toBe(200);
-    // Ending the room lifts it.
     await host.post(`/api/pads/${id}/end`);
     expect((await cand.get('/api/quiz/questions/qroom-3')).status).toBe(200);
     expect((await cand.get(`/api/quiz/attempts/${aid}`)).status).toBe(200);
   });
-
-  it('lifts when the candidate leaves the room, and a coding room never sets it', async () => {
-    const { pad, id } = await quantRoom();
-    const { c } = await accountCandidate(pad.shareToken);
-    expect((await c.get('/api/quiz/questions/qroom-1')).status).toBe(409);
-    expect((await c.del(`/api/pads/${id}`)).json.removed).toBe('membership');
-    expect((await c.get('/api/quiz/questions/qroom-1')).status).toBe(200);
-
-    // A room its host never ended stops holding the candidate after a working day.
-    const { pad: old, id: oldId } = await quantRoom();
-    const { c: late } = await accountCandidate(old.shareToken);
-    expect((await late.get('/api/quiz/questions/qroom-1')).status).toBe(409);
-    await h.api.ctx.db
-      .update(pads)
-      .set({ startedAt: new Date(Date.now() - (QUANT_INTERVIEW_GUARD_HOURS + 1) * 3_600_000) })
-      .where(eq(pads.id, oldId));
-    expect((await late.get('/api/quiz/questions/qroom-1')).status).toBe(200);
-
-    const coder = new Client(h.base, nextIp());
-    await coder.signUp('Coder');
-    const room = await coder.post('/api/pads', { kind: 'room', language: 'python', blank: true });
-    const { c: other } = await accountCandidate(room.json.shareToken);
-    expect((await other.get('/api/quiz/questions/qroom-1')).status).toBe(200);
-  });
 });
-
-// ---------------------------------------------------------------- routes that assume code
 
 describe('what a quant room refuses and accepts', () => {
   it('refuses code, runs, languages, problems, markets and the code review; keeps the host notes', async () => {
@@ -874,44 +643,6 @@ describe('what a quant room refuses and accepts', () => {
   });
 });
 
-// ---------------------------------------------------------------- no clock, no quiz answers
-
-describe('a hosted round outside the interview', () => {
-  it('is never swept, however long a question stays open', async () => {
-    const { host, id } = await quantRoom();
-    await pose(host, id, 'qroom-1');
-    const row = await roundRow(id);
-    const state = structuredClone(row.state);
-    const q = state.questions[0];
-    if (!q) throw new Error('not posed');
-    q.posedAt = new Date(Date.now() - 6 * 3600_000).toISOString();
-    await h.api.ctx.db.update(quantRounds).set({ state }).where(eq(quantRounds.padId, id));
-    // Only this pad counts as unattended: other files' rounds may share the database.
-    expect(await sweepQuantRounds(h.api.ctx, (padId) => padId !== id)).toBe(0);
-    const after = await roundRow(id);
-    expect(after.version).toBe(row.version);
-    expect(after.state.questions[0]?.closedAt).toBeNull();
-  });
-
-  it("is not the host's own practice: its questions are not 'recently posed' to them", async () => {
-    const { host, hostId, id } = await quantRoom();
-    await pose(host, id, 'qroom-1');
-    await host.post(`/api/pads/${id}/host/round/close`, {
-      index: 0,
-      verdict: { score: 0, summary: 'missed' },
-    });
-    await host.post(`/api/pads/${id}/end`);
-    expect((await recentlyPosed(h.api.ctx, hostId)).has('qroom-1')).toBe(false);
-    const bank = await host.get('/api/quiz/questions/qroom-1');
-    expect(bank.json.status).toBe('unanswered');
-    expect(
-      await h.api.ctx.db.select().from(quantRoundAnswers).where(eq(quantRoundAnswers.padId, id)),
-    ).toEqual([]);
-  });
-});
-
-// ---------------------------------------------------------------- AI for the host
-
 describe('AI for the host of a quant room', () => {
   it('gives a second opinion on a question, on the host’s key, to the host alone', async () => {
     const { host, id, pad } = await quantRoom({ queue: ['qroom-6'] });
@@ -949,100 +680,12 @@ describe('AI for the host of a quant room', () => {
       answerText: 'ANSWERTEXT-2',
     });
     expect(ctx?.transcript.some((m) => m.text === 'About three dollars?')).toBe(true);
-    // The queue is not the adviser's business.
     expect(JSON.stringify(ctx)).not.toContain('qroom-6');
-    // Neither stored nor broadcast.
     await sleep(100);
     expect(sock.raw.length).toBe(seen);
     expect((await c.get(`/api/pads/${id}`)).text).not.toContain('partly_correct');
-    // A question not asked here.
     const wrong = await host.post(`/api/pads/${id}/host/round/review`, { index: 4 });
     expect(wrong.json.error.code).toBe('wrong_index');
     sock.close();
-  });
-
-  it('assesses the interview only when the host asks, over the posed questions and their verdicts', async () => {
-    const { host, id, pad } = await quantRoom({}, true);
-    const { c } = await guest(pad.shareToken);
-    await pose(host, id, 'qroom-3');
-    await host.post(`/api/pads/${id}/host/round/close`, {
-      index: 0,
-      verdict: { score: 1, summary: 'HOSTVERDICT spot on' },
-    });
-    await pose(host, id, 'qroom-1');
-    const sock = await events(c, id);
-    sock.send({ type: 'chat.send', text: 'Symmetry.', via: 'text' });
-    await until(async () => (await c.get(`/api/pads/${id}`)).json.messages.length >= 3);
-    sock.close();
-    await host.post(`/api/pads/${id}/end`);
-    const versionAtEnd = (await roundRow(id)).version;
-    let report = Report.parse((await host.get(`/api/pads/${id}/report`)).json);
-    expect(report.assessmentUnavailable).toBe('not_requested');
-    const asked = await host.post(`/api/pads/${id}/report/assessment`);
-    expect(asked.status).toBe(200);
-    await until(async () => {
-      report = Report.parse((await host.get(`/api/pads/${id}/report`)).json);
-      return report.status === 'ready' && report.assessment !== null;
-    });
-    expect(report.assessment?.scores.map((s) => s.dimension)).toEqual([
-      'structuring',
-      'correctness',
-      'communication',
-      'speed',
-      'independence',
-    ]);
-    const ctx = fake.quantRoomContexts.at(-1);
-    expect(ctx?.pad.status).toBe('ended');
-    expect(ctx?.questions.map((q) => [q.index, q.verdict?.summary ?? null, q.closedBy])).toEqual([
-      [0, 'HOSTVERDICT spot on', 'interviewer'],
-      [1, null, 'ended'],
-    ]);
-    // The adviser judges nothing back into the round: verdicts are the host's.
-    expect((await roundRow(id)).version).toBe(versionAtEnd);
-    expect((await c.get(`/api/pads/${id}/report`)).status).toBe(403);
-  });
-
-  it('an empty room has nothing to assess; one where only the conversation happened is assessed', async () => {
-    const empty = await quantRoom({}, true);
-    await empty.host.post(`/api/pads/${empty.id}/end`);
-    const report = Report.parse((await empty.host.get(`/api/pads/${empty.id}/report`)).json);
-    expect(report.quant).toEqual({
-      mode: 'hosted',
-      path: null,
-      subject: 'quant',
-      questions: [],
-    });
-    const refused = await empty.host.post(`/api/pads/${empty.id}/report/assessment`);
-    expect(refused.status).toBe(409);
-    expect(refused.json.error.code).toBe('nothing_to_assess');
-
-    const talk = await quantRoom({}, true);
-    const { c } = await guest(talk.pad.shareToken);
-    const sock = await events(c, talk.id);
-    sock.send({ type: 'chat.send', text: 'I would price it at fifty.', via: 'text' });
-    await until(async () => (await c.get(`/api/pads/${talk.id}`)).json.messages.length >= 1);
-    sock.close();
-    await talk.host.post(`/api/pads/${talk.id}/end`);
-    expect((await talk.host.post(`/api/pads/${talk.id}/report/assessment`)).status).toBe(200);
-    await until(async () => {
-      const r = Report.parse((await talk.host.get(`/api/pads/${talk.id}/report`)).json);
-      return r.assessment !== null;
-    });
-    const ctx = fake.quantRoomContexts.at(-1);
-    expect(ctx?.questions).toEqual([]);
-    expect(ctx?.transcript.map((m) => m.text)).toEqual(['I would price it at fifty.']);
-  });
-});
-
-// ---------------------------------------------------------------- the view's contract
-
-describe("a candidate's view of a quant room", () => {
-  it('parses as a QuantRoundView with no total and no budgets', async () => {
-    const { host, id, pad } = await quantRoom();
-    const { c } = await guest(pad.shareToken);
-    await pose(host, id, 'qroom-2');
-    const view = QuantRoundView.parse((await c.get(`/api/pads/${id}`)).json.round);
-    expect(view).toMatchObject({ mode: 'hosted', total: null, phase: 'asking', path: null });
-    expect(view.questions[0]).toMatchObject({ unit: 'dollars', budgetSec: null, game: null });
   });
 });

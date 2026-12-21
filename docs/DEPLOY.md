@@ -1,28 +1,19 @@
 # Deploying interview++
 
-Two hosts, as in [ARCHITECTURE.md](ARCHITECTURE.md) §6.3: an **app host** (TLS proxy, web, API,
+Two hosts: an **app host** (TLS proxy, web, API,
 Postgres, Redis) and a **judge host** that runs untrusted code under gVisor and can reach nothing
 but Redis. Files are in `infra/deploy/`.
 
-What has been verified:
-
-- This procedure was used to deploy `https://ipp.minip8.com` on Google Compute Engine: `gcp.sh`
-  (`network`, `vms`, `push`, `lockdown`), `setup-app.sh` and the service unit have all been run.
-- `setup-judge.sh` was run to the point of the sandbox tests, fixed twice along the way (those
-  fixes are in the script), and its remaining install steps were then run by hand. The fixed
-  script has not been run start to finish in one go.
-- The sandbox test suite passes under gVisor on the judge host, and correct, wrong and hostile
-  programs (fork bomb, memory hog, network access, writes to the root filesystem) get the right
-  verdicts through the live site. One test of a program freezing its own supervisor has failed
-  once in several runs under load; treat any failure of the suite as something to investigate,
-  not to bypass with `runc`.
+Not proven: `setup-judge.sh` was fixed part way through its first run and has not been run start to
+finish since. One sandbox test (a program freezing its own supervisor) has failed once under load.
+Investigate any failure of that suite; never bypass it with `runc`.
 
 ## Before you start
 
 - A hostname, e.g. `interview.example.com`.
 - A budget alert on the cloud project.
 
-No Anthropic key: the AI features run only on keys users save themselves (ARCHITECTURE.md §7.1).
+No Anthropic key: the AI features run only on keys users save themselves.
 The server takes none and never uses `ANTHROPIC_API_KEY` / `ANTHROPIC_KEY`.
 
 ## Google Cloud
@@ -49,8 +40,7 @@ cd /opt/ipp-src && infra/deploy/setup-app.sh interview.example.com
 ```
 
 The first run writes `infra/deploy/.env.prod` with generated secrets. It prints the `REDIS_URL`
-for the judge. `setup-app.sh` still writes an empty `ANTHROPIC_API_KEY=` line and suggests filling
-it: ignore that, the API no longer reads it. Optionally add `AI_KEY_ENCRYPTION_SECRET`
+for the judge. Optionally add `AI_KEY_ENCRYPTION_SECRET`
 (`openssl rand -hex 32`) so users' API keys are not encrypted under `BETTER_AUTH_SECRET`, and
 `AI_KEY_TTL_HOURS` (default 24); see `env.prod.example`. Changing either secret later makes the
 stored keys unreadable, and users add theirs again.
@@ -111,11 +101,6 @@ REAL_API=1 REAL_BASE_URL=https://interview.example.com pnpm --filter @ipp/web ex
   to a managed database.
 
 ## Updating
-
-When updating a deployment from before bring-your-own-key: delete `ANTHROPIC_API_KEY` from
-`.env.prod` (it is ignored now, and it is a secret with nothing using it), optionally add
-`AI_KEY_ENCRYPTION_SECRET`, then deploy as below. Users see "add your API key" prompts until they
-save one. Pages are now rendered per request (the CSP nonce), with no static HTML caching.
 
 ```sh
 infra/deploy/gcp.sh deploy <hostname>   # app host: copy the checked-out commit, build, migrate, seed, restart

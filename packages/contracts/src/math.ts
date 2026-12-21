@@ -9,7 +9,6 @@
  * span as written, dollars and all. `$$…$$` is always math.
  */
 
-/** Whether `raw` (a span with its dollars, as written) is math, given the character after it. */
 export function isMathSpan(raw: string, after = ''): boolean {
   if (raw.length >= 4 && raw.startsWith('$$') && raw.endsWith('$$')) return raw.length > 4;
   if (raw.length < 3 || !raw.startsWith('$') || !raw.endsWith('$')) return false;

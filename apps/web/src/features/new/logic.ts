@@ -1,7 +1,3 @@
-/**
- * Pure helpers for the problem library: filtering, counts, topic options, random picks, and the
- * user's own standing on each problem.
- */
 import {
   COMPANY_INFO,
   COMPANY_SLUGS,
@@ -36,19 +32,12 @@ export interface LibraryFilters {
   query: string;
   category: CategoryFilter;
   difficulty: DifficultyFilter;
-  /** A TOPIC_GROUPS slug, or 'all'. */
   group: string;
-  /** A tag of the chosen group, or 'all'. Ignored without a group. */
   subtopic: string;
-  /** Tags are spoilers: only searched when the user has chosen to see them. */
   showTopics: boolean;
-  /** The user's own standing on the problem (see `ProblemStatus`); absent means 'all'. */
   status?: StatusFilter;
-  /** A company the problem was reported at (`ProblemSummary.companies`); absent means 'all'. */
   company?: CompanyFilter;
-  /** With a company: also the closest public problems to the ones reported there (`match: 'similar'`). */
   includeSimilar?: boolean;
-  /** Whether company tags are shown, and so searched; absent means shown. */
   showCompanies?: boolean;
 }
 
@@ -63,11 +52,8 @@ export const NO_FILTERS: Omit<LibraryFilters, 'showTopics'> = {
   includeSimilar: false,
 };
 
-// ---------------------------------------------------------------- the user's progress
-
-/** slug -> status, for the problems that are not new. */
-export type ProgressMap = ReadonlyMap<string, ProblemStatus>;
-export const NO_PROGRESS: ProgressMap = new Map();
+type ProgressMap = ReadonlyMap<string, ProblemStatus>;
+const NO_PROGRESS: ProgressMap = new Map();
 
 export const progressMap = (list: ProblemProgress | undefined): ProgressMap =>
   list ? new Map(list.map((p) => [p.slug, p.status])) : NO_PROGRESS;
@@ -101,12 +87,11 @@ export const parseDifficulty = (v: string | null): DifficultyFilter =>
 export const parseCompany = (v: string | null): CompanyFilter =>
   COMPANY_SLUGS.includes(v as CompanySlug) ? (v as CompanySlug) : ALL;
 
-/** The companies a problem was reported at; `similar` tags are not shown on their own. */
 export const reportedCompanies = (p: ProblemSummary): ProblemSummary['companies'] =>
   p.companies.filter((c) => c.match === 'reported');
 
 /** Whether the problem was reported at the company (not merely similar to one that was). */
-export const reportedAt = (p: ProblemSummary, company: CompanySlug): boolean =>
+const reportedAt = (p: ProblemSummary, company: CompanySlug): boolean =>
   p.companies.some((c) => c.company === company && c.match === 'reported');
 
 function matchesCompany(
@@ -151,8 +136,6 @@ function matchesQuery(
 ): boolean {
   if (!text) return true;
   if (p.title.toLowerCase().includes(text)) return true;
-  // Companies are not spoilers: a search for "citadel" finds its problems with topics hidden
-  // (but not with company tags hidden, nor by a merely similar tag).
   if (
     showCompanies &&
     reportedCompanies(p).some((c) => {
@@ -198,17 +181,14 @@ export function categoryCounts(
   return counts;
 }
 
-/** Groups that at least one problem in the library belongs to, in taxonomy order. */
 export function groupOptions(problems: readonly ProblemSummary[]): TopicGroup[] {
   const used = new Set(problems.flatMap((p) => p.tags.map((t) => groupOfTag(t)?.slug)));
   return TOPIC_GROUPS.filter((g) => used.has(g.slug));
 }
 
-/** The companies at least one problem in the library was reported at, in registry order. */
 export const companyOptions = (problems: readonly ProblemSummary[]): CompanySlug[] =>
   companiesOf(problems.map((p) => ({ companies: reportedCompanies(p) })));
 
-/** The group's subtopics that at least one problem in the library has. */
 export function subtopicOptions(problems: readonly ProblemSummary[], group: string): Subtopic[] {
   const g = topicGroup(group);
   if (!g) return [];
@@ -216,10 +196,6 @@ export function subtopicOptions(problems: readonly ProblemSummary[], group: stri
   return g.subtopics.filter((s) => used.has(s.tag));
 }
 
-/**
- * A random problem from `candidates`, different from `current` whenever there is another one,
- * so "pick another" always changes the selection.
- */
 export function pickRandom(
   candidates: readonly ProblemSummary[],
   current?: string | null,
@@ -229,13 +205,9 @@ export function pickRandom(
   return pool[Math.floor(random() * pool.length)] ?? pool[0];
 }
 
-// ---------------------------------------------------------------- languages
-
-/** The problem can be solved in fewer than all languages (e.g. a C++ template problem). */
-export const isLanguageRestricted = (p: Pick<ProblemSummary, 'languages'>): boolean =>
+const isLanguageRestricted = (p: Pick<ProblemSummary, 'languages'>): boolean =>
   LANGUAGES.some((l) => !p.languages.includes(l));
 
-/** "C++ only", "C++ or Python only"; null for a problem that offers every language. */
 export function restrictionLabel(p: Pick<ProblemSummary, 'languages'>): string | null {
   if (!isLanguageRestricted(p)) return null;
   return `${p.languages.map((l) => LANGUAGE_LABELS[l]).join(' or ')} only`;
@@ -253,7 +225,6 @@ export function effectiveLanguage(
   return problem.languages[0] ?? preferred;
 }
 
-/** Why the language picker shows fewer languages, or null when it shows them all. */
 export function languageNote(
   preferred: Language,
   problem: Pick<ProblemSummary, 'title' | 'languages'> | undefined,
@@ -266,7 +237,6 @@ export function languageNote(
     : `${why}, so this interview uses ${LANGUAGE_LABELS[effectiveLanguage(preferred, problem)]} (your usual ${LANGUAGE_LABELS[preferred]} is kept for other problems).`;
 }
 
-/** Problems a random pick may choose: those that can be solved in the user's language. */
 export const randomPool = (problems: readonly ProblemSummary[], language: Language) =>
   problems.filter((p) => p.languages.includes(language));
 
@@ -275,7 +245,6 @@ export const loadShowTopics = (): boolean => storage.get<unknown>(SHOW_TOPICS_KE
 export const saveShowTopics = (v: boolean) => storage.set(SHOW_TOPICS_KEY, v);
 
 const SHOW_COMPANIES_KEY = 'ipp:library-show-companies';
-/** Company tags are shown unless the user has hidden them in this browser. */
 export const loadShowCompanies = (): boolean =>
   storage.get<unknown>(SHOW_COMPANIES_KEY, true) !== false;
 export const saveShowCompanies = (v: boolean) => storage.set(SHOW_COMPANIES_KEY, v);

@@ -17,7 +17,6 @@
  */
 import { splitMath } from '@/components/math-guard';
 
-/** A character that could make a message more than plain words. */
 const MARKUP = /[$\\`*_#[\]>~]/;
 
 export function speechOf(text: string): string {
@@ -35,30 +34,24 @@ export function speechOf(text: string): string {
 
 const stripDollars = (raw: string) => raw.replace(/^\$\$?|\$\$?$/g, '');
 
-/** Prose around the math: dollars said as dollars, and the Markdown markup dropped. */
 function plainText(s: string): string {
-  return (
-    s
-      // \$10, $10, \$1.5 million: the amount, then the currency.
-      .replace(
-        /\\?\$\s?(\d[\d,]*(?:\.\d+)?)(\s?(?:thousand|million|billion|trillion|bn|k|m)\b)?/gi,
-        (_m, n: string, scale = '') => `${n}${scale} dollars`,
-      )
-      .replace(/\\\$/g, 'dollars')
-      // A formula left open at the end, and LaTeX written without dollars, are math all the same.
-      .replace(/(?<!\\)\$\$?(?=\S)(?=[^$]*[\\^_{])([^$]*)$/, (_m, f: string) => ` ${readMath(f)} `)
-      .replace(/\\[A-Za-z]+(?:\{[^{}]*\})*/g, (f) => ` ${readMath(f)} `)
-      // Markdown escapes (`\*`, `\_`) stand for the character itself.
-      .replace(/\\([!-/:-@[-`{-~])/g, '$1')
-      .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
-      .replace(/^\s{0,3}#{1,6}\s+/gm, '')
-      .replace(/^\s{0,3}>\s?/gm, '')
-      .replace(/^\s*[-*+]\s+/gm, '')
-      .replace(/(\*\*|__)(?=\S)([\s\S]*?\S)\1/g, '$2')
-      .replace(/(^|[^\w*])[*_](?=\S)([^*_\n]*?\S)[*_](?![\w*])/g, '$1$2')
-      .replace(/~~(?=\S)([\s\S]*?\S)~~/g, '$1')
-      .replace(/[*_~#`{}^\\]+/g, ' ')
-  );
+  return s
+    .replace(
+      /\\?\$\s?(\d[\d,]*(?:\.\d+)?)(\s?(?:thousand|million|billion|trillion|bn|k|m)\b)?/gi,
+      (_m, n: string, scale = '') => `${n}${scale} dollars`,
+    )
+    .replace(/\\\$/g, 'dollars')
+    .replace(/(?<!\\)\$\$?(?=\S)(?=[^$]*[\\^_{])([^$]*)$/, (_m, f: string) => ` ${readMath(f)} `)
+    .replace(/\\[A-Za-z]+(?:\{[^{}]*\})*/g, (f) => ` ${readMath(f)} `)
+    .replace(/\\([!-/:-@[-`{-~])/g, '$1')
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/^\s{0,3}#{1,6}\s+/gm, '')
+    .replace(/^\s{0,3}>\s?/gm, '')
+    .replace(/^\s*[-*+]\s+/gm, '')
+    .replace(/(\*\*|__)(?=\S)([\s\S]*?\S)\1/g, '$2')
+    .replace(/(^|[^\w*])[*_](?=\S)([^*_\n]*?\S)[*_](?![\w*])/g, '$1$2')
+    .replace(/~~(?=\S)([\s\S]*?\S)~~/g, '$1')
+    .replace(/[*_~#`{}^\\]+/g, ' ');
 }
 
 function tidy(s: string): string {
@@ -69,8 +62,6 @@ function tidy(s: string): string {
     .replace(/,(\s*,)+/g, ',')
     .trim();
 }
-
-// ---------------------------------------------------------------- LaTeX as words
 
 const GREEK = new Set([
   'alpha',
@@ -111,7 +102,6 @@ const UPPER_GREEK = new Set([
   'Omega',
 ]);
 
-/** Commands that are a word or a phrase on their own. */
 const WORDS: Record<string, string> = {
   times: 'times',
   cdot: 'times',
@@ -201,10 +191,8 @@ const WORDS: Record<string, string> = {
   '#': 'number',
 };
 
-/** Commands that only typeset: nothing to say (after `\left` / `\right` a `.` is no bracket). */
 const SIZES = /^(?:left|right|middle|[bB]igg?[lr]?)$/;
 
-/** Notation applied to an argument in brackets: `E[X]`, `\mathbb{P}(A)`, `\operatorname{Var}(X)`. */
 const FUNCTIONS: Record<string, (inner: string) => string> = {
   E: (x) => `the expected value of ${x}`,
   P: (x) => (RELATION.test(x) ? `the probability that ${x}` : `the probability of ${x}`),
@@ -219,7 +207,6 @@ const FUNCTIONS: Record<string, (inner: string) => string> = {
   sd: (x) => `the standard deviation of ${x}`,
   exp: (x) => `e to the power of ${x}`,
 };
-/** Words that make `P(…)` read "the probability that …". */
 const RELATION =
   /\b(equals|is (?:at|less|greater|not|approximately|much|distributed|equivalent|proportional|a subset)|in|not in)\b/;
 const and = (x: string) => x.replace(/\s*,\s*/, ' and ');
@@ -260,9 +247,7 @@ interface Src {
   i: number;
 }
 
-/** A formula's source (without its dollars) as words. Exported for tests. */
 export function readMath(src: string): string {
-  // `\$5` in math is an amount too: the number, then the currency.
   const s = src.replace(/\\\$\s*(\d[\d,]*(?:\.\d+)?)/g, '$1\\text{ dollars}');
   return tidy(expr({ s, i: 0 }, ''));
 }
@@ -274,7 +259,6 @@ function skipSpace(p: Src) {
   while (p.i < p.s.length && /\s/.test(p.s[p.i] as string)) p.i++;
 }
 
-/** Words until `stop` (one of `}`, `)`, `]`, or '' for the end), which is consumed. */
 function expr(p: Src, stop: string): string {
   const parts: string[] = [];
   while (p.i < p.s.length) {
@@ -284,7 +268,6 @@ function expr(p: Src, stop: string): string {
       break;
     }
     if (c === '}' || c === ')' || c === ']') {
-      // Unbalanced: say nothing for it.
       p.i++;
       continue;
     }
@@ -295,7 +278,6 @@ function expr(p: Src, stop: string): string {
   return parts.join(' ');
 }
 
-/** `^…`, `_…` and `!` after an atom. */
 function postfix(p: Src, base: { words: string; raw: string; fn?: string }): string {
   let words = base.words;
   for (;;) {
@@ -304,7 +286,6 @@ function postfix(p: Src, base: { words: string; raw: string; fn?: string }): str
     if (c === '_') {
       p.i++;
       const sub = argument(p);
-      // `\log_2` is a base; anything else is an index (`x_1` is "x 1").
       words = base.fn === 'log' ? `${words} base ${sub.words}` : `${words} ${sub.words}`;
     } else if (c === '^') {
       p.i++;
@@ -329,7 +310,6 @@ function power(e: { words: string; raw: string }): string {
   return `to the power of ${e.words}`;
 }
 
-/** One argument: a group, a command with its own arguments, or a single character. */
 function argument(p: Src): { words: string; raw: string } {
   skipSpace(p);
   const start = p.i;
@@ -347,7 +327,6 @@ function argument(p: Src): { words: string; raw: string } {
   return { words: c === undefined ? '' : (CHARS[c] ?? c), raw: c ?? '' };
 }
 
-/** Raw text of a `{…}` argument (for `\text`), with nested braces kept. */
 function rawGroup(p: Src): string {
   skipSpace(p);
   if (p.s[p.i] !== '{') {
@@ -372,11 +351,9 @@ function rawGroup(p: Src): string {
   return p.s.slice(start);
 }
 
-/** A bracketed argument right after a function name, or null (and nothing consumed). */
 function bracketed(p: Src): string | null {
   const save = p.i;
   skipSpace(p);
-  // `\left(` and the like.
   const m = /^\\(?:left|big|Big|bigg|Bigg|bigl|Bigl)\b/.exec(p.s.slice(p.i));
   if (m) p.i += m[0].length;
   const open = p.s[p.i];
@@ -388,7 +365,6 @@ function bracketed(p: Src): string | null {
   return expr(p, open === '(' ? ')' : ']');
 }
 
-/** A function name, applied to what follows in brackets when there is something. */
 function applied(p: Src, name: string, fallback: string) {
   const fn = FUNCTIONS[name];
   if (fn) {
@@ -413,7 +389,6 @@ function atom(p: Src): { words: string; raw: string; fn?: string } | null {
   if (isLetter(c)) {
     const m = /^[A-Za-z]+/.exec(p.s.slice(p.i)) as RegExpExecArray;
     const run = m[0];
-    // A known name (`Var`, `E`, `max`), else each letter is a variable of its own.
     if (NAMES.has(run)) {
       p.i += run.length;
       return applied(p, run, WORDS[run] ?? run);
@@ -431,7 +406,6 @@ function atom(p: Src): { words: string; raw: string; fn?: string } | null {
     p.i++;
     const inner = expr(p, c === '(' ? ')' : ']');
     skipSpace(p);
-    // `(a + b)^2`: the bracket is one quantity.
     const grouped = p.s[p.i] === '^' && /\s/.test(inner.trim());
     return { words: grouped ? `the quantity ${inner},` : inner, raw: c };
   }
@@ -445,7 +419,6 @@ function command(p: Src): { words: string; raw: string; fn?: string } | null {
   const rest = p.s.slice(p.i + 1);
   const m = /^[A-Za-z]+/.exec(rest);
   if (!m) {
-    // `\,` `\;` `\!` `\ ` `\\` `\{` `\}` `\|` `\%` `\$`
     const sym = rest[0] ?? '';
     p.i += 2;
     if (sym === '%' || sym === '$' || sym === '&' || sym === '#')
@@ -525,7 +498,6 @@ function command(p: Src): { words: string; raw: string; fn?: string } | null {
       if (sets[inner]) return { words: sets[inner] as string, raw: name };
     }
     if (FUNCTIONS[inner]) return applied(p, inner, inner);
-    // A variable or a word in a roman font, or a formula in bold.
     return { words: /^[A-Za-z]+$/.test(inner) ? inner : readMath(inner), raw: name };
   }
   if (/^(?:bar|overline|hat|widehat|tilde|widetilde|vec|dot|ddot)$/.test(name)) {

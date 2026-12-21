@@ -13,8 +13,6 @@ export const storage = {
     if (typeof window === 'undefined') return;
     try {
       window.localStorage.setItem(key, JSON.stringify(value));
-    } catch {
-      /* storage unavailable */
-    }
+    } catch {}
   },
 };

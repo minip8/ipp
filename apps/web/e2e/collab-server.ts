@@ -1,8 +1,3 @@
-/**
- * A real Hocuspocus server for browser tests, standing in for the API's /collab endpoint.
- * Accepts any token, seeds `code:<language>` from the problem's scaffolds like the API does,
- * and serves ended pads read-only.
- */
 import { Server } from '@hocuspocus/server';
 import { generateScaffolds, LANGUAGES, YDOC } from '@ipp/contracts';
 import { ENDED_PAD_ID, LRU, TWO_SUM } from './fixtures';

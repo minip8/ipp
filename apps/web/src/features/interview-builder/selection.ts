@@ -41,13 +41,8 @@ import {
   sameStages,
 } from './logic';
 
-/** A saved plan as the builder uses it (`InterviewTemplate`). */
 export type SavedPlan = Pick<InterviewTemplate, 'id' | 'name' | 'stages'>;
 
-/**
- * A selection that is remembered. A saved plan's carries a copy of the plan, shown until the
- * list of saved plans has loaded (and replaced by it then).
- */
 export type Persistent =
   | { kind: 'preset'; id: string }
   | { kind: 'saved'; id: string; name: string; stages: InterviewStage[] }
@@ -55,15 +50,12 @@ export type Persistent =
 export type Selection = Persistent | { kind: 'preview' };
 
 export type Draft = {
-  /** The preset it started from, changed or not (`CreateInterviewRequest.preset`). */
   preset: string | null;
   stages: InterviewStage[];
-  /** The saved plan it started from: Save offers to update it. */
   template: string | null;
 };
 
-/** What a link names that is shown without becoming the draft. */
-export type LinkSource =
+type LinkSource =
   | { kind: 'problem'; slug: string }
   | { kind: 'topics'; topics: string[] }
   | { kind: 'random' };
@@ -71,27 +63,23 @@ export type Preview = { source: LinkSource; stages: InterviewStage[] };
 
 export type Builder = {
   selection: Selection;
-  /** What is remembered: the selection, or the one under a preview. */
   stored: Persistent;
   draft: Draft | null;
   preview: Preview | null;
-  /** The language presets and new coding stages take. */
   language: Language;
 };
 
-/** What the rules need to know besides the builder: the track, and its saved plans (as shown). */
 export type Ctx = { track: Track; saved: readonly SavedPlan[] };
 
-export const presetSelection = (id: string): Persistent => ({ kind: 'preset', id });
-export const savedSelection = (t: SavedPlan): Persistent => ({
+const presetSelection = (id: string): Persistent => ({ kind: 'preset', id });
+const savedSelection = (t: SavedPlan): Persistent => ({
   kind: 'saved',
   id: t.id,
   name: t.name,
   stages: t.stages,
 });
 
-/** The track's default: its first preset. */
-export function defaultSelection(track: Track): Persistent {
+function defaultSelection(track: Track): Persistent {
   const [first] = presetsOf(track);
   if (!first) throw new Error(`no preset for ${track}`);
   return presetSelection(first.id);
@@ -101,16 +89,6 @@ export function initialBuilder(track: Track, language: Language): Builder {
   const selection = defaultSelection(track);
   return { selection, stored: selection, draft: null, preview: null, language };
 }
-
-/** Whether two selections are the same choice (a saved plan's by its id). */
-export function sameSelection(a: Selection, b: Selection): boolean {
-  if (a.kind !== b.kind) return false;
-  if (a.kind === 'preset' && b.kind === 'preset') return a.id === b.id;
-  if (a.kind === 'saved' && b.kind === 'saved') return a.id === b.id;
-  return true;
-}
-
-// ---------------------------------------------------------------- what is shown
 
 /** The plan the builder shows, and Start would run. */
 export function shownPlan(b: Builder, ctx: Ctx): Plan {
@@ -127,7 +105,6 @@ export function shownPlan(b: Builder, ctx: Ctx): Plan {
   return defaultPlan(ctx.track, b.language);
 }
 
-/** A preview's card title: the problem, the topics, or the random pick. */
 export function previewLabel(preview: Preview, names: Names): string {
   const [stage] = preview.stages;
   if (stage?.kind === 'coding') return problemLabel(stage, names);
@@ -135,7 +112,6 @@ export function previewLabel(preview: Preview, names: Names): string {
   return 'Your link';
 }
 
-/** What the selection is called: "Trader", a saved plan's name, a preview's, or "your custom plan". */
 export function selectionLabel(b: Builder, ctx: Ctx, names: Names): string {
   const s = b.selection;
   if (s.kind === 'preset') return presetById(s.id)?.label ?? 'this preset';
@@ -144,19 +120,15 @@ export function selectionLabel(b: Builder, ctx: Ctx, names: Names): string {
   return 'your custom plan';
 }
 
-/** Whether these stages are kept somewhere already: a preset of the track or a saved plan. */
-export const isKept = (stages: readonly InterviewStage[], ctx: Ctx) =>
+const isKept = (stages: readonly InterviewStage[], ctx: Ctx) =>
   matchingPreset(stages, ctx.track) !== null || ctx.saved.some((t) => sameStages(t.stages, stages));
 
 /** Whether replacing the draft would lose work: it exists and is no preset and no saved plan. */
 export const draftHoldsWork = (draft: Draft | null, ctx: Ctx) =>
   draft !== null && !isKept(draft.stages, ctx);
 
-/** The saved plan a draft was started from, while it still exists. */
-export const draftOrigin = (b: Builder, ctx: Ctx): SavedPlan | null =>
+const draftOrigin = (b: Builder, ctx: Ctx): SavedPlan | null =>
   (b.draft?.template && ctx.saved.find((t) => t.id === b.draft?.template)) || null;
-
-// ---------------------------------------------------------------- choosing and editing
 
 /**
  * Choosing a card. The draft is never touched, except that choosing Custom with no draft starts
@@ -214,32 +186,22 @@ export function edit(
   };
 }
 
-/** The draft thrown away: back to the track's default preset. */
 export function discard(b: Builder, track: Track): Builder {
   const selection = defaultSelection(track);
   return { ...b, selection, stored: selection, draft: null };
 }
 
-// ---------------------------------------------------------------- saved plans
-
-/**
- * What Save offers for the plan shown: nothing when it is already a preset or a saved plan;
- * else saving it under a name, and for a draft started from a saved plan that still exists also
- * updating that one (`update`).
- */
 export function saveOffer(b: Builder, ctx: Ctx): { update: SavedPlan | null } | null {
   if (isKept(shownPlan(b, ctx).stages, ctx)) return null;
   return { update: b.selection.kind === 'custom' ? draftOrigin(b, ctx) : null };
 }
 
-/** A plan was saved (or a saved plan updated): it is selected, and a draft now identical to it goes. */
 export function afterSave(b: Builder, t: SavedPlan): Builder {
   const selection = savedSelection(t);
   const same = b.draft && sameStages(b.draft.stages, t.stages);
   return { ...b, selection, stored: selection, draft: same ? null : b.draft };
 }
 
-/** A saved plan was renamed: its copy in the selection takes the new name. */
 export function afterRename(b: Builder, t: SavedPlan): Builder {
   const fix = (s: Persistent) => (s.kind === 'saved' && s.id === t.id ? savedSelection(t) : s);
   return {
@@ -249,10 +211,6 @@ export function afterRename(b: Builder, t: SavedPlan): Builder {
   };
 }
 
-/**
- * A saved plan was deleted: when it was selected the track's default preset is; a draft started
- * from it stays, no longer tied to it.
- */
 export function afterDelete(b: Builder, id: string, track: Track): Builder {
   const fix = (s: Persistent) => (s.kind === 'saved' && s.id === id ? defaultSelection(track) : s);
   const draft = b.draft?.template === id ? { ...b.draft, template: null } : b.draft;
@@ -264,10 +222,6 @@ export function afterDelete(b: Builder, id: string, track: Track): Builder {
   };
 }
 
-/**
- * The saved plans as the server has them (this track's): a selected one takes its current name
- * and plan, or the default preset once it is gone. The same builder when nothing changes.
- */
 export function reconcile(b: Builder, saved: readonly SavedPlan[], track: Track): Builder {
   const fix = (s: Persistent): Persistent => {
     if (s.kind !== 'saved') return s;
@@ -280,8 +234,7 @@ export function reconcile(b: Builder, saved: readonly SavedPlan[], track: Track)
   return selection === b.selection && stored === b.stored ? b : { ...b, selection, stored };
 }
 
-/** `base`, or with a number after it when the track already has a plan of that name (any case). */
-export function uniqueName(base: string, taken: readonly string[]): string {
+function uniqueName(base: string, taken: readonly string[]): string {
   const used = new Set(taken.map((n) => n.trim().toLowerCase()));
   const name = base.trim().slice(0, INTERVIEW_TEMPLATE_NAME_MAX) || 'My interview';
   if (!used.has(name.toLowerCase())) return name;
@@ -292,11 +245,6 @@ export function uniqueName(base: string, taken: readonly string[]): string {
   }
 }
 
-/**
- * The name the Save dialog suggests for a new saved plan: from where the plan came from (the
- * saved plan or preset it started from, a lone problem or round of questions), else "My
- * interview"; numbered when the track has one of that name already.
- */
 export function suggestedName(b: Builder, ctx: Ctx, names: Names): string {
   const plan = shownPlan(b, ctx);
   const origin = b.selection.kind === 'custom' ? draftOrigin(b, ctx) : null;
@@ -315,12 +263,7 @@ export function suggestedName(b: Builder, ctx: Ctx, names: Names): string {
   );
 }
 
-/**
- * Why saving or renaming failed, in words, and what it is about: the name (taken on this track:
- * the dialog stays open to change it), the limit, a rate limit (the dialog counts down), a saved
- * plan deleted meanwhile, or anything else (the server's message, shown as an error).
- */
-export type TemplateProblem =
+type TemplateProblem =
   | { kind: 'name'; text: string }
   | { kind: 'limit'; text: string }
   | { kind: 'rate' }
@@ -346,7 +289,6 @@ export function templateProblem(e: unknown, name: string): TemplateProblem | nul
   return { kind: 'other' };
 }
 
-/** "Questions, market-making game, questions": a saved plan's stages by kind, for its card. */
 export function stageKinds(stages: readonly InterviewStage[]): string {
   const words = stages.map((s, i) => {
     const label = STAGE_KIND_INFO[s.kind].label;
@@ -355,12 +297,6 @@ export function stageKinds(stages: readonly InterviewStage[]): string {
   return words.join(', ');
 }
 
-// ---------------------------------------------------------------- starting it
-
-/**
- * The plan Start runs and the interview's title: the preset's label, the saved plan's name, or
- * for the draft and a preview what `interviewTitle` says.
- */
 export function startPlan(b: Builder, ctx: Ctx, names: Names): { plan: Plan; title: string } {
   const plan = shownPlan(b, ctx);
   const s = b.selection;
@@ -371,9 +307,6 @@ export function startPlan(b: Builder, ctx: Ctx, names: Names): { plan: Plan; tit
   return { plan, title: interviewTitle(plan, ctx.track, names) };
 }
 
-// ---------------------------------------------------------------- fitting to the content
-
-/** Each stage of the draft and of the preview through `refit`; the same builder when none changes. */
 export function fitBuilder(
   b: Builder,
   refit: (stages: InterviewStage[]) => InterviewStage[],
@@ -399,10 +332,6 @@ export function fitBuilder(
   };
 }
 
-/**
- * A coding stage on a problem that no longer exists becomes a random one (a saved plan may name
- * one since removed); the same stages when none does.
- */
 export function fitProblems(
   stages: readonly InterviewStage[],
   problems: readonly Pick<ProblemSummary, 'slug'>[],
@@ -415,10 +344,6 @@ export function fitProblems(
   );
 }
 
-/**
- * A preview of questions on topics none of which exist: the track's default preset instead
- * (some known: fitting the stage drops the others).
- */
 export function dropEmptyPreview(b: Builder, topics: readonly { slug: string }[], track: Track) {
   const source = b.preview?.source;
   if (source?.kind !== 'topics') return b;
@@ -430,12 +355,9 @@ export function dropEmptyPreview(b: Builder, topics: readonly { slug: string }[]
   return { ...b, preview, selection, stored: selection };
 }
 
-// ---------------------------------------------------------------- links in
-
 const SLUG = /^[a-z0-9-]+$/;
 
-/** The search params a link into the builder may carry (`?mode=` and `?view=` are the page's). */
-export const LINK_PARAMS = [
+const LINK_PARAMS = [
   'preset',
   'path',
   'problem',
@@ -445,15 +367,8 @@ export const LINK_PARAMS = [
   'category',
 ] as const;
 
-export type Link = { kind: 'preset'; id: string } | { kind: 'preview'; preview: Preview };
+type Link = { kind: 'preset'; id: string } | { kind: 'preview'; preview: Preview };
 
-/**
- * What the page's URL names, or null: `?preset=<id>` (the track's own presets) and the old
- * `?path=trader|researcher` select a preset; `?problem=<slug>` (one coding stage on it),
- * `?topics=a,b` (one 20-minute questions stage on them; none valid: the default preset) and
- * `?random=1` with an optional `difficulty` and `category` (one random coding stage) preview a
- * plan of one stage.
- */
 export function linkFromParams(
   params: URLSearchParams,
   track: Track,
@@ -511,7 +426,6 @@ export function linkFromParams(
   return null;
 }
 
-/** A link followed: its preset selected, or its preview shown. The draft stays as it was. */
 export function applyLink(b: Builder, link: Link): Builder {
   if (link.kind === 'preset') {
     const selection = presetSelection(link.id);
@@ -520,7 +434,6 @@ export function applyLink(b: Builder, link: Link): Builder {
   return { ...b, preview: link.preview, selection: { kind: 'preview' } };
 }
 
-/** The link params of a query, as one string (empty: none), to notice a new link. */
 export function linkKey(params: URLSearchParams): string {
   const q = new URLSearchParams();
   for (const p of LINK_PARAMS) {
@@ -530,7 +443,6 @@ export function linkKey(params: URLSearchParams): string {
   return q.toString();
 }
 
-/** The query without its link params, or null when it has none (nothing to replace). */
 export function withoutLink(search: string): string | null {
   const q = new URLSearchParams(search);
   if (!LINK_PARAMS.some((p) => q.has(p))) return null;
@@ -538,19 +450,16 @@ export function withoutLink(search: string): string | null {
   return q.toString();
 }
 
-// ---------------------------------------------------------------- remembered in this browser
-
 const Stages = z.array(InterviewStage).min(1).max(INTERVIEW_STAGES_MAX);
 
-/** The format before saved plans (v1): the last plan built, and the preset it came from. */
-export const StoredPlan = z.object({
+const StoredPlan = z.object({
   v: z.literal(1),
   preset: z.string().nullable(),
   stages: Stages,
   language: Language,
 });
 
-export const StoredBuilder = z.object({
+const StoredBuilder = z.object({
   v: z.literal(2),
   language: Language,
   selection: z.discriminatedUnion('kind', [
@@ -562,18 +471,13 @@ export const StoredBuilder = z.object({
     .object({ preset: z.string().nullable(), stages: Stages, template: z.string().nullable() })
     .nullable(),
 });
-export type StoredBuilder = z.infer<typeof StoredBuilder>;
+type StoredBuilder = z.infer<typeof StoredBuilder>;
 
 const trackPreset = (id: string | null, track: Track) => {
   const p = presetById(id);
   return p?.track === track ? p.id : null;
 };
 
-/**
- * What the builder starts from: what was stored for the track when it is valid (v2, or v1
- * migrated), else the track's default preset and no draft, in `language` (the user's usual one).
- * A selected preset of another track, or Custom with no draft, is the default preset.
- */
 export function parseStoredBuilder(raw: unknown, track: Track, language: Language): Builder {
   const v2 = StoredBuilder.safeParse(raw);
   if (v2.success) {

@@ -1,10 +1,4 @@
 'use client';
-/**
- * Confirms a deletion from the user's history, the way deleting an interview does: what is
- * lost, Cancel, and a danger button. `onConfirm` does the request and the cache updates; on
- * failure the dialog stays open with the error and the button offers to try again, so nothing
- * leaves a list until it is gone. A toast confirms success after the dialog closes.
- */
 import { useMutation } from '@tanstack/react-query';
 import { AlertTriangleIcon, Trash2Icon } from 'lucide-react';
 import { useEffect } from 'react';
@@ -33,13 +27,10 @@ export function ConfirmDeleteDialog({
   onDone,
   toastDetail,
 }: {
-  /** null: closed. */
   copy: DeleteCopy | null;
-  /** Identifies what is being deleted, so reopening for another item clears an old error. */
   confirmKey: string | null;
   onConfirm: () => Promise<void>;
   onClose: () => void;
-  /** After success, once the dialog has closed (navigate away, say). */
   onDone?: () => void;
   toastDetail?: string;
 }) {
@@ -104,7 +95,6 @@ export function ConfirmDeleteDialog({
   );
 }
 
-/** Small icon button that opens the dialog for one row; labelled with the action and the item. */
 export function DeleteRowButton({
   action,
   name,

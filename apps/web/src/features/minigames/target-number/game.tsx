@@ -1,9 +1,4 @@
 'use client';
-/**
- * Target number: the play screen and the review. The stage has a fixed height (the target, four
- * tile slots, the operators, Undo / Reset / Skip and the line of the mark), so nothing moves as
- * tiles merge or a puzzle ends. Everything is a tap, and every tap has a key.
- */
 import {
   type TargetNumberOp,
   type TargetNumberRat,
@@ -11,7 +6,7 @@ import {
   targetNumber,
 } from '@ipp/contracts';
 import { CheckIcon, MinusIcon, TimerOffIcon } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
+import { useCallback, useMemo, useReducer } from 'react';
 import { cn } from '@/lib/utils';
 import {
   ChoiceButton,
@@ -23,6 +18,7 @@ import {
   ReviewSection,
   ReviewStats,
   useGameKeys,
+  useReportOver,
   useTicker,
 } from '../shell/kit';
 import { defineMinigameModule, type PlayProps } from '../shell/types';
@@ -59,7 +55,6 @@ const KEY_OPS: Record<string, TargetNumberOp> = {
 
 const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
 
-/** A value on a tile: whole numbers large, fractions stacked. */
 function Value({ v }: { v: TargetNumberRat }) {
   if (v.d === 1)
     return <span className="text-3xl font-semibold sm:text-4xl">{formatValue(v)}</span>;
@@ -75,10 +70,6 @@ function Value({ v }: { v: TargetNumberRat }) {
   );
 }
 
-/**
- * The key of an operator, in the corner as the kit's key hints are (the kit's `Kbd` reads "+" as
- * a chord, so the operators draw their own).
- */
 function KeyHint({ children }: { children: string }) {
   return (
     <kbd
@@ -97,12 +88,7 @@ function Play({ mode, seed, onOver }: PlayProps<TargetNumberResult>) {
   const [state, dispatch] = useReducer(runReducer, null, () => initRun(mode, seed, now()));
   useTicker(useCallback((t: number) => dispatch({ type: 'tick', now: t }), []));
 
-  const reported = useRef(false);
-  useEffect(() => {
-    if (state.phase !== 'over' || reported.current) return;
-    reported.current = true;
-    onOver(resultOf(state));
-  }, [state, onOver]);
+  useReportOver(state, resultOf, onOver);
 
   const tap = (position: number) => dispatch({ type: 'tile', position, now: now() });
   useGameKeys((key) => {
@@ -142,7 +128,6 @@ function Play({ mode, seed, onOver }: PlayProps<TargetNumberResult>) {
         state.phase === 'countdown'
           ? undefined
           : {
-              // Held where the puzzle ended while its mark shows.
               remainingMs: playing ? state.frame * 1000 : feedback ? PUZZLE_MS - feedback.ms : 0,
               totalMs: PUZZLE_MS,
             }

@@ -1,4 +1,4 @@
-# A market-making game played live in a trader round (ARCHITECTURE §8.3). The server draws the
+# A market-making game played live in a trader round. The server draws the
 # coin and the dice, keeps the books and settles; the interviewer only trades and reveals. The
 # coin is a factor of the product (1 for heads, 0 for tails), and it is never revealed: it is
 # the risk left at the settlement.

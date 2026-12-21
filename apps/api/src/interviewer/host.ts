@@ -66,17 +66,13 @@ export type InterviewerFactory = (deps: InterviewerDeps) => Interviewer;
 
 const TRANSCRIPT_LIMIT = 200;
 const PRIVATE_NOTES_LIMIT = 50;
-/** The scratchpad a quant round's interviewer reads (a coding pad's notes are cut at 3,000). */
-export const QUANT_SCRATCH_CHARS = 8_000;
+const QUANT_SCRATCH_CHARS = 8_000;
 
-/** Head and tail of a long text, as the interviewer's prompts cut it. */
 function cut(text: string, max: number): string {
   if (text.length <= max) return text;
   const head = Math.floor(max * 0.75);
   return `${text.slice(0, head)}\n… [${text.length - max} characters omitted] …\n${text.slice(text.length - (max - head))}`;
 }
-
-export { utcDay };
 
 interface PadGate {
   active: boolean;
@@ -103,7 +99,6 @@ function problemContent(problem: typeof problems.$inferSelect): Omit<ProblemCont
     referenceSolutions: problem.referenceSolutions,
     languages: problem.languages,
     starterCode: problem.starterCode,
-    // What the tests exercise when the candidate's code is driven by a harness.
     harness: problem.harness,
     ...(problem.source ? { source: problem.source } : {}),
   };
@@ -112,7 +107,6 @@ function problemContent(problem: typeof problems.$inferSelect): Omit<ProblemCont
 export class InterviewerHost {
   readonly interviewer: Interviewer;
   private readonly gates = new Map<string, PadGate>();
-  /** pad id -> owner id (immutable), so resolving a pad's key costs one Redis read. */
   private readonly owners = new Map<string, string>();
 
   constructor(
@@ -122,15 +116,10 @@ export class InterviewerHost {
     this.interviewer = factory(this.deps());
   }
 
-  /** The state of a user's own key (a pad runs on its owner's). */
   keyState(userId: string): Promise<AiKeyState> {
     return this.ctx.aiKeys.state(userId);
   }
 
-  /**
-   * A pad's key state and the model its interviewer runs on: the pad's choice while it is for
-   * the owner's key provider, else that provider's default; null without a usable key.
-   */
   async padModel(
     ownerId: string,
     settings: InterviewerSettings,
@@ -160,7 +149,6 @@ export class InterviewerHost {
     return 'padId' in scope ? this.ownerOf(scope.padId) : scope.userId;
   }
 
-  /** Whose key: a pad's owner (collaborators included), or the quiz taker. */
   async resolveKey(scope: AiScope): Promise<ResolvedKey> {
     const userId = await this.userOf(scope);
     if (!userId) return { ok: false, state: 'missing' };
@@ -173,11 +161,6 @@ export class InterviewerHost {
     if (await this.ctx.aiKeys.reject(userId, keyId, problem)) await this.keyChanged(userId);
   }
 
-  /**
-   * A user's key was saved, deleted or rejected: tell everyone in that user's open pads (so the
-   * interviewer panel updates without a reload), and when a usable key arrived, let the
-   * interviewer greet in pads where it has not spoken yet.
-   */
   async keyChanged(userId: string): Promise<void> {
     const live = this.ctx.rooms.pads();
     if (live.length === 0) return;
@@ -192,7 +175,6 @@ export class InterviewerHost {
       .where(and(eq(pads.ownerId, userId), inArray(pads.id, live)));
     for (const p of owned) {
       const { key: state, model } = await this.padModel(userId, p.interviewer);
-      // In a room the AI is the host's private adviser: candidates hear nothing about the key.
       this.ctx.rooms.broadcast(
         p.id,
         { type: 'interviewer.status', key: state, model },
@@ -230,7 +212,6 @@ export class InterviewerHost {
     );
   }
 
-  /** Call after a pad's status or interviewer settings change. */
   invalidate(padId: string): void {
     this.gates.delete(padId);
   }
@@ -253,14 +234,6 @@ export class InterviewerHost {
     return g;
   }
 
-  /**
-   * Fire and forget. Dropped when the interviewer is disabled for the pad or the pad ended. A
-   * pad whose owner has no key still gets its triggers: the interviewer keeps track of the
-   * session and stays silent until a key is there.
-   *
-   * A quant pad has no code and no runs: its document changes arrive as `scratch_changed`, and
-   * run results, telemetry and language changes are not its business.
-   */
   trigger(padId: string, trigger: Trigger): void {
     void this.gate(padId)
       .then((g) => {
@@ -274,7 +247,6 @@ export class InterviewerHost {
       );
   }
 
-  /** The pad was deleted: drop everything held for it. */
   forget(padId: string): void {
     this.gates.delete(padId);
     this.owners.delete(padId);
@@ -321,10 +293,6 @@ export class InterviewerHost {
     };
   }
 
-  /**
-   * Where a pad sits in its staged interview, for the interviewer's frame; null for a pad of no
-   * interview (no query at all) or of a one-stage interview. One lookup by primary key.
-   */
   private async stageOf(
     pad: Pick<typeof pads.$inferSelect, 'interviewId' | 'stageIndex'>,
   ): Promise<StagePosition | null> {
@@ -375,7 +343,6 @@ export class InterviewerHost {
     };
   }
 
-  /** A room as its host's adviser sees it: host notes included, the problem possibly absent. */
   async loadRoomContext(padId: string): Promise<RoomContext> {
     const { db } = this.ctx;
     const [pad] = await db.select().from(pads).where(eq(pads.id, padId));
@@ -400,8 +367,6 @@ export class InterviewerHost {
         )
         .orderBy(asc(timelineEvents.at)),
     ]);
-    // Each change records the problem moved to; the one before the first is not recorded, so
-    // "earlier" is every title moved to except the current one.
     const current = problem?.title ?? 'Blank';
     const earlier = changes
       .map((c) => (c.event.type === 'problem' ? c.event.title : ''))
@@ -420,13 +385,6 @@ export class InterviewerHost {
     };
   }
 
-  /**
-   * A quant pad as its interviewer sees it; null for any other pad. Only the current question is
-   * in it in full (`all`, for the assessment: every posed one), and nothing at all about the
-   * questions still to come: they are not in the transcript either, as they have not been posed.
-   * A game's slot (§8.3) is a `kind: 'game'` entry: its content from `quant_games` (counterparty
-   * notes, hints, explanation), its state and `gameBooks` of it, the hidden values included.
-   */
   async loadQuantContext(
     padId: string,
     scope: 'current' | 'all' = 'current',
@@ -459,7 +417,6 @@ export class InterviewerHost {
     const questions: QuantContext['questions'] = [];
     for (const { q, index } of shown) {
       if (q.game) {
-        // A market-making game (§8.3): its content (private material) and its books.
         const g = gameRows.get(q.questionId);
         if (!g)
           this.ctx.log.warn({ padId, questionId: q.questionId }, 'quant game missing its content');
@@ -471,7 +428,6 @@ export class InterviewerHost {
             topic: q.topic,
             title: q.game.title,
             difficulty: q.difficulty,
-            // What was posted and what the round plays, should the content have changed since.
             prompt: q.prompt,
             counterparty: g?.counterparty ?? '',
             hints: (g?.hints ?? []).slice(0, q.hintsAvailable),
@@ -511,7 +467,6 @@ export class InterviewerHost {
       });
     }
 
-    // 'current': the conversation since the latest question was posed (all of it before one is).
     const last = posed.at(-1)?.q.posedMessageId ?? null;
     const [from] =
       scope === 'current' && last
@@ -573,7 +528,7 @@ export class InterviewerHost {
   }
 
   /**
-   * A quant room as its host's adviser sees it (§8.4); null for any other pad. Every question
+   * A quant room as its host's adviser sees it; null for any other pad. Every question
    * the host posed with the bank question in full (they are the host's to read), the whole
    * transcript, the scratchpad and the host's notes. Never the queue: what the host plans to ask
    * next is nobody's business but theirs.
@@ -712,7 +667,6 @@ export class InterviewerHost {
     return grade;
   }
 
-  /** One step of a quiz discussion, on the quiz taker's own key and counted like a grading call. */
   async discussShortAnswer(
     userId: string,
     question: QuizQuestionShort,
@@ -759,15 +713,7 @@ export class InterviewerHost {
   }
 }
 
-/**
- * The most interviewer messages (questions aside) a pad may hold before its interviewer stops
- * answering: `interviewerMessagesPerPad`, or for a quant round
- * `quantInterviewerMessagesPerMinute` per minute of the round when that is more. A spoken round
- * answers far more often than a typed one (every few pieces of speech get a reply), and its
- * length is fixed, so its cap follows its length: 200, 240 and 360 for 20, 30 and 45 minutes by
- * default. What the cap stops is the model; the round's clock still closes questions (canned).
- */
-export function interviewerMessageCap(
+function interviewerMessageCap(
   pad: { format: PadFormat; durationMin: number | null },
   limits: Pick<Limits, 'interviewerMessagesPerPad' | 'quantInterviewerMessagesPerMinute'>,
 ): number {
@@ -776,8 +722,7 @@ export function interviewerMessageCap(
   return Math.max(base, Math.ceil(pad.durationMin * limits.quantInterviewerMessagesPerMinute));
 }
 
-/** What a trigger means on a quant pad: null when it is not its business. */
-export function quantTrigger(trigger: Trigger): Trigger | null {
+function quantTrigger(trigger: Trigger): Trigger | null {
   switch (trigger.type) {
     case 'code_changed':
       return { type: 'scratch_changed' };

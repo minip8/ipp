@@ -1,9 +1,3 @@
-/**
- * Pure rules for a quant room (ARCHITECTURE §8.4), the host's side and the candidate's: the
- * queue, the hint ladder, the bank browser's query and its page (from the host's bank search in
- * the room, or put together in the browser from the public question bank before the room
- * exists), the verdict form and the labels. Nothing here talks to the network.
- */
 import {
   type HostBankPage,
   type HostBankQuery,
@@ -22,10 +16,8 @@ import {
   type QuizDifficulty,
   type Track,
 } from '@ipp/contracts';
-import { formatClock, plural } from '@/lib/format';
+import { plural } from '@/lib/format';
 import { topicsOf } from '@/lib/track';
-
-// ---------------------------------------------------------------- labels
 
 export const TYPE_LABEL: Record<QuantQuestionType, string> = {
   single: 'Single choice',
@@ -41,8 +33,6 @@ export const STATUS_LABEL: Record<HostBankStatus, string | null> = {
   posed: 'Asked',
 };
 
-// ---------------------------------------------------------------- what the candidate is shown
-
 const FENCE_LANGUAGE = { cpp: 'cpp', python: 'python', java: 'java' } as const;
 
 function fence(code: string): string {
@@ -50,11 +40,6 @@ function fence(code: string): string {
   return '`'.repeat(Math.max(3, longest + 1));
 }
 
-/**
- * The text the candidate will see when this question is posed, from its public projection: the
- * same composition as the server's `hostedPrompt` (a choice question's options and an output
- * question's program in the prompt), so the host previews exactly what will be shown.
- */
 export function composedPrompt(
   q: Pick<PublicQuizQuestion, 'type' | 'prompt' | 'choices' | 'code'>,
 ): string {
@@ -75,7 +60,6 @@ export function composedPrompt(
   return prompt;
 }
 
-/** A one-line summary of a prompt for a list row: Markdown and math left as written, no newlines. */
 export function promptLine(prompt: string, max = 160): string {
   const line = prompt
     .replace(/```[\s\S]*?```/g, ' [code] ')
@@ -84,13 +68,9 @@ export function promptLine(prompt: string, max = 160): string {
   return line.length > max ? `${line.slice(0, max - 1).trimEnd()}…` : line;
 }
 
-// ---------------------------------------------------------------- the queue
-
-/** The queue's question ids, in order. */
 export const queueIds = (round: Pick<HostRoundView, 'queue'>): string[] =>
   round.queue.map((q) => q.questionId);
 
-/** `id` added at the end, unless it is there already or the queue is full. */
 export function addToQueue(ids: readonly string[], id: string): string[] {
   if (ids.includes(id) || ids.length >= QUANT_QUEUE_MAX) return [...ids];
   return [...ids, id];
@@ -99,7 +79,6 @@ export function addToQueue(ids: readonly string[], id: string): string[] {
 export const removeFromQueue = (ids: readonly string[], id: string): string[] =>
   ids.filter((x) => x !== id);
 
-/** `id` moved `delta` places (−1 up, +1 down), kept within the queue. */
 export function moveInQueue(ids: readonly string[], id: string, delta: number): string[] {
   const from = ids.indexOf(id);
   if (from < 0) return [...ids];
@@ -116,15 +95,11 @@ export function nextInQueue(round: Pick<HostRoundView, 'queue'>) {
   return round.queue.find((q) => q.material !== null) ?? null;
 }
 
-// ---------------------------------------------------------------- the round
-
-/** The open question, if one is. */
 export function openQuestion(round: HostRoundView | null): HostRoundQuestion | null {
   if (!round || round.open === null) return null;
   return round.questions.find((q) => q.index === round.open) ?? null;
 }
 
-/** The newer of two host views of a round (a host route's answer and a refetch may cross). */
 export function newerHostRound(
   a: HostRoundView | null | undefined,
   b: HostRoundView,
@@ -132,19 +107,17 @@ export function newerHostRound(
   return a && a.version > b.version ? a : b;
 }
 
-/** How many authored rungs were recorded (a rung of 0 is one in the host's own words). */
-export const authoredGiven = (q: Pick<HostRoundQuestion, 'hintRungs'>) =>
+const authoredGiven = (q: Pick<HostRoundQuestion, 'hintRungs'>) =>
   q.hintRungs.filter((r) => r > 0).length;
 
 export const ownGiven = (q: Pick<HostRoundQuestion, 'hintRungs'>) =>
   q.hintRungs.filter((r) => r === 0).length;
 
-/** Whether another hint of any kind can be recorded on the question. */
 export const canRecordHint = (q: Pick<HostRoundQuestion, 'hintRungs'>) =>
   q.hintRungs.length < QUANT_HOSTED_HINTS_MAX;
 
 /** The next authored rung (1-based) the host would give, or null once the ladder is used up. */
-export function nextRung(
+function nextRung(
   q: Pick<HostRoundQuestion, 'hintRungs'>,
   ladder: readonly string[],
 ): number | null {
@@ -152,9 +125,8 @@ export function nextRung(
   return given < ladder.length && canRecordHint(q) ? given + 1 : null;
 }
 
-export type Rung = { rung: number; text: string; state: 'given' | 'next' | 'later' };
+type Rung = { rung: number; text: string; state: 'given' | 'next' | 'later' };
 
-/** The ladder as the host reads it: what was given, the one to give next, and the rest. */
 export function hintLadder(
   q: Pick<HostRoundQuestion, 'hintRungs'>,
   ladder: readonly string[],
@@ -168,7 +140,6 @@ export function hintLadder(
   }));
 }
 
-/** Seconds a question has been open (or was, once closed). */
 export function openSeconds(
   q: Pick<HostRoundQuestion, 'posedAt' | 'closedAt' | 'timeSec'>,
   now: number,
@@ -178,7 +149,6 @@ export function openSeconds(
   return Math.max(0, Math.floor((end - Date.parse(q.posedAt)) / 1000));
 }
 
-/** "3 hints: rungs 1 and 2, and one of your own"; "No hints". */
 export function hintsSummary(rungs: readonly number[], own = 'of your own'): string {
   if (rungs.length === 0) return 'No hints';
   const authored = rungs.filter((r) => r > 0);
@@ -194,9 +164,6 @@ export function hintsSummary(rungs: readonly number[], own = 'of your own'): str
   return `${plural(rungs.length, 'hint')}: ${parts.join(', and ')}`;
 }
 
-// ---------------------------------------------------------------- verdicts
-
-/** The scores the verdict form offers in one tap. */
 export const SCORE_STEPS = [0, 0.25, 0.5, 0.75, 1] as const;
 
 export const SCORE_LABEL: Record<(typeof SCORE_STEPS)[number], string> = {
@@ -209,7 +176,6 @@ export const SCORE_LABEL: Record<(typeof SCORE_STEPS)[number], string> = {
 
 export const pct = (score: number) => `${Math.round(score * 100)}%`;
 
-/** The score step nearest a score (the AI's suggestion is in hundredths). */
 export function nearestStep(score: number): (typeof SCORE_STEPS)[number] {
   let best: (typeof SCORE_STEPS)[number] = SCORE_STEPS[0];
   for (const s of SCORE_STEPS) if (Math.abs(s - score) < Math.abs(best - score)) best = s;
@@ -219,19 +185,15 @@ export function nearestStep(score: number): (typeof SCORE_STEPS)[number] {
 export type VerdictDraft = { score: number | null; summary: string };
 export const EMPTY_VERDICT: VerdictDraft = { score: null, summary: '' };
 
-/** What the close and verdict routes take from the form: no score means no verdict. */
 export function verdictOf(d: VerdictDraft): { score: number; summary: string } | null {
   if (d.score === null) return null;
   return { score: d.score, summary: d.summary.trim().slice(0, 4000) };
 }
 
-/** Whether a closed question's verdict can be given or changed now (§8.4: after the end, only a missing one). */
 export const verdictEditable = (
   q: Pick<HostRoundQuestion, 'closedAt' | 'verdict'>,
   ended: boolean,
 ) => q.closedAt !== null && (!ended || q.verdict === null);
-
-// ---------------------------------------------------------------- the second opinion
 
 type Tone = 'ok' | 'bad' | 'warn' | 'neutral';
 export const OPINION_VERDICT: Record<QuantSecondOpinion['verdict'], { label: string; tone: Tone }> =
@@ -243,18 +205,11 @@ export const OPINION_VERDICT: Record<QuantSecondOpinion['verdict'], { label: str
     unclear: { label: 'Cannot tell', tone: 'neutral' },
   };
 
-/** Which question a second opinion is about by default: the open one, else the last asked. */
 export function defaultOpinionIndex(round: HostRoundView | null): number | null {
   if (!round) return null;
   return round.open ?? round.questions.at(-1)?.index ?? null;
 }
 
-// ---------------------------------------------------------------- the candidate's view
-
-/**
- * What the candidate's question panel says when no question is open in a hosted round: waiting
- * for the first, between questions, or the room has ended.
- */
 export function hostedWaiting(
   round: Pick<QuantRoundView, 'questions'>,
   ended: boolean,
@@ -278,7 +233,6 @@ export function hostedWaiting(
   };
 }
 
-/** The end dialog's line for a quant room. */
 export function hostedEndNote(round: Pick<QuantRoundView, 'questions' | 'phase'>): string {
   const asked = round.questions.length;
   if (asked === 0)
@@ -289,12 +243,6 @@ export function hostedEndNote(round: Pick<QuantRoundView, 'questions' | 'phase'>
     : `${plural(asked, 'question')} asked. You can still give a verdict on any question that has none in the report.`;
 }
 
-// ---------------------------------------------------------------- the bank browser
-
-/**
- * The browser's filters; `undefined` is "any". `track` is a site track (`topicInTrack`: a topic
- * shared into a track is in it), offered where the browser filters itself (the public bank).
- */
 export type BankQuery = {
   track?: Track;
   topic?: string;
@@ -305,10 +253,9 @@ export type BankQuery = {
   offset: number;
 };
 
-export const BANK_PAGE = 30;
+const BANK_PAGE = 30;
 export const NO_BANK_FILTERS: BankQuery = { offset: 0 };
 
-/** A change of filter starts again at the first page; a topic of the other track clears it. */
 export function withFilter(query: BankQuery, patch: Partial<Omit<BankQuery, 'offset'>>): BankQuery {
   const next: BankQuery = { ...query, ...patch, offset: 0 };
   if ('topic' in patch && patch.topic !== query.topic) next.subtopic = undefined;
@@ -321,17 +268,9 @@ export function withFilter(query: BankQuery, patch: Partial<Omit<BankQuery, 'off
   return next;
 }
 
-/**
- * Whether anything narrows the bank beyond its track. The track is a scope that is always shown
- * as chosen (a room made from the Quant tab starts on Quant), so it is not something to clear.
- */
 export const filtersActive = (q: BankQuery) =>
   Boolean(q.topic || q.subtopic || q.difficulty || q.type || q.q?.trim());
 
-/**
- * The host's bank search's query string (`HostBankQuery`) for these filters. Its `track` is a
- * topic's home, not a site track, so the desk's browser offers no track filter and none is sent.
- */
 export function hostBankParams(query: BankQuery, limit = BANK_PAGE): Partial<HostBankQuery> {
   return {
     ...(query.topic ? { topic: query.topic } : {}),
@@ -344,22 +283,17 @@ export function hostBankParams(query: BankQuery, limit = BANK_PAGE): Partial<Hos
   };
 }
 
-/** One row of the browser: the question as it will be posed, with its material when known. */
 export type BankItem = {
   question: PublicQuizQuestion & { topicTitle: string };
-  /** The solution and interviewer's material (the host's bank search); null before the room exists. */
   material: HostQuestionMaterial | null;
   status: HostBankStatus;
 };
 
-/** A topic of the browser's filter; `also` (the site tracks it is shared into) when known. */
 export type BankTopic = HostBankPage['topics'][number] & { also?: readonly Track[] };
 
-/** The topics a track filter leaves, in that track's order (its own first, then shared ones). */
 export const topicsForTrack = (topics: readonly BankTopic[], track: Track | undefined) =>
   track ? topicsOf(topics, track) : [...topics];
 
-/** A page of the browser, whichever source it came from. */
 export type BankView = {
   total: number;
   offset: number;
@@ -384,13 +318,6 @@ export function fromHostPage(page: HostBankPage): BankView {
   };
 }
 
-/**
- * The browser's page put together from the public question bank (`GET /api/quiz/topics/:slug/
- * questions`, prompts only), for building a queue before the room exists: the same filters as
- * the host's bank search (`q` matches the prompt, the subtopic or the id), quant topics first and
- * then each home in study order (with a track filter: that track's own topics, then those shared
- * into it), and `queued` for what is in the queue being built.
- */
 export function searchPublicBank(
   banks: readonly QuizBank[],
   query: BankQuery,
@@ -457,19 +384,12 @@ export function searchPublicBank(
   };
 }
 
-/** "31–60 of 212". */
 export function pageLabel(v: Pick<BankView, 'total' | 'offset' | 'items'>): string {
   if (v.total === 0) return 'No questions';
   return `${v.offset + 1}–${v.offset + v.items.length} of ${v.total}`;
 }
 
-// ---------------------------------------------------------------- the queue at creation
-
-/** A question picked for the queue before the room exists: what the list shows of it. */
 export type QueuedPick = Pick<
   BankItem['question'],
   'id' | 'topic' | 'topicTitle' | 'difficulty' | 'type' | 'prompt' | 'subtopic' | 'choices' | 'code'
 >;
-
-/** "3:05 open". */
-export const openLabel = (sec: number) => `${formatClock(sec)} open`;

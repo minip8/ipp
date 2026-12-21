@@ -1,15 +1,3 @@
-/**
- * Fair stake, in the browser: the bets of a run (from its seed), marking, the run as a pure
- * reducer, and what the review says.
- *
- * A bet is an event from a fixed catalog over one or two fair dice, one or two cards from a
- * shuffled 52-card deck, and a fair coin, with its probability counted exactly here (by formula:
- * the tests count the same events by enumerating their outcomes), and a payout. The fair stake is
- * payout × p / (1 − p): the payout times the favourable outcomes over the unfavourable ones. Each
- * payout is drawn among those that make that a whole number of cents, mostly a whole number of
- * dollars, so the answer is exact and the marking can be too. Events with p = 1/2 are left out
- * (the stake is the payout: nothing to work out), and no event comes up twice in a run.
- */
 import {
   FAIR_STAKE_ANSWER_MAX,
   FAIR_STAKE_FAMILIES,
@@ -29,13 +17,6 @@ import { NOT_A_NUMBER, type Verdict } from '@/features/drill/logic';
 import { COUNTDOWN_MS, countdownDigit } from '../shell/logic';
 import { Rng } from '../shell/rng';
 
-// ---------------------------------------------------------------- the events
-
-/**
- * What an event says, in a form the tests can check by enumeration: the face of one die; the two
- * faces of two dice; one card or an unordered pair of cards; heads among n flips; the flip of the
- * first head.
- */
 export type StakeRule =
   | { on: 'die'; test: 'face'; k: number }
   | { on: 'die'; test: 'at-least' | 'at-most'; k: number }
@@ -76,13 +57,9 @@ export type StakeRule =
 export interface StakeEvent {
   family: FairStakeFamily;
   rule: StakeRule;
-  /** What is done, above the event: `Two dice are rolled`. */
   setup: string;
-  /** The event, the question's large line: `The sum is 7`. */
   text: string;
-  /** Both in one line, for the result and the review: `Two dice: the sum is 7`. */
   line: string;
-  /** The probability, in lowest terms. */
   num: number;
   den: number;
 }
@@ -101,10 +78,8 @@ const choose = (n: number, k: number): number => {
   for (let i = 1; i <= k; i++) c = (c * (n - k + i)) / i;
   return c;
 };
-/** Ways two dice make a sum of s. */
 const sumWays = (s: number) => Math.max(0, 6 - Math.abs(s - 7));
 
-/** The event's favourable outcomes over all of them, by counting (not reduced). */
 function counted(rule: StakeRule): [number, number] {
   switch (rule.on) {
     case 'die':
@@ -124,10 +99,8 @@ function counted(rule: StakeRule): [number, number] {
           for (let s = 2; s <= rule.k; s++) w += sumWays(s);
           return [w, 36];
         }
-        // The higher is k: both at most k, less both at most k − 1.
         case 'higher':
           return [rule.k * rule.k - (rule.k - 1) * (rule.k - 1), 36];
-        // (1, 1 + d) to (6 − d, 6), either way round.
         case 'differ':
           return [2 * (6 - rule.k), 36];
         case 'double':
@@ -245,8 +218,7 @@ function eventOf(
   };
 }
 
-/** Every event a bet can be on; p = 1/2 left out. */
-export function stakeCatalog(): StakeEvent[] {
+function stakeCatalog(): StakeEvent[] {
   const out: StakeEvent[] = [];
   const add = (family: FairStakeFamily, rule: StakeRule, setup: string, text: string) =>
     out.push(eventOf(family, rule, setup, text));
@@ -307,42 +279,31 @@ export function stakeCatalog(): StakeEvent[] {
   return out.filter((e) => !(e.num === 1 && e.den === 2));
 }
 
-/** Built once: the catalog is the same for every run. */
 export const STAKE_EVENTS: readonly StakeEvent[] = stakeCatalog();
-
-// ---------------------------------------------------------------- the bets
 
 export interface StakeBet {
   index: number;
   event: StakeEvent;
-  /** Won when the event happens, whole dollars. */
   payout: number;
-  /** The fair stake in cents, and as written (`6`, `7.50`). */
   cents: number;
   stake: string;
 }
 
-/** How often a run draws from each family (two dice and coins have the most events). */
-export const FAMILY_WEIGHTS: readonly (readonly [FairStakeFamily, number])[] = [
+const FAMILY_WEIGHTS: readonly (readonly [FairStakeFamily, number])[] = [
   ['one-die', 1],
   ['two-dice', 3],
   ['one-card', 2],
   ['two-cards', 2],
   ['coins', 3],
 ];
-/** A family is not drawn more than this many times running. */
 export const MAX_FAMILY_STREAK = 2;
-/** Payouts a bet offers, whole dollars. */
 export const PAYOUT_MIN = 2;
 export const PAYOUT_MAX = 400;
-/** Fair stakes a bet may have, in cents. */
 export const STAKE_MIN_CENTS = 50;
 export const STAKE_MAX_CENTS = 1_500_00;
-/** Share of bets whose stake is a whole number of dollars, where the event allows one. */
-export const WHOLE_SHARE = 0.75;
+const WHOLE_SHARE = 0.75;
 
-/** The payouts that give the event a clean stake in bounds, and which of them a whole one. */
-export function payoutsFor(e: Pick<StakeEvent, 'num' | 'den'>): { all: number[]; whole: number[] } {
+function payoutsFor(e: Pick<StakeEvent, 'num' | 'den'>): { all: number[]; whole: number[] } {
   const all: number[] = [];
   const whole: number[] = [];
   for (let p = PAYOUT_MIN; p <= PAYOUT_MAX; p++) {
@@ -356,7 +317,6 @@ export function payoutsFor(e: Pick<StakeEvent, 'num' | 'den'>): { all: number[];
 
 const PAYOUTS = new Map(STAKE_EVENTS.map((e) => [e, payoutsFor(e)]));
 
-/** The bets of a run: a function of the mode and the seed alone. */
 export function buildBets(mode: string, seed: number): StakeBet[] {
   const m = fairStakeMode(mode);
   const rng = new Rng(seed);
@@ -378,11 +338,8 @@ export function buildBets(mode: string, seed: number): StakeBet[] {
   return out;
 }
 
-// ---------------------------------------------------------------- marking
-
 const PERCENT = 'An amount, not a percentage';
 
-/** The contract's marking, and why text that is not a stake is not taken. */
 export function markStake(bet: StakeBet, typed: string): Verdict {
   const s = typed.trim();
   if (!s) return { outcome: 'empty' };
@@ -391,11 +348,9 @@ export function markStake(bet: StakeBet, typed: string): Verdict {
   return { outcome: fairStakeMark({ stake: bet.stake, given: s }) === 'right' ? 'right' : 'wrong' };
 }
 
-/** Dollars as the screen writes them: `$30`, `$7.50`. */
 export const dollars = (text: string) => `$${text}`;
 
-/** p/(1 − p) of a probability written `n/d`, in lowest terms: `1/5`, `31`. */
-export function oddsOf(p: string): string {
+function oddsOf(p: string): string {
   const [n, d] = fairStakeProbability(p);
   const g = gcd(n, d - n);
   const a = n / g;
@@ -403,22 +358,17 @@ export function oddsOf(p: string): string {
   return b === 1 ? String(a) : `${a}/${b}`;
 }
 
-/** The working of a bet: `p = 1/6, p/(1 − p) = 1/5, $30 × 1/5 = $6`. */
-export function workedStake(b: Pick<FairStakeBet, 'p' | 'payout' | 'stake'>): string {
+function workedStake(b: Pick<FairStakeBet, 'p' | 'payout' | 'stake'>): string {
   const odds = oddsOf(b.p);
   return `p = ${b.p}, p/(1 − p) = ${odds}, ${dollars(String(b.payout))} × ${odds} = ${dollars(b.stake)}`;
 }
 
-// ---------------------------------------------------------------- the run
-
-export type Outcome = 'right' | 'wrong' | 'skipped';
+type Outcome = 'right' | 'wrong' | 'skipped';
 
 export interface StakeAnswer {
   index: number;
   outcome: Outcome;
-  /** The text typed; null for a skip. */
   given: string | null;
-  /** Time on the bet, ms. */
   ms: number;
 }
 
@@ -428,18 +378,13 @@ export interface RunState {
   bets: StakeBet[];
   clockMs: number;
   phase: 'countdown' | 'running' | 'over';
-  /** When the countdown began. */
   phaseAt: number;
-  /** The countdown's digit. */
   frame: number;
-  /** When the first bet was shown (the end of the countdown). */
   startedAt: number | null;
   shownAt: number;
-  /** The whole seconds the clock shows; a tick that leaves them returns the same state. */
   seconds: number;
   index: number;
   draft: string;
-  /** Why the last Enter was not taken; `count` grows so the field shakes again each time. */
   invalid: { note: string; count: number } | null;
   answers: StakeAnswer[];
   endedBy: 'done' | 'time' | 'stop' | null;
@@ -453,7 +398,6 @@ export type RunAction =
   | { type: 'skip'; now: number }
   | { type: 'stop'; now: number };
 
-/** What the field holds at most (the result keeps no more of it). */
 export const DRAFT_MAX = FAIR_STAKE_ANSWER_MAX;
 
 export function initRun(mode: string, seed: number, now: number): RunState {
@@ -481,7 +425,7 @@ export function initRun(mode: string, seed: number, now: number): RunState {
 export const currentBet = (s: RunState): StakeBet | null =>
   s.phase === 'running' ? (s.bets[s.index] ?? null) : null;
 
-export const remainingMs = (s: RunState, now: number) =>
+const remainingMs = (s: RunState, now: number) =>
   s.startedAt === null ? s.clockMs : Math.max(0, s.startedAt + s.clockMs - now);
 
 const over = (s: RunState, endedBy: 'done' | 'time' | 'stop', playedMs: number): RunState => ({
@@ -493,7 +437,6 @@ const over = (s: RunState, endedBy: 'done' | 'time' | 'stop', playedMs: number):
   invalid: null,
 });
 
-/** The clock at `now`: the countdown's end starts the run, the deadline ends it. */
 function clock(s: RunState, now: number): RunState {
   if (s.phase === 'countdown' && now - s.phaseAt >= COUNTDOWN_MS) {
     const at = s.phaseAt + COUNTDOWN_MS;
@@ -554,16 +497,14 @@ export function runReducer(s: RunState, a: RunAction): RunState {
   }
 }
 
-export const runCounts = (s: Pick<RunState, 'answers'>) => ({
+const runCounts = (s: Pick<RunState, 'answers'>) => ({
   right: s.answers.filter((x) => x.outcome === 'right').length,
   wrong: s.answers.filter((x) => x.outcome === 'wrong').length,
   skipped: s.answers.filter((x) => x.outcome === 'skipped').length,
 });
 
-/** The score the screen shows: the contract's, of the answers so far. */
 export const runScore = (s: Pick<RunState, 'answers'>) => fairStakeScore(runCounts(s));
 
-/** What the run reports: null when it ended before a bet was answered or skipped. */
 export function resultOf(s: RunState): FairStakeResult | null {
   if (s.answers.length === 0 || s.endedBy === null) return null;
   const bets: FairStakeBet[] = [];
@@ -583,8 +524,6 @@ export function resultOf(s: RunState): FairStakeResult | null {
   return { bets, endedBy: s.endedBy, playedMs: s.playedMs };
 }
 
-// ---------------------------------------------------------------- the review
-
 const ODDS_TIP =
   'The fair stake is the payout times p/(1 − p), which is the favourable outcomes over the unfavourable ones: a sum of 7 has 6 ways in 36, so a $30 payout is worth 30 × 6/30 = $6.';
 
@@ -600,36 +539,30 @@ const FAMILY_TIP: Record<FairStakeFamily, string> = {
     'n flips have 2ⁿ outcomes and exactly k heads takes C(n, k) of them: 2 heads in 4 flips is 6 of 16, so the odds are 6/10.',
 };
 
-export interface FamilyReview {
+interface FamilyReview {
   family: FairStakeFamily;
   right: number;
   wrong: number;
   skipped: number;
   total: number;
-  /** Mean seconds a bet. */
   meanSec: number;
-  /** right / (right + wrong); null when none was answered. */
   accuracy: number | null;
 }
 
-export interface MissedBet extends FairStakeBet {
+interface MissedBet extends FairStakeBet {
   mark: 'wrong' | 'skipped';
-  /** p/(1 − p) in lowest terms. */
   odds: string;
   worked: string;
 }
 
-export interface StakeReview {
+interface StakeReview {
   right: number;
   wrong: number;
   skipped: number;
   score: number;
   bets: number;
-  /** Bets answered or skipped. */
   reached: number;
-  /** Seconds a bet reached; null before any. */
   paceSec: number | null;
-  /** The pace that finishes the test on the clock. */
   targetSec: number;
   byFamily: FamilyReview[];
   missed: MissedBet[];

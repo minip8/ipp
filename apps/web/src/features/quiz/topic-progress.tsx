@@ -1,9 +1,8 @@
-/** A topic's progress as Practice and the study path show it: a line of text and a bar. */
 import type { QuizTopicStats } from '@ipp/contracts';
 import { formatPercent, plural } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
-export function ProgressBar({ value, className }: { value: number; className?: string }) {
+function ProgressBar({ value, className }: { value: number; className?: string }) {
   return (
     <span
       className={cn('block h-1.5 w-full overflow-hidden rounded-full bg-surface-3', className)}
@@ -17,14 +16,12 @@ export function ProgressBar({ value, className }: { value: number; className?: s
   );
 }
 
-/** "12 of 84 questions answered" (with the accuracy once there is any, when asked) over a bar. */
 export function TopicProgress({
   t,
   accuracy = false,
   className,
 }: {
   t: Pick<QuizTopicStats, 'questionCount' | 'answered' | 'accuracy'>;
-  /** Also say how many were right, once something is answered. */
   accuracy?: boolean;
   className?: string;
 }) {

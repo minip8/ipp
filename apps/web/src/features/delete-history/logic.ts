@@ -1,10 +1,3 @@
-/**
- * Wording and cache rules for deleting from the user's own history: one quiz attempt (any mode,
- * running or finished), the whole quiz history, one mental math drill run, or every run. The
- * wording says what the deletion does to the numbers, which all read what is left: quiz stats,
- * the roadmap, question status and "Prefer questions I missed" use the latest countable answer
- * per question, and drill bests the highest full-mix run.
- */
 import {
   DRILL_LEVEL_LABEL,
   type DrillBest,
@@ -19,29 +12,22 @@ import { ApiRequestError } from '@/lib/api';
 import { plural } from '@/lib/format';
 
 export type DeleteCopy = {
-  /** Button label and accessible name prefix. */
   action: string;
   title: string;
   description: string;
-  /** Heading over `lost`. */
   lostHeading: string;
-  /** What goes and what changes, one line each. */
   lost: string[];
   confirm: string;
   pending: string;
   done: string;
-  /** First words of the error shown when it fails. */
   failed: string;
 };
 
-/** What the confirmation needs to know about an attempt (from its summary or its page). */
 export type AttemptTarget = {
   id: string;
   mode: QuizMode;
   status: 'active' | 'finished';
-  /** The topics' titles, joined. */
   topics: string;
-  /** Questions with a recorded answer. */
   answered: number;
 };
 
@@ -121,8 +107,7 @@ export function clearQuizHistoryCopy(attempts: number, elsewhere = 0): DeleteCop
   };
 }
 
-/** The run is the one a best points at (bests name the earliest run with the top score). */
-export function holdsBest(run: DrillRun, bests: readonly DrillBest[]): boolean {
+function holdsBest(run: DrillRun, bests: readonly DrillBest[]): boolean {
   if (!isFullMix(run.config)) return false;
   return bests.some(
     (b) =>
@@ -173,13 +158,11 @@ export function clearDrillHistoryCopy(totalRuns: number): DeleteCopy {
   };
 }
 
-/** A 404 on delete means it is already gone (a double click, another tab): that is success. */
 export const alreadyGone = (err: unknown) => err instanceof ApiRequestError && err.isNotFound;
 
 export const withoutAttempt = (list: QuizAttemptSummary[] | undefined, id: string) =>
   list?.filter((a) => a.id !== id);
 
-/** The history without one run, for a 404 (it was already gone): bests are left to a refetch. */
 export const withoutRun = (h: DrillHistory | undefined, id: string): DrillHistory | undefined =>
   h && {
     ...h,

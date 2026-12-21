@@ -39,7 +39,6 @@ import { parse as parseYaml } from 'yaml';
 import { z } from 'zod';
 
 export const CONTENT_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-/** File extension per language: solution.<ext>, starter.<ext>, harness.<ext>. */
 export const EXTENSIONS: Record<Language, string> = { cpp: 'cpp', python: 'py', java: 'java' };
 
 const read = (path: string) => readFileSync(path, 'utf8');
@@ -206,7 +205,6 @@ export function loadQuizQuestions(root = CONTENT_ROOT): QuizQuestion[] {
 
 export { TestCase };
 
-/** The game files under games/, sorted: `<id>.yaml`. */
 export function listQuantGameFiles(root = CONTENT_ROOT): string[] {
   const dir = join(root, 'games');
   if (!existsSync(dir)) return [];
@@ -233,7 +231,6 @@ export function loadQuantGame(file: string, quantTopics: ReadonlySet<string>, ro
   return game;
 }
 
-/** Every market-making game under games/ (ARCHITECTURE §8.3). */
 export function loadQuantGames(root = CONTENT_ROOT): QuantGame[] {
   const quant = new Set(
     loadQuizTopics(root)

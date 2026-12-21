@@ -47,7 +47,6 @@ type AttemptRow = typeof quizAttempts.$inferSelect;
 export function quizRoutes(ctx: Ctx) {
   const r = new Hono<Env>();
   const { db } = ctx;
-  // The question bank: browse a topic and answer questions outside any attempt.
   r.route('/', quizBankRoutes(ctx));
 
   async function loadAttempt(id: string, userId: string): Promise<AttemptRow> {
@@ -60,7 +59,6 @@ export function quizRoutes(ctx: Ctx) {
     return row;
   }
 
-  /** Deleting from one's own history: generous, but not a loop that hammers the database. */
   async function deleteLimit(userId: string) {
     const wait = await ctx.limiter.hit([
       { key: `histdel:u:${userId}`, ...ctx.config.limits.historyDeletes.userBurst },
@@ -68,7 +66,6 @@ export function quizRoutes(ctx: Ctx) {
     if (wait > 0) throw rateLimited(wait);
   }
 
-  /** An answer written after its attempt was deleted (a reply in flight): the attempt is gone. */
   async function unlessDeleted<T>(write: Promise<T>): Promise<T> {
     try {
       return await write;
@@ -130,7 +127,6 @@ export function quizRoutes(ctx: Ctx) {
 
   r.get('/quiz/topics', async (c) => {
     const user = requireAccount(c);
-    // Latest graded answer per question, from attempts and the question bank.
     const latest = db.$with('latest').as(latestAnswers(db, user.id, { graded: true }));
     const rows = await db
       .with(latest)
@@ -165,7 +161,6 @@ export function quizRoutes(ctx: Ctx) {
     return c.json(out);
   });
 
-  /** Every topic in study order, with its roadmap and the caller's progress on each node. */
   r.get('/quiz/roadmap', async (c) => {
     const user = requireAccount(c);
     const [topics, counts] = await Promise.all([
@@ -194,8 +189,6 @@ export function quizRoutes(ctx: Ctx) {
         and(
           scope,
           eq(quizQuestions.active, true),
-          // Practice and exam are graded automatically (every type but short, numeric included);
-          // open questions belong to a discussion.
           body.mode === 'discussion'
             ? eq(quizQuestions.type, 'short')
             : ne(quizQuestions.type, 'short'),
@@ -207,7 +200,6 @@ export function quizRoutes(ctx: Ctx) {
     let chosen: string[];
     if (!body.focusWeak) chosen = shuffle(pool.map((p) => p.id)).slice(0, body.count);
     else {
-      // Latest countable answer per question for this user (attempts and question bank).
       const seen = await latestAnswerMap(db, user.id, { questionIds: pool.map((p) => p.id) });
       chosen = weakFirst(
         pool.map((p) => p.id),
@@ -251,11 +243,6 @@ export function quizRoutes(ctx: Ctx) {
     return c.json(out);
   });
 
-  /**
-   * Deletes one of the caller's attempts, running or finished, with its answers (they cascade).
-   * Stats, the roadmap, question status and "focus weak" read the latest countable answer per
-   * question, so they fall back to whatever answer is left. Someone else's id is a 404.
-   */
   r.delete('/quiz/attempts/:id', async (c) => {
     const user = requireAccount(c);
     await deleteLimit(user.id);
@@ -270,10 +257,6 @@ export function quizRoutes(ctx: Ctx) {
     return c.json(out);
   });
 
-  /**
-   * Clears the caller's quiz history: every attempt with its answers and every question-bank
-   * answer. The judged questions of quant rounds stay: they belong to those interviews.
-   */
   r.delete('/quiz/history', async (c) => {
     const user = requireAccount(c);
     await deleteLimit(user.id);
@@ -319,7 +302,6 @@ export function quizRoutes(ctx: Ctx) {
       .from(quizAnswers)
       .where(and(eq(quizAnswers.attemptId, attempt.id), eq(quizAnswers.questionId, q.id)));
 
-    // A self-grade for a short answer recorded without a model; allowed after an exam is finished.
     const selfGrade = applySelfGrade(existing, body.response);
     if (attempt.status === 'finished' && !selfGrade)
       throw conflict('attempt_finished', 'This attempt is finished');
@@ -327,7 +309,6 @@ export function quizRoutes(ctx: Ctx) {
       throw conflict('already_answered', 'This question has already been answered');
     }
 
-    // A self-grade keeps the originally submitted text; only the grade changes.
     const response = selfGrade?.response ?? body.response;
     const graded = selfGrade?.graded ?? (await gradeResponse(ctx, user.id, q, body.response));
     const values = {
@@ -414,7 +395,6 @@ export function quizRoutes(ctx: Ctx) {
           .values({
             attemptId: attempt.id,
             questionId: q.id,
-            // Everything the candidate said, so results and the question bank read like any answer.
             response: { type: 'short', text: said.map((t) => t.text).join('\n\n') },
             score,
             correct: score >= CORRECT_THRESHOLD,

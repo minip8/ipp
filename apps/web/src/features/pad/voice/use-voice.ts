@@ -7,11 +7,6 @@ import { type VoiceErrorCode, type VoiceTransport, WebSpeechTransport } from './
 
 export type VoiceMode = 'push' | 'handsfree';
 
-/**
- * Voice on top of chat: final transcripts are sent as chat messages (via "voice"), and interviewer
- * messages that arrive while voice is on are spoken (a quant round's posed question is pointed to,
- * not read: see `spokenText`). Speaking over the interviewer interrupts it.
- */
 export function useVoice({
   enabled,
   messages,
@@ -21,7 +16,6 @@ export function useVoice({
 }: {
   enabled: boolean;
   messages: Message[];
-  /** A quant pad's round, which numbers its `question` messages. */
   round?: QuantRoundView | null;
   onUtterance: (text: string) => void;
   transportFactory?: () => VoiceTransport;
@@ -36,7 +30,6 @@ export function useVoice({
   const [error, setError] = useState<{ code: VoiceErrorCode; message: string } | null>(null);
   const onUtteranceRef = useRef(onUtterance);
   onUtteranceRef.current = onUtterance;
-  // Read when a message is spoken, not a reason to speak: a round update alone says nothing.
   const roundRef = useRef(round);
   roundRef.current = round;
   // Everything already in the transcript when the pad opens is history, never read aloud.
@@ -63,7 +56,6 @@ export function useVoice({
     };
   }, []);
 
-  // Messages that exist when voice is switched on are history; only new ones are spoken.
   useEffect(() => {
     if (!enabled) {
       spoken.current = new Set(messages.map((m) => m.id));

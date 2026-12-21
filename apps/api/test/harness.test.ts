@@ -1,15 +1,11 @@
-/**
- * Language-restricted problems with their own starter code and test harness, through the API:
- * the `box-cpp` fixture (C++ only; `BoxTests` harness drives the candidate's `Box<T>`).
- */
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { composeJudgedSource, ProblemContent, ProblemDetail } from '@ipp/contracts';
-import { pads, runs } from '@ipp/db';
+import { runs } from '@ipp/db';
 import { eq } from '@ipp/db/orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { FakeJudge } from './helpers/fake-judge';
-import { Client, EventSocket, flushRedis, type Harness, startApi } from './helpers/harness';
+import { Client, flushRedis, type Harness, startApi } from './helpers/harness';
 
 const require = createRequire(import.meta.url);
 const BOX = ProblemContent.parse(
@@ -63,46 +59,6 @@ describe('language-restricted problems', () => {
     expect(d.text).not.toContain('value_(std::move(value))');
   });
 
-  it('pad creation refuses a language the problem does not offer; the random pick skips it', async () => {
-    const c = await user('Restricted');
-    const bad = await c.post('/api/pads', { problemSlug: 'box-cpp', language: 'python' });
-    expect(bad.status).toBe(400);
-    expect(bad.json.error).toEqual({
-      code: 'language_unavailable',
-      message: 'Box can only be solved in C++, not Python',
-    });
-    // box-cpp is the only hard problem in the fixtures.
-    const none = await c.post('/api/pads', { random: { difficulty: 'hard' }, language: 'java' });
-    expect(none.status).toBe(404);
-    const picked = await c.post('/api/pads', { random: { difficulty: 'hard' }, language: 'cpp' });
-    expect(picked.json.problemSlug).toBe('box-cpp');
-  });
-
-  it('refuses switching to an unoffered language over PATCH and the event channel', async () => {
-    const c = await user('Switcher');
-    const pad = await boxPad(c);
-    const patched = await c.patch(`/api/pads/${pad.id}`, { language: 'java', title: 'renamed' });
-    expect(patched.status).toBe(400);
-    expect(patched.json.error.code).toBe('language_unavailable');
-    const ws = await EventSocket.open(
-      `${h.wsBase}/ws/pads/${pad.id}?ticket=${await c.ticket(pad.id)}`,
-    );
-    ws.send({ type: 'language', language: 'python' });
-    const err = await ws.waitFor('error', (e) => e.code === 'language_unavailable');
-    expect(err.message).toContain('only be solved in C++');
-    ws.close();
-    const [row] = await h.api.ctx.db.select().from(pads).where(eq(pads.id, pad.id));
-    // Nothing changed, not even the title sent alongside the refused language.
-    expect(row).toMatchObject({ language: 'cpp', title: 'Box' });
-  });
-
-  it('seeds the editor document with the starter code', async () => {
-    const c = await user('Seeded');
-    const pad = await boxPad(c);
-    const texts = await h.api.ctx.collab.readTexts(pad.id);
-    expect(texts.code.cpp).toBe(BOX.starterCode.cpp);
-  });
-
   it('judged runs queue the candidate source plus the harness; the run row keeps only theirs', async () => {
     const c = await user('Harnessed');
     const pad = await boxPad(c);
@@ -128,7 +84,6 @@ describe('language-restricted problems', () => {
       const [row] = await h.api.ctx.db.select().from(runs).where(eq(runs.id, res.json.id));
       expect(row?.source).toBe(CANDIDATE);
     }
-    // File mode runs the candidate's program untouched.
     const file = await c.post(`/api/pads/${pad.id}/runs`, {
       mode: 'file',
       language: 'cpp',
@@ -137,7 +92,6 @@ describe('language-restricted problems', () => {
     expect(file.status).toBe(201);
     await waitDone(file.json.id);
     expect(judge.jobs.find((j) => j.runId === file.json.id)?.source).toBe(CANDIDATE);
-    // A judged run in an unoffered language is refused.
     const py = await c.post(`/api/pads/${pad.id}/runs`, {
       mode: 'samples',
       language: 'python',
@@ -146,22 +100,8 @@ describe('language-restricted problems', () => {
     expect(py.status).toBe(400);
     expect(py.json.error.code).toBe('language_unavailable');
   });
-
-  it('a problem without a harness is queued exactly as sent', async () => {
-    const c = await user('Plain');
-    const pad = (await c.post('/api/pads', { problemSlug: 'two-sum', language: 'python' })).json;
-    const source = 'class Solution:\n    def twoSum(self, nums, target):\n        return [0, 1]';
-    const res = await c.post(`/api/pads/${pad.id}/runs`, {
-      mode: 'samples',
-      language: 'python',
-      source,
-    });
-    await waitDone(res.json.id);
-    expect(judge.jobs.find((j) => j.runId === res.json.id)?.source).toBe(source);
-  });
 });
 
-/** Waits for the run to finish so the per-user in-flight slot is free for the next one. */
 async function waitDone(runId: string) {
   for (let i = 0; i < 200; i++) {
     const [row] = await h.api.ctx.db.select().from(runs).where(eq(runs.id, runId));

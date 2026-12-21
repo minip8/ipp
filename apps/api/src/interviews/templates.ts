@@ -29,7 +29,6 @@ import { isId } from './service';
 const nameTaken = () =>
   conflict('template_name_taken', 'You already have a plan of that name in this track');
 
-/** Saving, renaming or deleting one: a per-user burst and daily allowance. */
 export async function templateWriteLimit(ctx: Ctx, userId: string): Promise<void> {
   const l = ctx.config.limits.templateWrites;
   const wait = await ctx.limiter.hit([
@@ -39,7 +38,6 @@ export async function templateWriteLimit(ctx: Ctx, userId: string): Promise<void
   if (wait > 0) throw rateLimited(wait);
 }
 
-/** The user's templates in every track, by name whatever its case, then id. */
 export async function templatesOf(ctx: Ctx, userId: string): Promise<InterviewTemplate[]> {
   const rows = await ctx.db
     .select()
@@ -82,7 +80,6 @@ export async function saveTemplate(
   }
 }
 
-/** Renames it and/or replaces its plan; someone else's or an unknown id is 404. */
 export async function updateTemplate(
   ctx: Ctx,
   userId: string,
@@ -109,7 +106,6 @@ export async function updateTemplate(
   return templateView(row);
 }
 
-/** Deletes it; someone else's, an unknown id or one already deleted is 404. */
 export async function deleteTemplate(ctx: Ctx, userId: string, id: string): Promise<void> {
   if (!isId(id)) throw notFound('Template');
   const [row] = await ctx.db

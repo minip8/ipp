@@ -1,9 +1,7 @@
 /**
  * Quick estimates' items: one generator per family, each drawing its figures from the item's own
- * random stream and computing the true value exactly in code (integer or BigInt arithmetic,
- * closed forms, a sieve, a sum), never from a stored table. Every input of a rate item is stated
- * in its text, so no fact of the world can be wrong. Every item keeps its family and figures, so
- * the tests can recompute each truth by a method of their own.
+ * random stream and computing the true value exactly in code (integer or BigInt arithmetic, closed
+ * forms, a sieve, a sum), never from a stored table.
  */
 import {
   QUICK_ESTIMATES_FAMILIES,
@@ -17,26 +15,19 @@ export interface QuickItem {
   family: QuickEstimatesFamily;
   kind: QuickEstimatesKind;
   rule: QuickEstimatesRule;
-  /** The figures drawn, for the tests' recomputation. */
   params: Record<string, number>;
   text: string;
-  /** The true value: exact when a whole number, else to six significant figures. */
   truth: number;
-  /** A line on the quick way there, shown in the review. */
   shortcut: string;
 }
 
 interface Made {
   params: Record<string, number>;
   text: string;
-  /** The exact value, before rounding to six figures. */
   value: number;
   shortcut: string;
 }
 
-// ---------------------------------------------------------------- writing numbers
-
-/** 14,029,218 · 0.25 */
 export const grouped = (v: number, maxDecimals = 6) =>
   v.toLocaleString('en-US', { maximumFractionDigits: maxDecimals });
 
@@ -53,17 +44,15 @@ const SUPERSCRIPT: Record<string, string> = {
   '9': '⁹',
   '-': '⁻',
 };
-export const superscript = (n: number) => [...String(n)].map((c) => SUPERSCRIPT[c] ?? c).join('');
+const superscript = (n: number) => [...String(n)].map((c) => SUPERSCRIPT[c] ?? c).join('');
 
-/** 1.308 × 10¹², to `sig` significant figures, trailing zeros dropped. */
 export function scientific(v: number, sig: number): string {
   const [m = '0', e = '0'] = v.toExponential(sig - 1).split('e');
   const mantissa = m.includes('.') ? m.replace(/0+$/, '').replace(/\.$/, '') : m;
   return `${mantissa} × 10${superscript(Number(e))}`;
 }
 
-/** A rough figure for a shortcut line: 14.1 million, 3,700, 1.3 × 10¹². */
-export function approx(v: number): string {
+function approx(v: number): string {
   if (v >= 1e12) return scientific(v, 2);
   const three = Number(v.toPrecision(3));
   if (v >= 1e9) return `${grouped(three / 1e9, 2)} billion`;
@@ -71,13 +60,9 @@ export function approx(v: number): string {
   return grouped(three);
 }
 
-/** Rounded to two significant figures (4,738 to 4,700), for a shortcut's round numbers. */
-export const twoFigures = (v: number) => Number(v.toPrecision(2));
+const twoFigures = (v: number) => Number(v.toPrecision(2));
 
-/** The value as an item keeps it: exact when whole, else to six significant figures. */
-export const keptValue = (v: number) => (Number.isInteger(v) ? v : Number(v.toPrecision(6)));
-
-// ---------------------------------------------------------------- exact helpers
+const keptValue = (v: number) => (Number.isInteger(v) ? v : Number(v.toPrecision(6)));
 
 const bigPow = (b: number, e: number) => BigInt(b) ** BigInt(e);
 const factorial = (n: number) => {
@@ -87,8 +72,7 @@ const factorial = (n: number) => {
 };
 const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
 
-/** The prime factors of n with their powers, smallest first. */
-export function factorize(n: number): [prime: number, power: number][] {
+function factorize(n: number): [prime: number, power: number][] {
   const out: [number, number][] = [];
   let rest = n;
   for (let p = 2; p * p <= rest; p++) {
@@ -108,7 +92,6 @@ const factorText = (n: number) =>
     .map(([p, e]) => (e === 1 ? String(p) : `${p}${superscript(e)}`))
     .join(' × ');
 
-/** The primes below n, by a sieve. */
 function primesBelow(n: number): number {
   const composite = new Uint8Array(n);
   let count = 0;
@@ -122,7 +105,6 @@ function primesBelow(n: number): number {
 
 const isSquare = (n: number) => Math.round(Math.sqrt(n)) ** 2 === n;
 const isCube = (n: number) => Math.round(Math.cbrt(n)) ** 3 === n;
-/** The whole part of the k-th root of n, exactly. */
 function intRoot(n: number, k: number): number {
   let r = Math.floor(n ** (1 / k));
   while ((r + 1) ** k <= n) r++;
@@ -130,10 +112,7 @@ function intRoot(n: number, k: number): number {
   return r;
 }
 
-// ---------------------------------------------------------------- the families
-
-/** The time-units items: what is asked, how many of the unit at most, and its size. */
-export const TIME_UNITS = [
+const TIME_UNITS = [
   {
     asks: 'seconds are there in {n} days',
     most: 400,
@@ -160,7 +139,7 @@ export const TIME_UNITS = [
   },
 ] as const;
 
-export const FAMILY_MAKERS: Record<QuickEstimatesFamily, (rng: Rng) => Made> = {
+const FAMILY_MAKERS: Record<QuickEstimatesFamily, (rng: Rng) => Made> = {
   product(rng) {
     const a = rng.intWhere(1200, 9899, (n) => n % 10 !== 0);
     const b = rng.chance(0.5)
@@ -295,7 +274,6 @@ export const FAMILY_MAKERS: Record<QuickEstimatesFamily, (rng: Rng) => Made> = {
     };
   },
   factorial(rng) {
-    // Either n! itself, or a ratio of factorials (a run of consecutive factors).
     if (rng.chance(0.3)) {
       const n = rng.int(11, 17);
       const rest = Number(factorial(n) / factorial(10));
@@ -518,7 +496,6 @@ export const FAMILY_MAKERS: Record<QuickEstimatesFamily, (rng: Rng) => Made> = {
   },
 };
 
-/** An item of a family, from its random stream. */
 export function itemFrom(family: QuickEstimatesFamily, rng: Rng): QuickItem {
   const m = FAMILY_MAKERS[family](rng);
   const { kind, rule } = QUICK_ESTIMATES_FAMILIES[family];

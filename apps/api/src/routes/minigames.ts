@@ -39,7 +39,6 @@ export function minigameRoutes(ctx: Ctx) {
   const r = new Hono<Env>();
   const { db } = ctx;
 
-  /** One row per game, mode and score of the user's (its earliest run); `minigameBests` picks. */
   const bestCandidates = (userId: string, game?: Minigame) =>
     db
       .select({
@@ -61,7 +60,6 @@ export function minigameRoutes(ctx: Ctx) {
         ),
       );
 
-  /** The caller's recent runs of one game, its bests and count (`GET`, and the answer to a delete). */
   async function historyOf(userId: string, game: Minigame): Promise<MinigameHistory> {
     const mine = and(eq(minigameRuns.userId, userId), eq(minigameRuns.game, game));
     const [rows, bests, [total]] = await Promise.all([
@@ -82,7 +80,6 @@ export function minigameRoutes(ctx: Ctx) {
     return raw;
   };
 
-  /** The lobby: for each game the caller has played, its run count, last run and bests. */
   r.get('/minigames', async (c) => {
     const user = requireAccount(c);
     const [counts, bests] = await Promise.all([
@@ -167,11 +164,6 @@ export function minigameRoutes(ctx: Ctx) {
     if (wait > 0) throw rateLimited(wait);
   }
 
-  /**
-   * Deletes one of the caller's runs and answers with the history of its game as it now is: a
-   * run that held a best hands it to the next highest run of its mode, or to none. Someone
-   * else's id is a 404.
-   */
   r.delete('/minigames/runs/:id', async (c) => {
     const user = requireAccount(c);
     await deleteLimit(user.id);
@@ -185,7 +177,6 @@ export function minigameRoutes(ctx: Ctx) {
     return c.json(await historyOf(user.id, row.game));
   });
 
-  /** Deletes every run of one game of the caller's, and so its bests. */
   r.delete('/minigames/runs', async (c) => {
     const user = requireAccount(c);
     const game = gameParam(c.req.query('game'));

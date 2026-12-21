@@ -11,18 +11,15 @@
  */
 import { type Interview, type PadSummary, padTrack, type Track } from '@ipp/contracts';
 
-/** What a pad is called in lists: its problem, or its own title when it has none (a room, a round). */
 export const padName = (p: Pick<PadSummary, 'problemTitle' | 'title'>) => p.problemTitle ?? p.title;
 
-/** A room's report is its host's; a candidate with an account only gets the pad back. */
 export const canOpenReport = (p: Pick<PadSummary, 'kind' | 'role'>) =>
   p.kind !== 'room' || p.role === 'owner';
 
-/** Seconds from start to end, or null while it has not ended. */
 export const padLength = (p: Pick<PadSummary, 'startedAt' | 'endedAt'>) =>
   p.endedAt ? (Date.parse(p.endedAt) - Date.parse(p.startedAt)) / 1000 : null;
 
-export type TrackPads = { active: PadSummary[]; ended: PadSummary[] };
+type TrackPads = { active: PadSummary[]; ended: PadSummary[] };
 
 /**
  * The track's pads started on their own, in the order given (the API's: newest first), under
@@ -36,23 +33,16 @@ export function padsInTrack(pads: readonly PadSummary[], track: Track): TrackPad
   };
 }
 
-/** A row of the lists: a pad of its own, a staged interview, or a one-stage interview. */
 export type Row =
   | { kind: 'pad'; pad: PadSummary }
   | { kind: 'interview'; interview: Interview }
-  /** Shown as its pad: `pad` is the stage's pad (made from the interview while not listed). */
   | { kind: 'single'; interview: Interview; pad: PadSummary };
 
-export const rowStartedAt = (r: Row) =>
-  r.kind === 'pad' ? r.pad.startedAt : r.interview.startedAt;
+const rowStartedAt = (r: Row) => (r.kind === 'pad' ? r.pad.startedAt : r.interview.startedAt);
 
 export const rowKey = (r: Row) => (r.kind === 'pad' ? `pad:${r.pad.id}` : `iv:${r.interview.id}`);
 
-/**
- * A one-stage interview's pad as the lists show it: its summary from `GET /api/pads`, or (while
- * that is not here) one made from what the interview says about it.
- */
-export function stagePad(interview: Interview, pads: readonly PadSummary[]): PadSummary | null {
+function stagePad(interview: Interview, pads: readonly PadSummary[]): PadSummary | null {
   const view = interview.stages[0];
   if (!view?.pad) return null;
   const listed = pads.find((p) => p.id === view.pad?.id);
@@ -83,16 +73,14 @@ function interviewRow(interview: Interview, pads: readonly PadSummary[]): Row | 
   return pad ? { kind: 'single', interview, pad } : { kind: 'interview', interview };
 }
 
-/** Rows newest first; rows that started together keep their order. */
 const byStart = (rows: Row[]) =>
   rows
     .map((r, i) => ({ r, i, t: Date.parse(rowStartedAt(r)) }))
     .sort((a, b) => b.t - a.t || a.i - b.i)
     .map((x) => x.r);
 
-export type TrackRows = { active: Row[]; ended: Row[] };
+type TrackRows = { active: Row[]; ended: Row[] };
 
-/** The track's interviews and its own pads, under way and finished, each newest first. */
 export function rowsInTrack(
   interviews: readonly Interview[],
   pads: readonly PadSummary[],
@@ -108,18 +96,11 @@ export function rowsInTrack(
   return { active: rows('active', own.active), ended: rows('ended', own.ended) };
 }
 
-/** Whether any coding stage of the interview was solved (its pad has an accepted submission). */
-export const solvedStages = (interview: Interview, pads: readonly PadSummary[]) =>
+const solvedStages = (interview: Interview, pads: readonly PadSummary[]) =>
   interview.stages.filter(
     (s) => s.stage.kind === 'coding' && s.pad && pads.find((p) => p.id === s.pad?.id)?.accepted,
   ).length;
 
-/**
- * The figures over the page: interviews finished (a staged interview once, whatever its stages)
- * and, on Software, the problems solved in them (every coding stage accepted counts, as does a
- * pad of its own). A quant round is scored question by question in its report, so Quant counts
- * only what was finished.
- */
 export function interviewFigures(
   track: Track,
   { ended }: Pick<TrackRows, 'ended'>,

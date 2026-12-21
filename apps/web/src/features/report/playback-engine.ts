@@ -1,10 +1,3 @@
-/**
- * Pure editor-history reconstruction for the report's playback.
- *
- * The API sends the pad's Yjs updates in order (`Playback.updates`, base64). To show the code at
- * time t we apply every update with `at <= t` to an empty doc. Moving forward applies only the new
- * updates; moving backward restores the nearest cached snapshot and replays from there.
- */
 import {
   type Language,
   type Message,
@@ -14,9 +7,9 @@ import {
 } from '@ipp/contracts';
 import * as Y from 'yjs';
 
-export type DecodedUpdate = { seq: number; t: number; bytes: Uint8Array };
+type DecodedUpdate = { seq: number; t: number; bytes: Uint8Array };
 
-export function decodeBase64(b64: string): Uint8Array {
+function decodeBase64(b64: string): Uint8Array {
   if (typeof atob === 'function') {
     const bin = atob(b64);
     const out = new Uint8Array(bin.length);
@@ -32,7 +25,6 @@ export function decodeUpdates(updates: Playback['updates']): DecodedUpdate[] {
     .map((u) => ({ seq: u.seq, t: Date.parse(u.at), bytes: decodeBase64(u.update) }));
 }
 
-/** Number of updates whose time is <= t (updates are sorted by seq, and therefore by time). */
 export function countAtTime(updates: readonly DecodedUpdate[], t: number): number {
   let lo = 0;
   let hi = updates.length;
@@ -49,7 +41,6 @@ export class PlaybackEngine {
   private doc = new Y.Doc();
   private applied = 0;
   private readonly snapshots = new Map<number, Uint8Array>();
-  /** Exposed for tests: how many updates were applied in total (to check incremental behaviour). */
   appliedTotal = 0;
 
   constructor(
@@ -67,7 +58,6 @@ export class PlaybackEngine {
     return this.updates.length;
   }
 
-  /** Move the doc to the state after `count` updates and return it. */
   seek(count: number): Y.Doc {
     const target = Math.max(0, Math.min(count, this.updates.length));
     if (target < this.applied) {
@@ -112,7 +102,6 @@ export class PlaybackEngine {
   }
 }
 
-/** The language buffer the candidate was in at time t, from `language` timeline events. */
 export function languageAt(
   events: readonly TimelineEvent[],
   t: number,
@@ -123,14 +112,11 @@ export function languageAt(
   for (const e of sorted) {
     if (e.event.type === 'language' && Date.parse(e.at) <= t) current = e.event.language;
   }
-  // Before the first switch the starting language is not recorded; `fallback` is the caller's best
-  // guess (the pad's language).
   return current ?? fallback;
 }
 
 export type Span = { start: number; end: number };
 
-/** The time range the scrubber covers: the pad's lifetime, widened to include all activity. */
 export function timelineSpan(
   padStart: string,
   padEnd: string | null,
@@ -149,7 +135,6 @@ export function timelineSpan(
   return { start, end };
 }
 
-/** Edit density: how many updates fall in each of `buckets` equal slices of the span. */
 export function activityHistogram(
   updates: readonly DecodedUpdate[],
   span: Span,
@@ -164,7 +149,6 @@ export function activityHistogram(
   return out;
 }
 
-/** The time of the previous/next update relative to t, for stepping through changes. */
 export function stepTime(
   updates: readonly DecodedUpdate[],
   t: number,

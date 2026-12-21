@@ -1,11 +1,4 @@
 'use client';
-/**
- * A market-making game in the quant pad (ARCHITECTURE §8.3): the hidden components, the live
- * market and what became of the last one, the quote form, the candidate's position and cash, the
- * blotter, and the settlement once the question closes. Read only from `QuantQuestionView.game`,
- * which has no hidden value, fair value or mark-to-market figure; nothing here works one out.
- * Everyone in the pad sees the same panel and may quote (a practice pad).
- */
 import type { QuantGameView } from '@ipp/contracts';
 import { ArrowDownLeftIcon, ArrowUpRightIcon, EyeIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -29,10 +22,8 @@ import {
 import { QuoteForm } from './quote-form';
 import { ComponentTiles } from './tiles';
 
-/** How long a newly shown component stays marked. */
 const FRESH_MS = 4000;
 
-/** The components just shown, marked for a few seconds (none on the first look). */
 function useFresh(components: QuantGameView['components']): Set<number> {
   const prev = useRef<QuantGameView['components'] | null>(null);
   const [fresh, setFresh] = useState<Set<number>>(() => new Set());
@@ -47,7 +38,6 @@ function useFresh(components: QuantGameView['components']): Set<number> {
   return fresh;
 }
 
-/** Tells a screen reader what the interviewer did since the panel last looked. */
 function useAnnouncement(game: QuantGameView): string {
   const seen = useRef(game.log.length);
   const [text, setText] = useState('');
@@ -214,10 +204,6 @@ function Settlement({ game }: { game: QuantGameView }) {
   );
 }
 
-/**
- * The game of the question that closed last, settled: every component shown, the value and the
- * P&L. The next question is posed as the game closes, so this keeps the outcome in view.
- */
 export function SettledGame({ index, game }: { index: number; game: QuantGameView }) {
   return (
     <section
@@ -239,7 +225,6 @@ export function SettledGame({ index, game }: { index: number; game: QuantGameVie
   );
 }
 
-/** The current question's game, in full. `canQuote` is false once the pad has ended. */
 export function GamePanel({
   index,
   game,
@@ -291,7 +276,6 @@ export function GamePanel({
   );
 }
 
-/** An earlier question's game, read only: how it settled. */
 export function GameSummary({ game }: { game: QuantGameView }) {
   const trades = game.log.filter((e) => e.kind === 'trade').length;
   return (
@@ -324,7 +308,6 @@ export function GameSummary({ game }: { game: QuantGameView }) {
   );
 }
 
-/** One line for the phone layout's strip above the chat: the market and the books. */
 export function GameStripLine({ game }: { game: QuantGameView }) {
   const s = quoteStatus(game);
   const market =
@@ -339,7 +322,6 @@ export function GameStripLine({ game }: { game: QuantGameView }) {
             : 'No market yet';
   return (
     <span className="mt-1 flex items-center gap-2 text-[13px]" data-testid="game-strip">
-      {/* Phrasing content only: the strip is a button. */}
       <span className="flex shrink-0 gap-1" aria-hidden>
         {game.components.map((c, i) => (
           <span

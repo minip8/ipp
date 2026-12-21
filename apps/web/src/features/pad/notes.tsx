@@ -1,16 +1,11 @@
 'use client';
-/**
- * The pad's shared notes (`YDOC.notes`) as a plain textarea, live for everyone in the pad. The
- * coding pad shows it as the problem panel's Notes tab; a quant pad as its scratchpad.
- */
 import { CAPS, YDOC } from '@ipp/contracts';
 import { useEffect, useRef, useState } from 'react';
 import type * as Y from 'yjs';
 import { cn } from '@/lib/utils';
 import { usePad } from './session';
 
-/** Applies the minimal edit between two strings to a Y.Text. */
-export function applyTextDiff(ytext: Y.Text, prev: string, next: string) {
+function applyTextDiff(ytext: Y.Text, prev: string, next: string) {
   let start = 0;
   while (start < prev.length && start < next.length && prev[start] === next[start]) start++;
   let endPrev = prev.length;
@@ -32,10 +27,8 @@ export function NotesEditor({
   className,
 }: {
   id: string;
-  /** For screen readers; the panel's own tab names it on screen. */
   label: string;
   placeholder: string;
-  /** Extra classes for the textarea (its size and spacing). */
   className?: string;
 }) {
   const { collab, synced, readOnly } = usePad();
@@ -51,7 +44,6 @@ export function NotesEditor({
       const el = ref.current;
       const next = ytext.toString();
       if (el && document.activeElement === el) {
-        // Keep the caret where it was relative to the text around it.
         const { selectionStart, selectionEnd } = el;
         let shift = 0;
         let idx = 0;

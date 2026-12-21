@@ -1,8 +1,4 @@
 'use client';
-/**
- * "Add your API key" without leaving the page: used by every prompt (new interview, pad chat,
- * report, quiz). Whatever the user was doing stays as it was underneath.
- */
 import type { AiKeyStatus, AiProvider } from '@ipp/contracts';
 import { LockKeyholeIcon, TimerResetIcon, WalletIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -18,7 +14,6 @@ import { useAiKey } from '@/lib/queries';
 import { AiKeyForm, ConsoleLink } from './ai-key-form';
 import { providerLabel } from './logic';
 
-/** The three things to know before pasting a key here. */
 export function KeyFacts({
   ttlHours = 24,
   className,
@@ -26,7 +21,6 @@ export function KeyFacts({
 }: {
   ttlHours?: number;
   className?: string;
-  /** The saved key's provider, when there is one: its console is linked. */
   provider?: AiProvider | null;
 }) {
   const facts: [ReactNode, ReactNode][] = [
@@ -86,7 +80,6 @@ export function AiKeyDialog({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Called after the key was checked and saved (the dialog closes itself). */
   onSaved?: (s: AiKeyStatus) => void;
   title?: string;
   description?: string;

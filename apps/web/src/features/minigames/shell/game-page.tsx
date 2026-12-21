@@ -1,13 +1,4 @@
 'use client';
-/**
- * One assessment game (/quant/practice/games/{game}): the setup (mode, how to play, the best to
- * beat) with the user's history beside it, the run, then the results. The game itself is its
- * module (`../<game>/game.tsx`), loaded when the page opens; everything is generated and marked
- * in the browser and the server only records each finished run.
- *
- * Each run has its own seed: a random one, or `?seed=<n>` (then n, n+1, … for each run on the
- * page), so a run can be reproduced exactly (the browser tests do).
- */
 import { MINIGAME_SPECS, type Minigame, minigameMode, minigameScore } from '@ipp/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -65,13 +56,11 @@ function BackToGames() {
 export function MinigamePage({ game }: { game: Minigame }) {
   const spec = MINIGAME_SPECS[game];
   const urlSeed = parseSeed(useSearchParams().get('seed'));
-  // The page renders only in the browser (behind the auth gate), so storage can be read here.
   const [mode, setMode] = useState(() =>
     rememberedMode(spec, storage.get<unknown>(MODES_KEY, null)),
   );
   const [phase, setPhase] = useState<Phase>({ name: 'setup' });
   const runCount = useRef(0);
-  /** A stand-in field focused inside the Start tap, so a phone raises its keyboard for a typed game. */
   const keyboard = useRef<HTMLInputElement>(null);
   const qc = useQueryClient();
   const module = useQuery({
@@ -112,7 +101,6 @@ export function MinigamePage({ game }: { game: Minigame }) {
   };
 
   const finish = (p: Extract<Phase, { name: 'run' }>, result: unknown) => {
-    // Stopped before anything happened: back to the setup, nothing to show or keep.
     if (result === null) {
       setPhase({ name: 'setup' });
       return;
@@ -370,7 +358,6 @@ export function MinigamePage({ game }: { game: Minigame }) {
   );
 }
 
-/** For a path that names no game: the Games tab has them all. */
 export function UnknownGame() {
   const link = useRef<HTMLAnchorElement>(null);
   useEffect(() => link.current?.focus(), []);

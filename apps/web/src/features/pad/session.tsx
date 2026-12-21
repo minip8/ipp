@@ -32,9 +32,9 @@ import { type Collab, type CollabStatus, colorFor, createCollab } from './collab
 import { PadSocket, SocketRefused, type SocketStatus } from './socket';
 import { activeRun, initPadState, type PadState, padReducer } from './state';
 
-export type RunOptions = { stdin?: string; customTests?: CustomTest[] };
+type RunOptions = { stdin?: string; customTests?: CustomTest[] };
 
-export type PadSession = {
+type PadSession = {
   state: PadState;
   me: Me;
   collab: Collab | null;
@@ -46,29 +46,20 @@ export type PadSession = {
   running: Run | undefined;
   /** Custom test inputs sent with each custom run (the Run itself does not echo them). */
   runInputs: Map<string, CustomTest[]>;
-  /** The run currently shown in the results panel (latest by default). */
   selectedRunId: string | null;
   selectRun: (id: string | null) => void;
   startRun: (mode: RunMode, opts?: RunOptions) => Promise<void>;
   sendChat: (text: string, via?: 'text' | 'voice') => void;
   retryPending: (localId: string) => void;
   setLanguage: (lang: Language) => Promise<void>;
-  /** An interview room (the owner hosts; the others are candidates). */
   isRoom: boolean;
-  /** The room's host: the only one who sees the host panel, the report and the end button. */
   isHost: boolean;
-  /**
-   * Where the pad sits in its staged interview, as it was when the pad was loaded (the owner's
-   * alone; null for a pad started on its own, and for anyone else).
-   */
   interview: PadDetail['interview'];
-  /** Room host: move on to another problem, or to a blank editor (null). */
   changeProblem: (problemSlug: string | null) => Promise<boolean>;
   updateInterviewer: (patch: Partial<InterviewerSettings>) => Promise<void>;
   /** The owner just saved a key here; do not wait for the socket to say so. */
   setInterviewerKey: (key: PadDetail['interviewerKey']) => void;
   endPad: () => Promise<boolean>;
-  /** A quant round's game: post a market; the round it returns is applied. Throws on refusal. */
   postQuote: (body: PostQuantQuoteRequest) => Promise<QuantRoundView>;
   telemetry: (kind: 'paste' | 'blur', amount: number) => void;
   reconnect: () => void;
@@ -86,7 +77,6 @@ export function usePad(): PadSession {
 const isFatalTicketError = (e: unknown) =>
   e instanceof ApiRequestError && [401, 403, 404].includes(e.status);
 
-/** The pad was deleted, or this user left it: the page should show it is gone. */
 const isPadGone = (e: unknown) =>
   (e instanceof SocketRefused && (e.code === 4404 || e.code === 4403)) ||
   (e instanceof ApiRequestError && (e.status === 404 || e.status === 403));
@@ -152,7 +142,6 @@ export function PadSessionProvider({
 
   const getTicket = useCallback(async () => (await api.wsTicket(padId)).ticket, [padId]);
 
-  // Event socket.
   useEffect(() => {
     const s = new PadSocket({
       url: (ticket) => `${wsBaseUrl()}/ws/pads/${padId}?ticket=${encodeURIComponent(ticket)}`,
@@ -163,7 +152,6 @@ export function PadSessionProvider({
         setSocketRetryInMs(d?.retryInMs ?? null);
       },
       isFatal: isFatalTicketError,
-      // Refetching the pad 404s, and the page swaps the workspace for "not available".
       onFatal: (e) => {
         if (isPadGone(e)) void qc.invalidateQueries({ queryKey: qk.pad(padId) });
       },
@@ -182,7 +170,6 @@ export function PadSessionProvider({
     };
   }, [padId, getTicket, qc]);
 
-  // Collaborative document.
   useEffect(() => {
     const c = createCollab({
       padId,
@@ -193,14 +180,12 @@ export function PadSessionProvider({
     });
     setCollab(c);
     return () => {
-      // Let child components detach their observers before the doc and awareness go away.
       setTimeout(() => c.destroy(), 0);
       setCollab(null);
       setSynced(false);
     };
   }, [padId, getTicket, me.id, me.name]);
 
-  // Mark queued chat as sent again once the socket is back.
   useEffect(() => {
     if (socketStatus !== 'open') return;
     for (const p of stateRef.current.pending)
@@ -209,7 +194,6 @@ export function PadSessionProvider({
     if (stateRef.current.thinking) dispatch({ type: 'thinking.reset' });
   }, [socketStatus]);
 
-  // Server error events surface as toasts.
   const lastErr = useRef<number>(0);
   useEffect(() => {
     const e = state.serverError;
@@ -225,7 +209,6 @@ export function PadSessionProvider({
     else toast.error(e.message);
   }, [state.serverError]);
 
-  // Fallback polling for the active run if events are not flowing (or were missed).
   const running = activeRun(state);
   useEffect(() => {
     if (!running) return;
@@ -234,9 +217,7 @@ export function PadSessionProvider({
       try {
         const r = await api.run(running.id);
         dispatch({ type: 'run.upsert', run: r });
-      } catch {
-        /* keep trying */
-      }
+      } catch {}
     }, every);
     return () => clearInterval(t);
   }, [running, socketStatus]);
@@ -290,7 +271,6 @@ export function PadSessionProvider({
     });
   }, []);
 
-  // No echo or reply within a few seconds on an open socket: treat the message as delivered.
   useEffect(() => {
     const sending = state.pending.filter((p) => p.status === 'sending');
     if (sending.length === 0 || socketStatus !== 'open') return;
@@ -334,7 +314,6 @@ export function PadSessionProvider({
         const { pad, problem } = await api.changeProblem(padId, problemSlug);
         dispatch({ type: 'event', event: { type: 'pad.problem', pad, problem } });
         selectRun(null);
-        // The interviewer notes and solutions shown to the host belong to the old problem.
         void qc.invalidateQueries({ queryKey: qk.hostView(padId) });
         return true;
       } catch (e) {
@@ -384,7 +363,6 @@ export function PadSessionProvider({
   const postQuote = useCallback(
     async (body: PostQuantQuoteRequest) => {
       const round = await api.postQuote(padId, body);
-      // As a round.updated: the newest version wins, whichever of the two arrives first.
       dispatch({ type: 'event', event: { type: 'round.updated', round } });
       return round;
     },
@@ -406,7 +384,6 @@ export function PadSessionProvider({
 
   const readOnly = state.pad.status === 'ended';
   const isRoom = state.pad.kind === 'room';
-  // A room's problem can change: the console shows the runs of the one on screen.
   const visible = useMemo(
     () =>
       state.pad.kind === 'room'

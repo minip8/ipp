@@ -1,8 +1,3 @@
-/**
- * Environment: the root .env is loaded (without overriding variables already set), then
- * validated with Zod. Every variable has a development default except real secrets; in
- * production missing values are fatal.
- */
 import { hostname } from 'node:os';
 import type { AiProvider } from '@ipp/contracts';
 import { loadRootEnv } from '@ipp/db';
@@ -35,7 +30,6 @@ const Env = z.object({
    * is used makes every stored key unreadable; users then add their key again.
    */
   AI_KEY_ENCRYPTION_SECRET: opt(z.string().min(32)),
-  /** A saved key is deleted after this many hours without use; each use restarts the clock. */
   AI_KEY_TTL_HOURS: withDefault(z.coerce.number().int().min(1).max(720), 24),
   AI_DAILY_MESSAGE_LIMIT: withDefault(z.coerce.number().int().min(0), 1500),
   /**
@@ -49,11 +43,8 @@ const Env = z.object({
     z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']),
     'info',
   ),
-  /** Prefix for the API's own Redis keys (tickets, rate limits, in-flight guards). Judge keys are fixed by contract. */
   REDIS_KEY_PREFIX: withDefault(z.string(), 'ipp:'),
-  /** Stable consumer name in the judge:results group (pending entries survive a restart). */
   API_CONSUMER_NAME: opt(z.string()),
-  /** Refuse new runs with 503 when this many jobs are waiting or in progress. */
   QUEUE_MAX_DEPTH: withDefault(z.coerce.number().int().min(1), 100),
   /**
    * Use X-Forwarded-For for the client IP (per-IP rate limits), but only on connections from a
@@ -82,48 +73,29 @@ export interface Limits {
   quizAnswers: { userBurst: RateLimit };
   wsTickets: { userBurst: RateLimit };
   padCreate: { userBurst: RateLimit; userDaily: RateLimit };
-  /** Telemetry and language events on the pad event channel (each writes a timeline row). */
   padEvents: { userBurst: RateLimit };
   /**
    * Saving an API key makes one real call to the provider, so it must not become a free
    * key-checking service: tight limits per user and per client address.
    */
   aiKeySave: { userBurst: RateLimit; userDaily: RateLimit; ipBurst: RateLimit; ipDaily: RateLimit };
-  /** Listing the models a key can use (one provider call per cache miss). */
   aiModels: { userBurst: RateLimit };
-  /** Saving or resetting the user's own daily AI limits (`PUT`/`DELETE /api/ai-limits`). */
   aiLimitsSave: { userBurst: RateLimit; userDaily: RateLimit };
-  /** Asking for a report assessment again (after adding a key). */
   assessmentRetry: { userBurst: RateLimit };
-  /** A room host asking the AI for a second opinion on the code (one model call each). */
   review: { userBurst: RateLimit; userDaily: RateLimit };
   /** Reading an invite or joining by one, per client address (the token is the only secret). */
   invites: { ipBurst: RateLimit; ipDaily: RateLimit };
-  /** A room host changing the problem (each rewrites the editor document). */
   problemChange: { userBurst: RateLimit };
-  /** Recording a finished mental math drill run (each stores a row; a full run lasts a minute or more). */
   drillRuns: { userBurst: RateLimit; userDaily: RateLimit };
-  /** Recording a finished assessment game run (each stores a row; some games last under a minute). */
   minigameRuns: { userBurst: RateLimit; userDaily: RateLimit };
-  /** Deleting quiz attempts, drill runs and game runs from the user's own history (one or all at a time). */
   historyDeletes: { userBurst: RateLimit };
-  /** Remembering the site track the header switch chose (`PUT /api/me/track`). */
   trackChanges: { userBurst: RateLimit };
-  /** Saving, changing or deleting a saved interview plan (each writes a row). */
   templateWrites: { userBurst: RateLimit; userDaily: RateLimit };
-  /** Hard cap on interviewer messages per pad (spend guard). */
   interviewerMessagesPerPad: number;
-  /**
-   * A quant round's cap instead, per minute of the round, when that is more
-   * (`interviewerMessageCap`): spoken rounds answer often, and the round's length is known.
-   */
   quantInterviewerMessagesPerMinute: number;
   collab: {
-    /** Bytes of Yjs updates a pad may accumulate (history included); further edits are refused. */
     docBytes: number;
-    /** Bytes a /collab socket may send before it has authenticated. */
     preAuthBytes: number;
-    /** A /collab socket that has not authenticated within this time is closed. */
     authTimeoutMs: number;
   };
 }
@@ -197,10 +169,8 @@ export interface Config {
   aiKeyTtlHours: number;
   /** The Anthropic default model (INTERVIEWER_MODEL). */
   interviewerModel: string;
-  /** Other providers' default models from INTERVIEWER_MODEL_OPENAI / _GEMINI / _OPENROUTER. */
   interviewerModels: Partial<Record<AiProvider, string>>;
   aiDailyMessageLimit: number;
-  /** 0 = no limit. */
   aiDailyInputTokenLimit: number;
   aiDailyOutputTokenLimit: number;
   logLevel: string;
@@ -211,16 +181,10 @@ export interface Config {
   /** Normalised (no ::ffff: prefix) peer addresses allowed to set X-Forwarded-For. */
   trustedProxies: string[];
   limits: Limits;
-  /** Timers; overridable in tests. */
   timing: {
     tickMs: number;
-    /**
-     * How often the API closes overdue questions of quant rounds nobody is connected to
-     * (`quant/sweeper.ts`); 0 turns it off.
-     */
     quantSweepMs: number;
     watchdogMs: number;
-    /** Extra time on top of the job's totalMs before the watchdog fails a run. */
     runGraceMs: number;
     collabDebounceMs: number;
     collabMaxDebounceMs: number;
@@ -229,7 +193,6 @@ export interface Config {
   };
 }
 
-/** `::ffff:1.2.3.4` -> `1.2.3.4`; trims and lowercases. */
 export function normalizeIp(ip: string): string {
   const v = ip.trim().toLowerCase();
   return v.startsWith('::ffff:') && v.includes('.') ? v.slice(7) : v;
@@ -244,9 +207,6 @@ export function loadConfig(overrides: Partial<Config> = {}): Config {
     throw new Error(`invalid environment: ${issues}`);
   }
   const e = parsed.data;
-  // INTERVIEWER_MODEL[_OPENAI|_GEMINI|_OPENROUTER] (owned by the interviewer package). No
-  // provider key (ANTHROPIC_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY, …) is ever read: model calls
-  // run only on the keys users save themselves.
   const ai = interviewerConfigFromEnv(process.env);
   const prod = e.NODE_ENV === 'production';
   const required = <T>(name: string, value: T | undefined, devDefault: T): T => {

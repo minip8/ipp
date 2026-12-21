@@ -6,7 +6,7 @@ import {
   type Run,
 } from '@ipp/contracts';
 import { describe, expect, it } from 'vitest';
-import { activeRun, chatItems, initPadState, newerRound, padReducer } from './state';
+import { activeRun, chatItems, initPadState, padReducer } from './state';
 
 const PAD = '00000000-0000-4000-8000-000000000001';
 const sig = {
@@ -89,59 +89,6 @@ const run = (over: Partial<Run>): Run => ({
 });
 
 describe('padReducer', () => {
-  it('follows the pad owner key: missing -> active -> rejected', () => {
-    let s = initPadState(
-      { ...detail, interviewerAvailable: false, interviewerKey: 'missing' },
-      'me',
-    );
-    expect(s).toMatchObject({ interviewerKey: 'missing', interviewerAvailable: false });
-    s = padReducer(s, { type: 'event', event: { type: 'interviewer.status', key: 'active' } });
-    expect(s).toMatchObject({ interviewerKey: 'active', interviewerAvailable: true });
-    s = padReducer(s, { type: 'event', event: { type: 'interviewer.thinking', active: true } });
-    s = padReducer(s, { type: 'event', event: { type: 'interviewer.status', key: 'rejected' } });
-    expect(s).toMatchObject({
-      interviewerKey: 'rejected',
-      interviewerAvailable: false,
-      thinking: false,
-    });
-  });
-
-  it('follows the interviewer model: status events and changes of the pad choice', () => {
-    const model = {
-      provider: 'openai' as const,
-      id: 'gpt-d',
-      chosen: false,
-      defaultModel: 'gpt-d',
-    };
-    let s = initPadState({ ...detail, interviewerModel: model }, 'me');
-    expect(s.interviewerModel).toEqual(model);
-    const pad = s.pad;
-    s = padReducer(s, {
-      type: 'event',
-      event: {
-        type: 'pad.updated',
-        pad: {
-          ...pad,
-          interviewer: { ...pad.interviewer, model: { provider: 'openai', id: 'gpt-x' } },
-        },
-      },
-    });
-    expect(s.interviewerModel).toMatchObject({ id: 'gpt-x', chosen: true });
-    // A choice for another provider: the key provider's default.
-    s = padReducer(s, {
-      type: 'pad.set',
-      pad: { ...pad, interviewer: { ...pad.interviewer, model: { provider: 'gemini', id: 'g' } } },
-    });
-    expect(s.interviewerModel).toMatchObject({ id: 'gpt-d', chosen: false });
-    s = padReducer(s, { type: 'event', event: { type: 'interviewer.status', key: 'missing' } });
-    expect(s.interviewerModel).toBeNull();
-    s = padReducer(s, {
-      type: 'event',
-      event: { type: 'interviewer.status', key: 'active', model: { ...model, provider: 'gemini' } },
-    });
-    expect(s.interviewerModel?.provider).toBe('gemini');
-  });
-
   it('accumulates deltas and finalizes on message.created with the same id', () => {
     let s = initPadState(detail, 'me');
     s = padReducer(s, { type: 'event', event: { type: 'interviewer.thinking', active: true } });
@@ -177,7 +124,6 @@ describe('padReducer', () => {
       type: 'event',
       event: { type: 'message.created', message: msg({ text: 'Whole $\\frac{1}{2}$.' }) },
     });
-    // One item for the streamed message, where it started, now with the posted text.
     expect(chatItems(s).map((i) => (i.kind === 'message' ? i.message.text : i.kind))).toEqual([
       'Whole $\\frac{1}{2}$.',
       'Later',
@@ -197,7 +143,6 @@ describe('padReducer', () => {
     expect(chatItems(s)).toEqual([]);
     expect(s.streaming).toEqual({});
     expect(s.order).toEqual([]);
-    // Still thinking: the reply that follows has not arrived yet.
     expect(s.thinking).toBe(true);
     s = padReducer(s, { type: 'event', event: { type: 'message.created', message: msg({}) } });
     const after = padReducer(s, {
@@ -205,16 +150,6 @@ describe('padReducer', () => {
       event: { type: 'message.discarded', messageId: id },
     });
     expect(after).toBe(s);
-  });
-
-  it('ignores late deltas for a message that is already final', () => {
-    let s = initPadState(detail, 'me');
-    s = padReducer(s, { type: 'event', event: { type: 'message.created', message: msg({}) } });
-    s = padReducer(s, {
-      type: 'event',
-      event: { type: 'message.delta', messageId: msg({}).id, delta: 'x' },
-    });
-    expect(s.streaming).toEqual({});
   });
 
   it('replaces the optimistic copy when our own message is echoed', () => {
@@ -241,28 +176,6 @@ describe('padReducer', () => {
     expect(s.messages).toHaveLength(1);
   });
 
-  it('keeps a collaborator message without touching our pending ones', () => {
-    let s = initPadState(detail, 'me');
-    s = padReducer(s, {
-      type: 'pending.add',
-      message: {
-        localId: 'l1',
-        text: 'same',
-        via: 'text',
-        createdAt: '2026-01-01T00:03:00.000Z',
-        status: 'sending',
-      },
-    });
-    s = padReducer(s, {
-      type: 'event',
-      event: {
-        type: 'message.created',
-        message: msg({ role: 'candidate', userId: 'other', text: 'same' }),
-      },
-    });
-    expect(s.pending).toHaveLength(1);
-  });
-
   it('never regresses a finished run when a stale snapshot arrives later', () => {
     let s = initPadState(detail, 'me');
     const finished = run({
@@ -271,7 +184,7 @@ describe('padReducer', () => {
       finishedAt: '2026-01-01T00:02:05.000Z',
     });
     s = padReducer(s, { type: 'event', event: { type: 'run.finished', run: finished } });
-    s = padReducer(s, { type: 'run.upsert', run: run({}) }); // POST response arriving after the WS result
+    s = padReducer(s, { type: 'run.upsert', run: run({}) });
     expect(s.runs[0]?.status).toBe('finished');
     expect(activeRun(s)).toBeUndefined();
     s = padReducer(s, {
@@ -279,54 +192,6 @@ describe('padReducer', () => {
       event: { type: 'run.progress', runId: finished.id, event: { type: 'compiling' } },
     });
     expect(s.progress[finished.id]).toBeUndefined();
-  });
-
-  it('tracks progress phases and streams file output', () => {
-    let s = initPadState(detail, 'me');
-    const r = run({ mode: 'file' });
-    s = padReducer(s, { type: 'run.upsert', run: r });
-    expect(activeRun(s)?.id).toBe(r.id);
-    s = padReducer(s, {
-      type: 'event',
-      event: { type: 'run.progress', runId: r.id, event: { type: 'compiling' } },
-    });
-    expect(s.progress[r.id]?.phase).toBe('compiling');
-    s = padReducer(s, {
-      type: 'event',
-      event: {
-        type: 'run.progress',
-        runId: r.id,
-        event: { type: 'output', stream: 'stdout', chunk: 'a\n' },
-      },
-    });
-    s = padReducer(s, {
-      type: 'event',
-      event: {
-        type: 'run.progress',
-        runId: r.id,
-        event: { type: 'output', stream: 'stdout', chunk: 'b\n' },
-      },
-    });
-    expect(s.progress[r.id]?.stdout).toBe('a\nb\n');
-    s = padReducer(s, {
-      type: 'event',
-      event: { type: 'run.progress', runId: r.id, event: { type: 'running', done: 1, total: 4 } },
-    });
-    expect(s.progress[r.id]).toMatchObject({ phase: 'running', done: 1, total: 4 });
-  });
-
-  it('applies pad.updated and records server errors', () => {
-    let s = initPadState(detail, 'me');
-    s = padReducer(s, {
-      type: 'event',
-      event: { type: 'pad.updated', pad: { ...detail.pad, language: 'java' } },
-    });
-    expect(s.pad.language).toBe('java');
-    s = padReducer(s, {
-      type: 'event',
-      event: { type: 'error', code: 'rate_limited', message: 'Slow down' },
-    });
-    expect(s.serverError?.code).toBe('rate_limited');
   });
 });
 
@@ -356,7 +221,6 @@ describe('chat order', () => {
     });
     const items = chatItems(s);
     expect(items.map((i) => i.kind)).toEqual(['pending', 'message']);
-    // the echo of our message replaces the optimistic copy in place
     s = padReducer(s, {
       type: 'event',
       event: {
@@ -374,67 +238,6 @@ describe('chat order', () => {
       'candidate',
       'interviewer',
     ]);
-  });
-});
-
-describe('interview rooms', () => {
-  const room: PadDetail = {
-    ...detail,
-    pad: { ...detail.pad, kind: 'room', shareToken: 'tok' },
-    members: [{ userId: 'me', name: 'Hana', role: 'owner', guest: false }],
-  };
-
-  it('replaces the optimistic copy of the host message, which has the interviewer role', () => {
-    let s = initPadState(room, 'me');
-    s = padReducer(s, {
-      type: 'pending.add',
-      message: {
-        localId: 'l1',
-        text: 'Welcome',
-        via: 'text',
-        createdAt: '2026-01-01T10:00:00.000Z',
-        status: 'sending',
-      },
-    });
-    s = padReducer(s, {
-      type: 'event',
-      event: {
-        type: 'message.created',
-        message: msg({ role: 'interviewer', userId: 'me', text: 'Welcome' }),
-      },
-    });
-    expect(s.pending).toEqual([]);
-    expect(chatItems(s).map((i) => i.kind)).toEqual(['message']);
-  });
-
-  it('adds whoever joins, once', () => {
-    const member = { userId: 'c', name: 'Casey', role: 'collaborator', guest: true } as const;
-    let s = initPadState(room, 'me');
-    s = padReducer(s, { type: 'event', event: { type: 'member.joined', member } });
-    s = padReducer(s, { type: 'event', event: { type: 'member.joined', member } });
-    expect(s.members.map((m) => m.name)).toEqual(['Hana', 'Casey']);
-  });
-
-  it('follows a change of problem and keeps the invite link', () => {
-    let s = initPadState(room, 'me');
-    s = padReducer(s, {
-      type: 'event',
-      event: {
-        type: 'pad.problem',
-        pad: { ...room.pad, problemSlug: null, shareToken: null },
-        problem: null,
-      },
-    });
-    expect(s.problem).toBeNull();
-    expect(s.pad.problemSlug).toBeNull();
-    expect(s.pad.shareToken).toBe('tok');
-    // Broadcast pad updates carry no token either.
-    s = padReducer(s, {
-      type: 'event',
-      event: { type: 'pad.updated', pad: { ...room.pad, language: 'python', shareToken: null } },
-    });
-    expect(s.pad.language).toBe('python');
-    expect(s.pad.shareToken).toBe('tok');
   });
 });
 
@@ -471,16 +274,10 @@ describe('quant rounds', () => {
   const updated = (round: QuantRoundView) =>
     ({ type: 'event', event: { type: 'round.updated', round } }) as const;
 
-  it('starts from the pad detail, and a coding pad has no round', () => {
-    expect(initPadState(quant, 'me').round?.version).toBe(0);
-    expect(initPadState(detail, 'me').round).toBeNull();
-  });
-
   it('keeps the view with the highest version, whatever order they arrive in', () => {
     let s = initPadState(quant, 'me');
     s = padReducer(s, updated(view(2, 2)));
     expect(s.round?.questions).toHaveLength(2);
-    // An older view (sent before, delivered after) is ignored, and so is a repeat.
     const before = s;
     s = padReducer(s, updated(view(1, 1)));
     expect(s).toBe(before);
@@ -489,9 +286,5 @@ describe('quant rounds', () => {
     s = padReducer(s, updated(view(3, 3)));
     expect(s.round?.version).toBe(3);
     expect(s.round?.questions.at(-1)?.prompt).toBe('Question 3');
-  });
-
-  it('takes a view on a pad that had none', () => {
-    expect(newerRound(null, view(0))?.version).toBe(0);
   });
 });

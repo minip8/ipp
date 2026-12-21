@@ -1,16 +1,4 @@
 'use client';
-/**
- * Stop the needle: the play screen and the review. The stage has a fixed size for the most dials
- * a round has, each dial a round button with a reserved line for its mark under it, so nothing
- * moves from round to round. The zone is a hatched band with solid edges and a centre line, so it
- * reads without its colour.
- *
- * The needle is drawn every animation frame from the contract's pure angle of the time since its
- * sweep began (`needleAngle`, on the kit's `now`), written straight to the SVG rather than through
- * React state, and frozen at the press's own angle once its dial is stopped: what is drawn is what
- * is marked, and the browser spec's fake clock moves it like the real one. There is no CSS
- * animation and nothing flashes; the needle has to move, so reduced motion changes nothing here.
- */
 import {
   type StopTheNeedleResult,
   stopTheNeedle,
@@ -19,15 +7,7 @@ import {
   stopTheNeedleRounds,
   stopTheNeedleTurns,
 } from '@ipp/contracts';
-import {
-  type PointerEvent,
-  useCallback,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useReducer,
-  useRef,
-} from 'react';
+import { type PointerEvent, useCallback, useId, useLayoutEffect, useReducer, useRef } from 'react';
 import { Kbd } from '@/components/ui/kbd';
 import { cn } from '@/lib/utils';
 import {
@@ -39,6 +19,7 @@ import {
   ReviewSection,
   ReviewStats,
   useGameKeys,
+  useReportOver,
   useTicker,
 } from '../shell/kit';
 import { defineMinigameModule, type PlayProps } from '../shell/types';
@@ -63,13 +44,11 @@ import {
   timingWords,
 } from './logic';
 
-/** A point on the dial: degrees clockwise from the top, radius in the 220-unit view. */
 const pt = (deg: number, r: number) => {
   const a = (deg * Math.PI) / 180;
   return `${(Math.sin(a) * r).toFixed(2)} ${(-Math.cos(a) * r).toFixed(2)}`;
 };
 
-/** The zone's band between two radii, from its middle less half its width to the middle plus. */
 function bandPath(zone: number, width: number, rIn: number, rOut: number) {
   const a0 = zone - width / 2;
   const a1 = zone + width / 2;
@@ -78,13 +57,11 @@ function bandPath(zone: number, width: number, rIn: number, rOut: number) {
 
 const TICKS = Array.from({ length: 12 }, (_, i) => i * 30);
 
-/** A short arc round the hub with an arrowhead: the way the needle turns, before it moves. */
 function DirectionArrow({ dir }: { dir: 1 | -1 }) {
   const r = 32;
   const from = -38 * dir;
   const to = 38 * dir;
   const a = (to * Math.PI) / 180;
-  // The tip, a little on along the tangent, and the base across the radius.
   const [x, y] = [Math.sin(a) * r, -Math.cos(a) * r];
   const [tx, ty] = [Math.cos(a) * dir, Math.sin(a) * dir];
   const [nx, ny] = [Math.sin(a), -Math.cos(a)];
@@ -101,7 +78,6 @@ function DirectionArrow({ dir }: { dir: 1 | -1 }) {
   );
 }
 
-/** The face of a dial and its zone; `mini` is the review's, drawn heavier to read at 48 px. */
 function DialFace({ dial, mini }: { dial: NeedleDial; mini?: boolean }) {
   const id = useId().replace(/:/g, '');
   const rIn = mini ? 38 : 54;
@@ -175,10 +151,6 @@ function NeedleShape({ mini, faded }: { mini?: boolean; faded?: boolean }) {
   );
 }
 
-/**
- * A needle that turns by itself: every frame it is placed at its angle `now() − from` ms into
- * the sweep (still before it, held at its press or its time limit after).
- */
 function LiveNeedle({
   dial,
   mode,
@@ -188,7 +160,6 @@ function LiveNeedle({
 }: {
   dial: NeedleDial;
   mode: string;
-  /** When the sweep begins or began; null when there is none. */
   from: number | null;
   stop: DialStop;
   index: number;
@@ -219,7 +190,6 @@ function LiveNeedle({
 
 const minus = (n: number) => (n < 0 ? `−${-n}` : `+${n}`);
 
-/** The mark under a dial once it is done: its credit, and in `single` how early or late. */
 function DialMark({
   dial,
   stop,
@@ -249,12 +219,7 @@ function Play({ mode, seed, onOver }: PlayProps<StopTheNeedleResult>) {
     50,
   );
 
-  const reported = useRef(false);
-  useEffect(() => {
-    if (state.phase !== 'over' || reported.current) return;
-    reported.current = true;
-    onOver(resultOf(state));
-  }, [state, onOver]);
+  useReportOver(state, resultOf, onOver);
 
   const multi = mode === 'multi';
   const press = (dial: number) => dispatch({ type: 'press', dial, now: now() });
@@ -375,8 +340,6 @@ function Play({ mode, seed, onOver }: PlayProps<StopTheNeedleResult>) {
     </PlayFrame>
   );
 }
-
-// ---------------------------------------------------------------- the review
 
 function MiniDial({ s, label }: { s: StopReview; label: string }) {
   return (

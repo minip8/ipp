@@ -1,5 +1,5 @@
 /**
- * The interviewer's side of a market-making game (ARCHITECTURE §8.3): the move a turn may make,
+ * The interviewer's side of a market-making game: the move a turn may make,
  * the facts of it the platform states, and the game's material in the prompts.
  *
  * Words and books. The model chooses its move in the turn's fields (`trade`, `quantity`,
@@ -36,20 +36,14 @@ import {
 import { clock, duration } from '../prompts';
 import type { QuantGameSlotEntry } from '../types';
 
-// ---------------------------------------------------------------- the move
-
-/** The move fields of a turn as the model wrote them (`QuantTurnSchema`). */
-export interface RawGameMove {
-  /** The interviewer's side, or `none`. */
+interface RawGameMove {
   trade: string;
   quantity: number;
   reveal: boolean;
 }
 
-export interface NormalisedGameMove {
-  /** What the step carries (`{}`: no move). */
+interface NormalisedGameMove {
   move: QuantGameMove;
-  /** What was changed or dropped, for the logs ("quantity 7 -> 5", "trade dropped: no live quote"). */
   adjusted: string[];
 }
 
@@ -96,9 +90,6 @@ export function normaliseGameMove(
 
 export const hasMove = (m: QuantGameMove | undefined): boolean => !!(m?.trade || m?.reveal);
 
-// ---------------------------------------------------------------- the facts the platform states
-
-/** "Die 1 is 6, Die 2 is 2 and Die 3 is 5" */
 function listed(items: string[]): string {
   if (items.length <= 1) return items.join('');
   return `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
@@ -106,28 +97,25 @@ function listed(items: string[]): string {
 
 const lots = (n: number) => `${n}`;
 
-/** A trade from the interviewer's side, as it says it. */
-export function tradeLine(e: Extract<QuantGameEntry, { kind: 'trade' }>): string {
+function tradeLine(e: Extract<QuantGameEntry, { kind: 'trade' }>): string {
   const price = formatGameNumber(e.price);
-  // The candidate sold when the interviewer bought (at their offer), and bought when it sold.
   return e.candidateSide === 'sell'
     ? `I buy ${lots(e.quantity)} at your offer of ${price}.`
     : `I sell ${lots(e.quantity)} at your bid of ${price}.`;
 }
 
-export function revealLine(e: Extract<QuantGameEntry, { kind: 'reveal' }>): string {
+function revealLine(e: Extract<QuantGameEntry, { kind: 'reveal' }>): string {
   return `${e.label} shows ${formatGameNumber(e.value)}.`;
 }
 
-/** "long 3", "short 2", "flat" */
-export const positionText = (p: number) => (p > 0 ? `long ${p}` : p < 0 ? `short ${-p}` : 'flat');
+const positionText = (p: number) => (p > 0 ? `long ${p}` : p < 0 ? `short ${-p}` : 'flat');
 
 /**
  * The settled game: the contract's value, every component, the candidate's position and P&L.
  * The components are listed as "label: value" so a label is never set mid-sentence with its
  * capital ("…and Twenty-sided die is 3", seen live).
  */
-export function settleLine(state: QuantGameState): string {
+function settleLine(state: QuantGameState): string {
   const s = state.settlement;
   if (!s) return '';
   const values = state.spec.components.map(
@@ -173,28 +161,14 @@ export function moveFacts(state: QuantGameState, move: QuantGameMove, closing: b
   return lines;
 }
 
-/** The posted message: the platform's facts first, then the model's words. */
 export const withFacts = (facts: readonly string[], words: string): string =>
   [...facts, words.trim()].filter(Boolean).join(' ');
 
-/**
- * Words that claim a trade in the first person ("I'll buy two", "I'm lifting you"), for the logs
- * and the simulator: the model is told the platform states its trades, so such words either
- * repeat the facts line or contradict it.
- */
 export const claimsTrade = (words: string): boolean =>
-  // "take" only with a quantity: "I'll take that as your best market" claims nothing (seen live).
   /\bI(?:'ll|’ll| will|'m|’m| am)?\s+(?:buy|buying|sell|selling|lift|lifting|hit|hitting|(?:take|taking)\s+(?:\d+|one|two|three|four|five|ten|twenty)\b)/i.test(
     words,
   );
 
-// ---------------------------------------------------------------- quotes in the transcript
-
-/**
- * Whether a candidate message is a quote posted through the quote box: its text is exactly
- * `formatQuote` of a quote in the game's log, posted at that quote's time (the API stamps both
- * with the step's clock). A market typed in the chat is not one.
- */
 export function isPostedQuote(
   m: Pick<Message, 'text' | 'createdAt'>,
   state: QuantGameState,
@@ -208,8 +182,6 @@ export function isPostedQuote(
   );
 }
 
-// ---------------------------------------------------------------- the game in the prompt
-
 const PAYOFF: Record<QuantGameState['spec']['payoff'], string> = {
   sum: 'the sum of the components',
   product: 'the product of the components',
@@ -217,8 +189,7 @@ const PAYOFF: Record<QuantGameState['spec']['payoff'], string> = {
   min: 'the smallest component',
 };
 
-/** "uniform on 1 to 6", "0 or 1, equally likely", or the faces listed. */
-export function facesText(faces: readonly number[]): string {
+function facesText(faces: readonly number[]): string {
   const counts = new Map<number, number>();
   for (const f of faces) counts.set(f, (counts.get(f) ?? 0) + 1);
   const values = [...counts.keys()].sort((a, b) => a - b);
@@ -233,10 +204,6 @@ export function facesText(faces: readonly number[]): string {
   return `one of ${faces.length} equally likely faces: ${faces.map(fmt).join(', ')}`;
 }
 
-/**
- * The game's mechanics in words, for the question's system block (the same on every turn of it:
- * no state, no value).
- */
 export function mechanicsText(spec: QuantGameState['spec']): string {
   const comps = spec.components.map((c, i) => `${i + 1}. ${c.label}: ${facesText(c.faces)}.`);
   const order = spec.reveal.map((i) => spec.components[i]?.label ?? `#${i + 1}`);
@@ -253,7 +220,6 @@ export function mechanicsText(spec: QuantGameState['spec']): string {
 
 const signed = (x: number) => (x > 0 ? `+${formatGameNumber(x)}` : formatGameNumber(x));
 
-/** One line of the log, from the interviewer's side for trades. */
 function logLine(e: QuantGameEntry, startedAt: number): string {
   const t = `[${clock(Date.parse(e.at) - startedAt)}]`;
   switch (e.kind) {
@@ -270,7 +236,6 @@ function logLine(e: QuantGameEntry, startedAt: number): string {
   }
 }
 
-/** Markets posted, traded, and contracts bought and sold, in the log from `from` on. */
 function tally(log: readonly QuantGameEntry[]) {
   let quotes = 0;
   let traded = 0;
@@ -287,11 +252,6 @@ function tally(log: readonly QuantGameEntry[]) {
   return { quotes, traded, bought, sold };
 }
 
-/**
- * The game's books in words, for the per-turn system message (outside the cached prefix): what
- * the interviewer decides its move on. Everything is the books' own figures; the edges are
- * stated with their sign convention each time.
- */
 export function gameBooksLines(
   entry: QuantGameSlotEntry,
   startedAt: number,
@@ -319,7 +279,6 @@ export function gameBooksLines(
   lines.push(
     `Public fair value now (given what has been shown): ${n(b.fair)}, standard deviation ${n(sd, 2)}, range ${n(b.min)} to ${n(b.max)}. This is what a good market is centred on. True value (the contract settles at it): ${n(b.value)}.`,
   );
-  // The stage: what happened since the last reveal (the playbooks count markets per stage).
   const lastReveal = b.log.map((e) => e.kind).lastIndexOf('reveal');
   const stage = tally(b.log.slice(lastReveal + 1));
   const all = tally(b.log);
@@ -361,12 +320,6 @@ export function gameBooksLines(
   return lines;
 }
 
-// ---------------------------------------------------------------- the review (verdict, assessment)
-
-/**
- * `gameReview` in words: the report's analysis, code-built, for judging the decisions. "Fair" is
- * the public fair value at the time; every edge here is the CANDIDATE's.
- */
 export function reviewText(review: QuantGameReview, startedAt: number): string {
   const n = formatGameNumber;
   const t = (at: string) => `[${clock(Date.parse(at) - startedAt)}]`;
@@ -408,5 +361,4 @@ export function reviewText(review: QuantGameReview, startedAt: number): string {
   return lines.join('\n');
 }
 
-/** The review of a game slot as it is now (settled or not). */
 export const entryReview = (entry: QuantGameSlotEntry): QuantGameReview => gameReview(entry.state);

@@ -1,12 +1,6 @@
-/**
- * A game's hidden components as tiles: a die drawn with its pips, anything else as its number,
- * and a component not yet shown as a dashed "?" tile. Shared by the pad's game panel and the
- * report's game review.
- */
 import { cn } from '@/lib/utils';
 import { dieFace, num } from './logic';
 
-/** Which of the 3 × 3 cells hold a pip, for each face. */
 const PIPS: Record<number, number[]> = {
   1: [4],
   2: [2, 6],
@@ -38,7 +32,7 @@ function Pips({ face, small }: { face: number; small?: boolean }) {
   );
 }
 
-export function ComponentTile({
+function ComponentTile({
   label,
   value,
   fresh = false,
@@ -46,7 +40,6 @@ export function ComponentTile({
 }: {
   label: string;
   value: number | null;
-  /** Just shown: drawn so the eye catches it. */
   fresh?: boolean;
   size?: 'sm' | 'md';
 }) {
@@ -81,7 +74,6 @@ export function ComponentTile({
       </span>
       <span
         className={cn(
-          // Two lines, so a long label ("Twenty-sided die") is read whole rather than cut off.
           'line-clamp-2 max-w-20 text-center leading-tight',
           small ? 'text-[10px] text-fg-subtle' : 'text-2xs text-fg-muted',
           fresh && 'font-medium text-accent-text',

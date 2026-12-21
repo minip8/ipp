@@ -1,18 +1,3 @@
-/**
- * Mock of the assessment games' API (`packages/contracts/src/minigame`), kept apart from
- * mock-api.ts (which delegates here), with the API's semantics:
- *
- *   GET    /api/minigames                  the lobby's overview: games played, counts, bests
- *   GET    /api/minigames/runs?game=<id>   one game's latest runs (newest first) and bests
- *   POST   /api/minigames/runs             the body must pass the contract; the score is computed
- *                                          here from the accepted result -> { run, newBest, previousBest }
- *   DELETE /api/minigames/runs/:id         -> the history of its game that is left; 404 otherwise
- *   DELETE /api/minigames/runs?game=<id>   every run of the game -> its (empty) history
- *
- * 403 for a guest, 400 for a body the contract refuses or a missing `game`. A spec preloads runs
- * with `add` (the result goes through the game's spec, as a recorded one would) and reads what
- * the page sent from `recorded`.
- */
 import {
   DIGIT_SPAN_START,
   digitSpanExpected,
@@ -35,7 +20,6 @@ import { iso, uuid } from './fixtures';
 const response = (status: number, code: string, message: string) =>
   new Response(JSON.stringify({ error: { code, message } }), { status });
 
-/** A digit span run of `mode` recalling every length up to `span`, then missing twice. */
 export function digitSpanResult(span: number, mode = 'forward') {
   const digits = (n: number) => '4719360285174'.slice(0, n);
   const trials = [];
@@ -46,21 +30,16 @@ export function digitSpanResult(span: number, mode = 'forward') {
 }
 
 export class MockMinigames {
-  /** Newest first. */
   runs: MinigameRun[] = [];
-  /** Every run the page recorded, as the contract parsed it, oldest first. */
   recorded: { game: Minigame; mode: string; result: unknown; elapsedMs: number }[] = [];
-  /** Answer the next POST with this status instead of storing the run (then store again). */
   failNextRecord: number | null = null;
 
   constructor(private readonly host: { me: { guest?: boolean } }) {
-    // A little digit span history, so the lobby and a game's page have something to show.
     this.add('digit-span', 'forward', digitSpanResult(7), iso(-3600 * 4), uuid(9101));
     this.add('digit-span', 'reverse', digitSpanResult(5, 'reverse'), iso(-86400), uuid(9102));
     this.add('digit-span', 'forward', digitSpanResult(6), iso(-86400 * 2), uuid(9103));
   }
 
-  /** Store a run as if it had been recorded at `finishedAt` (newest first is kept). */
   add(
     game: Minigame,
     mode: string,
@@ -88,12 +67,10 @@ export class MockMinigames {
     this.runs = [];
   }
 
-  /** The best per mode, in the order the game lists its modes (the earliest run on a tie). */
   bests(game: Minigame): MinigameBest[] {
     const out: MinigameBest[] = [];
     for (const mode of MINIGAME_SPECS[game].modes) {
       let best: MinigameRun | null = null;
-      // Oldest first, so a later run must beat (not tie) the score to replace it.
       for (const r of [...this.runs].reverse())
         if (r.game === game && r.mode === mode.id && (!best || r.score > best.score)) best = r;
       if (best) out.push({ game, mode: mode.id, score: best.score, finishedAt: best.finishedAt });

@@ -1,36 +1,21 @@
-/**
- * Number sequences: a few terms of a pattern with one missing (usually the next, sometimes one
- * inside), found against the clock. `standard` is the multiple-choice test, free to move around
- * and marked only at the end; `sprint` has the missing term typed, one sequence after another.
- * Both mark +1 right, −1 wrong, 0 unanswered or skipped, and the score is right minus wrong.
- *
- * The sequences are generated in the browser (apps/web/src/features/minigames/sequences); a
- * result carries each sequence as shown, its right answer and what was given, so the score is
- * computed here by comparing the two.
- */
 import { z } from 'zod';
 import { defineMinigame } from './spec';
 
-export const SEQUENCES_MODES = ['standard', 'sprint'] as const;
+const SEQUENCES_MODES = ['standard', 'sprint'] as const;
 export type SequencesMode = (typeof SEQUENCES_MODES)[number];
 
-/** Sequences in a test of each mode. */
 export const SEQUENCES_COUNT: Record<SequencesMode, number> = { standard: 26, sprint: 24 };
-/** The clock of each mode. */
 export const SEQUENCES_CLOCK_MS: Record<SequencesMode, number> = {
   standard: 25 * 60_000,
   sprint: 12 * 60_000,
 };
-/** Options of a multiple-choice sequence. */
 export const SEQUENCES_OPTIONS = 5;
 
 const isMode = (mode: string): mode is SequencesMode =>
   (SEQUENCES_MODES as readonly string[]).includes(mode);
-export const sequencesCount = (mode: string) => (isMode(mode) ? SEQUENCES_COUNT[mode] : 0);
-export const sequencesClockMs = (mode: string) => (isMode(mode) ? SEQUENCES_CLOCK_MS[mode] : 0);
+const sequencesClockMs = (mode: string) => (isMode(mode) ? SEQUENCES_CLOCK_MS[mode] : 0);
 
-/** The kinds of pattern the game generates, each tagged on its sequences for the review. */
-export const SEQUENCES_FAMILIES = [
+const SEQUENCES_FAMILIES = [
   'arithmetic',
   'geometric',
   'quadratic',
@@ -51,25 +36,21 @@ export const SEQUENCES_FAMILIES = [
 ] as const;
 export type SequencesFamily = (typeof SEQUENCES_FAMILIES)[number];
 
-/** An answer or a term: a whole number, or a fraction `n/d` (written as shown, not reduced). */
 const VALUE = /^-?\d{1,7}(?:\/[1-9]\d{0,6})?$/;
 export const SequencesValue = z.string().regex(VALUE);
 
-/** Parses a value (`-12`, `7/9`), or null when it is not one. */
-export function sequencesParse(s: string): { n: number; d: number } | null {
+function sequencesParse(s: string): { n: number; d: number } | null {
   if (!VALUE.test(s)) return null;
   const [n, d = '1'] = s.split('/');
   return { n: Number(n), d: Number(d) };
 }
 
-/** Whether two values are the same number (`14/18` is `7/9`, `6/3` is `2`). */
 export function sequencesSame(a: string, b: string): boolean {
   const x = sequencesParse(a);
   const y = sequencesParse(b);
   return x !== null && y !== null && x.n * y.d === y.n * x.d;
 }
 
-/** The terms as shown, `?` for the missing one: `2, 4, ?, 16, 32`. */
 const TERMS = /^(?:-?\d{1,7}(?:\/\d{1,7})?|\?)(?:, (?:-?\d{1,7}(?:\/\d{1,7})?|\?))*$/;
 
 export const SequencesItem = z.object({
@@ -82,24 +63,17 @@ export const SequencesItem = z.object({
       const n = t.split(', ').length;
       return n >= 6 && n <= 9;
     }, 'five to eight terms are shown'),
-  /** The right value of the missing term. */
   answer: SequencesValue,
-  /** What was chosen or typed; null when the sequence was left or skipped. */
   given: SequencesValue.nullable(),
-  /** The choices, in the order shown (multiple choice only). */
   options: z.array(SequencesValue).length(SEQUENCES_OPTIONS).optional(),
   family: z.enum(SEQUENCES_FAMILIES),
-  /** The rule in words, for the review. */
   rule: z.string().min(3).max(120),
-  /** Time spent on this sequence, in milliseconds. */
   ms: z.int().min(0).max(SEQUENCES_CLOCK_MS.standard),
 });
 export type SequencesItem = z.infer<typeof SequencesItem>;
 
 export const SequencesResult = z.object({
-  /** One per sequence of the test, in order: all of them unless the run was stopped. */
   items: z.array(SequencesItem).min(1).max(SEQUENCES_COUNT.standard),
-  /** By Finish (or the last answer), by the clock, or by Stop. */
   ended: z.enum(['finished', 'time', 'stopped']),
 });
 export type SequencesResult = z.infer<typeof SequencesResult>;
@@ -108,7 +82,6 @@ export type SequencesMark = 'right' | 'wrong' | 'blank';
 export const sequencesMark = (item: Pick<SequencesItem, 'answer' | 'given'>): SequencesMark =>
   item.given === null ? 'blank' : sequencesSame(item.given, item.answer) ? 'right' : 'wrong';
 
-/** Right minus wrong. */
 export function sequencesScore(r: Pick<SequencesResult, 'items'>): number {
   let s = 0;
   for (const it of r.items) {

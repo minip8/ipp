@@ -20,7 +20,6 @@ const listeners = new Set<() => void>();
 let cache: EditorSettings | null = null;
 const DEFAULTS = EditorSettings.parse({});
 
-/** What is stored: only the settings the user changed, so defaults can differ per device. */
 function readSaved(): Record<string, unknown> {
   const raw = storage.get<unknown>(KEY, {});
   return raw && typeof raw === 'object' && !Array.isArray(raw)
@@ -33,7 +32,6 @@ function read(): EditorSettings {
   return cache;
 }
 
-/** The settings the user has set themselves (the others take their defaults). */
 export function savedEditorSettingKeys(): Set<keyof EditorSettings> {
   const saved = readSaved();
   return new Set(

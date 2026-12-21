@@ -41,10 +41,6 @@ export function LandingHeader() {
   );
 }
 
-/**
- * The hero's buttons: signed in, straight into each track (a coding interview, the quant
- * questions); signed out, to the account pages.
- */
 export function LandingActions() {
   const { loading, account } = useAccount();
   return (

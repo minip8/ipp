@@ -1,4 +1,3 @@
-/** Pure helpers for the API key and model UI (unit-tested). */
 import {
   AI_PROVIDERS,
   type AiKeyProblem,
@@ -14,10 +13,8 @@ export const PROVIDER_ORDER: AiProvider[] = ['anthropic', 'openai', 'gemini', 'o
 export const providerLabel = (p: AiProvider | null | undefined) =>
   p ? AI_PROVIDERS[p].label : 'your AI provider';
 
-/** Where to create a key for `provider`. */
 export const consoleUrl = (p: AiProvider) => AI_PROVIDERS[p].consoleKeysUrl;
 
-/** What the user pasted, cleaned the way the server will clean it (surrounding whitespace). */
 export function normalizeKey(raw: string): string {
   return raw.trim();
 }
@@ -27,7 +24,6 @@ export function keyFormatError(raw: string, provider: AiProvider = 'anthropic'):
   return aiKeyShapeError(provider, normalizeKey(raw));
 }
 
-/** The provider a pasted key clearly belongs to, when that is not the selected one. */
 export function otherProvider(raw: string, selected: AiProvider): AiProvider | null {
   const p = inferAiProvider(normalizeKey(raw));
   return p && p !== selected ? p : null;
@@ -48,7 +44,6 @@ export function problemText(problem: AiKeyProblem, provider: AiProvider | null):
   }
 }
 
-/** "in 23 hours", "in 40 minutes", "in less than a minute" (expiry of an unused key). */
 export function expiresIn(expiresAt: string | null, now = Date.now()): string | null {
   if (!expiresAt) return null;
   const ms = Date.parse(expiresAt) - now;
@@ -60,7 +55,6 @@ export function expiresIn(expiresAt: string | null, now = Date.now()): string | 
   return `in ${h} hour${h === 1 ? '' : 's'}`;
 }
 
-/** "sk-ant-…AB12": the only part of a saved key the UI ever shows. */
 export const maskedKey = (last4: string | null, provider: AiProvider | null = 'anthropic') =>
   last4 ? `${AI_PROVIDERS[provider ?? 'anthropic'].keyPrefix}…${last4}` : 'your key';
 
@@ -68,7 +62,6 @@ export const maskedKey = (last4: string | null, provider: AiProvider | null = 'a
 export const rejectedTitle = (provider: AiProvider | null | undefined, whose = 'your') =>
   `${provider ? AI_PROVIDERS[provider].label : 'The AI provider'} rejected ${whose} API key`;
 
-/** Value of the "provider default" option in the model picker. */
 export const DEFAULT_MODEL_VALUE = '__default__';
 
 /**
@@ -85,7 +78,6 @@ export function pickerValue(
   return { value: choice.id, stale: null };
 }
 
-/** The choice to store for a picker value (null = provider default). */
 export function choiceFor(value: string, provider: AiProvider): AiModelChoice | null {
   return value === DEFAULT_MODEL_VALUE ? null : { provider, id: value };
 }

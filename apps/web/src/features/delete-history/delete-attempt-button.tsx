@@ -1,5 +1,4 @@
 'use client';
-/** "Delete" on an attempt's own page (running or finished): confirms, then goes to the history. */
 import type { QuizAttempt } from '@ipp/contracts';
 import { Trash2Icon } from 'lucide-react';
 import { useRouter } from 'next/navigation';
@@ -20,9 +19,7 @@ export function DeleteAttemptButton({
   className,
 }: {
   attempt: QuizAttempt;
-  /** The topics' titles, joined. */
   topics: string;
-  /** Questions answered so far, when the page knows more than the attempt it loaded. */
   answered?: number;
   className?: string;
 }) {

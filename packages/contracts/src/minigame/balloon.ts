@@ -1,49 +1,33 @@
-/**
- * Balloon risk: each pump adds a point to the balloon, Bank keeps its points, and a pump too many
- * bursts it and loses them. Each balloon has a hidden burst point drawn uniformly from 1 to its
- * kind's range N; the pump that reaches it bursts the balloon. Aiming to stop after k pumps then
- * earns k points with probability (N − k)/N, which is largest at k = N/2. The score is the points
- * banked.
- */
 import { z } from 'zod';
 import { defineMinigame } from './spec';
 
-export const BALLOON_MODES = ['classic', 'colours'] as const;
-export type BalloonMode = (typeof BALLOON_MODES)[number];
+const BALLOON_MODES = ['classic', 'colours'] as const;
+type BalloonMode = (typeof BALLOON_MODES)[number];
 
-/** The ranges of a mode's kinds, in kind order (a balloon's `kind` is its index here). */
-export const BALLOON_RANGES: Record<BalloonMode, readonly number[]> = {
+const BALLOON_RANGES: Record<BalloonMode, readonly number[]> = {
   classic: [32],
   colours: [8, 16, 32],
 };
-/** Balloons in a run of each mode. */
-export const BALLOON_COUNTS: Record<BalloonMode, number> = { classic: 20, colours: 24 };
-/** Balloons of each kind in a run of `colours`. */
+const BALLOON_COUNTS: Record<BalloonMode, number> = { classic: 20, colours: 24 };
 export const BALLOON_PER_KIND = 8;
-/** The largest range: no balloon survives this many pumps. */
-export const BALLOON_MAX_PUMPS = 32;
+const BALLOON_MAX_PUMPS = 32;
 
 const modeOf = (mode: string): BalloonMode => (mode === 'colours' ? 'colours' : 'classic');
 export const balloonRanges = (mode: string) => BALLOON_RANGES[modeOf(mode)];
 export const balloonCount = (mode: string) => BALLOON_COUNTS[modeOf(mode)];
 
-/** The expected points of a balloon of range `n` when the plan is to stop after `k` pumps. */
 export const balloonExpected = (n: number, k: number) => (k <= 0 || k >= n ? 0 : (k * (n - k)) / n);
-/** The stopping point that earns most on average, and what it earns. */
 export const balloonBestStop = (n: number) => n / 2;
 export const balloonBestExpected = (n: number) => n / 4;
 
 export const BalloonEntry = z.object({
-  /** The index of the balloon's range in `BALLOON_RANGES[mode]`. */
   kind: z.int().min(0).max(2),
-  /** Pumps made; for a burst balloon, the pump that burst it included. */
   pumps: z.int().min(0).max(BALLOON_MAX_PUMPS),
   burst: z.boolean(),
 });
 export type BalloonEntry = z.infer<typeof BalloonEntry>;
 
 export const BalloonResult = z.object({
-  /** The balloons finished, in order (one left unfinished by Stop is not here). */
   balloons: z
     .array(BalloonEntry)
     .min(1)
@@ -51,7 +35,6 @@ export const BalloonResult = z.object({
 });
 export type BalloonResult = z.infer<typeof BalloonResult>;
 
-/** Points banked: the pumps of every balloon that did not burst. */
 export const balloonScore = (r: BalloonResult) =>
   r.balloons.reduce((sum, b) => (b.burst ? sum : sum + b.pumps), 0);
 
@@ -101,6 +84,5 @@ export const balloon = defineMinigame<BalloonResult>({
   },
   score: balloonScore,
   scoreUnit: 'points',
-  // No clock: a generous cap for 24 balloons of up to 31 pumps each.
   maxElapsedMs: () => 30 * 60_000,
 });

@@ -3,7 +3,6 @@ import type * as React from 'react';
 import { useEffect, useState } from 'react';
 import { cn, isMac } from '@/lib/utils';
 
-/** Renders a key chord such as "Mod+Enter" with the platform's modifier names. */
 export function Kbd({ keys, className, ...props }: { keys: string } & React.ComponentProps<'kbd'>) {
   const [mac, setMac] = useState(false);
   useEffect(() => setMac(isMac()), []);
@@ -29,7 +28,7 @@ export function Kbd({ keys, className, ...props }: { keys: string } & React.Comp
   );
 }
 
-export function formatKey(k: string, mac: boolean): string {
+function formatKey(k: string, mac: boolean): string {
   switch (k) {
     case 'Mod':
       return mac ? '⌘' : 'Ctrl';
@@ -44,11 +43,4 @@ export function formatKey(k: string, mac: boolean): string {
     default:
       return k;
   }
-}
-
-export function chordLabel(keys: string, mac: boolean) {
-  return keys
-    .split('+')
-    .map((k) => formatKey(k, mac))
-    .join(mac ? '' : '+');
 }

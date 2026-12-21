@@ -1,8 +1,3 @@
-/**
- * Composition root: builds every service, the HTTP app and the Node server with WebSocket
- * upgrades for /ws/pads/:padId and /collab. `createApi` is what main.ts and the tests use.
- */
-
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { serve } from '@hono/node-server';
@@ -26,22 +21,18 @@ import { createRooms } from './realtime/rooms';
 import { Tickets } from './realtime/tickets';
 import { RunService } from './runs/service';
 
-export interface ApiOptions {
+interface ApiOptions {
   config: Config;
   log: Logger;
   interviewerFactory: InterviewerFactory;
-  /** Checks a key with its provider before it is stored (tests pass a fake). */
   verifyAiKey: KeyVerifier;
-  /** Lists the models a key can use (tests pass a fake; default: the provider's list). */
   listAiModels?: ModelLister;
-  /** Model prices for the spend guard (tests pass one on a fake fetch; default: the real one). */
   prices?: PriceBook;
 }
 
 export interface Api {
   ctx: Ctx;
   server: Server;
-  /** Resolves with the bound port. */
   listen(port?: number): Promise<number>;
   stop(): Promise<void>;
 }
@@ -84,7 +75,6 @@ export async function createApi(opts: ApiOptions): Promise<Api> {
 
   await ctx.runs.start();
 
-  // Periodic tick for active pads that have someone connected.
   const livePads = () => {
     const padIds = new Set(ctx.rooms.pads());
     for (const name of ctx.collab.hocuspocus.documents.keys()) {
@@ -97,7 +87,6 @@ export async function createApi(opts: ApiOptions): Promise<Api> {
     for (const id of livePads()) ctx.ai.trigger(id, { type: 'tick' });
   }, config.timing.tickMs);
   tick.unref();
-  // A quant round's clock where nobody is connected (so no tick reaches its interviewer).
   const sweeper =
     config.timing.quantSweepMs > 0
       ? startQuantSweeper(
@@ -164,7 +153,6 @@ export async function createApi(opts: ApiOptions): Promise<Api> {
       events.stop();
       await ctx.collab.stop();
       ctx.rooms.closeAll();
-      // Give in-flight requests a moment, then drop idle keep-alive sockets.
       server?.closeIdleConnections();
       const force = setTimeout(() => {
         for (const s of sockets) s.destroy();

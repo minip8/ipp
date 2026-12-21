@@ -2,7 +2,6 @@ import type { ApiError } from '@ipp/contracts';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import type { z } from 'zod';
 
-/** Thrown anywhere in a request; rendered as the contract's ApiError. */
 export class HttpError extends Error {
   constructor(
     readonly status: ContentfulStatusCode,

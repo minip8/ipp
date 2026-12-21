@@ -54,11 +54,6 @@ export function buildTranscript(
   return items.sort((a, b) => a.t - b.t || rank(a) - rank(b));
 }
 
-/**
- * At the same moment an event comes before a message (a question's marker before its text),
- * except a game's: the quote follows the candidate's message that posted it, and a trade or a
- * reveal the interviewer's message that made it.
- */
 function rank(i: TranscriptItem): number {
   if (i.kind === 'message') return 1;
   return i.event.type === 'game' ? 2 : 0;
@@ -66,7 +61,6 @@ function rank(i: TranscriptItem): number {
 
 type GameEvent = Extract<TimelineEvent['event'], { type: 'game' }>;
 
-/** A game's quote, trade, reveal or settlement, as one quiet line among the messages. */
 function GameEventRow({ event }: { event: GameEvent }) {
   const e = event.entry;
   const Icon =
@@ -102,7 +96,7 @@ function GameEventRow({ event }: { event: GameEvent }) {
   );
 }
 
-export function asRunVerdict(v: string | null): RunVerdict | null {
+function asRunVerdict(v: string | null): RunVerdict | null {
   const p = RunVerdictSchema.safeParse(v);
   return p.success ? p.data : null;
 }
@@ -197,10 +191,6 @@ function EventRow({ event }: { event: TimelineEvent['event'] }) {
   }
 }
 
-/**
- * Who said it. In an interview room (`names` given) both sides are people, named; elsewhere the
- * interviewer is the AI and the candidate is the reader, or a collaborator of theirs.
- */
 export function speaker(message: Message, selfId?: string, names?: Map<string, string>): string {
   if (message.userId && selfId && message.userId === selfId) return 'You';
   const named = message.userId ? names?.get(message.userId) : undefined;
@@ -210,7 +200,6 @@ export function speaker(message: Message, selfId?: string, names?: Map<string, s
   return message.userId && selfId ? 'Collaborator' : 'You';
 }
 
-/** How interviewer messages are rendered: plain Markdown, or with math for a quant pad. */
 export type TranscriptText = ComponentType<{ children: string; className?: string }>;
 
 function MessageBody({

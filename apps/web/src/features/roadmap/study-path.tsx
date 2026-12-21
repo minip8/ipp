@@ -1,11 +1,4 @@
 'use client';
-/**
- * The Roadmap tab's study path: a track's topics as numbered steps to work through in order,
- * with the progress Practice shows and one-click ways into practice, the topic's bank and its
- * map; beside them a way into an interview on the path's open questions (the Interviews tab's
- * builder) and, in Quant, the mental math drill. Quant has two curated paths (trader,
- * researcher, in `?path=`); Software walks all its topics in study order.
- */
 import type { QuizTopicStats, Track } from '@ipp/contracts';
 import {
   CheckIcon,
@@ -48,7 +41,6 @@ import {
 
 type Start = ReturnType<typeof useStartAttempt>;
 
-/** A step's action buttons: finger-sized and sharing the row on phones. */
 const ACTION = 'max-sm:h-9 max-sm:w-full max-sm:px-2';
 
 function StepMarker({ step }: { step: PathStep }) {
@@ -81,7 +73,6 @@ function TopicStep({
   step: PathStep;
   last: boolean;
   start: Start;
-  /** a request is in flight, or a rate limit is counting down */
   blocked: boolean;
 }) {
   const t = step.topic;
@@ -90,7 +81,6 @@ function TopicStep({
   const titleId = `path-step-${t.slug}`;
   return (
     <li className="relative flex gap-3 sm:gap-4" aria-labelledby={titleId}>
-      {/* The rail: a line from this step's marker down to the next. */}
       {!last && (
         <span
           aria-hidden
@@ -124,7 +114,6 @@ function TopicStep({
             it.
           </p>
         )}
-        {/* Phones: the three actions share one row. */}
         <div className="mt-4 grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap sm:items-center sm:gap-2">
           <Button
             variant={step.next ? 'primary' : 'secondary'}
@@ -162,7 +151,6 @@ function TopicStep({
   );
 }
 
-/** The path's open questions, asked live: a link to the builder on an interview of them. */
 function InterviewCard({ track, steps }: { track: Track; steps: PathStep[] }) {
   const pool = interviewPool(steps);
   return (
@@ -198,7 +186,6 @@ function PathView({
   track: Track;
   path: StudyPath;
   topics: QuizTopicStats[];
-  /** The path choice, when the track has more than one. */
   picker: ReactNode;
 }) {
   const steps = pathSteps(pathTopicSlugs(path, topics, track), topics);

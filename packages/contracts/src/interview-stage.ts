@@ -37,13 +37,10 @@ export const STAGE_KIND_INFO: Record<StageKind, { label: string; description: st
   },
 };
 
-/** Stage lengths offered, in minutes, per kind (the first is not the default: see the presets). */
 export const CODING_STAGE_DURATIONS = [30, 45, 60] as const;
-/** 2, 3, 4 and 6 questions (`quantQuestionCount`). */
 export const QUESTIONS_STAGE_DURATIONS = [15, 20, 30, 45] as const;
 export const GAME_STAGE_DURATIONS = [10, 15] as const;
 
-/** Topics one questions stage may draw from. */
 export const STAGE_TOPICS_MAX = 8;
 
 const oneOf = <T extends readonly number[]>(values: T) =>
@@ -53,9 +50,7 @@ const oneOf = <T extends readonly number[]>(values: T) =>
 
 export const CodingStage = z.object({
   kind: z.literal('coding'),
-  /** A specific problem; absent, one is picked at random when the stage starts. */
   problemSlug: Slug.optional(),
-  /** Narrow the random pick; ignored with a `problemSlug`. */
   difficulty: Difficulty.optional(),
   category: ProblemCategory.optional(),
   language: Language,
@@ -65,7 +60,6 @@ export type CodingStage = z.infer<typeof CodingStage>;
 
 export const QuestionsStage = z.object({
   kind: z.literal('questions'),
-  /** Quiz topic slugs, of either home; the round's questions are spread over them. */
   topics: z
     .array(Slug)
     .min(1)

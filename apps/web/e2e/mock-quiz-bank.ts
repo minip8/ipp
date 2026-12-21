@@ -1,9 +1,3 @@
-/**
- * Mock of the question-bank endpoints, kept apart from mock-api.ts (which delegates here):
- *   GET  /api/quiz/topics/:slug/questions   QuizBank
- *   GET  /api/quiz/questions/:id            QuizBankQuestion
- *   POST /api/quiz/questions/:id/answers    AnswerFeedback (latest answer per question)
- */
 import {
   type AnswerFeedback,
   QuizBank,
@@ -36,13 +30,9 @@ const statusOf = (f: AnswerFeedback | undefined): QuizQuestionStatus =>
           : 'incorrect';
 
 export class MockQuizBank {
-  /** The questions of QUIZ_BANK_TOPIC, in the order the API returns them. */
   questions = QUIZ_BANK_QUESTIONS;
-  /** The questions of the quant topic (QUANT_TOPIC), mostly numeric. */
   quant = QUANT_QUESTIONS;
-  /** More questions, of any topic (the quant-room specs make the room's bank the public one). */
   extra: QuizBankItem['question'][] = [];
-  /** The user's latest answer per question (seeded with QUIZ_BANK_PRIOR). */
   answers = new Map<string, Recorded>();
 
   constructor() {
@@ -65,11 +55,6 @@ export class MockQuizBank {
     };
   }
 
-  /**
-   * Returns a JSON body, a Response for errors, or undefined when the path is not a bank route.
-   * `keyActive` mirrors the user's AI key: without one, short answers are self-graded.
-   * `topics` is what GET /api/quiz/topics returns.
-   */
   handle(
     method: string,
     path: string,
@@ -145,7 +130,6 @@ export class MockQuizBank {
             score: response.selfGrade,
             correct: response.selfGrade >= 0.7,
           };
-          // Grading a pending answer keeps the text that was submitted.
           if (pending && previous.response.type === 'short')
             recorded = { ...response, text: previous.response.text };
         }

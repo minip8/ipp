@@ -1,9 +1,4 @@
 'use client';
-/**
- * Likelihood ranking: the play screen and the review. Three event cards stacked in a stage of
- * fixed height; a tap (or A, B, C, or 1, 2, 3) ranks a card next, and the mark of each answer,
- * with the chances revealed on the cards, shows in a line kept for it under the buttons.
- */
 import {
   type LikelihoodQuestion,
   type LikelihoodResult,
@@ -11,7 +6,7 @@ import {
   likelihoodQuestionMs,
   likelihoodRightOrder,
 } from '@ipp/contracts';
-import { useCallback, useEffect, useReducer, useRef } from 'react';
+import { useCallback, useReducer } from 'react';
 import { Kbd } from '@/components/ui/kbd';
 import { cn } from '@/lib/utils';
 import {
@@ -24,6 +19,7 @@ import {
   ReviewSection,
   ReviewStats,
   useGameKeys,
+  useReportOver,
   useTicker,
 } from '../shell/kit';
 import { defineMinigameModule, type PlayProps } from '../shell/types';
@@ -72,9 +68,7 @@ function EventCard({
 }: {
   index: number;
   text: string;
-  /** 1 to 3 when ranked. */
   rank: number | null;
-  /** The chance, shown once the question is marked. */
   reveal: string | null;
   tone?: 'right' | 'wrong';
   disabled: boolean;
@@ -139,12 +133,7 @@ function Play({ mode, seed, onOver }: PlayProps<LikelihoodResult>) {
   const [state, dispatch] = useReducer(runReducer, null, () => initRun(mode, seed, now()));
   useTicker(useCallback((t: number) => dispatch({ type: 'tick', now: t }), []));
 
-  const reported = useRef(false);
-  useEffect(() => {
-    if (state.phase !== 'over' || reported.current) return;
-    reported.current = true;
-    onOver(resultOf(state));
-  }, [state, onOver]);
+  useReportOver(state, resultOf, onOver);
 
   useGameKeys((key) => {
     const card = KEY_CARD[key.toLowerCase()];

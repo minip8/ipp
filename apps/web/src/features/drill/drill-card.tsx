@@ -1,5 +1,4 @@
 'use client';
-/** The way into the mental math drill, beside the Quant track's study path. */
 import { DRILL_LEVEL_LABEL, type DrillConfig } from '@ipp/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { TimerIcon, TrophyIcon } from 'lucide-react';
@@ -15,7 +14,6 @@ import { loadDrillSetup } from './storage';
 
 export function DrillCard() {
   const history = useQuery({ queryKey: qk.drillRuns, queryFn: api.drillRuns });
-  // The best for the setup last used in this browser (read after mount: storage is per browser).
   const [setup, setSetup] = useState<DrillConfig | null>(null);
   useEffect(() => setSetup(loadDrillSetup()), []);
   const best =

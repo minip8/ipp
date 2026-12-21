@@ -1,9 +1,3 @@
-/**
- * Code compare, in the browser: each round's reference and candidates (from the run's seed and
- * the round's index), the run as a pure reducer driven by the clock and the picks, and what the
- * review shows. The windows, the code lengths, the lookalikes and the score are the contract's,
- * so what this plays is what the API accepts.
- */
 import {
   CODE_COMPARE_ALPHABET,
   CODE_COMPARE_CHOICES,
@@ -24,16 +18,12 @@ import {
 import { COUNTDOWN_MS, countdownDigit } from '../shell/logic';
 import { Rng } from '../shell/rng';
 
-/** How finely the window's bar moves (a tick within the same step changes nothing). */
 export const BAR_STEP_MS = 50;
 
 export interface CodeRound {
   reference: string;
-  /** Four distinct codes, exactly one of them the reference. */
   candidates: string[];
-  /** The mutation of each candidate, null for the one that matches. */
   kinds: (CodeCompareMutation | null)[];
-  /** Where the matching candidate is. */
   answer: number;
 }
 
@@ -41,7 +31,6 @@ const ALPHABET = [...CODE_COMPARE_ALPHABET];
 
 const hasLookalike = (c: string) => (CODE_COMPARE_LOOKALIKES[c]?.length ?? 0) > 0;
 
-/** A code of `length` characters with at least two that have lookalikes. */
 function codeOf(rng: Rng, length: number): string {
   for (;;) {
     let code = '';
@@ -57,7 +46,6 @@ const swap = (s: string, i: number, j: number) => {
 };
 const put = (s: string, i: number, ch: string) => s.slice(0, i) + ch + s.slice(i + 1);
 
-/** One mutation of `kind` of `code`, or null when the draw gives back the code itself. */
 function mutate(rng: Rng, code: string, kind: CodeCompareMutation): string | null {
   const n = code.length;
   if (kind === 'adjacent-swap') {
@@ -80,7 +68,6 @@ function mutate(rng: Rng, code: string, kind: CodeCompareMutation): string | nul
   return put(code, i, rng.pick(others));
 }
 
-/** How often each mutation is drawn for a wrong candidate. */
 const KIND_WEIGHTS: readonly (readonly [CodeCompareMutation, number])[] = [
   ['adjacent-swap', 3],
   ['lookalike', 3],
@@ -88,7 +75,6 @@ const KIND_WEIGHTS: readonly (readonly [CodeCompareMutation, number])[] = [
   ['gap-swap', 2],
 ];
 
-/** The `index`-th round of a run: a function of the seed and the index alone. */
 export function roundAt(seed: number, index: number): CodeRound {
   const rng = new Rng((seed ^ Math.imul(index + 1, 0x9e3779b1)) >>> 0);
   const reference = codeOf(rng, codeCompareLength(index));
@@ -110,7 +96,6 @@ export function roundAt(seed: number, index: number): CodeRound {
   };
 }
 
-/** A code cut into its reading groups. */
 export function grouped(code: string): string[] {
   const out: string[] = [];
   let at = 0;
@@ -127,11 +112,8 @@ export interface RunState {
   mode: string;
   seed: number;
   phase: Phase;
-  /** When the phase began (`performance.now()`). */
   phaseAt: number;
-  /** The countdown's digit, or the window's steps gone in a round (`BAR_STEP_MS` each). */
   frame: number;
-  /** The round being played (the one just played, in the blank). */
   index: number;
   round: CodeRound | null;
   rounds: CodeCompareRound[];
@@ -153,9 +135,8 @@ export const initRun = (mode: string, seed: number, now: number): RunState => ({
   rounds: [],
 });
 
-export const windowOf = (s: RunState) => codeCompareWindowMs(s.mode, s.index);
+const windowOf = (s: RunState) => codeCompareWindowMs(s.mode, s.index);
 
-/** What is left of the round's window, 0 to 1 (full outside a round). */
 export const windowLeft = (s: RunState) =>
   s.phase === 'round' ? Math.max(0, 1 - (s.frame * BAR_STEP_MS) / windowOf(s)) : 1;
 
@@ -168,7 +149,6 @@ const start = (s: RunState, index: number, at: number): RunState => ({
   round: roundAt(s.seed, index),
 });
 
-/** The round is over: recorded, then the blank (or the end, after the last). */
 function close(s: RunState, entry: CodeCompareRound, at: number): RunState {
   const rounds = [...s.rounds, entry];
   return {
@@ -217,7 +197,6 @@ export function runReducer(s: RunState, a: RunAction): RunState {
   }
 }
 
-/** What the run reports: null when it was stopped before a round was played. */
 export const resultOf = (s: RunState): CodeCompareResult | null =>
   s.rounds.length > 0 ? { rounds: s.rounds } : null;
 
@@ -225,8 +204,6 @@ export const scoreOf = (s: RunState) =>
   s.rounds.length ? codeCompareScore({ rounds: s.rounds }) : 0;
 
 export const lastRound = (s: RunState) => s.rounds.at(-1) ?? null;
-
-// ---------------------------------------------------------------- the review
 
 export const KIND_INFO: Record<
   CodeCompareMutation,
@@ -254,21 +231,18 @@ export const KIND_INFO: Record<
   },
 };
 
-export interface HalfStats {
+interface HalfStats {
   played: number;
   right: number;
-  /** Right picks of the rounds played, 0 to 1 (null when none were). */
   accuracy: number | null;
 }
 
-export interface RunSummary {
+interface RunSummary {
   right: number;
   wrong: number;
   timeout: number;
   score: number;
-  /** Mean response time of the picks (right or wrong), null when none was made. */
   meanMs: number | null;
-  /** Wrong picks per mutation, in the contract's order. */
   fooledBy: { kind: CodeCompareMutation; count: number }[];
   firstHalf: HalfStats;
   secondHalf: HalfStats;

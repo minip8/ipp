@@ -24,10 +24,6 @@ const QuantWorkspace = dynamic(
   { ssr: false, loading: () => <PadSkeleton /> },
 );
 
-/**
- * Server-rendered too (the auth gate's fallback), so the two layouts are chosen with CSS: three
- * columns from lg up, and below it the phone layout's single pane and tab bar.
- */
 function PadSkeleton() {
   return (
     <div

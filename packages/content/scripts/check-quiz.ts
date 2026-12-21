@@ -1,4 +1,3 @@
-/** Validates individual quiz files:  pnpm --filter @ipp/content exec tsx scripts/check-quiz.ts quiz/cpp/a.yaml ... */
 import { readFileSync } from 'node:fs';
 import { QuizQuestion } from '@ipp/contracts';
 import { parse } from 'yaml';

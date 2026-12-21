@@ -1,14 +1,6 @@
 /**
  * Arithmetic sprint, in the browser: the questions of a run (from its seed), the four options of
  * each in the choice modes, marking, the run as a pure reducer, and what the review says.
- *
- * The questions are the mental math drill's (its generator and exact rationals, read-only): one
- * `DrillDeck` per category and level, drawn from in an order chosen here so that no kind runs
- * long and about one question in four is at the drill's hard level. Two forms the drill has no
- * generator for are made here: "missing operand" (`66 × ? = 138.6`) and simplifying a fraction.
- * Wrong options are the mistakes people make (a decimal point shifted, a digit off by one, a
- * carry dropped, a percentage taken of the wrong base, a fraction upside down), never a value
- * equal to the answer, all distinct, in the answer's own form.
  */
 import {
   ARITHMETIC_SPRINT_ANSWER_MAX,
@@ -51,12 +43,8 @@ import {
 import { COUNTDOWN_MS, countdownDigit } from '../shell/logic';
 import { Rng, shuffled } from '../shell/rng';
 
-// ---------------------------------------------------------------- questions
-
-/** How an answer and its options are written. */
 export type Show = 'number' | 'fraction' | 'percent';
 
-/** What the question asks, beyond the drill's own kinds. */
 export type SprintOp =
   | QuestionKind
   | 'simplify'
@@ -67,7 +55,6 @@ export type SprintOp =
 
 export interface SprintOption {
   value: Rational;
-  /** As shown on the button: `1,386`, `7/12`, `12.5%`. */
   label: string;
   /** As one would type it, for the marking: `1386`, `7/12`, `12.5%`. */
   typed: string;
@@ -77,23 +64,12 @@ export interface SprintQuestion {
   index: number;
   kind: ArithmeticSprintKind;
   op: SprintOp;
-  /**
-   * The drill's question, or one built here in its shape: what `markAnswer` reads. Its `text`
-   * and `ask` are the question's.
-   */
   drill: DrillQuestion;
-  /**
-   * The numbers the question is made of, for the wrong options: the drill's operands, or for a
-   * missing operand [the known operand, the result] and for a simplification [the fraction].
-   */
   parts: Rational[];
-  /** A missing operand: whether the gap is the first operand (`? × 4 = 92`). */
   gapFirst: boolean;
   hard: boolean;
   show: Show;
-  /** The answer as the mark line and the review show it. */
   answerLabel: string;
-  /** Four options with the right one at `correct` (choice modes); empty when typed. */
   options: SprintOption[];
   correct: number;
 }
@@ -107,10 +83,8 @@ export const KIND_LABEL: Record<ArithmeticSprintKind, string> = {
   missing: 'Missing numbers',
 };
 
-/** Share of a run's questions at the drill's hard level; the rest are standard. */
-export const HARD_SHARE = 0.25;
-/** About one question in eight is a missing operand; the others share the rest evenly. */
-export const KIND_WEIGHTS: readonly (readonly [ArithmeticSprintKind, number])[] = [
+const HARD_SHARE = 0.25;
+const KIND_WEIGHTS: readonly (readonly [ArithmeticSprintKind, number])[] = [
   ['add-subtract', 7],
   ['multiply', 7],
   ['divide', 7],
@@ -118,9 +92,7 @@ export const KIND_WEIGHTS: readonly (readonly [ArithmeticSprintKind, number])[] 
   ['percentages', 7],
   ['missing', 5],
 ];
-/** A kind is not asked more than this many times running. */
-export const MAX_KIND_STREAK = 2;
-/** Of the fraction questions, this share are simplifications (the drill has none). */
+const MAX_KIND_STREAK = 2;
 const SIMPLIFY_SHARE = 0.2;
 
 const OP = { add: '+', sub: '−', mul: '×', div: '÷' } as const;
@@ -138,15 +110,14 @@ const gcd = (a: bigint, b: bigint): bigint => {
 const abs = (r: Rational) => (r.num < 0n ? rat(-r.num, r.den) : r);
 const neg = (r: Rational) => rat(-r.num, r.den);
 
-/** The text of a value in the form its question is answered in. */
-export function labelOf(v: Rational, show: Show): string {
+function labelOf(v: Rational, show: Show): string {
   if (show === 'percent') return `${displayNumber(v)}%`;
   if (show === 'fraction') return displayFraction(v);
   return displayNumber(v);
 }
 
 /** The value as one would type it (no thousands separators, a plain minus). */
-export function typedOf(v: Rational, show: Show): string {
+function typedOf(v: Rational, show: Show): string {
   if (show === 'fraction' || decimalPlaces(v) === null) return fractionText(v);
   return show === 'percent' ? `${decimalText(v)}%` : decimalText(v);
 }
@@ -158,7 +129,6 @@ function showOf(q: DrillQuestion): Show {
   return q.category === 'fractions' ? 'fraction' : 'number';
 }
 
-/** A question in the drill's shape, for the forms made here. */
 function drillShaped(
   category: DrillCategory,
   kind: QuestionKind,
@@ -191,7 +161,6 @@ interface Made {
   gapFirst: boolean;
 }
 
-/** `a × ? = c` and its kin: the answer is the operand left out. Always positive and exact. */
 function makeMissing(rng: Rng, hard: boolean): Made {
   const shape = rng.weighted([
     ['mul', 4],
@@ -225,13 +194,11 @@ function makeMissing(rng: Rng, hard: boolean): Made {
       : rat(rng.intWhere(11, 99, unround));
     const dividend = mul(quotient, divisor);
     if (gapFirst) {
-      // ? ÷ 7 = 23
       known = divisor;
       answer = dividend;
       result = quotient;
       text = `? ${OP.div} ${displayNumber(divisor)} = ${displayNumber(quotient)}`;
     } else {
-      // 161 ÷ ? = 23
       known = dividend;
       answer = divisor;
       result = quotient;
@@ -253,13 +220,11 @@ function makeMissing(rng: Rng, hard: boolean): Made {
     const a = rng.intWhere(hard ? 1001 : 101, hard ? 9999 : 999, unround);
     const x = rng.intWhere(11, a - 11, (n) => unround(n) && unround(a - n));
     if (gapFirst) {
-      // ? − 47 = 312
       known = dec(x, dp);
       result = dec(a - x, dp);
       answer = dec(a, dp);
       text = `? ${OP.sub} ${displayNumber(known)} = ${displayNumber(result)}`;
     } else {
-      // 359 − ? = 312
       known = dec(a, dp);
       result = dec(a - x, dp);
       answer = dec(x, dp);
@@ -276,7 +241,6 @@ function makeMissing(rng: Rng, hard: boolean): Made {
   };
 }
 
-/** `42/56` in lowest terms: a reduced fraction scaled up by a common factor. */
 function makeSimplify(rng: Rng, hard: boolean): Made {
   const d = rng.int(3, hard ? 19 : 12);
   const n = rng.intWhere(1, d - 1, (k) => gcd(BigInt(k), BigInt(d)) === 1n);
@@ -300,18 +264,14 @@ function makeSimplify(rng: Rng, hard: boolean): Made {
   };
 }
 
-// ---- wrong options
-
 const shiftUp = (v: Rational) => mul(v, TEN);
 const shiftDown = (v: Rational) => div(v, TEN);
 
-/** The unit of the answer's last decimal place (1 for a whole number). */
 function unitOf(v: Rational): Rational {
   const k = decimalPlaces(v) ?? 0;
   return rat(1, 10n ** BigInt(k));
 }
 
-/** The answer with one digit one higher or lower, at each place it has. */
 function digitNudges(v: Rational): Rational[] {
   const unit = unitOf(v);
   const out: Rational[] = [];
@@ -324,7 +284,6 @@ function digitNudges(v: Rational): Rational[] {
   return out;
 }
 
-/** Two neighbouring digits of the answer swapped (`0.875` → `0.785`). */
 function transpositions(v: Rational): Rational[] {
   const k = decimalPlaces(v);
   if (k === null) return [];
@@ -341,7 +300,6 @@ function transpositions(v: Rational): Rational[] {
   return out;
 }
 
-/** Two non-negative terminating values as integers over a common power of ten. */
 function scaledPair(a: Rational, b: Rational): [bigint, bigint, number] | null {
   const ka = decimalPlaces(a);
   const kb = decimalPlaces(b);
@@ -353,7 +311,6 @@ function scaledPair(a: Rational, b: Rational): [bigint, bigint, number] | null {
 
 const digitsOf = (n: bigint) => n.toString().split('').reverse().map(Number);
 
-/** a + b with every carry dropped (the leading place written whole: 881 + 238 → 1019). */
 function addNoCarry(a: Rational, b: Rational): Rational | null {
   const p = scaledPair(a, b);
   if (!p) return null;
@@ -383,7 +340,6 @@ function subNoBorrow(a: Rational, b: Rational): Rational | null {
   return ratCmp(a, b) < 0 ? neg(r) : r;
 }
 
-/** A whole number times a single digit with the carries dropped (47 × 8 → 326). */
 function mulNoCarry(a: Rational, b: Rational): Rational | null {
   const [big, small] = ratCmp(abs(a), abs(b)) >= 0 ? [a, b] : [b, a];
   if (!isInteger(big) || !isInteger(small) || big.num < 10n || small.num < 2n || small.num > 9n)
@@ -398,7 +354,6 @@ function mulNoCarry(a: Rational, b: Rational): Rational | null {
   return rat(out);
 }
 
-/** Fractions near one: the numerator or the denominator one off, or upside down. */
 function nearFractions(v: Rational): Rational[] {
   const out: Rational[] = [];
   const { num, den } = v;
@@ -416,7 +371,6 @@ function mistakes(q: Made, answer: Rational): Rational[] {
   switch (q.op) {
     case 'add':
       out.push(addNoCarry(x, y), sub(x, y));
-      // A sign slip only where there is a sign to slip.
       if (x.num < 0n || y.num < 0n) out.push(neg(answer), sub(y, x));
       break;
     case 'sub':
@@ -424,7 +378,6 @@ function mistakes(q: Made, answer: Rational): Rational[] {
       break;
     case 'mul':
       out.push(mulNoCarry(x, y));
-      // A row of the times table off by one: 47 × 8 read as 47 × 7 or 47 × 9.
       if (isInteger(y) && abs(y).num < 20n) out.push(add(answer, x), sub(answer, x));
       if (isInteger(x) && abs(x).num < 20n) out.push(add(answer, y), sub(answer, y));
       if (!isInteger(x) || !isInteger(y)) out.push(shiftUp(answer), shiftDown(answer));
@@ -443,7 +396,6 @@ function mistakes(q: Made, answer: Rational): Rational[] {
       out.push(div(x, y), rat(x.num * y.num, x.den + y.den), add(x, y));
       break;
     case 'frac-div':
-      // Multiplied without inverting, or inverted the wrong fraction.
       out.push(mul(x, y), div(ONE, answer));
       break;
     case 'frac-to-dec':
@@ -457,7 +409,6 @@ function mistakes(q: Made, answer: Rational): Rational[] {
       out.push(shiftUp(answer), shiftDown(answer));
       break;
     case 'simplify':
-      // Divided the top and the bottom by different factors, or upside down.
       out.push(div(ONE, answer));
       for (const f of [2n, 3n, 5n]) {
         if (x.num % f === 0n) out.push(rat(x.num / f, y.num / gcd(x.num, y.num)));
@@ -465,7 +416,6 @@ function mistakes(q: Made, answer: Rational): Rational[] {
       }
       break;
     case 'pct-of':
-      // x% of y: 10× out, the complement, a percentage point off.
       out.push(
         shiftUp(answer),
         shiftDown(answer),
@@ -490,7 +440,6 @@ function mistakes(q: Made, answer: Rational): Rational[] {
       break;
     case 'missing-mul':
     case 'missing-div':
-      // The point in the wrong place, or the inverse done the wrong way round.
       out.push(shiftUp(answer), shiftDown(answer));
       if (q.op === 'missing-mul') out.push(sub(y, x));
       else out.push(q.gapFirst ? div(y, x) : mul(x, y));
@@ -511,17 +460,14 @@ function mistakes(q: Made, answer: Rational): Rational[] {
   return out.filter((r): r is Rational => r !== null);
 }
 
-/** Whether `v` can stand as a wrong option to `answer` shown as `show`. */
 function plausible(v: Rational, answer: Rational, show: Show): boolean {
   if (ratEq(v, answer)) return false;
   if (v.num === 0n) return false;
-  // Same sign as the answer, unless the sign is the mistake (then the magnitude matches).
   if (v.num < 0n !== answer.num < 0n && !ratEq(abs(v), abs(answer))) return false;
   const ratio = Math.abs(Number(v.num) / Number(v.den) / (Number(answer.num) / Number(answer.den)));
   if (!(ratio >= 0.01 && ratio <= 100)) return false;
   if (show === 'fraction') {
     if (v.den > 400n || abs(v).num > 2000n) return false;
-    // Among fractions a whole number gives itself away, and the reverse.
     return isInteger(v) === isInteger(answer);
   }
   const k = decimalPlaces(v);
@@ -529,8 +475,7 @@ function plausible(v: Rational, answer: Rational, show: Show): boolean {
   return k !== null && k <= Math.max(ka + 1, 1) && k <= 4;
 }
 
-/** Three wrong options and the right one, shuffled; the index of the right one. */
-export function optionsFor(
+function optionsFor(
   q: Made,
   answer: Rational,
   show: Show,
@@ -544,10 +489,8 @@ export function optionsFor(
     }
   };
   take(shuffled(mistakes(q, answer), rng));
-  // Fill with a digit off by one, two digits swapped, or (fractions) a near fraction.
   if (show === 'fraction') take(shuffled(nearFractions(answer), rng));
   take(shuffled([...digitNudges(answer), ...transpositions(answer)], rng));
-  // Rare: the answer has too few digits for three of those (a fraction like 1/2).
   const unit = show === 'fraction' ? rat(1, answer.den) : unitOf(answer);
   for (let k = 2n; picked.length < 3; k++)
     take(shuffled([add(answer, mul(unit, rat(k))), sub(answer, mul(unit, rat(k)))], rng));
@@ -557,8 +500,6 @@ export function optionsFor(
     correct: values.findIndex((v) => ratEq(v, answer)),
   };
 }
-
-// ---- the deck
 
 const CATEGORY: Record<Exclude<ArithmeticSprintKind, 'missing'>, DrillCategory> = {
   'add-subtract': 'add-subtract',
@@ -570,10 +511,6 @@ const CATEGORY: Record<Exclude<ArithmeticSprintKind, 'missing'>, DrillCategory> 
 
 const subSeed = (seed: number, n: number) => (seed ^ Math.imul(n + 1, 0x9e3779b1)) >>> 0;
 
-/**
- * The questions of a run: a function of the mode and the seed alone. The choice modes get their
- * options here too, so a run is the same run however it is played.
- */
 export function buildQuestions(mode: string, seed: number): SprintQuestion[] {
   const m = arithmeticSprintMode(mode);
   const rng = new Rng(seed);
@@ -629,14 +566,8 @@ export function buildQuestions(mode: string, seed: number): SprintQuestion[] {
   return out;
 }
 
-// ---------------------------------------------------------------- marking
-
 const LOWEST_TERMS = 'In lowest terms, like 3/4';
 
-/**
- * The drill's marking, and for a simplification a fraction in lowest terms: `42/56` itself is
- * the question, not an answer, and is refused like any answer of the wrong kind.
- */
 export function markSprint(q: SprintQuestion, typed: string): Verdict {
   if (q.op === 'simplify') {
     const m = /^\s*[-−]?\s*(\d+)\s*\/\s*(\d+)\s*$/.exec(typed);
@@ -646,11 +577,9 @@ export function markSprint(q: SprintQuestion, typed: string): Verdict {
   return markAnswer(q.drill, typed);
 }
 
-/** The question with what it asks, in one line: `As a decimal: 3/8`. */
-export const questionLine = (q: SprintQuestion) =>
+const questionLine = (q: SprintQuestion) =>
   q.drill.ask ? `${q.drill.ask}: ${q.drill.text}` : q.drill.text;
 
-/** The question worked: `66 × 2.1 = 138.6`, `47 + 38 = 85`. */
 export function workedLine(q: SprintQuestion): string {
   if (q.op.startsWith('missing-')) return q.drill.text.replace('?', q.answerLabel);
   return `${q.drill.text} = ${q.answerLabel}`;
@@ -659,16 +588,12 @@ export function workedLine(q: SprintQuestion): string {
 export const spokenSprint = (q: SprintQuestion) =>
   spokenQuestion(q.drill).replace(/\?/g, 'what').replace(/ = /g, ' equals ');
 
-// ---------------------------------------------------------------- the run
-
-export type Outcome = 'right' | 'wrong' | 'skipped';
+type Outcome = 'right' | 'wrong' | 'skipped';
 
 export interface SprintAnswer {
   index: number;
   outcome: Outcome;
-  /** The option picked or the text typed; null for a skip. */
   given: string | null;
-  /** Time on the question, ms. */
   ms: number;
 }
 
@@ -679,18 +604,13 @@ export interface RunState {
   clockMs: number;
   typed: boolean;
   phase: 'countdown' | 'running' | 'over';
-  /** When the countdown began. */
   phaseAt: number;
-  /** The countdown's digit. */
   frame: number;
-  /** When the first question was shown (the end of the countdown). */
   startedAt: number | null;
   shownAt: number;
-  /** The whole seconds the clock shows; a tick that leaves them returns the same state. */
   seconds: number;
   index: number;
   draft: string;
-  /** Why the last Enter was not taken; `count` grows so the field shakes again each time. */
   invalid: { note: string; count: number } | null;
   answers: SprintAnswer[];
   endedBy: 'done' | 'time' | 'stop' | null;
@@ -705,7 +625,6 @@ export type RunAction =
   | { type: 'skip'; now: number }
   | { type: 'stop'; now: number };
 
-/** What the typed field holds at most (the result keeps no more of it). */
 export const DRAFT_MAX = ARITHMETIC_SPRINT_ANSWER_MAX;
 
 export function initRun(mode: string, seed: number, now: number): RunState {
@@ -734,7 +653,7 @@ export function initRun(mode: string, seed: number, now: number): RunState {
 export const currentQuestion = (s: RunState): SprintQuestion | null =>
   s.phase === 'running' ? (s.questions[s.index] ?? null) : null;
 
-export const remainingMs = (s: RunState, now: number) =>
+const remainingMs = (s: RunState, now: number) =>
   s.startedAt === null ? s.clockMs : Math.max(0, s.startedAt + s.clockMs - now);
 
 const over = (s: RunState, endedBy: 'done' | 'time' | 'stop', playedMs: number): RunState => ({
@@ -746,7 +665,6 @@ const over = (s: RunState, endedBy: 'done' | 'time' | 'stop', playedMs: number):
   invalid: null,
 });
 
-/** The clock at `now`: the countdown's end starts the run, the deadline ends it. */
 function clock(s: RunState, now: number): RunState {
   if (s.phase === 'countdown' && now - s.phaseAt >= COUNTDOWN_MS) {
     const at = s.phaseAt + COUNTDOWN_MS;
@@ -814,19 +732,17 @@ export function runReducer(s: RunState, a: RunAction): RunState {
   }
 }
 
-export const runCounts = (s: Pick<RunState, 'answers'>) => ({
+const runCounts = (s: Pick<RunState, 'answers'>) => ({
   right: s.answers.filter((x) => x.outcome === 'right').length,
   wrong: s.answers.filter((x) => x.outcome === 'wrong').length,
   skipped: s.answers.filter((x) => x.outcome === 'skipped').length,
 });
 
-/** The score the screen shows: the contract's, of the answers so far. */
 export const runScore = (s: Pick<RunState, 'answers'>) => arithmeticSprintScore(runCounts(s));
 
 const clip = (text: string, max: number) =>
   text.length <= max ? text : `${text.slice(0, max - 1)}…`;
 
-/** What the run reports: null when it ended before a question was answered or skipped. */
 export function resultOf(s: RunState): ArithmeticSprintResult | null {
   if (s.answers.length === 0 || s.endedBy === null) return null;
   const byKind: ArithmeticSprintKindCount[] = [];
@@ -857,8 +773,6 @@ export function resultOf(s: RunState): ArithmeticSprintResult | null {
   return { byKind, missed, endedBy: s.endedBy, playedMs: s.playedMs };
 }
 
-// ---------------------------------------------------------------- the review
-
 const KIND_TIP: Record<ArithmeticSprintKind, string> = {
   'add-subtract':
     'For sums and differences, line up the decimal points first, then work from the left, carrying as you go.',
@@ -874,28 +788,22 @@ const KIND_TIP: Record<ArithmeticSprintKind, string> = {
     'Turn a missing number into the inverse question: 66 × ? = 138.6 is 138.6 ÷ 66, and 359 − ? = 312 is 359 − 312.',
 };
 
-export interface KindReview extends ArithmeticSprintKindCount {
+interface KindReview extends ArithmeticSprintKindCount {
   total: number;
-  /** Mean seconds a question. */
   meanSec: number;
-  /** right / (right + wrong); null when none was answered. */
   accuracy: number | null;
 }
 
-export interface SprintReview {
+interface SprintReview {
   right: number;
   wrong: number;
   skipped: number;
   score: number;
   questions: number;
-  /** Questions answered or skipped. */
   reached: number;
-  /** Seconds a question reached; null before any. */
   paceSec: number | null;
-  /** The pace that finishes the test on the clock. */
   targetSec: number;
   byKind: KindReview[];
-  /** How the score compares with the test's length. */
   standing: string;
   advice: string[];
 }

@@ -1,7 +1,3 @@
-/**
- * Runs through the real judge (API on :4000, judge worker consuming judge:jobs, next dev on :3000).
- * Skipped unless REAL_API=1. Uses the Two Sum reference solution from packages/content.
- */
 import { readFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
 
@@ -16,7 +12,6 @@ async function setCode(page: Page, code: string) {
   await page.locator('.view-lines').click();
   await page.keyboard.press('ControlOrMeta+A');
   await page.keyboard.press('Delete');
-  // Paste rather than type: typed text would pick up the editor's auto-indent and bracket closing.
   await page.evaluate((text) => navigator.clipboard.writeText(text), code);
   await page.keyboard.press('ControlOrMeta+V');
   await page.waitForTimeout(500);
@@ -31,7 +26,6 @@ test('run, run tests and submit against the real judge', async ({ page, context 
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page).toHaveURL(/\/dashboard/);
 
-  // No AI here (it would need an API key): a room on the problem, just the judge.
   await page.goto('/software/interviews?mode=host');
   await page.getByRole('searchbox', { name: 'Search problems' }).fill('two sum');
   await page
@@ -46,7 +40,6 @@ test('run, run tests and submit against the real judge', async ({ page, context 
   await page.getByRole('option', { name: 'Python' }).click();
   await expect(page.locator('.view-lines')).toContainText('class Solution:', { timeout: 15_000 });
 
-  // A correct solution: Run prints main's output, samples and hidden tests pass.
   await setCode(page, solution);
   await page.getByTestId('run-file').click();
   await expect(page.getByTestId('run-result')).toContainText('[0, 1]', { timeout: 60_000 });
@@ -66,7 +59,6 @@ test('run, run tests and submit against the real judge', async ({ page, context 
   await expect(page.getByTestId('run-result')).toContainText(/Hidden tests/);
   await page.screenshot({ path: 'e2e/.screens/real-judge-accepted.png' });
 
-  // A wrong solution: the failing sample shows expected vs actual.
   await setCode(page, solution.replace('return [seen[target - x], i]', 'return [i, i]'));
   await page.waitForTimeout(2500);
   await page.getByTestId('run-tests').click();
@@ -74,7 +66,6 @@ test('run, run tests and submit against the real judge', async ({ page, context 
   await expect(page.getByTestId('run-result')).toContainText(/0 \/ 3 tests passed/);
   await page.screenshot({ path: 'e2e/.screens/real-judge-wrong.png' });
 
-  // A syntax error is reported against the candidate's line.
   await setCode(page, solution.replace('seen = {}', 'seen = {'));
   await page.waitForTimeout(2500);
   await page.getByTestId('run-tests').click();

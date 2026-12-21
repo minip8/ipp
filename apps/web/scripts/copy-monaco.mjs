@@ -19,7 +19,6 @@ const vimDir = pkg('monaco-vim');
 cpSync(join(vimDir, 'dist', 'monaco-vim.umd.js'), join(out, 'monaco-vim.js'));
 const emacsDir = pkg('monaco-emacs');
 cpSync(join(emacsDir, 'dist', 'monaco-emacs.js'), join(out, 'monaco-emacs.js'));
-// The AMD build has no classic-script editor worker, so bundle the ESM one into a single file.
 const { build } = await import('esbuild');
 await build({
   entryPoints: [join(monacoDir, 'esm', 'vs', 'editor', 'editor.worker.js')],

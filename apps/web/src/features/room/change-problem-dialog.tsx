@@ -1,5 +1,4 @@
 'use client';
-/** The host picks the room's next problem from the library, or a blank editor. */
 import type { ProblemSummary } from '@ipp/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { FileIcon, SearchIcon } from 'lucide-react';
@@ -41,7 +40,6 @@ export function ChangeProblemDialog({
     queryFn: () => api.problems(),
     enabled: open,
   });
-  // The host's own solved and attempted problems, marked as in the library.
   const progressQuery = useProblemProgress(open);
   const progress = useMemo(() => progressMap(progressQuery.data), [progressQuery.data]);
   const known = progressQuery.data !== undefined;

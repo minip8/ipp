@@ -41,7 +41,6 @@ export function HostBankSheet({ compact }: { compact: boolean }) {
   const ids = room.round ? queueIds(room.round) : [];
   const open = openQuestion(room.round);
   const view = page.data ? fromHostPage(page.data) : undefined;
-  // The page may be a moment behind the host's own steps: what the desk knows wins.
   const queued = new Set(ids);
   const asked = new Set(room.round?.questions.map((q) => q.questionId) ?? []);
 

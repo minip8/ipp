@@ -33,7 +33,6 @@ const SUPPORTED = new Set([
   'c',
 ]);
 
-/** Shiki loaded on first use, with just the grammars this product needs and JS regex engine. */
 function getHighlighter(): Promise<Highlighter> {
   highlighterPromise ??= (async () => {
     const [{ createHighlighterCore }, { createJavaScriptRegexEngine }] = await Promise.all([
@@ -61,7 +60,7 @@ function getHighlighter(): Promise<Highlighter> {
   return highlighterPromise;
 }
 
-export function normalizeLang(lang?: string): string | null {
+function normalizeLang(lang?: string): string | null {
   if (!lang) return null;
   const l = LANG_ALIASES[lang.toLowerCase()] ?? lang.toLowerCase();
   return SUPPORTED.has(l) ? l : null;
@@ -106,7 +105,6 @@ export function CodeBlock({
     className,
   );
   if (html) {
-    // Shiki output is generated from plain text by the highlighter: it escapes all content.
     return (
       <div
         className={cn(base, lineNumbers && 'with-line-numbers')}

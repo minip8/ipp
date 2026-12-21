@@ -1,5 +1,5 @@
 /**
- * Answers are not a tab away (ARCHITECTURE §8.4): while a user is a candidate in an active quant
+ * Answers are not a tab away: while a user is a candidate in an active quant
  * room, the quiz endpoints that reveal answers or explanations refuse them, so the question the
  * host just posed cannot be looked up in the question bank mid-interview.
  *
@@ -16,14 +16,11 @@ import { and, eq, gt, ne } from '@ipp/db/orm';
 import type { Ctx } from '../context';
 import { conflict } from '../http/errors';
 
-/** A room older than this no longer holds its candidates out of the quiz, ended or not. */
-export const QUANT_INTERVIEW_GUARD_HOURS = 8;
+const QUANT_INTERVIEW_GUARD_HOURS = 8;
 
-/** The error code a client can recognise. */
-export const IN_QUANT_INTERVIEW = 'in_quant_interview';
+const IN_QUANT_INTERVIEW = 'in_quant_interview';
 
-/** Whether `userId` is a candidate (not the host) in a quant room that is still going. */
-export async function inQuantInterview(ctx: Ctx, userId: string): Promise<boolean> {
+async function inQuantInterview(ctx: Ctx, userId: string): Promise<boolean> {
   const [row] = await ctx.db
     .select({ id: pads.id })
     .from(padMembers)
@@ -42,7 +39,6 @@ export async function inQuantInterview(ctx: Ctx, userId: string): Promise<boolea
   return row !== undefined;
 }
 
-/** 409 `in_quant_interview` for a candidate in an active quant room; nothing for anyone else. */
 export async function refuseDuringQuantInterview(ctx: Ctx, userId: string): Promise<void> {
   if (await inQuantInterview(ctx, userId))
     throw conflict(

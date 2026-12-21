@@ -1,5 +1,4 @@
 'use client';
-/** One game's bests (per mode) and the user's recent runs of it, with deleting. */
 import type { Minigame, MinigameHistory, MinigameRun } from '@ipp/contracts';
 import { MINIGAME_SPECS } from '@ipp/contracts';
 import { type UseQueryResult, useQueryClient } from '@tanstack/react-query';
@@ -21,10 +20,8 @@ import { cn } from '@/lib/utils';
 import { bestFor, clearHistoryCopy, modeLabel, runDeleteCopy, withoutRun } from './logic';
 import type { AnyMinigameModule } from './types';
 
-/** Recent runs shown before "Show all". */
 const RECENT = 6;
 
-/** A run's second line: what its game says of the result, when the result still reads. */
 function summaryOf(module: AnyMinigameModule | undefined, run: MinigameRun): string | null {
   if (!module) return null;
   const parsed = module.spec.result.safeParse(run.result);
@@ -38,7 +35,6 @@ export function MinigameHistoryPanel({
   module,
 }: {
   game: Minigame;
-  /** The mode chosen in the setup: its best is the highlighted one. */
   mode: string;
   history: UseQueryResult<MinigameHistory>;
   module: AnyMinigameModule | undefined;

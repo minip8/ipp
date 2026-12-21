@@ -7,7 +7,7 @@ import { TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
 
 /** The search param that holds a hub page's view; the default (first) view is never written. */
-export const VIEW_PARAM = 'view';
+const VIEW_PARAM = 'view';
 
 /**
  * A hub page's view, kept in `?view=` so it can be linked and Back returns to the previous one.
@@ -28,7 +28,6 @@ export function usePageView<V extends string>(views: readonly [V, ...V[]], param
       else q.set(param, next);
       if ((q.get(param) ?? null) === current) return;
       const search = q.toString();
-      // Next keeps useSearchParams in step with the native History API.
       window.history.pushState(
         null,
         '',
@@ -40,17 +39,12 @@ export function usePageView<V extends string>(views: readonly [V, ...V[]], param
   return [view, setView] as const;
 }
 
-export type PageTab<V extends string> = {
+type PageTab<V extends string> = {
   value: V;
   label: string;
-  /** Shown beside the label once known (null or undefined while loading). */
   count?: number | null;
 };
 
-/**
- * The page-level view switch under a track tab's title (Interviews, Practice, Roadmap). Tabs fill the width
- * on phones and sit at the start of the row from `sm` up. Panels go in `children`.
- */
 export function PageTabs<V extends string>({
   value,
   onValueChange,
@@ -62,7 +56,6 @@ export function PageTabs<V extends string>({
   value: V;
   onValueChange: (v: V) => void;
   tabs: PageTab<V>[];
-  /** Accessible name of the tab list. */
   label: string;
   className?: string;
   children: React.ReactNode;
@@ -85,7 +78,6 @@ export function PageTabs<V extends string>({
                 >
                   {t.count}
                 </span>
-                {/* Read as "History, 4" rather than "History4". */}
                 <span className="sr-only">, {t.count}</span>
               </>
             )}

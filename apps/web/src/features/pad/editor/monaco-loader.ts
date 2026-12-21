@@ -68,13 +68,13 @@ export function loadMonaco(): Promise<Monaco> {
   return monacoPromise;
 }
 
-export type VimModule = {
+type VimModule = {
   initVimMode: (
     editor: MonacoNS.editor.IStandaloneCodeEditor,
     statusBar: HTMLElement,
   ) => { dispose(): void };
 };
-export type EmacsModule = {
+type EmacsModule = {
   EmacsExtension: new (
     editor: MonacoNS.editor.IStandaloneCodeEditor,
   ) => {

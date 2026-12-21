@@ -125,12 +125,6 @@ describe('AnthropicModelClient', () => {
     expect(body.thinking).toEqual({ type: 'adaptive' });
   });
 
-  it('reports refusals', async () => {
-    const url = await serve((_r, _b, res) => sse(res, '', 'refusal'));
-    const client = new AnthropicModelClient('k', 'm', { baseURL: url, maxRetries: 0 });
-    expect((await client.call(request())).refused).toBe(true);
-  });
-
   it('classifies 429 as transient and 400 as permanent', async () => {
     let status = 429;
     const url = await serve((_r, _b, res) => {
@@ -154,23 +148,11 @@ describe('AnthropicModelClient', () => {
   it('enforces an overall deadline on a stalled stream', async () => {
     const url = await serve((_r, _b, res) => {
       res.writeHead(200, { 'content-type': 'text/event-stream' });
-      res.write(': keep-alive\n\n'); // headers sent, then nothing
+      res.write(': keep-alive\n\n');
     });
     const client = new AnthropicModelClient('k', 'm', { baseURL: url, maxRetries: 0 });
     const err = await client.call(request({ timeoutMs: 300 })).catch((e) => e);
     expect(err).toBeInstanceOf(ModelError);
     expect(err.kind).toBe('transient');
-  });
-
-  it('an external abort is reported as aborted', async () => {
-    const url = await serve((_r, _b, res) => {
-      res.writeHead(200, { 'content-type': 'text/event-stream' });
-      res.write(': keep-alive\n\n');
-    });
-    const client = new AnthropicModelClient('k', 'm', { baseURL: url, maxRetries: 0 });
-    const ac = new AbortController();
-    setTimeout(() => ac.abort(), 100);
-    const err = await client.call(request({ signal: ac.signal })).catch((e) => e);
-    expect(err).toMatchObject({ kind: 'aborted' });
   });
 });

@@ -1,10 +1,3 @@
-/**
- * Hidden figure, in the browser: the hidden figures (from the run's seed), the run as a pure
- * reducer, a solver that always guesses a figure consistent with the feedback so far (the tests
- * and the browser test play with it), and what the review computes: how many figures were still
- * possible after each guess, and which guesses the feedback had already ruled out. Feedback and
- * points are the contract's (`deductionFeedback`, `deductionPoints`).
- */
 import {
   DEDUCTION_ATTRIBUTES,
   DEDUCTION_MAX_GUESSES,
@@ -24,7 +17,6 @@ import { Rng } from '../shell/rng';
 
 export type Figure = readonly number[];
 
-/** Each attribute's name and its four values, in words (a colour is always named). */
 export const ATTRIBUTE_INFO: Record<DeductionAttribute, { label: string; values: string[] }> = {
   shape: { label: 'Shape', values: ['Circle', 'Square', 'Triangle', 'Diamond'] },
   colour: { label: 'Colour', values: ['Blue', 'Green', 'Amber', 'Red'] },
@@ -36,7 +28,6 @@ export const ATTRIBUTE_INFO: Record<DeductionAttribute, { label: string; values:
 
 export const attributesOf = (n: number) => DEDUCTION_ATTRIBUTES.slice(0, n);
 
-/** A figure in words: "Triangle, red, striped". */
 export const describeFigure = (f: Figure) =>
   f
     .map((v, i) => {
@@ -46,15 +37,13 @@ export const describeFigure = (f: Figure) =>
     })
     .join(', ');
 
-/** The hidden figure of round `index`: a function of the seed and the index alone. */
-export function hiddenAt(seed: number, index: number, attributes: number): number[] {
+function hiddenAt(seed: number, index: number, attributes: number): number[] {
   const rng = new Rng((seed ^ Math.imul(index + 1, 0x9e3779b1)) >>> 0);
   return Array.from({ length: attributes }, () => rng.int(0, DEDUCTION_VALUES - 1));
 }
 
 const figuresCache = new Map<number, number[][]>();
-/** Every figure of `n` attributes (4ⁿ of them, at most 4096). */
-export function allFigures(n: number): number[][] {
+function allFigures(n: number): number[][] {
   const cached = figuresCache.get(n);
   if (cached) return cached;
   const out: number[][] = [];
@@ -76,7 +65,6 @@ export interface Scored {
   feedback: number;
 }
 
-/** Whether `f` could be the hidden figure, given each guess's feedback. */
 export const consistentWith = (f: Figure, history: readonly Scored[]) =>
   history.every((h) => deductionFeedback(h.guess, f) === h.feedback);
 
@@ -86,16 +74,11 @@ export const possibleFigures = (n: number, history: readonly Scored[]) =>
 export const scoredGuesses = (guesses: readonly Figure[], hidden: Figure): Scored[] =>
   guesses.map((guess) => ({ guess, feedback: deductionFeedback(guess, hidden) }));
 
-/** How many candidates the solver tries as the next guess (spread through the possibles). */
 const SOLVER_TRIES = 40;
 
-/**
- * Figures as small integers for the solver: two bits per attribute, the first attribute highest,
- * so a figure's code is its index in `allFigures`.
- */
-export const figureCode = (f: Figure) => f.reduce((code, v) => code * DEDUCTION_VALUES + v, 0);
+const figureCode = (f: Figure) => f.reduce((code, v) => code * DEDUCTION_VALUES + v, 0);
 
-export const figureOfCode = (code: number, n: number): number[] => {
+const figureOfCode = (code: number, n: number): number[] => {
   const out = new Array<number>(n);
   for (let k = n - 1; k >= 0; k--) {
     out[k] = code & 3;
@@ -104,26 +87,18 @@ export const figureOfCode = (code: number, n: number): number[] => {
   return out;
 };
 
-/** Set bits of every 12-bit number. */
 const POPCOUNT = (() => {
   const t = new Uint8Array(1 << 12);
   for (let i = 1; i < t.length; i++) t[i] = (t[i >> 1] ?? 0) + (i & 1);
   return t;
 })();
-/** The low bit of each attribute's pair, for `n` attributes. */
 const lowBits = (n: number) => 0x555 & ((1 << (2 * n)) - 1);
 
-/** `deductionFeedback` of two codes: the attributes whose pairs of bits are equal. */
-export const codeFeedback = (a: number, b: number, n: number) => {
+const codeFeedback = (a: number, b: number, n: number) => {
   const x = a ^ b;
   return n - (POPCOUNT[(x | (x >> 1)) & lowBits(n)] ?? 0);
 };
 
-/**
- * A guess that is always consistent with the feedback so far: the first is all first values;
- * after that, among a spread of the figures still possible, the one whose worst feedback leaves
- * the fewest. Over every hidden figure of up to six attributes it finds the figure within 11.
- */
 export function solverGuess(n: number, history: readonly Scored[]): number[] {
   if (history.length === 0) return Array.from({ length: n }, () => 0);
   const guesses = history.map((h) => figureCode(h.guess));
@@ -162,8 +137,6 @@ export function solverGuess(n: number, history: readonly Scored[]): number[] {
   return figureOfCode(best, n);
 }
 
-// ---------------------------------------------------------------- the run
-
 export type Phase = 'countdown' | 'guessing' | 'between' | 'over';
 
 export interface RunState {
@@ -171,19 +144,13 @@ export interface RunState {
   seed: number;
   phase: Phase;
   phaseAt: number;
-  /** The countdown's digit. */
   frame: number;
-  /** Attributes per round, the mode's. */
   plan: readonly number[];
-  /** The round being played (or just finished, between rounds). */
   index: number;
   hidden: number[];
   guesses: number[][];
-  /** The figure being built: a value per attribute of the round. */
   choice: number[];
-  /** The attribute the keyboard is on. */
   cursor: number;
-  /** Rounds finished (solved, or out of guesses). */
   rounds: DeductionRound[];
 }
 
@@ -278,8 +245,7 @@ export function runReducer(s: RunState, a: RunAction): RunState {
   }
 }
 
-/** The rounds so far, the one being played included once it has a guess. */
-export function roundsOf(s: RunState): DeductionRound[] {
+function roundsOf(s: RunState): DeductionRound[] {
   if (s.phase === 'guessing' && s.guesses.length > 0)
     return [...s.rounds, { attributes: s.hidden.length, hidden: s.hidden, guesses: s.guesses }];
   if (s.phase === 'over' && s.rounds.length === s.index && s.guesses.length > 0)
@@ -287,16 +253,13 @@ export function roundsOf(s: RunState): DeductionRound[] {
   return s.rounds;
 }
 
-/** What the run reports: null when it was stopped before the first guess. */
 export function resultOf(s: RunState): DeductionResult | null {
   const rounds = roundsOf(s);
   return rounds.length > 0 ? { rounds } : null;
 }
 
-/** The running score: finished rounds only (an unfinished one scores nothing yet). */
 export const scoreOf = (s: RunState) => deductionScore({ rounds: s.rounds });
 
-/** The earlier guess of this round equal to the figure being built, or -1. */
 export const alreadyGuessed = (s: RunState) =>
   s.guesses.findIndex((g) => g.every((v, i) => v === s.choice[i]));
 
@@ -305,7 +268,6 @@ export const lastFeedback = (s: RunState) => {
   return last ? deductionFeedback(last, s.hidden) : null;
 };
 
-/** The round just finished, between rounds. */
 export const finishedRound = (s: RunState) =>
   s.phase === 'between' ? (s.rounds.at(-1) ?? null) : null;
 
@@ -316,16 +278,11 @@ export const roundLine = (r: DeductionRound) => {
     : `Not found in ${DEDUCTION_MAX_GUESSES} guesses, 0 points`;
 };
 
-// ---------------------------------------------------------------- the review
-
 export interface GuessReview {
   guess: Figure;
   feedback: number;
-  /** Figures still consistent with every feedback up to and including this one. */
   possible: number;
-  /** The feedback before it had already ruled this guess out. */
   ruledOut: boolean;
-  /** Attributes changed from the guess before (null for the first). */
   changed: number | null;
 }
 
@@ -337,7 +294,7 @@ export interface RoundReview {
   guesses: GuessReview[];
 }
 
-export function reviewRound(r: DeductionRound): RoundReview {
+function reviewRound(r: DeductionRound): RoundReview {
   const history: Scored[] = [];
   let possible = allFigures(r.attributes);
   const guesses = r.guesses.map((guess, i) => {
@@ -358,7 +315,7 @@ export function reviewRound(r: DeductionRound): RoundReview {
   };
 }
 
-export interface RunReview {
+interface RunReview {
   score: number;
   solved: number;
   guesses: number;
@@ -373,8 +330,6 @@ export function reviewRun(result: DeductionResult): RunReview {
   const all = rounds.flatMap((r) => r.guesses);
   const ruledOut = all.filter((g) => g.ruledOut).length;
   const zeros = all.filter((g) => g.feedback === 0).length;
-  // Opening moves: the second and third guesses of each round, against the one before. A guess
-  // after 0 right has to change every attribute, so it is not counted.
   const openings = rounds.flatMap((r) =>
     r.guesses
       .slice(1, 3)

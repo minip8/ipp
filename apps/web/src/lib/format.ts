@@ -1,4 +1,4 @@
-import type { Difficulty, Json } from '@ipp/contracts';
+import type { Difficulty } from '@ipp/contracts';
 
 export function formatClock(totalSec: number): string {
   const neg = totalSec < 0;
@@ -59,12 +59,6 @@ export const DIFFICULTY_LABEL: Record<Difficulty, string> = {
   medium: 'Medium',
   hard: 'Hard',
 };
-
-/** Compact JSON for test values: arrays on one line, strings quoted. */
-export function formatJson(v: Json | undefined): string {
-  if (v === undefined) return '';
-  return JSON.stringify(v);
-}
 
 const ACRONYMS: Record<string, string> = {
   bfs: 'BFS',

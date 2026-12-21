@@ -87,10 +87,6 @@ import { eventView, messageView, padView, storedRun } from '../views';
 
 const JoinRequest = z.object({ shareToken: z.string().min(1).max(200) });
 
-/**
- * Why the round refused a quote, for a person to read. Fixed text: nothing of the game's state
- * (a hidden value, the fair value) can end up in an error.
- */
 const QUOTE_REFUSALS: Partial<Record<QuantRefusal, string>> = {
   ended: 'The round is over',
   wrong_phase: 'The round has not started yet',
@@ -104,11 +100,9 @@ const QUOTE_REFUSALS: Partial<Record<QuantRefusal, string>> = {
   stale: 'The round changed in the meantime; try again',
 };
 
-/** 409 with the round's refusal as the error code (§8.3). */
 const quoteRefused = (reason: QuantRefusal) =>
   conflict(reason, QUOTE_REFUSALS[reason] ?? 'The quote was refused');
 
-/** Why a quant room's round refused what its host did, for the host to read (§8.4). */
 const HOST_REFUSALS: Partial<Record<QuantRefusal, string>> = {
   already_posed: 'That question was already asked in this interview',
   not_open: 'No question is open',
@@ -124,7 +118,6 @@ const HOST_REFUSALS: Partial<Record<QuantRefusal, string>> = {
   stale: 'The round changed in the meantime; try again',
 };
 
-/** 409 with the round's refusal as the code; the pad having ended is `pad_ended`, as in every room route. */
 const hostRefused = (reason: QuantRefusal) =>
   reason === 'ended'
     ? conflict('pad_ended', 'This interview has ended')
@@ -132,7 +125,6 @@ const hostRefused = (reason: QuantRefusal) =>
 
 type ReportRow = typeof reports.$inferSelect;
 
-/** A guest's display name: one line, no control characters. */
 const cleanName = (name: string) =>
   name
     // biome-ignore lint/suspicious/noControlCharactersInRegex: removing control characters is the point
@@ -144,7 +136,6 @@ export function padRoutes(ctx: Ctx) {
   const r = new Hono<Env>();
   const { db } = ctx;
 
-  /** The pad, for its owner, when it is a room: everything under "host" is theirs alone. */
   async function roomForHost(c: C): Promise<{ pad: PadRow; user: SessionUser }> {
     const user = requireAccount(c);
     const { pad, role } = await padForMember(ctx, c.req.param('id') ?? '', user.id);
@@ -161,17 +152,12 @@ export function padRoutes(ctx: Ctx) {
     return out;
   }
 
-  /** The host's view of the round after a step; the room is a quant room, so it has one. */
   async function hostRound(padId: string): Promise<HostRoundView> {
     const view = await hostRoundView(ctx, padId);
     if (!view) throw notFound('Round');
     return view;
   }
 
-  /**
-   * One host step on a quant room's round (§8.4), limited like the room's other events; returns
-   * the host's view of the round after it.
-   */
   async function hostStep(pad: PadRow, userId: string, step: QuantHostStep) {
     const out = await applyHostStep(ctx, pad.id, userId, step);
     if (!out.ok) throw hostRefused(out.reason);
@@ -185,7 +171,6 @@ export function padRoutes(ctx: Ctx) {
     if (wait > 0) throw rateLimited(wait);
   }
 
-  /** Invite links are guessed at or read by anyone: limit them per client address. */
   async function inviteLimit(c: C): Promise<void> {
     const l = ctx.config.limits.invites;
     const ip = c.get('ip');
@@ -196,7 +181,6 @@ export function padRoutes(ctx: Ctx) {
     if (wait > 0) throw rateLimited(wait);
   }
 
-  /** Adds `userId` to the pad as a collaborator (a room's candidate) and tells the room. */
   async function addMember(pad: PadRow, userId: string): Promise<void> {
     const [existing] = await db
       .select({ role: padMembers.role })
@@ -226,7 +210,6 @@ export function padRoutes(ctx: Ctx) {
     const body = await parseBody(c, CreatePadRequest);
     if (body.format === 'quant') return c.json(await createQuantRoom(user, body));
     if (body.queue) throw badRequest('Only a quant room has a queue', 'validation_error');
-    // The schema requires a language for a coding pad.
     const language: Language = body.language ?? 'python';
     if (body.blank && body.kind !== 'room')
       throw badRequest('Only an interview room can start without a problem', 'validation_error');
@@ -236,7 +219,6 @@ export function padRoutes(ctx: Ctx) {
 
     let problem: typeof problems.$inferSelect | undefined;
     if (body.blank) {
-      // no problem: a blank editor
     } else if (body.problemSlug) {
       [problem] = await db
         .select()
@@ -246,7 +228,6 @@ export function padRoutes(ctx: Ctx) {
       const where: SQL[] = [eq(problems.active, true)];
       if (body.random?.difficulty) where.push(eq(problems.difficulty, body.random.difficulty));
       if (body.random?.tag) where.push(arrayContains(problems.tags, [body.random.tag]));
-      // Only problems that can be solved in the chosen language.
       where.push(arrayContains(problems.languages, [language]));
       [problem] = await db
         .select()
@@ -267,7 +248,6 @@ export function padRoutes(ctx: Ctx) {
         problemSlug: problem?.slug ?? null,
         language,
         durationMin: body.durationMin,
-        // A room has no AI in the conversation: the host is the interviewer.
         interviewer:
           body.kind === 'room'
             ? { ...body.interviewer, enabled: false, voice: false }
@@ -277,11 +257,6 @@ export function padRoutes(ctx: Ctx) {
     return c.json(padView(row, user.id));
   });
 
-  /**
-   * A quant room (§8.4): a room of format `quant`, with a hosted round that starts empty and the
-   * host's initial queue. No problem, language or AI key: the host runs it, and the AI only
-   * advises the host on request.
-   */
   async function createQuantRoom(user: SessionUser, body: CreatePadRequest) {
     if (body.kind !== 'room')
       throw badRequest(
@@ -301,7 +276,6 @@ export function padRoutes(ctx: Ctx) {
           title: body.title?.trim() || 'Quant interview',
           kind: 'room',
           durationMin: body.durationMin,
-          // A room has no AI in the conversation: the host is the interviewer.
           interviewer: { ...body.interviewer, enabled: false, voice: false },
         },
         createHostedRound(queue),
@@ -329,7 +303,6 @@ export function padRoutes(ctx: Ctx) {
           title: body.title?.trim() || `${QUANT_PATH_INFO[body.path].label} quant round`,
           kind: 'practice',
           durationMin: body.durationMin,
-          // The interviewer runs the round, so it is always on.
           interviewer: { ...body.interviewer, enabled: true },
         },
         createQuantRound(body.path, body.durationMin, picks),
@@ -338,9 +311,6 @@ export function padRoutes(ctx: Ctx) {
     return c.json(padView(row, user.id));
   });
 
-  // The candidate's market on the round's current game (§8.3). Any member may quote (a
-  // collaborator does what the owner does on a practice pad); it is limited as a chat message is,
-  // since it is posted as one and the interviewer answers it as one.
   r.post('/pads/:id/round/quote', async (c) => {
     const user = requireUser(c);
     const body = await parseBody(c, PostQuantQuoteRequest);
@@ -411,7 +381,6 @@ export function padRoutes(ctx: Ctx) {
     return c.json(out);
   });
 
-  // Who is inviting and to what: shown before joining, to people without a session too.
   r.get('/pads/invite/:token', async (c) => {
     await inviteLimit(c);
     const token = c.req.param('token');
@@ -432,14 +401,12 @@ export function padRoutes(ctx: Ctx) {
     return c.json(info);
   });
 
-  // With a session (an account, or a guest already in another room).
   r.post('/pads/join', async (c) => {
     const user = requireUser(c);
     await inviteLimit(c);
     const { shareToken } = await parseBody(c, JoinRequest);
     const [pad] = await db.select().from(pads).where(eq(pads.shareToken, shareToken));
     if (!pad) throw notFound('Pad');
-    // Practice pads are shared between accounts; only a room takes guests.
     if (user.guest && pad.kind !== 'room')
       throw new HttpError(403, 'account_required', 'Sign in with an account to join this pad');
     await addMember(pad, user.id);
@@ -457,7 +424,6 @@ export function padRoutes(ctx: Ctx) {
     if (pad?.kind !== 'room') throw notFound('Invite');
     const current = c.get('user');
     if (current) {
-      // Already signed in: join as that user. A guest may change the name they go by.
       if (current.guest && current.name !== name)
         await db.update(users).set({ name, updatedAt: new Date() }).where(eq(users.id, current.id));
       await addMember(pad, current.id);
@@ -500,7 +466,6 @@ export function padRoutes(ctx: Ctx) {
       ? await db.select().from(problems).where(eq(problems.slug, pad.problemSlug))
       : [];
     if (pad.problemSlug && !row) throw notFound('Problem');
-    // A room's candidates learn nothing about the host's key: the AI there is the host's alone.
     const hideKey = pad.kind === 'room' && role !== 'owner';
     const [problem, members, msgs, runRows, key, round, interview] = await Promise.all([
       publicProblem(ctx, row ?? null),
@@ -510,9 +475,7 @@ export function padRoutes(ctx: Ctx) {
       hideKey
         ? ({ key: 'missing', model: null } as const)
         : ctx.ai.padModel(pad.ownerId, pad.interviewer),
-      // The view only (`publicRound`): the state holds question ids and verdicts.
       pad.format === 'quant' ? roundView(ctx, pad.id) : null,
-      // The owner's alone: a collaborator gets null.
       padInterviewOf(ctx, pad, user.id),
     ]);
     const detail: PadDetail = {
@@ -531,11 +494,9 @@ export function padRoutes(ctx: Ctx) {
     return c.json(detail);
   });
 
-  // A room's host moves on to another problem (or to a blank editor).
   r.post('/pads/:id/problem', async (c) => {
     const { pad, user } = await roomForHost(c);
     const body = await parseBody(c, ChangeProblemRequest);
-    // Rooms are coding pads today; this keeps a future quant room from taking a problem.
     if (pad.format === 'quant') throw wrongFormat('problem');
     if (pad.status !== 'active') throw conflict('pad_ended', 'This pad has ended');
     const [next] = body.problemSlug
@@ -560,9 +521,6 @@ export function padRoutes(ctx: Ctx) {
     return c.json({ pad: row ? padView(row, user.id) : changed.pad, problem: changed.problem });
   });
 
-  // What only the host sees: the problem's interviewer notes and reference solutions (a quant
-  // room: its round with every solution, the hints recorded, the verdicts and the queue), and
-  // their own notes on the interview.
   r.get('/pads/:id/host', async (c) => {
     const { pad } = await roomForHost(c);
     const [problem] = pad.problemSlug
@@ -583,9 +541,6 @@ export function padRoutes(ctx: Ctx) {
     return c.json(view);
   });
 
-  // ---------------------------------------------------------------- a quant room's host (§8.4)
-
-  // The bank with its solutions, to choose what to ask: for this room's host only.
   r.get('/pads/:id/host/round/bank', async (c) => {
     const { pad, user } = await quantRoomForHost(c);
     const parsed = HostBankQuery.safeParse(c.req.query());
@@ -599,7 +554,6 @@ export function padRoutes(ctx: Ctx) {
     return c.json(await searchBank(ctx, row.state, parsed.data));
   });
 
-  // The whole queue, in order: reordering, adding and removing are one call.
   r.put('/pads/:id/host/round/queue', async (c) => {
     const { pad, user } = await quantRoomForHost(c);
     const { questionIds } = await parseBody(c, UpdateQuantQueueRequest);
@@ -609,8 +563,6 @@ export function padRoutes(ctx: Ctx) {
     return c.json(await hostStep(pad, user.id, { type: 'queue', questionIds }));
   });
 
-  // Poses a question of the bank (queued or not): the candidate sees it at once. An open one is
-  // closed first. It is posted as the host's message, so it counts as one.
   r.post('/pads/:id/host/round/pose', async (c) => {
     const { pad, user } = await quantRoomForHost(c);
     const { questionId } = await parseBody(c, PoseQuantQuestionRequest);
@@ -625,7 +577,6 @@ export function padRoutes(ctx: Ctx) {
     return c.json(await hostStep(pad, user.id, { type: 'pose', pick: poseOf(entry) }));
   });
 
-  // Bookkeeping for the report: the host gave a hint (they say it themselves).
   r.post('/pads/:id/host/round/hint', async (c) => {
     const { pad, user } = await quantRoomForHost(c);
     const { index, rung } = await parseBody(c, RecordQuantHintRequest);
@@ -650,7 +601,6 @@ export function padRoutes(ctx: Ctx) {
     return c.json(await hostStep(pad, user.id, { type: 'host_close', index, verdict }));
   });
 
-  // Gives or changes a verdict; after the room ended only one that is still missing.
   r.put('/pads/:id/host/round/verdict', async (c) => {
     const { pad, user } = await quantRoomForHost(c);
     const { index, verdict } = await parseBody(c, SetQuantVerdictRequest);
@@ -690,7 +640,6 @@ export function padRoutes(ctx: Ctx) {
     throw new HttpError(502, 'review_failed', 'The AI could not look at the question just now');
   });
 
-  // Also after the room ended, so the notes can be finished once the candidate has left.
   r.put('/pads/:id/host/notes', async (c) => {
     const { pad } = await roomForHost(c);
     const { notes } = await parseBody(c, UpdateHostNotesRequest);
@@ -702,7 +651,6 @@ export function padRoutes(ctx: Ctx) {
   // never broadcast or stored.
   r.post('/pads/:id/review', async (c) => {
     const { pad, user } = await roomForHost(c);
-    // A quant room's second opinion is on a question: POST …/host/round/review.
     if (pad.format === 'quant') throw wrongFormat('code to review');
     const body = await parseBody(c, ReviewRequest);
     if ((await ctx.ai.keyState(user.id)) !== 'active')
@@ -731,7 +679,6 @@ export function padRoutes(ctx: Ctx) {
     if (pad.status !== 'active') throw conflict('pad_ended', 'This pad has ended');
     if (body.language !== undefined && pad.format === 'quant') throw wrongFormat('language');
     if (body.language !== undefined && body.language !== pad.language) {
-      // Refuse before changing anything else (changeLanguage checks again for the WS path).
       const [problem] = pad.problemSlug
         ? await db
             .select({ title: problems.title, languages: problems.languages })
@@ -767,7 +714,6 @@ export function padRoutes(ctx: Ctx) {
       ctx.ai.invalidate(pad.id);
     }
     if (body.language !== undefined && body.language !== pad.language) {
-      // Same budget as the event channel's language event (timeline row + trigger each).
       const wait = await ctx.limiter.hit([
         { key: `padev:u:${user.id}:${pad.id}`, ...ctx.config.limits.padEvents.userBurst },
       ]);
@@ -787,9 +733,6 @@ export function padRoutes(ctx: Ctx) {
     return c.json(padView(ended ?? pad, user.id));
   });
 
-  // Owner: deletes the pad for everyone. Collaborator: removes it from their own history only.
-  // Active pads may be deleted too (that ends the session). A repeat after success is a 404.
-  // A staged interview's stage goes only with its interview (`DELETE /api/interviews/:id`).
   r.delete('/pads/:id', async (c) => {
     const user = requireUser(c);
     const { pad, role } = await padForMember(ctx, c.req.param('id'), user.id);
@@ -815,7 +758,6 @@ export function padRoutes(ctx: Ctx) {
       throw conflict('pad_active', 'The report is available after the pad ends');
     let [row] = await db.select().from(reports).where(eq(reports.padId, pad.id));
     if (!row) {
-      // Ended without a report (e.g. crash mid-end): create it now.
       const stats = await computeStats(ctx, pad);
       const room = pad.kind === 'room';
       [row] = await db
@@ -839,11 +781,9 @@ export function padRoutes(ctx: Ctx) {
     return c.json(await reportView(pad, row));
   });
 
-  /** Why a finished report has no assessment, from the pad owner's key as it is now. */
   async function reportView(pad: PadRow, row: ReportRow): Promise<Report> {
     let unavailable: Report['assessmentUnavailable'] = null;
     if (!row.assessment && row.status !== 'pending') {
-      // A room: nothing was asked for yet, unless an attempt failed.
       if (pad.kind === 'room' && row.status !== 'failed') unavailable = 'not_requested';
       else if (pad.kind !== 'room' && !pad.interviewer.enabled) unavailable = 'interviewer_off';
       else {
@@ -855,17 +795,13 @@ export function padRoutes(ctx: Ctx) {
       padId: pad.id,
       status: row.status,
       generatedAt: row.generatedAt?.toISOString() ?? null,
-      // A quant pad has no runs; reports stored before that said 0 / 0 / false.
       stats:
         pad.format === 'quant'
           ? { ...row.stats, runs: null, submissions: null, accepted: null }
           : row.stats,
       assessment: row.assessment ?? null,
       assessmentUnavailable: unavailable,
-      // Only a room's host gets this far (assertMayReview).
       hostNotes: pad.kind === 'room' ? pad.hostNotes : null,
-      // Answers, explanations and verdicts: only ever here, once the pad has ended (the report
-      // refuses an active pad).
       quant:
         pad.format === 'quant' && pad.status === 'ended' ? await quantReport(ctx, pad.id) : null,
     };
@@ -877,7 +813,6 @@ export function padRoutes(ctx: Ctx) {
       throw forbidden('Only the host can open the report of an interview room');
   }
 
-  // The owner asks for the assessment again, typically right after adding their API key.
   r.post('/pads/:id/report/assessment', async (c) => {
     const user = requireUser(c);
     const { pad, role } = await padForMember(ctx, c.req.param('id'), user.id);
@@ -889,7 +824,6 @@ export function padRoutes(ctx: Ctx) {
     const [row] = await db.select().from(reports).where(eq(reports.padId, pad.id));
     if (!row) throw notFound('Report');
     if (row.assessment || row.status === 'pending') return c.json(await reportView(pad, row));
-    // A quant room in which nobody asked or wrote anything has nothing to assess.
     if (pad.kind === 'room' && pad.format === 'quant' && !(await quantRoomHasRecord(ctx, pad.id)))
       throw conflict(
         'nothing_to_assess',
@@ -918,7 +852,6 @@ export function padRoutes(ctx: Ctx) {
     const user = requireUser(c);
     const { pad, role } = await padForMember(ctx, c.req.param('id'), user.id);
     assertMayReview(pad, role);
-    // Make sure buffered history is on disk before reading it.
     await ctx.collab.flushHistory(pad.id).catch(() => {});
     const [updates, events, msgs] = await Promise.all([
       db.select().from(padUpdates).where(eq(padUpdates.padId, pad.id)).orderBy(asc(padUpdates.seq)),

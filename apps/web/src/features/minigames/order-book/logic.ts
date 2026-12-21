@@ -1,9 +1,3 @@
-/**
- * Order book, in the browser: the puzzles (from the run's seed and the puzzle's index), the run
- * as a pure reducer driven by the clock and the taps, and what the review shows. What a position
- * is worth and whether a puzzle has an arbitrage are the contract's (`orderBookPositionOf`,
- * `orderBookEachFlat`, `orderBookFindArbitrage`), so what this marks is what the API scores.
- */
 import {
   ORDER_BOOK_FEEDBACK_MS,
   ORDER_BOOK_MAX_QTY,
@@ -27,9 +21,7 @@ export const FEEDBACK_MS = ORDER_BOOK_FEEDBACK_MS;
 export const PENALTY_MS = ORDER_BOOK_PENALTY_MS;
 export const MAX_QTY = ORDER_BOOK_MAX_QTY;
 
-/** The share of puzzles with nothing to do. */
-export const NO_ARB_SHARE: Record<string, number> = { standard: 1 / 5, sprint: 1 / 6 };
-/** Standard's first puzzles are two products and one bundle; bundles with a multiple come later. */
+const NO_ARB_SHARE: Record<string, number> = { standard: 1 / 5, sprint: 1 / 6 };
 export const SMALL_UNTIL = 4;
 export const MULTIPLES_FROM = 7;
 
@@ -53,18 +45,14 @@ const MULTIPLE_BUNDLES: Counts[] = [
 ];
 
 export interface Puzzle {
-  /** The products first (A, B and maybe C), then the bundles. */
   instruments: OrderBookInstrument[];
-  /** How many products: 2 or 3. */
   products: number;
-  /** Whether a profitable flat position exists (the search agrees, always). */
   arbitrage: boolean;
 }
 
 const sum = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0);
 const sameCounts = (a: readonly number[], b: readonly number[]) => a.every((v, i) => v === b[i]);
 
-/** What the bundles of the `index`-th puzzle hold. */
 function shapeOf(mode: string, index: number, rng: Rng): { products: number; bundles: Counts[] } {
   if (mode === 'sprint' || index < SMALL_UNTIL) return { products: 2, bundles: [[1, 1, 0]] };
   const late = index >= MULTIPLES_FROM;
@@ -83,13 +71,6 @@ interface Priced {
   dir: number;
 }
 
-/**
- * Quotes for a shape. Products sit around fair values of 10 to 90 with spreads of 1 to 4. An
- * arbitrage moves one bundle 1 to 6 past its parts on one side; a puzzle with none puts one
- * bundle within 0 to 2 of its parts on one side, so it looks tempting. `safe` prices every bundle
- * not mispriced outside its parts on both sides, which leaves no other arbitrage by construction
- * (anything done with it is done better with the parts): the fallback when drawing fails.
- */
 function price(
   rng: Rng,
   shape: { products: number; bundles: Counts[] },
@@ -118,7 +99,6 @@ function price(
     if (j === mispriced) {
       const profit = rng.int(1, 6);
       if (rng.chance(0.5)) {
-        // Cheap: buy the bundle, sell the parts.
         dir = 1;
         const ask = pb - profit;
         return { counts, bid: ask - spread, ask };
@@ -147,7 +127,6 @@ function price(
   };
 }
 
-/** Every profitable flat position within the bounds (the search, for the generator and tests). */
 export function profitablePositions(instruments: readonly OrderBookInstrument[]): number[][] {
   const out: number[][] = [];
   orderBookEachFlat(instruments, (q, cash) => {
@@ -156,18 +135,12 @@ export function profitablePositions(instruments: readonly OrderBookInstrument[])
   return out;
 }
 
-/**
- * A puzzle is sound when the search agrees with what it is meant to be: none has no profitable
- * flat position; an arbitrage has one, and every one of them trades the mispriced instrument the
- * intended way (no second, unintended arbitrage between the bundles).
- */
 function sound(p: Priced, arbitrage: boolean): boolean {
   const found = profitablePositions(p.instruments);
   if (!arbitrage) return found.length === 0;
   return found.length > 0 && found.every((q) => Math.sign(q[p.target] ?? 0) === p.dir);
 }
 
-/** The `index`-th puzzle of a run: a function of the seed, the index and the mode alone. */
 export function puzzleAt(seed: number, index: number, mode: string): Puzzle {
   const rng = new Rng((seed ^ Math.imul(index + 1, 0x9e3779b1)) >>> 0);
   const arbitrage = !rng.chance(NO_ARB_SHARE[mode] ?? 0.2);
@@ -181,11 +154,8 @@ export function puzzleAt(seed: number, index: number, mode: string): Puzzle {
   return { instruments: p.instruments, products: shape.products, arbitrage };
 }
 
-// ---------------------------------------------------------------- the run
-
 export type Phase = 'countdown' | 'puzzle' | 'feedback' | 'over';
 
-/** What was wrong with the last attempt, shown until the position changes. */
 export type Note =
   | { kind: 'open'; net: [number, number, number] }
   | { kind: 'loss'; cash: number }
@@ -201,19 +171,14 @@ export interface RunState {
   seed: number;
   phase: Phase;
   phaseAt: number;
-  /** The countdown's digit. */
   frame: number;
-  /** When the clock started (the end of the countdown). */
   startAt: number;
   penaltyMs: number;
-  /** What the clock shows, updated when its whole second changes. */
   remainingMs: number;
   index: number;
   puzzle: Puzzle | null;
   shownAt: number;
-  /** Net quantity of each instrument of the puzzle. */
   position: number[];
-  /** The card the keyboard trades. */
   selected: number;
   wrong: { open: number; loss: number; none: number };
   note: Note | null;
@@ -291,7 +256,6 @@ function record(s: RunState, ending: OrderBookPuzzle['ending'], at: number): Ord
   ];
 }
 
-/** The run ends with the current puzzle unfinished (when one is up) at `at`. */
 function endAt(s: RunState, at: number): RunState {
   return {
     ...s,
@@ -386,7 +350,6 @@ export function runReducer(s: RunState, a: RunAction): RunState {
     }
     case 'submit': {
       if (s.phase !== 'puzzle' || !s.puzzle) return s;
-      // Nothing traded is not an answer.
       if (s.position.every((q) => q === 0)) return s;
       const v = orderBookPositionOf(s.puzzle.instruments, s.position);
       if (v.net.some((n) => n !== 0))
@@ -406,7 +369,6 @@ export function runReducer(s: RunState, a: RunAction): RunState {
   }
 }
 
-/** What the run reports: null when it ended before any puzzle was answered or attempted. */
 export function resultOf(s: RunState): OrderBookResult | null {
   const kept = s.done.some((p) => p.ending !== 'unfinished' || orderBookWrong(p) > 0);
   return kept ? { puzzles: s.done } : null;
@@ -414,17 +376,13 @@ export function resultOf(s: RunState): OrderBookResult | null {
 
 export const scoreOf = (s: RunState) => orderBookScore({ puzzles: s.done });
 
-/** The value of the position being built. */
 export const positionValue = (s: RunState) =>
   s.puzzle ? orderBookPositionOf(s.puzzle.instruments, s.position) : { net: [0, 0, 0], cash: 0 };
-
-// ---------------------------------------------------------------- words
 
 export const PRODUCTS = ORDER_BOOK_PRODUCTS;
 
 export const isProduct = (ins: OrderBookInstrument) => sum(ins.counts) === 1;
 
-/** "A", "A + B", "2A + B". */
 export const instrumentName = (ins: Pick<OrderBookInstrument, 'counts'>) =>
   ins.counts
     .map((c, p) => (c === 0 ? '' : `${c > 1 ? c : ''}${PRODUCTS[p]}`))
@@ -435,7 +393,6 @@ const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
 
 export { signed };
 
-/** "You are still long 1 B and short 2 C" */
 export function noteText(note: Note): string {
   if (note.kind === 'open') {
     const legs = note.net
@@ -455,8 +412,7 @@ const leg = (ins: OrderBookInstrument, q: number, side: 'bid' | 'ask') => {
   return `${what} at ${ins[side]}`;
 };
 
-/** What the parts of a bundle sell for and cost, or null when a part is not quoted alone. */
-export function partsOf(instruments: readonly OrderBookInstrument[], bundle: OrderBookInstrument) {
+function partsOf(instruments: readonly OrderBookInstrument[], bundle: OrderBookInstrument) {
   let bid = 0;
   let ask = 0;
   for (let p = 0; p < 3; p++) {
@@ -470,11 +426,7 @@ export function partsOf(instruments: readonly OrderBookInstrument[], bundle: Ord
   return { bid, ask };
 }
 
-/**
- * The answer in words: "Buy A + B at 71, sell A at 40 and B at 34: +3", or "No arbitrage: A + B
- * costs 75 to buy and its parts sell for 74; it sells for 70 and its parts cost 72".
- */
-export function answerWords(instruments: readonly OrderBookInstrument[]): string {
+function answerWords(instruments: readonly OrderBookInstrument[]): string {
   const found = orderBookFindArbitrage(instruments);
   if (found) {
     const buys: string[] = [];
@@ -498,15 +450,13 @@ export function answerWords(instruments: readonly OrderBookInstrument[]): string
   return checks.length > 0 ? `No arbitrage: ${checks.join('. ')}` : 'No arbitrage';
 }
 
-// ---------------------------------------------------------------- the review
-
-export interface ReviewItem {
+interface ReviewItem {
   index: number;
   puzzle: OrderBookPuzzle;
   answer: string;
 }
 
-export interface RunReview {
+interface RunReview {
   correct: number;
   wrong: number;
   wrongOpen: number;
@@ -514,10 +464,8 @@ export interface RunReview {
   wrongNone: number;
   skipped: number;
   unfinished: number;
-  /** Mean time on the puzzles answered correctly, or null when none was. */
   avgCorrectMs: number | null;
   penaltyMs: number;
-  /** Skipped, unfinished, or answered only after wrong attempts. */
   toLookAt: ReviewItem[];
 }
 
@@ -541,7 +489,6 @@ export function reviewOf(r: OrderBookResult): RunReview {
   };
 }
 
-/** The advice under the review, by how the run went. */
 export function adviceOf(v: RunReview): string[] {
   const out = [
     'For every bundle make two checks, in this order: is its ask below what its parts sell for (the sum of their bids)? Then buy the bundle and sell the parts. Is its bid above what its parts cost (the sum of their asks)? Then sell the bundle and buy the parts.',

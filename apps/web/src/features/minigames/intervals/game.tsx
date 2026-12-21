@@ -1,10 +1,6 @@
 'use client';
 /**
- * Interval estimation: the play screen and the review. One stage of fixed height holds the
- * question (a line of text, or the dots to count), then the two fields, the line where a note or
- * the last mark appears, and Skip and Submit. Every press outside the fields is cancelled, so a
- * tap on a button never takes focus from them and a phone keeps its keyboard up between
- * questions; the fields are read-only, never disabled, while a mark shows.
+ * Interval estimation: the play screen and the review.
  */
 import {
   INTERVALS_QUESTION_MS,
@@ -15,7 +11,7 @@ import {
 } from '@ipp/contracts';
 import { AlertCircleIcon, CheckIcon, MinusIcon, XIcon } from 'lucide-react';
 import type * as React from 'react';
-import { useCallback, useEffect, useLayoutEffect, useReducer, useRef } from 'react';
+import { useCallback, useLayoutEffect, useReducer, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { fieldClass } from '@/components/ui/input';
 import { Kbd } from '@/components/ui/kbd';
@@ -28,6 +24,7 @@ import {
   PlayFrame,
   ReviewSection,
   ReviewStats,
+  useReportOver,
   useTicker,
 } from '../shell/kit';
 import { defineMinigameModule, type PlayProps } from '../shell/types';
@@ -48,7 +45,6 @@ import {
 } from './logic';
 import { DOT_RADIUS, DOTS_HEIGHT, DOTS_WIDTH } from './questions';
 
-/** Points by width, in the words of the rules and the review. */
 const TIER_WORDS = INTERVALS_TIERS.map(([max, points]) => ({
   width: Number.isFinite(max) ? `up to ${formatPercent(max)}` : 'wider',
   points,
@@ -164,12 +160,7 @@ function Play({ mode, seed, onOver }: PlayProps<IntervalsResult>) {
   const lo = useRef<HTMLInputElement>(null);
   const hi = useRef<HTMLInputElement>(null);
 
-  const reported = useRef(false);
-  useEffect(() => {
-    if (state.phase !== 'over' || reported.current) return;
-    reported.current = true;
-    onOver(resultOf(state));
-  }, [state, onOver]);
+  useReportOver(state, resultOf, onOver);
 
   // Low takes focus before paint whenever a question appears; focus never leaves the fields
   // between questions (they are read-only during a mark, never disabled).

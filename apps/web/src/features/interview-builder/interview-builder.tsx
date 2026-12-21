@@ -104,7 +104,6 @@ function initialInterviewer(): InterviewSettings {
   return { style, proactivity, voice, ...(model ? { model } : {}) };
 }
 
-/** The link's params leave the URL (replaced, not pushed), so a reload shows what is chosen. */
 function dropLink() {
   const search = withoutLink(window.location.search);
   if (search === null) return;
@@ -112,7 +111,6 @@ function dropLink() {
   window.history.replaceState(null, '', `${pathname}${search ? `?${search}` : ''}${hash}`);
 }
 
-/** Saved plans by name, as the server lists them. */
 const byName = (list: InterviewTemplate[]) =>
   [...list].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
 
@@ -134,7 +132,6 @@ export function InterviewBuilder({ track, header }: { track: Track; header?: Rea
     initialBuilder(track, new URLSearchParams(params.toString())),
   );
   const [interviewer, setInterviewer] = useState<InterviewSettings>(initialInterviewer);
-  // One stage open for editing at a time, followed when it moves.
   const [expanded, setExpanded] = useState<number | null>(null);
   const [keyDialog, setKeyDialog] = useState(false);
   // An edit that would replace a draft holding work, waiting for the user's answer.
@@ -144,9 +141,6 @@ export function InterviewBuilder({ track, header }: { track: Track; header?: Rea
   const [renaming, setRenaming] = useState<SavedPlan | null>(null);
   const [deleting, setDeleting] = useState<SavedPlan | null>(null);
 
-  // What the stored plan, a link or a saved plan names is fitted to what the server has once it
-  // is known: a problem's own languages, only topics that exist, and (a saved plan) a problem
-  // that still exists.
   const problems = useQuery({ queryKey: qk.problems({}), queryFn: () => api.problems() });
   const topics = useQuery({ queryKey: qk.quizTopics, queryFn: api.quizTopics });
   const account = me.data ? !me.data.guest : false;
@@ -189,7 +183,6 @@ export function InterviewBuilder({ track, header }: { track: Track; header?: Rea
       ),
     );
   }, [topics.data, track]);
-  // A selected saved plan takes the server's name and plan, or goes once deleted elsewhere.
   useEffect(() => {
     if (!templates.data) return;
     const list = templates.data.filter((t) => t.track === track);
@@ -198,7 +191,6 @@ export function InterviewBuilder({ track, header }: { track: Track; header?: Rea
 
   useEffect(() => saveBuilder(track, b), [track, b]);
 
-  // A link followed while the builder is open (the URL changed under it).
   const link = linkKey(params);
   const appliedLink = useRef(link);
   useEffect(() => {
@@ -214,7 +206,6 @@ export function InterviewBuilder({ track, header }: { track: Track; header?: Rea
   const total = planTotal(plan.stages);
   const offer = account ? saveOffer(b, ctx) : null;
 
-  // Unknown (loading or failed) counts as usable: the server says so if it is not.
   const keyState = aiKey.data?.state ?? 'active';
   const needsKey = keyState !== 'active';
 
@@ -235,13 +226,11 @@ export function InterviewBuilder({ track, header }: { track: Track; header?: Rea
       router.push(padId ? `/pads/${padId}` : `/interviews/${interview.id}`);
     },
     onError: (e) => {
-      // The key went missing since the page loaded: show the prompt for it.
       if (e instanceof ApiRequestError && e.code === 'ai_key_missing')
         void qc.invalidateQueries({ queryKey: qk.aiKey });
     },
   });
   const wait = useRetryCountdown(start.error);
-  // An error was about the plan it was started with.
   const { reset } = start;
   const planKey = JSON.stringify(plan.stages);
   // biome-ignore lint/correctness/useExhaustiveDependencies: reset when the plan changes
@@ -253,10 +242,6 @@ export function InterviewBuilder({ track, header }: { track: Track; header?: Rea
     if (s.kind !== 'preview') dropLink();
   };
 
-  /**
-   * The plan shown edited. Off the draft this starts a new draft, which may first ask; `open`
-   * is the stage to have open after it.
-   */
   const change = (stages: typeof plan.stages, open: number | null = expanded) => {
     const { next, ask } = edit(b, stages, ctx);
     if (next === b) return;
@@ -292,7 +277,6 @@ export function InterviewBuilder({ track, header }: { track: Track; header?: Rea
 
   const replaceDraft = () => {
     if (!pending) return;
-    // The language chosen with the edit, if it chose one, stays.
     setB((x) => ({ ...pending.next, language: x.language }));
     setExpanded(pending.expanded);
     setPending(null);
@@ -381,8 +365,6 @@ export function InterviewBuilder({ track, header }: { track: Track; header?: Rea
           <ol className="space-y-2 p-3 sm:p-4" aria-label="Stages" data-testid="plan">
             {plan.stages.map((stage, i) => (
               <StageCard
-                // Stages have no identity of their own: the position is the key, and the card
-                // that is open follows its stage when it moves.
                 // biome-ignore lint/suspicious/noArrayIndexKey: see above
                 key={i}
                 stage={stage}
@@ -486,7 +468,6 @@ export function InterviewBuilder({ track, header }: { track: Track; header?: Rea
             />
           </div>
         </div>
-        {/* Pinned to the bottom of the panel, as the other setups' Start is. */}
         <div className="sticky bottom-0 z-10 space-y-2 rounded-b-lg border-t border-border bg-surface p-4 pb-[calc(1rem_+_env(safe-area-inset-bottom))] lg:pb-4">
           {start.error && (
             <p
@@ -600,7 +581,6 @@ export function InterviewBuilder({ track, header }: { track: Track; header?: Rea
           try {
             await api.deleteInterviewTemplate(id);
           } catch (e) {
-            // Gone already (another tab): as good as deleted.
             if (!(e instanceof ApiRequestError && e.isNotFound)) throw e;
           }
           setTemplates((list) => list.filter((x) => x.id !== id));
@@ -609,7 +589,6 @@ export function InterviewBuilder({ track, header }: { track: Track; header?: Rea
         }}
         onClose={() => {
           setDeleting(null);
-          // A deleted plan's menu button is gone: focus the card now chosen instead.
           setTimeout(() => {
             if (!document.activeElement || document.activeElement === document.body)
               focusChosenCard();
@@ -617,7 +596,6 @@ export function InterviewBuilder({ track, header }: { track: Track; header?: Rea
         }}
       />
 
-      {/* Phones: the setup panel sits below the plan, so keep the next step in reach. */}
       <div
         className={cn(
           'fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/95 px-4 pt-2 pb-[calc(0.5rem_+_env(safe-area-inset-bottom))] backdrop-blur-sm lg:hidden',

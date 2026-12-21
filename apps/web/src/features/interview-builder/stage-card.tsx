@@ -1,9 +1,4 @@
 'use client';
-/**
- * One stage of the plan: its place, kind and summary, with buttons to edit it in place, move it
- * and remove it; expanded, the editor of its kind (a coding stage's problem, language and length;
- * a questions stage's topics and length; a game's length).
- */
 import {
   CATEGORY_INFO,
   CODING_STAGE_DURATIONS,
@@ -52,7 +47,6 @@ import { questionsShape, toggleTopic } from './logic';
 import { ProblemDialog } from './problem-dialog';
 import { TopicPicker } from './topic-picker';
 
-/** Phones: segmented controls at a size a finger can hit. */
 const TOUCH = 'max-sm:[&>*]:h-9';
 const ANY = 'any';
 
@@ -89,7 +83,6 @@ function CodingEditor({
   stage: Coding;
   number: number;
   onChange: (s: Coding) => void;
-  /** The user chose a language: new stages and presets take it too. */
   onLanguage: (l: Language) => void;
 }) {
   const ids = { problem: useId(), lang: useId(), len: useId(), diff: useId(), cat: useId() };
@@ -366,7 +359,6 @@ export function StageCard({
         >
           <Icon className="size-4" />
         </span>
-        {/* The whole text opens the editor too, so the card's main target is large. */}
         <button
           type="button"
           className="min-w-0 flex-1 text-left focus-visible:outline-offset-2"
@@ -427,7 +419,6 @@ export function StageCard({
               aria-expanded={expanded}
               aria-controls={editorId}
               aria-label={`Edit stage ${number}`}
-              // Phones: the stage's text opens it, which leaves room for its summary.
               className="max-sm:hidden"
             >
               <ChevronDownIcon className={cn('transition-transform', expanded && 'rotate-180')} />

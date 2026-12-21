@@ -1,9 +1,3 @@
-/**
- * One turn of a quant round: the model's structured output (`QuantTurnSchema`), and
- * `normaliseTurn`, which turns it into a move the round's books allow. The books themselves are
- * the server's (`advanceRound`); this is where the interviewer makes sure it only ever asks for a
- * step the server will accept, whatever the model wrote.
- */
 import type { QuantGameMove, QuantGameState, QuantVerdict } from '@ipp/contracts';
 import { z } from 'zod';
 import { normaliseGameMove } from './game';
@@ -21,27 +15,15 @@ import { parseModelJson, repairLatexEscapes } from './latex';
  * against the books before showing a word of the message (`MessageStream`).
  */
 export const QuantTurnSchema = z.object({
-  /** One short sentence for the logs. */
   reason: z.string(),
   action: z.enum(['silent', 'stay', 'hint', 'follow_up', 'close']),
-  /**
-   * A market-making game only (else `none`): the INTERVIEWER's trade against the live quote,
-   * `buy` lifting the candidate's offer, `sell` hitting their bid.
-   */
   trade: z.enum(['none', 'buy', 'sell']),
-  /** With a trade: whole contracts, 1 to the quote's size. Else 0. */
   quantity: z.number().int(),
-  /** A game only: show the next hidden component (after the trade, if there is one). */
   reveal: z.boolean(),
-  /** `hint`: the authored rung given (1-based), or 0 for a hint in its own words. Else 0. */
   hint_rung: z.number().int(),
-  /** What the interviewer says. Empty only with `silent`. */
   message: z.string(),
-  /** `close`: 0..1. Else 0. */
   score: z.number(),
-  /** `close`: one paragraph for the report. Else "". */
   summary: z.string(),
-  /** A private note for the report, or "". */
   note: z.string(),
 });
 export type QuantTurn = z.infer<typeof QuantTurnSchema>;
@@ -56,7 +38,6 @@ const QuantTurnRead = QuantTurnSchema.extend({
   reveal: z.boolean().catch(false).default(false),
 });
 
-/** A verdict on its own (the assessment judging a question closed without one). */
 export const QuantVerdictSchema = z.object({ score: z.number(), summary: z.string() });
 
 /**
@@ -66,14 +47,13 @@ export const QuantVerdictSchema = z.object({ score: z.number(), summary: z.strin
  * that never came), and once a trailing `<br>`. Only unbalanced trailing quotes are debris: a
  * message that ends by closing a quotation keeps it.
  */
-export function stripJsonDebris(text: string): string {
+function stripJsonDebris(text: string): string {
   const s = text.replace(/(?:\s*<br\s*\/?>)+\s*$/i, '');
   const quotes = (s.match(/"/g) ?? []).length;
   if (quotes % 2 === 0) return s;
   return s.replace(/\s*"[\s",}]*$/, '');
 }
 
-/** The turn in the model's text, or null when it is not valid JSON of the right shape. */
 export function parseTurn(text: string): QuantTurn | null {
   const parsed = QuantTurnRead.safeParse(parseModelJson(text));
   if (!parsed.success) return null;
@@ -89,25 +69,14 @@ export function parseTurn(text: string): QuantTurn | null {
 
 /** The books of the current question that a turn must respect. */
 export interface TurnBooks {
-  /** As in `QuantRoundQuestion.hintRungs`: authored rungs (1-based) and 0 for own-words hints. */
   hintRungs: readonly number[];
-  /** The question's authored hints. */
   hintsAvailable: number;
   followUpAsked: boolean;
-  /**
-   * The question's game as the round held it when the turn was decided
-   * (`QuantGameSlotEntry.state`); null for a bank question, on which any move is ignored.
-   */
   game?: QuantGameState | null;
 }
 
-export interface NormaliseOptions {
-  /** The clock closes the question: whatever the model chose, this turn is a close. */
+interface NormaliseOptions {
   forced: 'timeout' | 'round_time' | null;
-  /**
-   * The turn answers a candidate message sent this way; null for a proactive turn. Only a spoken
-   * message may go unanswered (`silent`): the candidate is thinking aloud.
-   */
   via: 'text' | 'voice' | null;
   /**
    * A proactive turn that must say something (the nudge, the opening): what to say when the
@@ -116,17 +85,11 @@ export interface NormaliseOptions {
   fallback: string | null;
 }
 
-/**
- * A move a turn makes. `say` is the model's words only; on a game the platform's facts of the move
- * (`moveFacts`) are put before them when the step is built. `game` is the move the books allow
- * (absent: none); `adjusted` says what of the model's move was changed or dropped, for the logs.
- */
 export type QuantMove =
   | { type: 'silent'; adjusted?: string[] }
   | {
       type: 'turn';
       action: 'stay' | 'hint' | 'follow_up';
-      /** `hint` only: the rung the books will record. */
       hintRung?: number;
       say: string;
       game?: QuantGameMove;
@@ -135,18 +98,15 @@ export type QuantMove =
   | {
       type: 'close';
       by: 'interviewer' | 'timeout' | 'round_time';
-      /** "" when the model wrote none: the caller supplies a closing line. */
       say: string;
       verdict: QuantVerdict | null;
-      /** A last trade on the game, made before it settles. */
       game?: QuantGameMove;
       adjusted?: string[];
     }
   /** Nothing usable for a turn that must answer: the caller treats it as a failed call. */
   | { type: 'invalid'; why: string };
 
-/** Strip role labels and wrapping quotes the model occasionally adds (as for coding replies). */
-export function cleanSay(text: string): string {
+function cleanSay(text: string): string {
   let t = text.trim();
   t = t.replace(/^(interviewer|assistant)\s*:\s*/i, '');
   if (t.length > 1 && t.startsWith('"') && t.endsWith('"') && !t.slice(1, -1).includes('"'))
@@ -154,14 +114,11 @@ export function cleanSay(text: string): string {
   return t.trim();
 }
 
-/** A message as it is posted: LaTeX escapes repaired, then cleaned. */
 export const sayOf = (text: string): string => cleanSay(repairLatexEscapes(text));
 
-/** 0..1, two decimals; anything that is not a finite number is 0. */
-export const clampScore = (score: number): number =>
+const clampScore = (score: number): number =>
   Number.isFinite(score) ? Math.round(Math.min(1, Math.max(0, score)) * 100) / 100 : 0;
 
-/** A verdict from a score and a summary; no summary, no verdict. */
 export function verdictOf(score: number, summary: string): QuantVerdict | null {
   const s = repairLatexEscapes(stripJsonDebris(summary)).trim();
   return s ? { score: clampScore(score), summary: s } : null;
@@ -243,11 +200,6 @@ export function normaliseTurn(out: QuantTurn, books: TurnBooks, opts: NormaliseO
   return { type: 'turn', action: 'stay', say: spoken, ...game, ...extra };
 }
 
-/**
- * The game move of a turn's fields: none on a bank question (noted when the model made one), and
- * on a game what `normaliseGameMove` allows. Shared by `normaliseTurn` and the stream's gate, so
- * what is streamed is decided on exactly the move that is posted.
- */
 export function turnGameMove(
   out: Pick<QuantTurn, 'trade' | 'quantity' | 'reveal'>,
   game: QuantGameState | null,

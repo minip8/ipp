@@ -1,8 +1,4 @@
 'use client';
-/**
- * The right-hand panel of an interview room. A candidate gets the chat. The host gets the chat
- * plus two things that are theirs alone: private notes and the AI second opinion.
- */
 import { MessagesSquareIcon, NotebookPenIcon, SparklesIcon } from 'lucide-react';
 import {
   type ComponentProps,
@@ -26,7 +22,6 @@ export const RoomSidePanel = forwardRef<
   ChatHandle,
   {
     className?: string;
-    /** The host's second opinion (on the code by default; a quant room's is on a question). */
     review?: ReactNode;
     Text?: RoomChatProps['Text'];
     empty?: RoomChatProps['empty'];
@@ -35,7 +30,6 @@ export const RoomSidePanel = forwardRef<
   const { isHost, state, me } = usePad();
   const chat = useRef<ChatHandle>(null);
   const [tab, setTab] = useState('chat');
-  // Messages that arrived while the host was on another tab.
   const [unread, setUnread] = useState(0);
   const seen = useRef(state.messages.length);
   useEffect(() => {
@@ -80,7 +74,6 @@ export const RoomSidePanel = forwardRef<
           <SparklesIcon /> Second opinion
         </TabsTrigger>
       </TabsList>
-      {/* Kept mounted: a half-written message, unsaved notes and past reviews survive a tab change. */}
       <TabsContent
         value="chat"
         forceMount

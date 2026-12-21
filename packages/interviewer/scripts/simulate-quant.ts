@@ -1,24 +1,3 @@
-/**
- * A scripted quant round against the real model (`simulate.ts --quant`): three questions from
- * the bank, an in-memory round driven by the shared `advanceRound` (as the API does, minus the
- * database), a virtual clock, and every turn printed: the action, the step taken or refused, the
- * books after it, latencies and token usage. Ends with the verdicts, the assessment, latency
- * percentiles, and how many raw outputs needed their JSON or LaTeX escapes repaired.
- *
- * The candidate thinks aloud with a tentative number, asks for a hint, commits, answers the
- * follow-up (Q1); gets past the first rungs alone, stalls, asks for the answer outright, trails off
- * mid-thought and runs out of time (Q2); quotes one side only, then a two-sided market, updates on
- * a revealed die and sizes up (Q3).
- *
- * `subject: 'technical'` (`--technical`) plays three software fundamentals questions instead (a
- * round with no path, as a staged interview's questions stage has): partly right and probed, then
- * stuck and asking for a hint, then committing and answering the follow-up (Q1); a confidently
- * wrong claim, then asking for the answer outright, then a partial answer (Q2); a sound answer and
- * the follow-up (Q3). `mixed` (`--mixed`) puts the quant Bayes question first, then the technical
- * Q2 and Q3. `stage` makes the pad one stage of a staged interview (`--stage 2/3:coding`).
- *
- * Not part of the checks: it needs a real key and spends real tokens.
- */
 import { randomUUID } from 'node:crypto';
 import { appendFileSync, writeFileSync } from 'node:fs';
 import { loadQuantGames, loadQuizQuestions } from '@ipp/content';
@@ -56,14 +35,11 @@ import {
 } from '../src/index';
 import { repairLatexEscapes } from '../src/quant/latex';
 
-/** The round: a Bayes calculation, a puzzle with a short answer, and a market to make. */
 const QUESTION_IDS = ['prob-conditional-003', 'bt-weighing-006', 'bmm-quoting-001'];
-/** With `--game`: the Bayes calculation, then the game (in the puzzle's slot), then the puzzle. */
 const GAME_ROUND_IDS = ['prob-conditional-003', 'bt-weighing-006', 'bt-weighing-006'];
 const GAME_SLOT = 1;
 /** Fundamentals: lazy allocation behind malloc, race condition vs data race, move vs forward. */
 const TECHNICAL_IDS = ['os-walk-008', 'conc-basics-003', 'cpp-move-017'];
-/** Both kinds: the Bayes calculation, then the two technical questions after the first. */
 const MIXED_IDS = ['prob-conditional-003', 'conc-basics-003', 'cpp-move-017'];
 
 const C = {
@@ -82,18 +58,14 @@ export async function simulateQuant(o: {
   devKey: string;
   settings: InterviewerSettings;
   skipAssessment: boolean;
-  /** Append every model request and its raw output to this file, one JSON object per line. */
   dump?: string;
   /**
    * Play a round with this market-making game (`packages/content/games/<id>.yaml`) as its second
    * question, instead of the market-making bank question (`--game <id>`): see `playGame`.
    */
   gameId?: string;
-  /** The game's hidden values (`--values 6,2,5`); drawn at random when absent. */
   gameValues?: number[];
-  /** The round's subject (`--technical`, `--mixed`); a technical or mixed round has no path. */
   subject?: QuantSubject;
-  /** The pad's place in a staged interview (`--stage 2/3:coding`). */
   stage?: StagePosition | null;
 }): Promise<void> {
   const bank = loadQuizQuestions();
@@ -169,7 +141,6 @@ export async function simulateQuant(o: {
   const notes: string[] = [];
   let scratch = '';
   const totals = { calls: 0, input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
-  /** Per call, on the game and on the other questions, for comparing latency and caching. */
   type CallStat = {
     latencyMs: number;
     ttftMs: number | null;
@@ -181,22 +152,14 @@ export async function simulateQuant(o: {
   const groups: { game: CallStat[]; other: CallStat[] } = { game: [], other: [] };
   let adjustedCount = 0;
   const latencies: number[] = [];
-  /** Raw outputs: how many were not valid JSON as sent, and how many had LaTeX escapes repaired. */
   const raw = { outputs: 0, invalidJson: 0, latexRepaired: 0, refused: 0, fallback: 0 };
   if (o.dump) writeFileSync(o.dump, '');
-  /**
-   * Streaming: when the current call started, the first delta of each streamed message (time to
-   * first character), what was streamed under each id, and how each stream ended.
-   */
   let callStarted = 0;
-  /** Whether the call in flight is on the game (for the latency and cache comparison). */
   let callOnGame = false;
   const firstChar: number[] = [];
-  /** The whole call, for the calls that streamed (replies and the opening). */
   const streamedCalls: number[] = [];
   const streamedText = new Map<string, string>();
   const ends = { posted: 0, differed: 0, discarded: 0 };
-  /** A posted message: the same as what was streamed under its id? */
   const settle = (id: string | undefined, text: string) => {
     const s = id ? streamedText.get(id) : undefined;
     if (s === undefined || !id) return;
@@ -210,7 +173,6 @@ export async function simulateQuant(o: {
     }
   };
 
-  /** The real client, wrapped to look at what the model actually sent back. */
   const inspect = (inner: ModelClient): ModelClient => ({
     model: inner.model,
     async call(req) {
@@ -312,7 +274,6 @@ export async function simulateQuant(o: {
       });
     }
     if (e.quote) {
-      // As the API: the poster's chat message, at the step's time.
       post({ role: 'candidate', kind: 'chat', intent: null, text: e.quote.text });
       console.log(`${C.bold}[${mmss()}] CANDIDATE (quote box):${C.reset} ${e.quote.text}`);
     }
@@ -536,10 +497,6 @@ export async function simulateQuant(o: {
       if (i % 5 === 0) await send({ type: 'tick' });
     }
   };
-  /**
-   * The candidate posts a market through the quote box, as the API's quote route does: the
-   * `quote` step (whose effects post the candidate's message), then the trigger it raises.
-   */
   const postQuote = async (bid: number, ask: number, size: number) => {
     const r = apply({ type: 'quote', index: round.current, bid, ask, size });
     if (!r.ok) return false;
@@ -563,7 +520,6 @@ export async function simulateQuant(o: {
     const tick = g0.spec.tick;
     const size = g0.spec.maxSize >= 10 ? 5 : Math.min(2, g0.spec.maxSize);
     const snap = (x: number) => Math.round(x / tick) * tick;
-    /** Shading: how far the candidate has moved their mid after fills (up after being lifted). */
     let skew = 0;
     let fills = 0;
     let lastRevealed = 0;
@@ -577,7 +533,6 @@ export async function simulateQuant(o: {
       const c = clockOf();
       return c ? c.posedAt + c.budgetMs + c.graceMs - clock : 0;
     };
-    /** Half-width in standard deviations; cut when the interviewer asks for a tighter market. */
     let width = 0.4;
     const market = (fair: number, sd: number) => {
       const half = Math.max(tick, snap(width * sd));
@@ -596,7 +551,6 @@ export async function simulateQuant(o: {
       if (!s) break;
       const now = gameConditional(s.spec, s.values, s.revealed);
       const before = gameConditional(s.spec, s.values, Math.max(0, s.revealed - 1));
-      // Fills since the last look: shade the market the way they point.
       const trades = s.events.filter((e) => e.kind === 'trade');
       for (const t of trades.slice(fills))
         skew += t.kind === 'trade' && t.interviewerSide === 'buy' ? tick : -tick;
@@ -631,7 +585,6 @@ export async function simulateQuant(o: {
         continue;
       }
       if (revealedNow && !staleDone && s.revealed > 0) {
-        // Once: the market left where it was before the reveal.
         staleDone = true;
         const m = market(before.fair, before.sd);
         await postQuote(m.bid, m.ask, size);
@@ -659,7 +612,6 @@ export async function simulateQuant(o: {
       await wait(20);
     }
     if (open()) {
-      // Let the clock close it (the nudge, then the close for time).
       const c = clockOf();
       if (c) await wait(Math.ceil((c.posedAt + c.budgetMs + c.graceMs - clock) / 1000) + 10);
     }
@@ -681,7 +633,6 @@ export async function simulateQuant(o: {
   await wait(10);
 
   if (game) {
-    // Q1, Bayes, briefly: the baseline for an ordinary question's latency and caching.
     await say(
       "The test is 99% accurate but the disease is rare, so I'll use Bayes: P(D|+) = P(+|D)P(D) / P(+).",
     );
@@ -713,7 +664,6 @@ export async function simulateQuant(o: {
     return finish();
   }
 
-  // Q1, Bayes: tentative numbers, a hint request, a committed answer, the follow-up.
   await say(
     'Okay, the test is 99% accurate, so if I test positive... is it like 99%? Hmm, no, that ignores how rare it is.',
   );
@@ -735,8 +685,6 @@ export async function simulateQuant(o: {
   );
   await wait(20);
 
-  // Q2, the ropes: thinking quietly, a stall, past the first rungs on their own, asking for the
-  // answer outright, a half-finished thought, then the clock runs out.
   await work(60, 'rope A: light both ends -> 30 min');
   await wait(120);
   await say('Lighting both ends of one rope gives 30 minutes, but I still need 15 more somehow.');
@@ -748,8 +696,6 @@ export async function simulateQuant(o: {
   let c = quantClock(round, roundEndsAt);
   if (c) await wait(Math.ceil((c.posedAt + c.budgetMs + c.graceMs - clock) / 1000) + 5);
 
-  // Q3, a market to make: a one-sided quote, a two-sided one, an update on information, size,
-  // then the end of the round.
   await say("Three dice, the expected sum is 10.5. I'd be happy to buy at 10.");
   await wait(20);
   await say(
@@ -778,7 +724,6 @@ export async function simulateQuant(o: {
   await send({ type: 'session_ended' });
   await finish();
 
-  /** Waits out the current question (budget and grace) if it is still `index`. */
   async function runOut(index: number): Promise<void> {
     if (round.current !== index) return;
     const c = quantClock(round, roundEndsAt);
@@ -790,10 +735,8 @@ export async function simulateQuant(o: {
       );
   }
 
-  /** The candidate's side of a technical (or mixed) round; see the header. */
   async function technicalRound(): Promise<void> {
     if (subject === 'mixed') {
-      // Q1, Bayes, briefly: a committed answer and the follow-up.
       await say(
         "The test is 99% accurate but the disease is rare, so I'll use Bayes: P(D|+) = P(+|D)P(D) / P(+).",
       );
@@ -810,8 +753,6 @@ export async function simulateQuant(o: {
       if (round.current === 0) await say("I'm happy with that; shall we move on?");
       await wait(10);
     } else {
-      // Q1, malloc: partly right (no word on when physical memory comes), probed; stuck, asks for
-      // a hint; then the full explanation, and the follow-up.
       await wait(20);
       await say(
         "So malloc(100) is small, so glibc serves it from its heap arena. If the heap isn't big enough, it calls brk to grow it, gets the memory, carves a 100-byte chunk out and returns the pointer. Then p[0] = 1 just writes the byte. I think that's basically it.",
@@ -860,7 +801,6 @@ export async function simulateQuant(o: {
       if (round.current === q2) await say("I think that's my answer.");
       await runOut(q2);
     }
-    // Q3, move vs forward: a sound answer, then the follow-up.
     const q3 = 2;
     if (round.current === q3) {
       await wait(15);

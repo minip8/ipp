@@ -1,33 +1,22 @@
 /**
- * Target number: four numbers and a target. The player merges two tiles at a time with +, −, ×
- * or ÷ until one tile is left, and solves the puzzle when it is the target. Arithmetic is exact
- * over the rationals (8 ÷ 3 is the tile 8/3), so the classic answers that pass through a
- * fraction work. A run is ten puzzles of 60 seconds; a solve is worth 2 points, 3 within 20 s.
- *
- * The rational arithmetic and the replay of a solve's steps are here, so that what the browser
- * plays is what the API accepts. The solver and the generator are the web's
- * (apps/web/src/features/minigames/target-number).
+ * Target number: four numbers and a target.
  */
 import { z } from 'zod';
 import { defineMinigame, MINIGAME_GRACE_MS } from './spec';
 
 export const TARGET_NUMBER_PUZZLES = 10;
 export const TARGET_NUMBER_PUZZLE_MS = 60_000;
-/** Skip appears this far into a puzzle. */
 export const TARGET_NUMBER_SKIP_AFTER_MS = 15_000;
-/** A solve within this is worth the extra point. */
 export const TARGET_NUMBER_FAST_MS = 20_000;
-export const TARGET_NUMBER_SOLVE_POINTS = 2;
-export const TARGET_NUMBER_FAST_POINTS = 1;
-/** How long the mark of a puzzle shows before the next. */
+const TARGET_NUMBER_SOLVE_POINTS = 2;
+const TARGET_NUMBER_FAST_POINTS = 1;
 export const TARGET_NUMBER_FEEDBACK_MS = 1_200;
-export const TARGET_NUMBER_COUNTDOWN_MS = 3_000;
+const TARGET_NUMBER_COUNTDOWN_MS = 3_000;
 
-export const TARGET_NUMBER_MODES = ['twenty-four', 'mixed'] as const;
-export type TargetNumberMode = (typeof TARGET_NUMBER_MODES)[number];
+const TARGET_NUMBER_MODES = ['twenty-four', 'mixed'] as const;
+type TargetNumberMode = (typeof TARGET_NUMBER_MODES)[number];
 
-/** What a mode's numbers and targets are drawn from. */
-export const TARGET_NUMBER_RANGES: Record<
+const TARGET_NUMBER_RANGES: Record<
   TargetNumberMode,
   { numbers: [number, number]; target: [number, number] }
 > = {
@@ -38,9 +27,6 @@ export const TARGET_NUMBER_RANGES: Record<
 export const targetNumberRanges = (mode: string) =>
   TARGET_NUMBER_RANGES[mode as TargetNumberMode] ?? TARGET_NUMBER_RANGES['twenty-four'];
 
-// ---------------------------------------------------------------- exact arithmetic
-
-/** A rational in lowest terms, the denominator positive. */
 export interface TargetNumberRat {
   n: number;
   d: number;
@@ -58,18 +44,15 @@ export function targetNumberRat(n: number, d = 1): TargetNumberRat {
   if (d === 0) throw new Error('a zero denominator');
   const g = gcd(n, d) || 1;
   const s = d < 0 ? -1 : 1;
-  // `+ 0` turns -0 into 0.
   return { n: (s * n) / g + 0, d: (s * d) / g };
 }
 
 export const targetNumberEq = (a: TargetNumberRat, b: TargetNumberRat) =>
   a.n === b.n && a.d === b.d;
-export const targetNumberIsInt = (a: TargetNumberRat) => a.d === 1;
 
-export const TARGET_NUMBER_OPS = ['+', '-', '*', '/'] as const;
+const TARGET_NUMBER_OPS = ['+', '-', '*', '/'] as const;
 export type TargetNumberOp = (typeof TARGET_NUMBER_OPS)[number];
 
-/** a op b, or null for a division by zero. */
 export function targetNumberApply(
   a: TargetNumberRat,
   op: TargetNumberOp,
@@ -87,12 +70,10 @@ export function targetNumberApply(
   }
 }
 
-/** `8/3`, `-2`, `24`: how a value is written in a result. */
 export const targetNumberFormat = (a: TargetNumberRat) => (a.d === 1 ? `${a.n}` : `${a.n}/${a.d}`);
 
 const VALUE = /^(-?\d{1,7})(?:\/(\d{1,7}))?$/;
 
-/** The value a result writes, or null when it is not one (a zero denominator, not reduced). */
 export function targetNumberParse(s: string): TargetNumberRat | null {
   const m = VALUE.exec(s);
   if (!m) return null;
@@ -102,9 +83,6 @@ export function targetNumberParse(s: string): TargetNumberRat | null {
   return targetNumberFormat(r) === s ? r : null;
 }
 
-// ---------------------------------------------------------------- steps
-
-/** One merge: the left tile's value, the operator, the right tile's value. */
 export const TargetNumberStep = z.object({
   a: z.string().regex(VALUE),
   op: z.enum(TARGET_NUMBER_OPS),
@@ -112,18 +90,12 @@ export const TargetNumberStep = z.object({
 });
 export type TargetNumberStep = z.infer<typeof TargetNumberStep>;
 
-export interface TargetNumberReplay {
-  /** The tiles left after the steps that could be taken. */
+interface TargetNumberReplay {
   tiles: TargetNumberRat[];
-  /** What was wrong with the first step that could not be taken, if any. */
   problem: string | null;
 }
 
-/**
- * The tiles after `steps` from `numbers`: each step takes two of the tiles there (two tiles,
- * even when they hold the same value) and puts back their result.
- */
-export function targetNumberReplay(
+function targetNumberReplay(
   numbers: readonly number[],
   steps: readonly TargetNumberStep[],
 ): TargetNumberReplay {
@@ -144,8 +116,7 @@ export function targetNumberReplay(
   return { tiles, problem: null };
 }
 
-/** The steps use every number and end on the target. */
-export function targetNumberSolves(
+function targetNumberSolves(
   numbers: readonly number[],
   target: number,
   steps: readonly TargetNumberStep[],
@@ -161,18 +132,13 @@ export function targetNumberSolves(
   );
 }
 
-// ---------------------------------------------------------------- the result
-
-export const TARGET_NUMBER_ENDINGS = ['solved', 'skipped', 'timeout', 'stopped'] as const;
-export type TargetNumberEnding = (typeof TARGET_NUMBER_ENDINGS)[number];
+const TARGET_NUMBER_ENDINGS = ['solved', 'skipped', 'timeout', 'stopped'] as const;
 
 export const TargetNumberPuzzle = z.object({
   numbers: z.array(z.int().min(1).max(25)).length(4),
   target: z.int().min(1).max(100),
   ending: z.enum(TARGET_NUMBER_ENDINGS),
-  /** From the puzzle appearing to its end. */
   ms: z.int().min(0).max(TARGET_NUMBER_PUZZLE_MS),
-  /** The merges that solved it (none when it was not solved). */
   steps: z.array(TargetNumberStep).max(3),
 });
 export type TargetNumberPuzzle = z.infer<typeof TargetNumberPuzzle>;
@@ -182,8 +148,7 @@ export const TargetNumberResult = z.object({
 });
 export type TargetNumberResult = z.infer<typeof TargetNumberResult>;
 
-/** What one puzzle scores: 2 for a solve, 3 within 20 s. */
-export const targetNumberPoints = (p: Pick<TargetNumberPuzzle, 'ending' | 'ms'>) =>
+const targetNumberPoints = (p: Pick<TargetNumberPuzzle, 'ending' | 'ms'>) =>
   p.ending !== 'solved'
     ? 0
     : TARGET_NUMBER_SOLVE_POINTS + (p.ms <= TARGET_NUMBER_FAST_MS ? TARGET_NUMBER_FAST_POINTS : 0);

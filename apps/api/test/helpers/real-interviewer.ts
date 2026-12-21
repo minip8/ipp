@@ -1,20 +1,3 @@
-/**
- * The real @ipp/interviewer inside the API test harness, with only the model call replaced.
- *
- * - `RealInterviewerRig.factory` is handed to `startApi` as the interviewer factory. It builds
- *   the interviewer exactly as `wiring.ts` does (`createInterviewer(interviewerConfig(config),
- *   deps)`), plus the documented test seam `clientFor`: every model call goes to a
- *   `ScriptedModel` chosen by the API key it runs on, so each test account (its own key) has its
- *   own script and its own record of requests. `restart()` swaps in a fresh interviewer over the
- *   same deps (an API restart, as far as the interviewer is concerned).
- * - `TestClock` moves the whole process's clock: the host (`deps.now`) and the interviewer
- *   (which reads `deps.now`) read the global `Date`, so a process-wide offset is the one clock
- *   both honour. Timers are untouched (sockets, ticks and the harness keep real time). Postgres
- *   stamps some rows with its own `now()` (a message's `created_at`, a pad's `started_at`); a
- *   trigger in the test database adds the same offset to those, and the round service and the
- *   sweeper read the database's clock through `ctx.dbNow`, which the clock shifts too, so every
- *   timestamp in a round comes from one clock, as it does in production.
- */
 import type { AiProvider } from '@ipp/contracts';
 import { sql } from '@ipp/db/orm';
 import {
@@ -32,11 +15,8 @@ import type { InterviewerFactory } from '../../src/interviewer/host';
 import type { Interviewer, InterviewerDeps, Trigger } from '../../src/interviewer/types';
 import { interviewerConfig } from '../../src/interviewer/wiring';
 
-// ---------------------------------------------------------------- the clock
-
 const RealDate = globalThis.Date;
 
-/** A process-wide clock: real time plus an offset that only moves forward. */
 export class TestClock {
   private offsetMs = 0;
   private installed = false;
@@ -115,20 +95,17 @@ export class TestClock {
     await this.db.execute(sql`drop table if exists ipp_test_clock cascade`);
   }
 
-  /** Moves the clock forward by `ms`. */
   async advance(ms: number): Promise<void> {
     if (ms <= 0) return;
     this.offsetMs += ms;
     await this.db.execute(sql`update ipp_test_clock set offset_ms = ${this.offsetMs} where id = 1`);
   }
 
-  /** Moves the clock forward to epoch ms `at` (no-op when already past it). */
   async advanceTo(at: number): Promise<void> {
     await this.advance(at - Date.now());
   }
 }
 
-/** Polls `pred` on real time (the test clock may jump while it waits). */
 export async function eventually(
   pred: () => boolean | Promise<boolean>,
   ms = 10_000,
@@ -142,9 +119,6 @@ export async function eventually(
   throw new Error(`${what} not met in time`);
 }
 
-// ---------------------------------------------------------------- the model
-
-/** What a request asks for, read from its task line (quant) or its purpose (coding). */
 export type TaskKind =
   | 'opening'
   | 'reply'
@@ -174,7 +148,6 @@ export function taskOf(req: ModelRequest): TaskKind {
   return 'other';
 }
 
-/** The whole request as text, for substring checks. */
 export const requestText = (req: ModelRequest) =>
   JSON.stringify({ system: req.system, messages: req.messages });
 
@@ -182,29 +155,20 @@ export type Reply =
   | string
   | { refused: true; text?: string }
   | { error: 'transient' | 'permanent' }
-  /**
-   * Waits until `release` is called (with the reply), or the call is aborted. `partial` is
-   * streamed first (and the rest of the released text, if it goes on from there).
-   */
   | { hang: true; partial?: string };
 
 export interface RecordedCall<S = unknown> {
   req: ModelRequest;
   task: TaskKind;
-  /** The test clock when the call was made. */
   at: number;
-  /** What the test's `snapshot` recorded when the call was made (e.g. the round's books). */
   snapshot: S;
   aborted: boolean;
-  /** For a `hang`: answers the call. */
   release(reply: Exclude<Reply, { hang: true }>): void;
   done: boolean;
 }
 
-/** A quant turn as the model writes it (`QuantTurnSchema`, its keys in the schema's order). */
 export function turn(o: {
   action: 'silent' | 'stay' | 'hint' | 'follow_up' | 'close';
-  /** A market-making game's move (§8.3): the interviewer's side, the quantity, a reveal. */
   trade?: 'none' | 'buy' | 'sell';
   quantity?: number;
   reveal?: boolean;
@@ -243,7 +207,6 @@ export const assessmentJson = (tag = 'ASSESSED') =>
     improvements: ['Commit to a number sooner'],
   });
 
-/** Defaults when a test has not scripted the call. */
 function defaultReply(task: TaskKind): Reply {
   switch (task) {
     case 'opening':
@@ -280,17 +243,11 @@ function defaultReply(task: TaskKind): Reply {
   }
 }
 
-/**
- * A scripted model client. `script(task, reply)` queues a reply for the next call of that task;
- * unscripted calls get a sensible default. Every request is recorded with the test's snapshot.
- */
 export class ScriptedModel<S = unknown> implements ModelClient {
   readonly model = 'scripted-model';
   readonly calls: RecordedCall<S>[] = [];
   private queues = new Map<TaskKind, Reply[]>();
-  /** Recorded with every call, before it is answered (e.g. the round's state from the database). */
   snapshot: () => Promise<S> | S = () => undefined as S;
-  /** Called on every call once it is recorded (tests wait on it). */
   private listeners: ((c: RecordedCall<S>) => void)[] = [];
 
   script(task: TaskKind, ...replies: Reply[]): this {
@@ -308,7 +265,6 @@ export class ScriptedModel<S = unknown> implements ModelClient {
     return this.calls.filter((c) => tasks.includes(c.task));
   }
 
-  /** Resolves with the next call of `task` (or the one already made after `from` calls). */
   next(task: TaskKind, from = this.calls.length, ms = 10_000): Promise<RecordedCall<S>> {
     const hit = this.calls.slice(from).find((c) => c.task === task);
     if (hit) return Promise.resolve(hit);
@@ -389,15 +345,10 @@ export class ScriptedModel<S = unknown> implements ModelClient {
   }
 }
 
-// ---------------------------------------------------------------- the rig
-
-/** Builds the real interviewer for the API under test, and can restart it. */
 export class RealInterviewerRig {
   deps!: InterviewerDeps;
-  /** The interviewer instance currently serving (a new one after `restart`). */
   iv!: InterviewerRuntime;
   generation = 0;
-  /** Every trigger the host sent, with the interviewer generation that got it. */
   readonly triggers: { padId: string; trigger: Trigger; generation: number; at: number }[] = [];
   readonly traces: { padId: string; event: TraceEvent; generation: number }[] = [];
   private readonly models = new Map<string, ScriptedModel<never>>();
@@ -405,7 +356,6 @@ export class RealInterviewerRig {
 
   constructor(private readonly config: Config) {}
 
-  /** The model every call on `apiKey` goes to. */
   model<S>(apiKey: string): ScriptedModel<S> {
     let m = this.models.get(apiKey);
     if (!m) {
@@ -417,7 +367,6 @@ export class RealInterviewerRig {
 
   private make(): InterviewerRuntime {
     const generation = this.generation;
-    // As wiring.ts builds it, with the model seam pointed at the scripted models.
     return createInterviewer(interviewerConfig(this.config), this.deps, {
       clientFor: (key: { provider: AiProvider; apiKey: string }) => this.model(key.apiKey),
       trace: (padId, event) => this.traces.push({ padId, event, generation }),
@@ -430,7 +379,6 @@ export class RealInterviewerRig {
     return this.facade;
   };
 
-  /** A fresh interviewer over the same database; the old one lets go of every pad. */
   restart(): void {
     const old = this.iv;
     for (const p of this.pads) old.release(p);
@@ -442,7 +390,6 @@ export class RealInterviewerRig {
     return this.triggers.filter((t) => t.padId === padId && t.trigger.type === type);
   }
 
-  /** Resolves once the current interviewer has no work queued or running for the pad. */
   idle(padId: string): Promise<void> {
     return this.iv.idle(padId);
   }

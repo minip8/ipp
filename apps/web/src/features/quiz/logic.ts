@@ -1,4 +1,3 @@
-/** Pure helpers for the quiz flow: drafts, responses, answer formatting, outcome, the setup. */
 import {
   type AnswerFeedback,
   type Language,
@@ -62,10 +61,6 @@ export function draftFromResponse(q: PublicQuizQuestion, r: QuizResponse | undef
   }
 }
 
-/**
- * The response to send, or null while the draft is incomplete or, for a numeric answer, not a
- * number (`numericProblem` says why).
- */
 export function toResponse(d: Draft): QuizResponse | null {
   switch (d.type) {
     case 'single':
@@ -90,9 +85,6 @@ export function toResponse(d: Draft): QuizResponse | null {
   }
 }
 
-// ---------------------------------------------------------------- numeric answers
-
-/** The accepted forms, under the input. */
 export const NUMERIC_HINT = 'A fraction, a decimal to 3 significant figures, or a percentage.';
 export const NUMERIC_PLACEHOLDER = 'e.g. 5/36 or 0.139';
 
@@ -110,19 +102,13 @@ export function numericProblem(value: string): string | null {
 export const isUnsendable = (d: Draft) => d.type === 'numeric' && numericProblem(d.value) !== null;
 
 /** A value with the question's unit (always a word, never `%`) after it: `6 rolls`. */
-export const withUnit = (value: string, unit: string | null) => (unit ? `${value} ${unit}` : value);
+const withUnit = (value: string, unit: string | null) => (unit ? `${value} ${unit}` : value);
 
-/**
- * The correct answer of a numeric question, as Markdown. The API sends the question's
- * `answerText` when it has one (which says the unit itself if it needs to), else the bare
- * number, which gets the unit here.
- */
-export function numericCorrect(q: PublicQuizQuestion, f: AnswerFeedback): string {
+function numericCorrect(q: PublicQuizQuestion, f: AnswerFeedback): string {
   const a = typeof f.correctAnswer === 'string' ? f.correctAnswer : '';
   return parseNumeric(a) !== null ? withUnit(a, q.unit) : a;
 }
 
-/** Answer kinds offered for an output-prediction question, cppquiz style. */
 export function outputKindsFor(
   language: Language,
 ): { kind: OutputKind; label: string; hint: string }[] {
@@ -160,7 +146,7 @@ export function outputKindsFor(
   ];
 }
 
-export const OUTPUT_KIND_LABEL: Record<OutputKind, string> = {
+const OUTPUT_KIND_LABEL: Record<OutputKind, string> = {
   output: 'Prints',
   compile_error: 'Compile error',
   undefined: 'Undefined behaviour',
@@ -168,7 +154,7 @@ export const OUTPUT_KIND_LABEL: Record<OutputKind, string> = {
   runtime_error: 'Runtime error',
 };
 
-export function formatOutputAnswer(a: OutputAnswer): string {
+function formatOutputAnswer(a: OutputAnswer): string {
   return a.kind === 'output' ? a.output : OUTPUT_KIND_LABEL[a.kind];
 }
 
@@ -180,7 +166,6 @@ function choiceLabel(q: PublicQuizQuestion, id: string): string {
   return c ? `${choiceLetter(i)}. ${c.text}` : id;
 }
 
-/** Human summary of what the user answered. */
 export function formatResponse(q: PublicQuizQuestion, r: QuizResponse | undefined): string | null {
   if (!r) return null;
   switch (r.type) {
@@ -197,7 +182,6 @@ export function formatResponse(q: PublicQuizQuestion, r: QuizResponse | undefine
   }
 }
 
-/** Human summary of the correct answer from feedback (Markdown for numeric and short ones). */
 export function formatCorrect(q: PublicQuizQuestion, f: AnswerFeedback): string {
   if (q.type === 'numeric') return numericCorrect(q, f);
   const a = f.correctAnswer;
@@ -206,7 +190,6 @@ export function formatCorrect(q: PublicQuizQuestion, f: AnswerFeedback): string 
   return formatOutputAnswer(a);
 }
 
-/** Correct choice ids from feedback (single/multiple), else empty. */
 export function correctChoiceIds(f: AnswerFeedback | undefined): string[] {
   if (!f) return [];
   if (typeof f.correctAnswer === 'string') return [f.correctAnswer];
@@ -244,7 +227,6 @@ export const GRADED_BY_LABEL: Record<AnswerFeedback['gradedBy'], string> = {
   self: 'Self-graded',
 };
 
-/** Markdown emphasis, headings, quotes and links as their text. */
 const stripMarkdown = (md: string) =>
   md
     .replace(/\*\*([^*]*)\*\*/g, '$1')
@@ -266,7 +248,6 @@ export function summarySegments(md: string, max = 140): Segment[] {
   };
   for (const s of splitMath(md.replace(/```[\s\S]*?```/g, ' '))) {
     if (s.kind === 'math') {
-      // Display math becomes inline: a summary is one line.
       const tex = s.text.startsWith('$$') ? s.text.slice(2, -2) : s.text.slice(1, -1);
       push('math', `$${tex.replace(/\s+/g, ' ').trim()}$`);
     } else if (s.kind === 'code') push('text', s.text.replace(/^(`+)([\s\S]*)\1$/, '$2'));
@@ -298,25 +279,19 @@ export function summarySegments(md: string, max = 140): Segment[] {
   return out.filter((p) => p.text);
 }
 
-/** First line of a markdown prompt as plain text, for compact lists (math left as `$…$`). */
 export function promptSummary(md: string, max = 140): string {
   return summarySegments(md, max)
     .map((s) => s.text)
     .join('');
 }
 
-/** Map a key press to a choice index: 1-9 or A-Z (case-insensitive). */
-export function choiceIndexForKey(key: string, count: number): number | null {
+function choiceIndexForKey(key: string, count: number): number | null {
   let i: number | null = null;
   if (/^[1-9]$/.test(key)) i = Number(key) - 1;
   else if (/^[a-z]$/i.test(key)) i = key.toUpperCase().charCodeAt(0) - 65;
   return i !== null && i < count ? i : null;
 }
 
-/**
- * The draft after a choice shortcut: 1-9 / A-Z pick a choice (toggle for multiple), 1-9 pick an
- * output kind. Null when the key does nothing for this question.
- */
 export function draftForKey(q: PublicQuizQuestion, draft: Draft, key: string): Draft | null {
   if ((draft.type === 'single' || draft.type === 'multiple') && q.choices) {
     const i = choiceIndexForKey(key, q.choices.length);
@@ -337,7 +312,6 @@ export function draftForKey(q: PublicQuizQuestion, draft: Draft, key: string): D
   return null;
 }
 
-/** Where to resume: the first question without a response (practice: without settled feedback). */
 export function resumeIndex(
   questions: PublicQuizQuestion[],
   responses: Record<string, QuizResponse>,
@@ -353,19 +327,12 @@ export function resumeIndex(
   return i === -1 ? Math.max(0, questions.length - 1) : i;
 }
 
-// ---------------------------------------------------------------- quiz setup (the hub's choices)
-
-/**
- * Every mode's label, for the history and results. `discussion` is only ever an old attempt's:
- * the web no longer starts one (open questions are talked through in an interview instead).
- */
 export const MODE_LABEL: Record<QuizMode, string> = {
   practice: 'Practice',
   exam: 'Exam',
   discussion: 'Discussion',
 };
 
-/** The modes the quiz setup offers. */
 export const SETUP_MODES = ['practice', 'exam'] as const satisfies readonly QuizMode[];
 export type SetupMode = (typeof SETUP_MODES)[number];
 
@@ -375,14 +342,12 @@ const MODE_HINT: Record<SetupMode, string> = {
   exam: 'The same kind of questions, with the answers held back until you finish.',
 };
 
-/** What else the track offers beside a mode (Quant's drill); nothing in Software. */
 const MODE_ASIDE: Partial<Record<Track, Partial<Record<SetupMode, string>>>> = {
   quant: {
     practice: 'For speed at arithmetic, try the mental math drill under Games.',
   },
 };
 
-/** The line under the mode choice: what the mode is, and in Quant where the drill is. */
 export function modeHint(mode: SetupMode, track: Track): string {
   const aside = MODE_ASIDE[track]?.[mode];
   return aside ? `${MODE_HINT[mode]} ${aside}` : MODE_HINT[mode];
@@ -390,10 +355,8 @@ export function modeHint(mode: SetupMode, track: Track): string {
 
 export const QUIZ_COUNTS = ['5', '10', '20', '30'] as const;
 
-/** Rounds started in one click (a roadmap area, a step of a study path): how many questions. */
 export const PRACTICE_ROUND = 10;
 
-/** What the hub remembers between visits (kept in this browser). */
 export interface QuizSetup {
   topics: string[];
   mode: SetupMode;
@@ -402,7 +365,7 @@ export interface QuizSetup {
   focusWeak: boolean;
 }
 
-export const DEFAULT_SETUP: QuizSetup = {
+const DEFAULT_SETUP: QuizSetup = {
   topics: [],
   mode: 'practice',
   difficulty: 'any',
@@ -412,13 +375,8 @@ export const DEFAULT_SETUP: QuizSetup = {
 
 /** One remembered setup per track, so one track's topics never carry into the other. */
 export const setupStorageKey = (track: Track) => `ipp.quiz.setup.${track}`;
-/** Before tracks: one setup for every topic, still read when a track has none of its own yet. */
 export const LEGACY_SETUP_STORAGE_KEY = 'ipp.quiz.setup';
 
-/**
- * A stored setup, field by field: anything missing or no longer valid falls back to the default
- * (a setup remembered on `discussion`, from before the mode left the setup, is practice again).
- */
 export function parseSetup(raw: unknown): QuizSetup {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   const pick = <T extends string>(v: unknown, allowed: readonly T[], fallback: T): T =>
@@ -434,20 +392,9 @@ export function parseSetup(raw: unknown): QuizSetup {
   };
 }
 
-/**
- * How many questions a quiz on the topic can draw on: the automatically graded ones. Its open
- * questions are answered in the question bank or asked in an interview.
- */
 export const quizQuestionCount = (t: { questionCount: number; shortCount: number }) =>
   t.questionCount - t.shortCount;
 
-// ---------------------------------------------------------------- interviews on open questions
-
-/**
- * The topics for an interview of open questions (a Questions stage, `interviewsHref`'s `topics`)
- * on these: each once, in order, those known to have no open questions left out, and at most as
- * many as one stage takes.
- */
 export function interviewTopics(
   topics: readonly (string | { slug: string; shortCount: number })[],
 ) {
@@ -457,16 +404,9 @@ export function interviewTopics(
   return [...new Set(slugs)].slice(0, STAGE_TOPICS_MAX);
 }
 
-/** What a link to such an interview says. */
 export const interviewLabel = (topics: number) =>
   topics === 1 ? 'Interview on this topic' : 'Interview on these topics';
 
-// ---------------------------------------------------------------- tracks
-
-/**
- * The attempts a track's history lists: those with at least one topic of the track (an attempt
- * on a topic in both tracks is in both). A topic the server no longer has counts for neither.
- */
 export function attemptsInTrack<A extends Pick<QuizAttemptSummary, 'topics'>>(
   attempts: readonly A[],
   topics: readonly { slug: string; track: QuizTrack; also?: readonly Track[] }[],

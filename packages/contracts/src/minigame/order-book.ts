@@ -1,34 +1,21 @@
 /**
- * Order book: arbitrage spotting against the clock. A puzzle quotes a few instruments, single
- * products (A, B, C) and bundles of them, each with a bid (where you sell) and an ask (where you
- * buy). When a bundle is priced out of line with its parts there is a riskless profit: trades
- * that leave every product flat with money in hand. The player finds one, or says there is none.
- *
- * The rules both halves need are here: what a position is worth (`orderBookPositionOf`), and
- * whether a puzzle has an arbitrage at all, by searching every position of at most
- * `ORDER_BOOK_MAX_QTY` units per instrument (`orderBookFindArbitrage`). The score is the number
- * of puzzles answered correctly, and what is correct is computed here from the quotes, never
- * taken from the result.
+ * Order book: arbitrage spotting against the clock.
  */
 import { z } from 'zod';
 import { defineMinigame } from './spec';
 
 export const ORDER_BOOK_PRODUCTS = ['A', 'B', 'C'] as const;
-/** Units a position may hold of one instrument, long or short. */
 export const ORDER_BOOK_MAX_QTY = 3;
-/** Most instruments a puzzle quotes (three products and two bundles). */
-export const ORDER_BOOK_MAX_INSTRUMENTS = 5;
-/** What a wrong submission or a wrong "No arbitrage" costs, off the clock. */
+const ORDER_BOOK_MAX_INSTRUMENTS = 5;
 export const ORDER_BOOK_PENALTY_MS = 5_000;
-/** How long the mark of an answered puzzle shows before the next one. */
 export const ORDER_BOOK_FEEDBACK_MS = 800;
 
-export interface OrderBookModeRules {
+interface OrderBookModeRules {
   clockMs: number;
   puzzles: number;
 }
 
-export const ORDER_BOOK_MODE_RULES: Record<string, OrderBookModeRules> = {
+const ORDER_BOOK_MODE_RULES: Record<string, OrderBookModeRules> = {
   standard: { clockMs: 8 * 60_000, puzzles: 20 },
   sprint: { clockMs: 3 * 60_000, puzzles: 12 },
 };
@@ -41,7 +28,6 @@ const Price = z.int().min(1).max(9_999);
 
 export const OrderBookInstrument = z
   .object({
-    /** How many of A, B and C one unit holds: a product is one of one. */
     counts: z.tuple([Count, Count, Count]),
     bid: Price,
     ask: Price,
@@ -50,8 +36,7 @@ export const OrderBookInstrument = z
   .refine((i) => i.counts.some((c) => c > 0), 'an instrument holds something');
 export type OrderBookInstrument = z.infer<typeof OrderBookInstrument>;
 
-export const OrderBookEnding = z.enum(['solved', 'none', 'skipped', 'unfinished']);
-export type OrderBookEnding = z.infer<typeof OrderBookEnding>;
+const OrderBookEnding = z.enum(['solved', 'none', 'skipped', 'unfinished']);
 
 const Wrong = z.int().min(0).max(100);
 
@@ -59,18 +44,13 @@ export const OrderBookPuzzle = z
   .object({
     instruments: z.array(OrderBookInstrument).min(2).max(ORDER_BOOK_MAX_INSTRUMENTS),
     ending: OrderBookEnding,
-    /** The net quantity of each instrument submitted (bought minus sold), when solved. */
     position: z
       .array(z.int().min(-ORDER_BOOK_MAX_QTY).max(ORDER_BOOK_MAX_QTY))
       .max(ORDER_BOOK_MAX_INSTRUMENTS)
       .nullable(),
-    /** Wrong submissions that were not flat. */
     wrongOpen: Wrong,
-    /** Wrong submissions that were flat but made no money. */
     wrongLoss: Wrong,
-    /** Wrong "No arbitrage" calls. */
     wrongNone: Wrong,
-    /** From the puzzle appearing to its ending. */
     ms: z.int().min(0).max(3_600_000),
   })
   .refine(
@@ -87,14 +67,11 @@ export const OrderBookResult = z.object({
 });
 export type OrderBookResult = z.infer<typeof OrderBookResult>;
 
-export interface OrderBookPositionValue {
-  /** Net units of A, B and C, bundles broken into their parts. */
+interface OrderBookPositionValue {
   net: [number, number, number];
-  /** Sales at the bid minus purchases at the ask. */
   cash: number;
 }
 
-/** What a position (net quantity per instrument) holds and what it has made. */
 export function orderBookPositionOf(
   instruments: readonly OrderBookInstrument[],
   position: readonly number[],
@@ -110,8 +87,7 @@ export function orderBookPositionOf(
   return { net, cash };
 }
 
-/** A position flat in every product with money in hand. */
-export function orderBookIsArbitrage(
+function orderBookIsArbitrage(
   instruments: readonly OrderBookInstrument[],
   position: readonly number[],
 ): boolean {
@@ -119,12 +95,6 @@ export function orderBookIsArbitrage(
   return v.net.every((n) => n === 0) && v.cash > 0;
 }
 
-/**
- * Calls `visit` with every position flat in every product within ±`ORDER_BOOK_MAX_QTY` per
- * instrument, and its cash. Each product's first single-unit instrument is not enumerated but
- * set to whatever makes its product flat, so a puzzle of three products and two bundles takes
- * 49 positions, not 7⁵.
- */
 export function orderBookEachFlat(
   instruments: readonly OrderBookInstrument[],
   visit: (position: number[], cash: number) => void,
@@ -167,10 +137,6 @@ export function orderBookEachFlat(
   walk(0);
 }
 
-/**
- * A profitable flat position, or null when the puzzle has none: the one of fewest units, the
- * most profitable among those.
- */
 export function orderBookFindArbitrage(
   instruments: readonly OrderBookInstrument[],
 ): { position: number[]; cash: number } | null {
@@ -185,10 +151,9 @@ export function orderBookFindArbitrage(
   return found ? { position: found.position, cash: found.cash } : null;
 }
 
-export const orderBookHasArbitrage = (instruments: readonly OrderBookInstrument[]) =>
+const orderBookHasArbitrage = (instruments: readonly OrderBookInstrument[]) =>
   orderBookFindArbitrage(instruments) !== null;
 
-/** Whether a puzzle ended right: a solved position that is an arbitrage, or "none" when there is none. */
 export function orderBookCorrect(p: OrderBookPuzzle): boolean {
   if (p.ending === 'solved')
     return p.position !== null && orderBookIsArbitrage(p.instruments, p.position);
@@ -238,8 +203,6 @@ export const orderBook = defineMinigame<OrderBookResult>({
         problems.push(`puzzle ${n} is larger than a sprint's`);
       used += p.ms + orderBookWrong(p) * ORDER_BOOK_PENALTY_MS;
     });
-    // Time on the puzzles and the penalties all come off one clock (the last penalty may
-    // take more than was left).
     if (used > rules.clockMs + ORDER_BOOK_PENALTY_MS)
       problems.push('more time used than the clock has');
     return problems.slice(0, 3);

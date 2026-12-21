@@ -47,7 +47,7 @@ interface HistoryBuffer {
   timer: NodeJS.Timeout;
 }
 
-export interface PadTexts {
+interface PadTexts {
   code: Record<Language, string>;
   notes: string;
 }
@@ -58,7 +58,7 @@ const denied = (reason: string) => Object.assign(new Error(), { reason });
 const refuse = (code: number, reason: string) => Object.assign(new Error(reason), { code, reason });
 
 /** Per-socket state shared between the raw ws listener and the Hocuspocus hooks (via context). */
-export interface SocketGuard {
+interface SocketGuard {
   authenticated: boolean;
   userId: string | null;
   userName: string | null;
@@ -69,7 +69,7 @@ export interface SocketGuard {
  * cannot be spoofed. Providers also echo other clients' states back; an echo is recognised by a
  * clock the server has already seen for that client and is not checked.
  */
-export function awarenessAllowed(
+function awarenessAllowed(
   entries: AwarenessEntry[],
   knownClock: (clientID: number) => number | undefined,
   userId: string,
@@ -94,11 +94,7 @@ const padIdOf = (documentName: string): string | null => {
   return m ? (m[1] ?? null) : null;
 };
 
-/**
- * `problem` null: a blank room, seeded with a small runnable program per language. `'none'`: a
- * quant pad, which has no editor code: only the (empty) scratchpad.
- */
-export function seedDoc(doc: Y.Doc, problem: StarterSource | null | 'none'): void {
+function seedDoc(doc: Y.Doc, problem: StarterSource | null | 'none'): void {
   doc.transact(() => {
     if (problem !== 'none')
       for (const lang of LANGUAGES)
@@ -114,7 +110,6 @@ export class Collab {
   private readonly seqs = new Map<string, number>();
   private readonly flushChains = new Map<string, Promise<void>>();
   private readonly codeChanged = new Map<string, { last: number; timer?: NodeJS.Timeout }>();
-  /** Update bytes a loaded pad has accumulated (persisted history + live changes). */
   private readonly docBytes = new Map<string, number>();
   private stopped = false;
 
@@ -255,7 +250,6 @@ export class Collab {
     return this.hocuspocus.documents.get(YDOC.name(padId))?.getConnectionsCount() ?? 0;
   }
 
-  /** Current editor contents: the live doc when loaded, else the persisted state, else scaffolds. */
   async readTexts(padId: string): Promise<PadTexts> {
     const live = this.hocuspocus.documents.get(YDOC.name(padId));
     let doc: Y.Doc;
@@ -278,13 +272,6 @@ export class Collab {
     return { code, notes: doc.getText(YDOC.notes).toString() };
   }
 
-  /**
-   * Swaps the editor over to another problem, on the live document (loading and seeding it
-   * first if nobody has it open): each language's code is stashed under the problem being left,
-   * and replaced by what was stashed for the new one, or its starter code the first time.
-   * `commit` records the change in the database once the document is loaded and before it is
-   * rewritten; when it returns null nothing is touched.
-   */
   async switchProblem<T>(
     padId: string,
     from: string | null,
@@ -313,7 +300,6 @@ export class Collab {
     }
   }
 
-  /** After a pad ends: persist now and drop connections so clients reconnect read-only. */
   async endPad(padId: string): Promise<void> {
     const name = YDOC.name(padId);
     const live = this.hocuspocus.documents.get(name);
@@ -365,12 +351,6 @@ export class Collab {
     this.wss.close();
   }
 
-  // ------------------------------------------------------------------ internals
-
-  /**
-   * The pad's starter source (`problem` null for a blank room, `'none'` for a quant pad); null
-   * when the pad is gone.
-   */
   private async starterFor(
     padId: string,
   ): Promise<{ problem: StarterSource | null | 'none' } | null> {
@@ -435,7 +415,6 @@ export class Collab {
         .values({ padId, state, updatedAt: new Date() })
         .onConflictDoUpdate({ target: padDocs.padId, set: { state, updatedAt: new Date() } });
     } catch (err) {
-      // The pad was deleted; its document goes with it.
       if (!isForeignKeyViolation(err)) throw err;
     }
   }
@@ -455,7 +434,6 @@ export class Collab {
     this.history.set(padId, { updates: [update], first: new Date(), timer });
   }
 
-  /** Writes the buffered updates as one row. Serialized per pad so seq stays dense and ordered. */
   flushHistory(padId: string): Promise<void> {
     const prev = this.flushChains.get(padId) ?? Promise.resolve();
     const next = prev.then(async () => {
@@ -478,7 +456,7 @@ export class Collab {
       try {
         await this.ctx.db.insert(padUpdates).values({ padId, seq, at: buf.first, update });
       } catch (err) {
-        if (!isForeignKeyViolation(err)) throw err; // the pad was deleted
+        if (!isForeignKeyViolation(err)) throw err;
       }
     });
     const settled = next.catch(() => {});

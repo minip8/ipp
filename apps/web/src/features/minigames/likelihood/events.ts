@@ -8,17 +8,15 @@ import { type Rational, rat, sub } from '@/features/drill/logic';
 
 export type Setting = 'dice' | 'coins' | 'cards' | 'urns' | 'mixed';
 
-export interface Template {
+interface Template {
   id: string;
   setting: Setting;
-  /** Every parameter list the template takes (its whole range, before the 2–98% filter). */
   params: readonly (readonly number[])[];
   text(p: readonly number[]): string;
   prob(p: readonly number[]): Rational;
 }
 
 export interface EventCard {
-  /** `template:params`, unique in the library. */
   key: string;
   template: string;
   setting: Setting;
@@ -29,25 +27,21 @@ export interface EventCard {
   pct: number;
 }
 
-// ---------------------------------------------------------------- arithmetic
-
 const range = (lo: number, hi: number) => Array.from({ length: hi - lo + 1 }, (_, i) => lo + i);
 const one = (...xs: number[][]) => xs;
 const grid = (a: number[], b: number[]) => a.flatMap((x) => b.map((y) => [x, y]));
 
-export function choose(n: number, k: number): bigint {
+function choose(n: number, k: number): bigint {
   if (k < 0 || k > n) return 0n;
   let r = 1n;
   for (let i = 0; i < k; i++) r = (r * BigInt(n - i)) / BigInt(i + 1);
   return r;
 }
 
-/** `(a/b)^n` */
 const pow = (a: number, b: number, n: number) =>
   rat(BigInt(a) ** BigInt(n), BigInt(b) ** BigInt(n));
 const ONE = rat(1);
 
-/** Ways `n` dice make each sum: index `s` holds the count for sum `s` (by convolution). */
 function diceWays(n: number): bigint[] {
   let ways = [1n];
   for (let d = 0; d < n; d++) {
@@ -76,7 +70,6 @@ const binomTail = (n: number, ok: (k: number) => boolean) =>
     2n ** BigInt(n),
   );
 
-/** Of drawing `k` from `good + bad` without replacement: exactly `g` good. */
 const hyper = (good: number, bad: number, k: number, g: number) =>
   rat(choose(good, g) * choose(bad, k - g), choose(good + bad, k));
 
@@ -88,9 +81,6 @@ const dealt = (k: number) => `${k} cards are dealt from a shuffled deck:`;
 const urn = (r: number, b: number, n: string) =>
   `An urn holds ${r + b} balls, ${r} red and ${b} blue; ${n} are drawn:`;
 
-// ---------------------------------------------------------------- the templates
-
-/** Two cards from a deck: what is asked of them, and the count of ordered pairs (of 52 · 51). */
 const TWO_CARDS: readonly [string, number][] = [
   ['they are the same suit', 52 * 12],
   ['they are the same rank', 52 * 3],
@@ -175,7 +165,6 @@ export const TEMPLATES: readonly Template[] = [
     id: 'three-dice-match',
     setting: 'dice',
     params: one([2], [3]),
-    // Exactly two: choose the pair's places (3), its value (6), the odd one out (5).
     text: ([k]) =>
       k === 2 ? `${THREE_DICE} exactly two of them match.` : `${THREE_DICE} all three match.`,
     prob: ([k]) => (k === 2 ? rat(3 * 6 * 5, 216) : rat(6, 216)),
@@ -188,7 +177,6 @@ export const TEMPLATES: readonly Template[] = [
       k === 2
         ? `${TWO_DICE} their product is even.`
         : `${TWO_DICE} their product is a multiple of ${k}.`,
-    // For a prime k: unless one of the dice is a multiple of k.
     prob: ([k = 1]) => sub(ONE, pow(6 - Math.floor(6 / k), 6, 2)),
   },
   {
@@ -250,7 +238,6 @@ export const TEMPLATES: readonly Template[] = [
     setting: 'coins',
     params: range(3, 10).map((n) => [n]),
     text: ([n = 0]) => `${flips(n)} never two heads in a row.`,
-    // Sequences with no two heads running are counted by the Fibonacci numbers.
     prob: ([n = 0]) => rat(fib(n + 2), 2n ** BigInt(n)),
   },
   {
@@ -279,7 +266,6 @@ export const TEMPLATES: readonly Template[] = [
     setting: 'cards',
     params: one([0]),
     text: () => 'Two cards are drawn from a shuffled deck: the second outranks the first.',
-    // Different ranks (48 of 51), then either order is as likely.
     prob: () => rat(48, 51 * 2),
   },
   {
@@ -326,7 +312,6 @@ export const TEMPLATES: readonly Template[] = [
       d === 1
         ? `${TWO_DICE} the first shows more than the second.`
         : `${TWO_DICE} the first beats the second by ${d} or more.`,
-    // Differences d to 5: 6 − k ways each.
     prob: ([d = 0]) => rat(((6 - d) * (7 - d)) / 2, 36),
   },
   {
@@ -337,7 +322,6 @@ export const TEMPLATES: readonly Template[] = [
       `A coin is flipped and a die rolled: heads ${or ? 'or' : 'and'} a ${k} or higher.`,
     prob: ([or = 0, k = 0]) => {
       const both = rat(7 - k, 12);
-      // Heads or high: 1 − tails and low.
       return or ? sub(ONE, rat(k - 1, 12)) : both;
     },
   },
@@ -345,7 +329,6 @@ export const TEMPLATES: readonly Template[] = [
 
 const inRange = (p: Rational) => p.num * 50n >= p.den && p.num * 50n <= p.den * 49n;
 
-/** Every event of every template whose probability is between 2% and 98%. */
 export const LIBRARY: readonly EventCard[] = TEMPLATES.flatMap((t) =>
   t.params.map(
     (params): EventCard => ({

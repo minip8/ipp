@@ -1,8 +1,6 @@
 'use client';
-/** Layout hooks the track tabs share: their sticky setup panels and phones' bottom bars. */
 import { type RefObject, useEffect, useState } from 'react';
 
-/** Whether any of the element is on screen. */
 export function useOnScreen(ref: RefObject<HTMLElement | null>) {
   const [onScreen, setOnScreen] = useState(false);
   useEffect(() => {
@@ -39,7 +37,6 @@ export function useFitBelow(ref: RefObject<HTMLElement | null>, gap = 16) {
       if (!frame) frame = requestAnimationFrame(measure);
     };
     measure();
-    // Content above the panel can arrive later (interviews in progress) and push it down.
     const layout = new ResizeObserver(schedule);
     layout.observe(document.body);
     window.addEventListener('scroll', schedule, { passive: true });

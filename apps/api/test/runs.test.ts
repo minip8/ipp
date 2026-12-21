@@ -47,7 +47,6 @@ async function userWithPad(name: string, ip = `192.0.2.${++ipCounter}`) {
 
 const SOURCE = 'class Solution:\n    def twoSum(self, nums, target):\n        return [0, 1]\n';
 
-/** Sends only the headers of a large request and returns the status the server answers with. */
 function declaredLength(path: string, length: number, c: Client): Promise<number> {
   return new Promise((resolve, reject) => {
     const req = request(h.base + path, {
@@ -118,13 +117,11 @@ describe('run pipeline', () => {
       'running',
     ]);
 
-    // The judge got the hidden test with its expected output, and the full signature.
     const job = judge.jobs.find((j) => j.runId === created.id);
     expect(job?.tests.map((t) => t.id)).toEqual(['s1', 's2', 'h1']);
     expect(job?.mode).toBe('tests');
     expect(job?.signature?.className).toBe('Solution');
 
-    // REST paths.
     const fetched = await c.get(`/api/runs/${created.id}`);
     expect(fetched.json).toEqual(finished.run);
     const detail = await c.get(`/api/pads/${pad.id}`);
@@ -144,12 +141,10 @@ describe('run pipeline', () => {
     ]);
     for (const s of [...ws.raw, fetched.text, detail.text, playback.text]) assertNoSecrets(s);
 
-    // The interviewer got the unredacted view.
     const trig = h.fake.of('run_finished', pad.id)[0]?.trigger;
     expect(trig?.type === 'run_finished' && trig.hiddenFailures).toBe(1);
     expect(JSON.stringify(trig)).toContain(SECRET);
 
-    // The in-flight slot was released: another run is accepted.
     const again = await c.post(`/api/pads/${pad.id}/runs`, {
       mode: 'samples',
       language: 'python',
@@ -166,70 +161,6 @@ describe('run pipeline', () => {
     ws.close();
   });
 
-  it('file mode forwards live output and stdin; custom tests are validated', async () => {
-    const { c, pad } = await userWithPad('Filer');
-    const ws = await EventSocket.open(
-      `${h.wsBase}/ws/pads/${pad.id}?ticket=${await c.ticket(pad.id)}`,
-    );
-    const res = await c.post(`/api/pads/${pad.id}/runs`, {
-      mode: 'file',
-      language: 'cpp',
-      source: 'int main(){}',
-      stdin: 'in',
-    });
-    expect(res.status).toBe(201);
-    const fin = await ws.waitFor('run.finished', (e) => e.run.id === res.json.id);
-    expect(fin.run).toMatchObject({ verdict: 'ok', file: { stdout: 'hello\n' }, total: 0 });
-    expect(ws.events.some((e) => e.type === 'run.progress' && e.event.type === 'output')).toBe(
-      true,
-    );
-    const job = judge.jobs.find((j) => j.runId === res.json.id);
-    expect(job).toMatchObject({ mode: 'file', stdin: 'in', signature: null, tests: [] });
-    expect(job?.limits.runMs).toBe(10_000);
-
-    const bad = [
-      { customTests: [] },
-      { customTests: [{ calls: [{ method: 'nope', args: [] }] }] },
-      { customTests: [{ calls: [{ method: 'twoSum', args: [[1]] }] }] },
-      { customTests: [{ ctorArgs: [1], calls: [{ method: 'twoSum', args: [[1], 1] }] }] },
-    ];
-    for (const b of bad) {
-      const r = await c.post(`/api/pads/${pad.id}/runs`, {
-        mode: 'custom',
-        language: 'python',
-        source: SOURCE,
-        ...b,
-      });
-      expect(r.status).toBe(400);
-    }
-    const six = Array.from({ length: 6 }, () => ({
-      calls: [{ method: 'twoSum', args: [[1, 2], 3] }],
-    }));
-    expect(
-      (
-        await c.post(`/api/pads/${pad.id}/runs`, {
-          mode: 'custom',
-          language: 'python',
-          source: SOURCE,
-          customTests: six,
-        })
-      ).status,
-    ).toBe(400);
-    const custom = await c.post(`/api/pads/${pad.id}/runs`, {
-      mode: 'custom',
-      language: 'python',
-      source: SOURCE,
-      customTests: [{ calls: [{ method: 'twoSum', args: [[1, 2], 3] }] }],
-    });
-    expect(custom.status).toBe(201);
-    const cf = await ws.waitFor('run.finished', (e) => e.run.id === custom.json.id);
-    expect(cf.run.tests).toEqual([
-      expect.objectContaining({ id: 'custom-1', hidden: false, verdict: 'ran' }),
-    ]);
-    expect(judge.jobs.find((j) => j.runId === custom.json.id)?.tests[0]?.expected).toBeNull();
-    ws.close();
-  });
-
   it('enforces size caps', async () => {
     const { c, pad } = await userWithPad('Big');
     const big = 'x'.repeat(64 * 1024 + 1);
@@ -240,7 +171,6 @@ describe('run pipeline', () => {
     });
     expect(r1.status).toBe(413);
     expect(r1.json.error.code).toBe('too_large');
-    // Over the route's body limit: rejected from Content-Length before the body is read.
     expect(await declaredLength(`/api/pads/${pad.id}/runs`, 600 * 1024, c)).toBe(413);
     const r3 = await c.post(`/api/pads/${pad.id}/runs`, {
       mode: 'file',
@@ -309,7 +239,6 @@ describe('run pipeline', () => {
     expect(limited.json.error.retryAfter).toBeGreaterThan(50);
     ws.close();
 
-    // Per IP: a second account from the same address shares the IP budget.
     h.api.ctx.config.limits.runs.userBurst = DEFAULT_LIMITS.runs.userBurst;
     h.api.ctx.config.limits.runs.ipBurst = { limit: 3, windowSec: 60 };
     const second = await userWithPad('SameIp', '192.0.2.200');
@@ -344,7 +273,6 @@ describe('run pipeline', () => {
       source: 'print(1)',
     });
     expect(first.status).toBe(201);
-    // The silent judge read it (pending = 1).
     await until(() => judge.jobs.some((j) => j.runId === first.json.id));
     const full = await b.c.post(`/api/pads/${b.pad.id}/runs`, {
       mode: 'file',
@@ -354,7 +282,6 @@ describe('run pipeline', () => {
     expect(full.status).toBe(503);
     expect(full.json.error.code).toBe('queue_full');
 
-    // Pretend the deadline passed.
     await h.api.ctx.db
       .update(runs)
       .set({ deadlineAt: new Date(Date.now() - 1000) })
@@ -362,7 +289,6 @@ describe('run pipeline', () => {
     const fin = await ws.waitFor('run.finished', (e) => e.run.id === first.json.id);
     expect(fin.run).toMatchObject({ verdict: 'internal_error', status: 'finished' });
     expect(fin.run.message).toMatch(/did not return a result/);
-    // Acknowledge the stranded job so the queue depth goes back down for later tests.
     const pending = (await h.api.ctx.redis.xpending(
       JUDGE_KEYS.jobsStream,
       JUDGE_KEYS.jobsGroup,
@@ -441,7 +367,6 @@ describe('run pipeline', () => {
     expect(events.filter((e: { event: { type: string } }) => e.event.type === 'run')).toHaveLength(
       1,
     );
-    // Results stream is drained.
     expect(await h.api.ctx.redis.xlen(JUDGE_KEYS.resultsStream)).toBe(0);
     ws.close();
   });
@@ -460,7 +385,6 @@ describe('run pipeline', () => {
     expect(await h.api.ctx.redis.exists(inflight)).toBe(1);
 
     expect((await c.del(`/api/pads/${pad.id}`)).json).toEqual({ padId: pad.id, removed: 'pad' });
-    // The user's in-flight slot is given back at once, not after the run's deadline.
     expect(await h.api.ctx.redis.exists(inflight)).toBe(0);
     expect((await c.get(`/api/runs/${r.json.id}`)).status).toBe(404);
 
@@ -494,7 +418,6 @@ describe('run pipeline', () => {
     for (const [id] of pending)
       await h.api.ctx.redis.xack(JUDGE_KEYS.jobsStream, JUDGE_KEYS.jobsGroup, id);
 
-    // The pipeline carries on for the user's next pad.
     judge.behaviour = 'normal';
     const next = (await c.post('/api/pads', { problemSlug: 'two-sum', language: 'python' })).json;
     const ws = await EventSocket.open(

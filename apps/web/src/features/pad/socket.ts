@@ -1,8 +1,3 @@
-/**
- * The pad event channel (docs/ARCHITECTURE.md §5): one WebSocket per open pad, authenticated by
- * a single-use ticket fetched right before each (re)connect. Reconnects with capped exponential
- * backoff, keeps the connection alive with ping/pong, and queues chat messages while offline.
- */
 import { type ClientEvent, ServerEvent } from '@ipp/contracts';
 
 export type SocketStatus = 'connecting' | 'open' | 'reconnecting' | 'offline';
@@ -17,20 +12,15 @@ type WsLike = {
   close(code?: number, reason?: string): void;
 };
 
-export type PadSocketOptions = {
+type PadSocketOptions = {
   url: (ticket: string) => string;
   getTicket: () => Promise<string>;
   onEvent: (ev: ServerEvent) => void;
   onStatus: (s: SocketStatus, detail?: { retryInMs?: number; reason?: string }) => void;
-  /**
-   * Called when a ticket request fails with a permanent error (401/403/404), with that error, or
-   * when the server closes with 4403/4404 (e.g. the pad was deleted), with a `SocketRefused`.
-   */
   onFatal?: (err: unknown) => void;
   isFatal?: (err: unknown) => boolean;
   WebSocketImpl?: new (url: string) => WsLike;
   pingMs?: number;
-  /** Reconnect if nothing at all is received for this long. */
   silenceMs?: number;
   baseDelayMs?: number;
   maxDelayMs?: number;
@@ -39,7 +29,6 @@ export type PadSocketOptions = {
 
 const OPEN = 1;
 
-/** The server closed the channel for good: 4403 no longer a member, 4404 the pad is gone. */
 export class SocketRefused extends Error {
   constructor(
     readonly code: number,
@@ -134,9 +123,7 @@ export class PadSocket {
       if (parsed.success) this.o.onEvent(parsed.data);
       else console.warn('Ignoring unknown pad event', json);
     };
-    ws.onerror = () => {
-      /* onclose follows */
-    };
+    ws.onerror = () => {};
     ws.onclose = (ev) => {
       this.stopPing();
       if (this.ws === ws) this.ws = null;
@@ -164,7 +151,6 @@ export class PadSocket {
     }, delay);
   }
 
-  /** Reconnect now (e.g. the browser came back online or the user clicked retry). */
   retryNow() {
     if (this.status === 'open') return;
     this.closed = false;
@@ -190,10 +176,6 @@ export class PadSocket {
     this.pingTimer = null;
   }
 
-  /**
-   * Sends an event. Chat is queued while disconnected and flushed on reconnect (returns 'queued');
-   * telemetry and other events are dropped (returns false).
-   */
   send(ev: ClientEvent): true | 'queued' | false {
     if (this.ws && this.ws.readyState === OPEN) {
       this.ws.send(JSON.stringify(ev));

@@ -118,7 +118,6 @@ export function storedRun(row: RunRow): StoredRun {
   };
 }
 
-/** What an interview's view needs of one stage's pad (`interviews/service.ts` loads it). */
 export interface StagePadRow {
   id: string;
   stageIndex: number;
@@ -127,17 +126,10 @@ export interface StagePadRow {
   status: Pad['status'];
   startedAt: Date;
   endedAt: Date | null;
-  /** The pad's problem's title (a coding stage's). */
   problemTitle: string | null;
-  /** The pad's report, when it has one; `recommendation` as stored in its assessment. */
   report: { status: Report['status']; recommendation: unknown } | null;
 }
 
-/**
- * An interview with its stages' statuses, pads and report headlines. Nothing of a stage's draw
- * beyond its pad's title and its problem's title: a round's questions and a game's values stay
- * in the round's state.
- */
 export function interviewView(row: InterviewRow, stagePads: readonly StagePadRow[]): Interview {
   const byIndex = new Map(stagePads.map((p) => [p.stageIndex, p]));
   const statuses = stageStatuses({

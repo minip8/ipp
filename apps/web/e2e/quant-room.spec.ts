@@ -1,8 +1,3 @@
-/**
- * Quant rooms (ARCHITECTURE §8.4): a host interviews a candidate on questions of the bank. The
- * mock (mock-quant-room.ts) runs the round through the contract's own `advanceRound`; where it
- * matters, the host and the candidate are two browser contexts in the same room.
- */
 import { type Browser, type BrowserContext, expect, type Page, test } from '@playwright/test';
 import { aiKeyStatus, GUEST, USER, uuid } from './fixtures';
 import {
@@ -18,23 +13,17 @@ import { setup } from './helpers';
 import type { MockBackend } from './mock-api';
 import type { RoomScriptLine } from './mock-quant-room';
 
-/** What only the host may ever see, in the fixtures' words: none of it may reach a candidate. */
 const HOST_ONLY = [
-  // answers and solutions
   '5}{36} \\\\approx',
   'five add up to',
   'Light rope A at both ends',
-  // hints, follow-ups and key points
   'List the pairs that add up to',
   'Why is it the most likely sum',
   'When the first rope burns out',
   'How would you measure',
   'Lighting both ends halves the time',
-  // a queued question never asked
   'largest eigenvalue',
-  // the host's verdict note
   'Counted the pairs without help',
-  // bank ids, the queue
   'rb-prob-dice-eight',
   'rb-la-eigen-symmetric',
   '"queue"',
@@ -45,7 +34,6 @@ const HOST_ONLY = [
 const connected = (page: Page) =>
   expect(page.getByRole('status', { name: 'Connected' })).toBeVisible({ timeout: 20_000 });
 
-/** The host's own room, set up by `seed`. */
 async function openAsHost(
   page: Page,
   o: {
@@ -72,7 +60,6 @@ async function openAsHost(
   return backend;
 }
 
-/** A room hosted by someone else, the signed-in user (an account) a candidate in it. */
 async function openAsCandidate(page: Page, script: RoomScriptLine[] = []) {
   const backend = await setup(page, (b) => {
     b.useRoomBank();
@@ -90,11 +77,6 @@ async function openAsCandidate(page: Page, script: RoomScriptLine[] = []) {
   return backend;
 }
 
-/**
- * The host (an account) and a guest candidate in two browser contexts, sharing one room. The
- * candidate has not joined yet: they open the invite link. Everything the candidate's page is
- * sent (HTTP bodies and socket events) is kept in `received` for the leak scan.
- */
 async function twoPeople(browser: Browser, queue: string[]) {
   const contexts: BrowserContext[] = [];
   const hostCtx = await browser.newContext();
@@ -122,9 +104,7 @@ async function twoPeople(browser: Browser, queue: string[]) {
     if (!r.url().includes('/api/')) return;
     try {
       received.push(await r.text());
-    } catch {
-      /* a body that is gone */
-    }
+    } catch {}
   });
   return {
     host,
@@ -144,7 +124,6 @@ test.describe('creating a quant room', () => {
   }) => {
     const backend = await setup(page, (b) => {
       b.useRoomBank();
-      // No AI key is needed to host.
       b.aiKey = aiKeyStatus('missing');
     });
     await page.goto('/quant/interviews');
@@ -158,39 +137,32 @@ test.describe('creating a quant room', () => {
     const rows = page.getByTestId('bank-row');
     const track = page.getByRole('radiogroup', { name: 'Track' });
     const page1 = page.getByTestId('bank-page');
-    // From the Quant tab the bank starts on Quant: its own topics, then Python, shared into it.
     await expect(track.getByRole('radio', { checked: true })).toHaveText('Quant');
     await expect(page1).toHaveText('1–9 of 9');
     await expect(rows.first()).toHaveAttribute('data-question', 'rb-prob-dice-eight');
     await expect(rows.last()).toHaveAttribute('data-question', 'rb-py-default-list');
-    // Software has Python too; All has every question, which the host may pose.
     await track.getByRole('radio', { name: 'Software' }).click();
     await expect(page1).toHaveText('1–3 of 3');
     await expect
       .poll(() => rows.evaluateAll((els) => els.map((e) => e.getAttribute('data-question'))))
       .toEqual(['rb-cpp-vector-reserve', 'rb-py-default-list', 'rb-os-fork-child']);
     await track.getByRole('radio', { name: 'All' }).click();
-    // Both tracks, quant first.
     await expect(rows.first()).toHaveAttribute('data-question', 'rb-prob-dice-eight');
     await expect(page1).toHaveText('1–11 of 11');
-    // By type.
     await page.getByRole('combobox', { name: 'Type' }).click();
     await page.getByRole('option', { name: 'Program output' }).click();
     await expect(rows).toHaveCount(2);
     await page.getByRole('button', { name: 'Queue rb-py-default-list' }).click();
-    // A row shows what the candidate will see: the program, composed into the prompt.
     await rows
       .filter({ hasText: 'What does this program print?' })
       .first()
       .locator('summary')
       .click();
     await expect(rows.first().locator('pre').first()).toBeVisible();
-    // By text, across every topic.
     await page.getByRole('button', { name: 'Clear', exact: true }).click();
     await page.getByLabel('Search the bank').fill('ropes');
     await expect(rows).toHaveCount(1);
     await page.getByRole('button', { name: 'Queue rb-teaser-ropes' }).click();
-    // By track and topic: one track's topics are one list, Python among Quant's.
     await page.getByLabel('Search the bank').fill('');
     await track.getByRole('radio', { name: 'Quant' }).click();
     await page.getByRole('combobox', { name: 'Topic' }).click();
@@ -233,7 +205,6 @@ test.describe('creating a quant room', () => {
       durationMin: 45,
       queue: ['rb-prob-dice-eight', 'rb-py-default-list'],
     });
-    // The room: the host's desk, the first queued question up next, and the invite to send.
     await connected(page);
     await expect(page.getByTestId('room-role')).toHaveText('· you are hosting');
     await expect(page.getByTestId('invite-banner')).toContainText('Nobody has joined yet');
@@ -312,9 +283,7 @@ test.describe('the host and a guest candidate in one room', () => {
     ]);
     const { host, hostPage: h, candPage: c } = room;
 
-    // The guest joins with a name and lands in the quant room, waiting.
     await c.goto(`/join/${QROOM_TOKEN}`);
-    // The invite names what they will work in: no code editor in a quant room.
     await expect(c.getByText(/share a scratchpad, a whiteboard and a chat/)).toBeVisible();
     await c.getByLabel('Your name').fill('Casey Jones');
     await c.getByRole('button', { name: 'Join the interview' }).click();
@@ -324,7 +293,6 @@ test.describe('the host and a guest candidate in one room', () => {
       'Your interviewer will post a question here',
     );
     await expect(c.getByTestId('room-role')).toHaveText('· interview with Ada Lovelace');
-    // Nothing of an AI interviewer or a clock.
     for (const id of ['question-timer', 'interviewer-thinking', 'voice-bar', 'ai-key-prompt'])
       await expect(c.getByTestId(id)).toHaveCount(0);
     await expect(c.getByTestId('host-desk')).toHaveCount(0);
@@ -333,7 +301,6 @@ test.describe('the host and a guest candidate in one room', () => {
     await connected(h);
     await expect(h.getByTestId('invite-banner')).toHaveCount(0);
 
-    // 1. Asked from the queue: a numeric question.
     await h.getByTestId('ask-next').click();
     const open = h.getByTestId('open-question');
     await expect(open).toContainText('Question 1');
@@ -343,7 +310,6 @@ test.describe('the host and a guest candidate in one room', () => {
     await expect(c.getByTestId('question-timer')).toHaveCount(0);
     await expect(c.getByTestId('question-message')).toHaveCount(1);
 
-    // Hints: the next rung is obvious, each recorded in one click; then one of the host's own.
     const rungs = open.getByTestId('hint-rung');
     await expect(rungs.nth(0)).toHaveAttribute('data-state', 'next');
     await open.getByTestId('record-hint').click();
@@ -353,13 +319,10 @@ test.describe('the host and a guest candidate in one room', () => {
     await expect(open.getByTestId('hints-recorded')).toHaveText('2 hints given');
     await expect(open.getByTestId('own-hints')).toHaveText('1 hint of your own');
     await expect(c.getByTestId('hints-given')).toHaveText('2 hints so far');
-    // The follow-up, once.
     await open.getByTestId('record-follow-up').click();
     await expect(open.getByTestId('follow-up-asked')).toBeVisible();
-    // None of it went into the chat.
     await expect(c.getByRole('region', { name: 'Chat' })).not.toContainText('List the pairs');
 
-    // Closed with a verdict.
     await open.getByRole('radio', { name: 'Good' }).click();
     await open
       .getByLabel('Your note on the answer (optional)')
@@ -370,11 +333,9 @@ test.describe('the host and a guest candidate in one room', () => {
     await expect(c.getByTestId('round-waiting')).toContainText('Waiting for the next question');
     await expect(c.getByTestId('earlier-questions')).toContainText('Question 1');
 
-    // 2. Picked from the bank mid-interview: a program to read.
     await h.getByTestId('open-bank').click();
     const sheet = h.getByTestId('bank-sheet');
     await expect(sheet.getByTestId('bank-row').first()).toBeVisible();
-    // What was asked and what is queued are marked.
     await expect(sheet.locator('[data-question="rb-prob-dice-eight"]')).toHaveAttribute(
       'data-status',
       'posed',
@@ -383,11 +344,9 @@ test.describe('the host and a guest candidate in one room', () => {
       'data-status',
       'queued',
     );
-    // With its solution on demand.
     const reserve = sheet.locator('[data-question="rb-cpp-vector-reserve"]');
     await reserve.locator('summary').first().click();
     await expect(reserve.getByTestId('host-answer')).toContainText('It prints');
-    // The desk stays usable beside the bank.
     await expect(h.getByTestId('host-desk')).toBeVisible();
     await sheet.getByRole('button', { name: 'Ask rb-cpp-vector-reserve now' }).click();
     await expect(sheet).toHaveCount(0);
@@ -396,7 +355,6 @@ test.describe('the host and a guest candidate in one room', () => {
     await expect(c.getByTestId('question-prompt').locator('pre')).toContainText('v.reserve(10);');
     await expect(c.getByTestId('question-prompt')).toContainText('C++, C++20.');
 
-    // 3. Asked while 2 is open: a choice question; the host confirms closing 2 without a verdict.
     await h.getByTestId('open-bank').click();
     await sheet.getByRole('button', { name: 'Ask rb-opt-parity-holds now' }).click();
     await expect(h.getByRole('dialog', { name: 'Question 2 is still open' })).toBeVisible();
@@ -408,7 +366,6 @@ test.describe('the host and a guest candidate in one room', () => {
       'Choose every option that applies.',
     );
 
-    // Closed without a verdict, then given one from the Asked list.
     await open.getByTestId('close-question').click();
     await expect(open).toHaveCount(0);
     await h.getByRole('tab', { name: /^Asked/ }).click();
@@ -422,11 +379,9 @@ test.describe('the host and a guest candidate in one room', () => {
     await expect(asked.nth(0).getByTestId('asked-score')).toHaveText('50%');
     const put = host.requests.filter((r) => r.path.endsWith('/host/round/verdict')).at(-1);
     expect(put?.body).toEqual({ index: 2, verdict: { score: 0.5, summary: '' } });
-    // The queue kept what was not asked.
     await h.getByRole('tab', { name: /^Queue/ }).click();
     await expect(h.getByTestId('queue-item')).toHaveCount(2);
 
-    // The end: the host to the report, the candidate to a read-only room.
     await h.getByRole('button', { name: 'End interview' }).click();
     await expect(h.getByTestId('end-round-note')).toContainText('3 questions asked');
     await h.getByRole('button', { name: 'End and see report' }).click();
@@ -435,7 +390,6 @@ test.describe('the host and a guest candidate in one room', () => {
     await expect(c.getByTestId('round-waiting')).toContainText('The interview has ended');
     await expect(c.getByRole('link', { name: /report/i })).toHaveCount(0);
 
-    // Nothing host-only ever reached the candidate: not in what was sent, not on the page.
     const all = room.received.join('\n');
     for (const secret of HOST_ONLY) expect(all, secret).not.toContain(secret);
     const text = (await c.locator('body').textContent()) ?? '';
@@ -460,25 +414,20 @@ test.describe('the candidate', () => {
       'Your interviewer will post a question here',
     );
     const prompt = page.getByTestId('question-prompt');
-    // Single choice: the options as a list.
     backend.quantRooms.pose(QROOM_PAD_ID, 'rb-prob-two-children');
     await expect(page.getByTestId('round-heading')).toHaveText('Question 1');
     await expect(prompt.getByRole('listitem')).toHaveCount(4);
     await expect(prompt).toContainText('(a)');
     await expect(prompt).toContainText('Choose one.');
-    // Output (Python).
     backend.quantRooms.pose(QROOM_PAD_ID, 'rb-py-default-list');
     await expect(page.getByTestId('round-heading')).toHaveText('Question 2');
     await expect(prompt.locator('pre')).toContainText('xs.append(x)');
     await expect(prompt).toContainText('Python, Python 3.12.');
-    // Short.
     backend.quantRooms.pose(QROOM_PAD_ID, 'rb-teaser-ropes');
     await expect(prompt).toContainText('measure exactly');
-    // Numeric, with a unit.
     backend.quantRooms.pose(QROOM_PAD_ID, 'rb-mm-capped-doubling');
     await expect(page.getByTestId('question-unit')).toHaveText('Answer in dollars');
     await expect(page.getByTestId('earlier-questions').getByRole('listitem')).toHaveCount(3);
-    // Each is a card in the chat, numbered, with no "of N".
     await expect(page.getByTestId('question-message')).toHaveCount(4);
     await expect(page.getByTestId('question-message').last()).toContainText('Question 4');
     await expect(page.getByText(/of \d+/)).toHaveCount(0);
@@ -489,14 +438,12 @@ test.describe('the candidate', () => {
     page,
   }) => {
     await openAsCandidate(page);
-    // Answering in the question bank would show the answer and its explanation.
     await page.goto('/quiz/topics/operating-systems?question=rb-os-fork-child');
     await page.getByRole('radio', { name: /child's PID/ }).click();
     await page.getByTestId('bank-primary').click();
     await expect(page.getByTestId('quant-interview-guard')).toContainText(
       'Answers are hidden during your interview',
     );
-    // An attempt.
     await page.goto(`/quiz/${uuid(9001)}`);
     await expect(page.getByTestId('quant-interview-guard')).toContainText(
       'Answers are hidden during your interview',
@@ -521,14 +468,11 @@ test.describe('the host’s desk', () => {
       index: 0,
       question: 'Is (4,4) counted once?',
     });
-    // Its score, into the verdict being written, in one click.
     await card.getByTestId('use-opinion-score').click();
     await expect(page.getByTestId('close-question')).toHaveText('Close with 50%');
-    // Nothing of it in the chat.
     await page.getByRole('tab', { name: /Chat/ }).click();
     await expect(page.getByRole('region', { name: 'Chat' })).not.toContainText('Partly correct');
 
-    // The daily budget, and a failed call.
     await page.getByRole('tab', { name: 'Second opinion' }).click();
     backend.quantRooms.opinion = 'budget';
     await page.getByTestId('review-button').click();
@@ -568,15 +512,12 @@ test.describe('the host’s desk', () => {
       { questionIds: ['rb-prob-wait-six', 'rb-la-eigen-symmetric', 'rb-stats-n-minus-one'] },
       { questionIds: ['rb-la-eigen-symmetric', 'rb-stats-n-minus-one'] },
     ]);
-    // A queued question's material on demand.
     await items.nth(1).locator('summary').first().click();
     await expect(items.nth(1).getByTestId('host-answer')).toContainText('Deviations are measured');
-    // Ask the second one: it leaves the queue.
     await page.getByRole('button', { name: 'Ask queued question 2 now' }).click();
     const open = page.getByTestId('open-question');
     await expect(open).toContainText('Question 1');
     await expect(items).toHaveCount(1);
-    // One written hint, then only the host's own.
     await open.getByTestId('record-hint').click();
     await expect(open.getByTestId('record-hint')).toHaveCount(0);
     await open.getByTestId('record-own-hint').click();
@@ -586,7 +527,6 @@ test.describe('the host’s desk', () => {
       { index: 0, rung: 1 },
       { index: 0, rung: 0 },
     ]);
-    // A refusal is said plainly (here: the room ended elsewhere).
     backend.fail(/\/host\/round\/follow-up$/, 409, {
       error: { code: 'pad_ended', message: 'This interview has ended' },
     });
@@ -606,7 +546,6 @@ test.describe('the report', () => {
     await expect(stats).toContainText('Asked');
     await expect(stats).toContainText('2 closed · 1 open at the end');
     await expect(stats).toContainText('3 candidate · 1 you');
-    // No budgets.
     await expect(page.getByText(/ of \d+:\d\d/)).toHaveCount(0);
     const reviews = page.getByTestId('question-review');
     await expect(reviews).toHaveCount(3);
@@ -623,7 +562,6 @@ test.describe('the report', () => {
     );
     await expect(second).toContainText('Lighting both ends halves the time');
     await expect(reviews.nth(2).getByTestId('review-status')).toHaveText('Open at the end');
-    // A missing verdict can still be given.
     const give = second.getByTestId('give-verdict');
     await give.getByRole('radio', { name: 'Good' }).click();
     await give.getByTestId('save-report-verdict').click();
@@ -633,7 +571,6 @@ test.describe('the report', () => {
       verdict: { score: 0.75, summary: '' },
     });
 
-    // The assessment when asked for.
     await page.getByTestId('request-assessment').click();
     await expect(page.getByText('Writing your assessment…')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Assessment' })).toBeVisible({
@@ -713,7 +650,6 @@ test.describe('on a phone', () => {
     await expect(strip.getByTestId('question-timer')).toHaveCount(0);
     await strip.click();
     await expect(c.getByTestId('question-prompt')).toContainText('measure exactly');
-    // No horizontal scroll on either.
     for (const p of [h, c])
       expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     await hostCtx.close();

@@ -1,5 +1,3 @@
-// KaTeX's stylesheet for the quant preview's formulas, which are typeset on the server: the page
-// carries no KaTeX script, and the fonts load only for the glyphs the formulas use.
 import 'katex/dist/katex.min.css';
 import {
   BrainCircuitIcon,

@@ -1,12 +1,3 @@
-/**
- * Rotation, in the browser: the pairs of a run (from its seed), where each figure is drawn, the
- * run as a pure reducer driven by the clock and the answers, and what the review shows. What a
- * figure may be, how a net folds and which cubes it makes are the contract's, so what this plays
- * is what the API accepts.
- *
- * Every phase change happens at its own scheduled time (a blank ends `ROTATION_GAP_MS` after the
- * answer, the run ends when the clock does), not at the tick that notices it.
- */
 import {
   ROTATION_FIGURE_CELLS,
   ROTATION_GAP_MS,
@@ -45,48 +36,32 @@ export const MAX_STREAK = 5;
 export interface FigurePair {
   type: 'figure';
   kind: 'same' | 'mirror';
-  /** The left figure's cells, normalized. */
   cells: RotationCell[];
-  /** The left figure's tilt as drawn, degrees clockwise. */
   base: number;
-  /** The right figure's turn from the left one, degrees clockwise. */
   angle: number;
 }
 
 export interface CubePair {
   type: 'cube';
   kind: RotationCubeKind;
-  /** The cell of each mark, in `ROTATION_MARKS` order. */
   net: RotationCell[];
-  /** The marks on the drawn cube's left, right and top faces. */
   view: [number, number, number];
 }
 
 export type RotationPair = FigurePair | CubePair;
 
-/** Whether the pair's answer is yes (Same, or the net makes the cube). */
 export const isSame = (p: { kind: RotationKind }) => p.kind === 'same';
 
 const netText = (net: readonly RotationCell[]) => net.map(([x, y]) => `${x}${y}`).join('');
 
-/**
- * What the page may say of a pair without giving its answer away (its left figure and tilt, or
- * its net and the marks drawn), for the browser tests to know which pair is up.
- */
 export const pairKey = (p: RotationPair) =>
   p.type === 'figure'
     ? `${rotationCellsText(p.cells)}@${p.base}`
     : `${netText(p.net)}/${p.view.join('')}`;
 
-/** A pair and its answer, to tell pairs of a run apart. */
 const fullKey = (p: RotationPair) =>
   p.type === 'figure' ? `${pairKey(p)}/${p.angle}/${p.kind}` : pairKey(p);
 
-/**
- * Whether each pair is a yes: a fair coin, except that a sixth answer in a row is turned. The
- * coin keeps the next answer unpredictable from the last ones (the cap gives a guesser who
- * counts streaks about a thirtieth of a point a pair), and over a run the two come out even.
- */
 function answers(rng: Rng, n: number): boolean[] {
   const out: boolean[] = [];
   let streak = 0;
@@ -107,7 +82,6 @@ const NEIGHBOURS: readonly RotationCell[] = [
   [0, -1],
 ];
 
-/** Every figure of `n` cells in every position on the grid, normalized: grown from those of n − 1. */
 function polyominoes(n: number): RotationCell[][] {
   let level = new Map<string, RotationCell[]>([['00', [[0, 0]]]]);
   for (let k = 2; k <= n; k++) {
@@ -129,32 +103,20 @@ function polyominoes(n: number): RotationCell[][] {
 
 let figureCache: { cells: RotationCell[]; shape: string }[] | null = null;
 
-/**
- * Every figure the contract allows, in every turn and flip, with its shape's canonical form:
- * the heptominoes with no symmetry that fit the span. Worked out once (a few milliseconds), so
- * a run's figures are drawn from it evenly and fast.
- */
-export function figures(): { cells: RotationCell[]; shape: string }[] {
+function figures(): { cells: RotationCell[]; shape: string }[] {
   figureCache ??= polyominoes(ROTATION_FIGURE_CELLS)
     .filter(rotationFigureOk)
     .map((cells) => ({ cells, shape: rotationShapeKey(cells) }));
   return figureCache;
 }
 
-// ---------------------------------------------------------------- the nets
-
 let netCache: RotationCell[][] | null = null;
 
-/**
- * Every net of a cube in every position on the grid (each of the 11 nets in each of its
- * distinct turns and flips): the six-cell figures that fold.
- */
-export function cubeNets(): RotationCell[][] {
+function cubeNets(): RotationCell[][] {
   netCache ??= polyominoes(6).filter((cells) => rotationFold(cells) !== null);
   return netCache;
 }
 
-/** The cells' folded normals as a lookup from mark to normal. */
 function markNormals(net: readonly RotationCell[]): RotationVec[] {
   const normals = rotationFold(net);
   if (!normals) throw new Error('not a net');
@@ -168,8 +130,7 @@ const cross = (a: RotationVec, b: RotationVec): RotationVec => [
 ];
 const dot = (a: RotationVec, b: RotationVec) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
-/** The mark on the face opposite the mark's. */
-export function oppositeMark(net: readonly RotationCell[], mark: number): number {
+function oppositeMark(net: readonly RotationCell[], mark: number): number {
   const normals = markNormals(net);
   const n = normals[mark] as RotationVec;
   return normals.findIndex((m) => dot(m, n) === -1);
@@ -184,7 +145,6 @@ export function oppositeMark(net: readonly RotationCell[], mark: number): number
 function cubePair(rng: Rng, kind: RotationCubeKind): CubePair {
   const cells = rng.pick(cubeNets());
   const order = shuffled([0, 1, 2, 3, 4, 5], rng);
-  // The cell of each mark: the mark `order[i]` goes on cell i.
   const net: RotationCell[] = [];
   order.forEach((mark, i) => {
     net[mark] = cells[i] as RotationCell;
@@ -208,13 +168,8 @@ function cubePair(rng: Rng, kind: RotationCubeKind): CubePair {
   return { type: 'cube', kind, net, view };
 }
 
-/** Pairs generated for a run: more than its clock can use. */
-export const pairCount = (mode: string) => rotationMaxTrials(mode) + 1;
+const pairCount = (mode: string) => rotationMaxTrials(mode) + 1;
 
-/**
- * The pairs of a run, a function of the seed and mode alone. No pair comes twice, and in the
- * figure modes no figure follows itself.
- */
 export function rotationPairs(seed: number, mode: string): RotationPair[] {
   const rng = new Rng((seed ^ 0x5bd1_e995) >>> 0);
   const yes = answers(rng, pairCount(mode));
@@ -251,25 +206,16 @@ export function rotationPairs(seed: number, mode: string): RotationPair[] {
   return out;
 }
 
-// ---------------------------------------------------------------- drawing a figure
-
-/** A figure is drawn in a 100 × 100 box, centred on the middle of its cells. */
 export const BOX = 100;
 const MAX_CELL = 15;
 const MARGIN = 5;
 
-export interface Placement {
-  /** The centre of the cells, in cells, which goes to the middle of the box. */
+interface Placement {
   gx: number;
   gy: number;
-  /** A cell's side in box units. */
   cell: number;
 }
 
-/**
- * Where a figure goes: its cells' middle at the box's middle, a cell as large as lets every turn
- * of the figure fit. A pair's two figures have the same cells, so they get the same size.
- */
 export function placement(cells: readonly RotationCell[]): Placement {
   const gx = cells.reduce((s, c) => s + c[0] + 0.5, 0) / cells.length;
   const gy = cells.reduce((s, c) => s + c[1] + 0.5, 0) / cells.length;
@@ -299,11 +245,6 @@ export function sideOf(p: FigurePair, side: 'left' | 'right') {
     : { angle: (p.base + p.angle) % 360, flip: false };
 }
 
-/**
- * The SVG transform of a figure: cells to box units about their middle, flipped left to right
- * about it (the figure's own upright axis), turned clockwise, moved to the box's middle.
- * `drawnPoint` is the same map, for the tests.
- */
 export function figureTransform(pl: Placement, angle: number, flip: boolean): string {
   return `translate(${BOX / 2} ${BOX / 2}) rotate(${angle}) scale(${flip ? -pl.cell : pl.cell} ${pl.cell}) translate(${-pl.gx} ${-pl.gy})`;
 }
@@ -320,9 +261,6 @@ export function drawnPoint(
   return [BOX / 2 + x * Math.cos(a) - y * Math.sin(a), BOX / 2 + x * Math.sin(a) + y * Math.cos(a)];
 }
 
-// ---------------------------------------------------------------- drawing a cube
-
-/** A net is drawn in a box of the same size, its cells as large as fit. */
 export function netPlacement(net: readonly RotationCell[]) {
   const w = Math.max(...net.map((c) => c[0])) + 1;
   const h = Math.max(...net.map((c) => c[1])) + 1;
@@ -330,15 +268,9 @@ export function netPlacement(net: readonly RotationCell[]) {
   return { cell, x0: (BOX - w * cell) / 2, y0: (BOX - h * cell) / 2 };
 }
 
-/** The screen image of a point of the cube [0, 1]³ seen from (1, 1, 1): x down-left, y down-right, z up. */
 const SIN60 = Math.sqrt(3) / 2;
 const project = ([x, y, z]: RotationVec): [number, number] => [(y - x) * SIN60, (x + y) / 2 - z];
 
-/**
- * The three faces the drawing shows, as SVG matrices from a face's unit square: the left face
- * (+x), the right (+y) and the top (+z), for a cube of edge `edge` centred in the box. Marks
- * look the same whichever way up a face is, so any corner of the face may be its origin.
- */
 export function cubeFaces(edge: number): { side: 'left' | 'right' | 'top'; matrix: string }[] {
   const faces: {
     side: 'left' | 'right' | 'top';
@@ -350,7 +282,6 @@ export function cubeFaces(edge: number): { side: 'left' | 'right' | 'top'; matri
     { side: 'right', o: [0, 1, 0], a: [1, 0, 0], b: [0, 0, 1] },
     { side: 'top', o: [0, 0, 1], a: [1, 0, 0], b: [0, 1, 0] },
   ];
-  // The cube's outline runs from −edge to +edge tall about (0.5, 0.5, 0.5).
   const [mx, my] = project([0.5, 0.5, 0.5]);
   const f = (n: number) => Number(n.toFixed(3));
   return faces.map(({ side, o, a, b }) => {
@@ -364,8 +295,6 @@ export function cubeFaces(edge: number): { side: 'left' | 'right' | 'top'; matri
   });
 }
 
-// ---------------------------------------------------------------- the run
-
 export type Phase = 'countdown' | 'pair' | 'blank' | 'over';
 
 export interface RunState {
@@ -373,22 +302,16 @@ export interface RunState {
   seed: number;
   pairs: RotationPair[];
   phase: Phase;
-  /** When the phase began: the countdown, the pair appearing, the blank. */
   phaseAt: number;
-  /** The countdown's digit. */
   frame: number;
-  /** When the clock started (the end of the countdown). */
   startAt: number;
-  /** What the clock shows, whole seconds. */
   secondsLeft: number;
-  /** The pair shown or next. */
   index: number;
   trials: RotationTrial[];
 }
 
-export type RunAction =
+type RunAction =
   | { type: 'tick'; now: number }
-  /** `same` is the yes: Same, or the net makes the cube. */
   | { type: 'answer'; same: boolean; now: number }
   | { type: 'stop' };
 
@@ -410,7 +333,6 @@ export const currentPair = (s: RunState): RotationPair | null =>
 
 export const runScore = (s: RunState) => rotationScore(s.trials);
 
-/** What a trial keeps of a missed pair, for the review to draw. */
 function stored(p: RotationPair): Pick<RotationTrial, 'figure' | 'cube'> {
   if (p.type === 'figure') return { figure: { cells: rotationCellsText(p.cells), base: p.base } };
   return { cube: { net: netText(p.net), view: p.view.join('') } };
@@ -444,7 +366,6 @@ export function runReducer(s: RunState, a: RunAction): RunState {
     case 'answer': {
       const at = tick(s, a.now);
       const pair = currentPair(at);
-      // In the countdown or the blank, or too soon to have looked: ignored.
       if (!pair) return at;
       const ms = Math.floor(a.now - at.phaseAt);
       if (ms < ROTATION_MIN_RESPONSE_MS) return at;
@@ -464,11 +385,8 @@ export function runReducer(s: RunState, a: RunAction): RunState {
   }
 }
 
-/** What the run reports: null when it was stopped before a pair was answered. */
 export const resultOf = (s: RunState): RotationResult | null =>
   s.trials.length > 0 ? { trials: s.trials } : null;
-
-// ---------------------------------------------------------------- the review
 
 const mean = (xs: number[]) =>
   xs.length > 0 ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : null;
@@ -476,7 +394,6 @@ const mean = (xs: number[]) =>
 export interface Tally {
   total: number;
   right: number;
-  /** Mean time of the right answers, null without any. */
   meanMs: number | null;
 }
 
@@ -488,11 +405,9 @@ function tally(trials: readonly RotationTrial[]): Tally {
 export const accuracyPct = (t: Tally) =>
   t.total > 0 ? Math.round((100 * t.right) / t.total) : null;
 
-/** Whether the player answered yes (Same) on a trial. */
 export const answeredSame = (t: RotationTrial) => (t.kind === 'same') === (t.outcome === 'right');
 
-/** A missed pair rebuilt from what its trial kept, ready to draw. */
-export function missedPair(t: RotationTrial): RotationPair | null {
+function missedPair(t: RotationTrial): RotationPair | null {
   if (t.figure && (t.kind === 'same' || t.kind === 'mirror'))
     return {
       type: 'figure',
@@ -509,16 +424,12 @@ export function missedPair(t: RotationTrial): RotationPair | null {
   return null;
 }
 
-export interface RotationSummary {
+interface RotationSummary {
   all: Tally;
-  /** Same pairs (the yes of every mode) and the rest. */
   yes: Tally;
   no: Tally;
-  /** By kind, in the mode's order. */
   kinds: { kind: RotationKind; tally: Tally }[];
-  /** By the smaller way round of the turn, smallest first (figure modes only). */
   turns: { turn: number; tally: Tally }[];
-  /** Answers of Same, of all answers, 0 to 1. */
   saidSame: number;
   misses: { trial: RotationTrial; pair: RotationPair }[];
   wrong: number;
@@ -548,10 +459,8 @@ export function summarize(r: RotationResult, mode: string): RotationSummary {
   };
 }
 
-/** Right answers below this share are close to guessing. */
 const GUESSING = 0.65;
 
-/** Advice that depends on how the run went, most useful first. */
 export function advice(s: RotationSummary, mode: string): string[] {
   const out: string[] = [];
   const acc = s.all.total ? s.all.right / s.all.total : 0;
@@ -603,14 +512,13 @@ export function advice(s: RotationSummary, mode: string): string[] {
 
 export const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
 
-/** The turn in words, the short way round: "90° clockwise", "half a turn". */
-export function turnWords(angle: number): string {
+function turnWords(angle: number): string {
   const a = ((angle % 360) + 360) % 360;
   if (a === 180) return 'half a turn';
   return a < 180 ? `${a}° clockwise` : `${360 - a}° anticlockwise`;
 }
 
-export const MARK_NAMES: Record<(typeof ROTATION_MARKS)[number], string> = {
+const MARK_NAMES: Record<(typeof ROTATION_MARKS)[number], string> = {
   disc: 'disc',
   ring: 'ring',
   plus: 'plus',
@@ -618,9 +526,8 @@ export const MARK_NAMES: Record<(typeof ROTATION_MARKS)[number], string> = {
   frame: 'open square',
   dots: 'four dots',
 };
-export const markName = (m: number) => MARK_NAMES[ROTATION_MARKS[m] ?? 'disc'];
+const markName = (m: number) => MARK_NAMES[ROTATION_MARKS[m] ?? 'disc'];
 
-/** Why a pair's answer is what it is, for a missed pair in the review. */
 export function explain(p: RotationPair): string {
   if (p.type === 'figure')
     return p.kind === 'same'
@@ -633,8 +540,7 @@ export function explain(p: RotationPair): string {
   return `It cannot: the ${markName(a)} and the ${markName(b)} are on opposite faces.`;
 }
 
-/** The two marks of an opposite cube that face away from each other. */
-export function oppositePair(p: CubePair): [number, number] {
+function oppositePair(p: CubePair): [number, number] {
   for (let i = 0; i < 3; i++)
     for (let j = i + 1; j < 3; j++) {
       const a = p.view[i] as number;

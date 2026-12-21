@@ -1,13 +1,6 @@
-/**
- * Tower planning, in the browser: the puzzles of a run (from its seed), the run as a pure
- * reducer driven by the clock and the pegs, and what the review shows. The rules (a move, its
- * legality, the fewest moves, the points) are the contract's, so what this plays is what the API
- * replays.
- */
 import {
   TOWER_CAPACITY,
   TOWER_CLOCK_MS,
-  TOWER_DISCS,
   TOWER_FEEDBACK_MS,
   TOWER_PUZZLES,
   type TowerArrangement,
@@ -30,22 +23,13 @@ import { COUNTDOWN_MS, countdownDigit } from '../shell/logic';
 import { Rng } from '../shell/rng';
 
 export const FEEDBACK_MS = TOWER_FEEDBACK_MS;
-/** How long the note of a refused drop stays. */
-export const NOTE_MS = 1200;
+const NOTE_MS = 1200;
 
 const modeOf = (mode: string): TowerMode => (mode === 'tall' ? 'tall' : 'classic');
 export const capacities = (mode: string) => TOWER_CAPACITY[modeOf(mode)];
-export const discsOf = (mode: string) => TOWER_DISCS[modeOf(mode)];
 
-// ---------------------------------------------------------------- the state space
-
-/** The mode's arrangements and their distances: the contract's table, built once. */
 const spaceOf = (mode: string) => towerSpace(modeOf(mode));
 
-/** The farthest two arrangements of the mode are apart. */
-export const maxDepth = (mode: string) => spaceOf(mode).dist.reduce((a, b) => Math.max(a, b), 0);
-
-/** A shortest sequence of moves from `start` to `target` (breadth-first, with parents). */
 export function shortestPath(
   start: TowerArrangement,
   target: TowerArrangement,
@@ -76,18 +60,12 @@ export function shortestPath(
   throw new Error('target out of reach');
 }
 
-// ---------------------------------------------------------------- the puzzles
-
 export interface PuzzleSpec {
   start: TowerArrangement;
   target: TowerArrangement;
   optimum: number;
 }
 
-/**
- * The `index`-th puzzle of a run: a pair of arrangements drawn uniformly from those the run's
- * depth apart there. A function of the mode, seed and index alone.
- */
 export function puzzleAt(mode: string, seed: number, index: number): PuzzleSpec {
   const { states } = spaceOf(mode);
   const n = states.length;
@@ -105,7 +83,6 @@ export function puzzleAt(mode: string, seed: number, index: number): PuzzleSpec 
 
 const pairCache = new Map<string, Int32Array>();
 
-/** The places in the distance table (`start * n + target`) of every pair `depth` apart, once. */
 function pairsAt(mode: string, depth: number): Int32Array {
   const key = `${modeOf(mode)}:${depth}`;
   const cached = pairCache.get(key);
@@ -119,30 +96,21 @@ function pairsAt(mode: string, depth: number): Int32Array {
   return out;
 }
 
-// ---------------------------------------------------------------- the run
-
 export type Phase = 'countdown' | 'puzzle' | 'feedback' | 'over';
 
 export interface RunState {
   mode: string;
   seed: number;
   phase: Phase;
-  /** When the phase began (`performance.now()`). */
   phaseAt: number;
-  /** The countdown's digit, or the seconds left on the puzzle's clock. */
   frame: number;
-  /** The puzzle being played (the last one, between puzzles and at the end). */
   index: number;
   puzzle: PuzzleSpec;
   pegs: TowerArrangement;
-  /** The peg whose top disc is lifted. */
   held: number | null;
   moves: TowerMove[];
-  /** When the first disc of the puzzle was picked up. */
   firstPickAt: number | null;
-  /** A refused drop: what to say, and until when. */
   note: { text: string; until: number } | null;
-  /** Every puzzle finished, in order. */
   puzzles: TowerPuzzle[];
 }
 
@@ -261,7 +229,6 @@ export function runReducer(s: RunState, a: RunAction): RunState {
     case 'tick':
       return tick(s, a.now);
     case 'peg': {
-      // The clock first: a tap after it ran out is too late.
       const t = tick(s, a.now);
       return t.phase === 'puzzle' ? tapPeg(t, a.peg, a.now) : t;
     }
@@ -270,20 +237,16 @@ export function runReducer(s: RunState, a: RunAction): RunState {
       return t.phase === 'puzzle' ? finish(t, 'skipped', a.now) : t;
     }
     case 'stop':
-      // The puzzle being played is dropped: only finished ones are reported.
       return { ...s, phase: 'over' };
   }
 }
 
-/** What the run reports: null when it was stopped before a puzzle was finished. */
 export const resultOf = (s: RunState): TowerResult | null =>
   s.puzzles.length > 0 ? { puzzles: s.puzzles } : null;
 
-/** The running score, the spec's own. */
 export const scoreOf = (s: RunState) =>
   s.puzzles.length > 0 ? towerScore({ puzzles: s.puzzles }, s.mode) : 0;
 
-/** What the puzzle's clock shows, to the second: what was left when the last one ended, between puzzles. */
 export const clockMs = (s: RunState) =>
   s.phase === 'puzzle'
     ? s.frame * 1000
@@ -291,9 +254,6 @@ export const clockMs = (s: RunState) =>
       ? TOWER_CLOCK_MS
       : TOWER_CLOCK_MS - (s.puzzles.at(-1)?.totalMs ?? 0);
 
-// ---------------------------------------------------------------- marks and the review
-
-/** The short mark after a puzzle: "Solved in 4, the fewest". */
 export function markOf(p: TowerPuzzle): string {
   const n = p.moves.length;
   if (p.end === 'solved') {
@@ -307,19 +267,17 @@ export function markOf(p: TowerPuzzle): string {
   return 'Skipped';
 }
 
-export interface PuzzleReview extends TowerPuzzle {
+interface PuzzleReview extends TowerPuzzle {
   points: number;
   extra: number | null;
 }
 
-export interface TowerSummary {
+interface TowerSummary {
   score: number;
   puzzles: PuzzleReview[];
   solved: number;
   fewest: number;
-  /** Moves past the fewest, over the puzzles solved. */
   extraMoves: number;
-  /** Average time to the first pick-up, over puzzles where a disc was picked up. */
   avgPlanMs: number | null;
   outOfTime: number;
   outOfMoves: number;
@@ -357,8 +315,7 @@ export function summarize(r: TowerResult, mode: string): TowerSummary {
   return s;
 }
 
-/** Whether the time before the first move grew with the depth of the puzzle. */
-export function planningGrows(puzzles: readonly TowerPuzzle[]): boolean | null {
+function planningGrows(puzzles: readonly TowerPuzzle[]): boolean | null {
   const planned = puzzles.filter((p) => p.planMs !== null);
   if (planned.length < 4) return null;
   const depths = planned.map((p) => p.optimum).sort((a, b) => a - b);

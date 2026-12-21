@@ -1,10 +1,3 @@
-/**
- * Mock of the daily AI usage and limit endpoints, kept apart from mock-api.ts (which delegates
- * here):
- *   GET    /api/ai-usage    AiUsageStatus
- *   PUT    /api/ai-limits   SetAiLimitsRequest -> AiUsageStatus
- *   DELETE /api/ai-limits   AiUsageStatus (back to the defaults)
- */
 import {
   type AiCostTracking,
   type AiDailyLimits,
@@ -15,7 +8,6 @@ import {
 } from '@ipp/contracts';
 import { DEFAULT_MODELS } from './fixtures';
 
-/** List prices the API would report for each provider's default model (fixtures only). */
 const PRICES: Partial<Record<string, AiCostTracking['price']>> = {
   anthropic: { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 },
   openai: { input: 8, output: 40, cacheRead: 0.4, cacheWrite: 10 },
@@ -35,12 +27,9 @@ export class MockAiUsage {
     costMicros: 1_870_000,
     unpricedTokens: 0,
   };
-  /** The user's own caps (null: the defaults apply). */
   limits: AiDailyLimits | null = null;
   defaults = { messages: 1500, inputTokens: 5_000_000, outputTokens: 500_000 };
-  /** false: the key's default model has no known price (the "untracked" wording). */
   priced = true;
-  /** Bodies of PUT /api/ai-limits, in order; `null` for each DELETE. */
   saves: (AiDailyLimits | null)[] = [];
 
   private status(key: AiKeyStatus): AiUsageStatus {
@@ -65,7 +54,6 @@ export class MockAiUsage {
     });
   }
 
-  /** The response for these routes, or undefined when the path is not one of them. */
   handle(
     method: string,
     path: string,

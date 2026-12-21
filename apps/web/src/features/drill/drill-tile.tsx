@@ -1,8 +1,4 @@
 'use client';
-/**
- * The mental math drill among the games of the Games tab: the first of the speed tests, with the
- * best of the setup last used in this browser.
- */
 import { DRILL_LEVEL_LABEL, type DrillConfig } from '@ipp/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';

@@ -27,7 +27,6 @@ export function ModelPicker({
   className,
   labelClassName,
 }: {
-  /** The stored choice; null/undefined = provider default. */
   value: AiModelChoice | null | undefined;
   onChange: (choice: AiModelChoice | null) => void;
   disabled?: boolean;

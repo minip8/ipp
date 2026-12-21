@@ -1,10 +1,4 @@
 'use client';
-/**
- * Number sequences: the play screen and the review. The terms sit in a stage of fixed height
- * with the missing one as an empty box; under it, five choices with free movement between the
- * sequences (`standard`), or an answer field with the mark of the last answer in a line of its
- * own (`sprint`). Nothing moves as one sequence gives way to the next.
- */
 import {
   SEQUENCES_CLOCK_MS,
   SEQUENCES_COUNT,
@@ -27,6 +21,7 @@ import {
   ReviewSection,
   ReviewStats,
   useGameKeys,
+  useReportOver,
   useTicker,
 } from '../shell/kit';
 import { defineMinigameModule, type PlayProps } from '../shell/types';
@@ -45,7 +40,6 @@ import {
   termText,
 } from './logic';
 
-/** The terms in a row, the missing one an empty box. */
 function Terms({ q }: { q: Question }) {
   const spoken = q.shown.map((t) => (t ? termText(t) : 'blank')).join(', ');
   return (
@@ -102,7 +96,6 @@ function Choices({ state, dispatch }: { state: RunState; dispatch: React.Dispatc
             data-testid={`seq-option-${k}`}
             className={cn(
               'col-span-2 min-h-11 sm:col-span-1 sm:min-h-14 sm:text-lg',
-              // Three and two on a phone, the two centred.
               k === 3 && 'col-start-2 sm:col-start-auto',
             )}
           >
@@ -236,7 +229,6 @@ function Choices({ state, dispatch }: { state: RunState; dispatch: React.Dispatc
 
 function Typed({ state, dispatch }: { state: RunState; dispatch: React.Dispatch<RunAction> }) {
   const input = useRef<HTMLInputElement>(null);
-  // The field keeps the focus from one sequence to the next.
   // biome-ignore lint/correctness/useExhaustiveDependencies: refocus when the sequence changes
   useEffect(() => {
     input.current?.focus();
@@ -337,19 +329,13 @@ function Play({ mode, seed, onOver }: PlayProps<SequencesResult>) {
   const [state, dispatch] = useReducer(runReducer, null, () => initRun(mode, seed, now()));
   useTicker(useCallback((t: number) => dispatch({ type: 'tick', now: t }), []));
 
-  const reported = useRef(false);
-  useEffect(() => {
-    if (state.phase !== 'over' || reported.current) return;
-    reported.current = true;
-    onOver(resultOf(state));
-  }, [state, onOver]);
+  useReportOver(state, resultOf, onOver);
 
   const standard = state.mode === 'standard';
   useGameKeys((key, e) => {
     if (state.phase !== 'test') return false;
     const t = now();
     if (!standard) {
-      // The field takes its own keys; these are for when it has lost the focus.
       if (e.target instanceof HTMLInputElement) return false;
       if (key === 'Enter') dispatch({ type: 'submit', now: t });
       else if (key === 's' || key === 'S') dispatch({ type: 'skip', now: t });
@@ -509,7 +495,6 @@ export default defineMinigameModule<SequencesResult>({
     const s = summarize(result, mode);
     return `${s.right} right, ${s.wrong} wrong, ${s.blank} ${asMode(mode) === 'standard' ? 'unanswered' : 'skipped or left'}`;
   },
-  // The answer field's keyboard, raised by the shell as Start is tapped.
   keyboard: (mode) => (asMode(mode) === 'sprint' ? 'numeric' : null),
   rules: (mode) =>
     asMode(mode) === 'sprint'

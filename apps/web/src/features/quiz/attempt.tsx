@@ -58,7 +58,7 @@ import {
 } from './question';
 import { QuizResults } from './results';
 
-export function useTopicTitles() {
+function useTopicTitles() {
   const topics = useQuery({
     queryKey: qk.quizTopics,
     queryFn: api.quizTopics,
@@ -213,13 +213,11 @@ function QuizFlow({ attempt }: { attempt: QuizAttempt }) {
     mutationFn: (vars: { question: PublicQuizQuestion; response: QuizResponse }) =>
       api.submitAnswer(attempt.id, { questionId: vars.question.id, response: vars.response }),
     onSuccess: (res, { question, response: r }) => {
-      // Grading may have found the key rejected; let the prompt reflect that.
       if (question.type === 'short') void qc.invalidateQueries({ queryKey: qk.aiKey });
       const nextResponses = { ...responses, [question.id]: r };
       setResponses(nextResponses);
       if ('recorded' in res) {
         syncCache({ responses: nextResponses });
-        // Exam: move on to the next unanswered question, if any.
         const after = qs.findIndex((qq, i) => i > index && !nextResponses[qq.id]);
         const before = qs.findIndex((qq) => !nextResponses[qq.id]);
         const target = after !== -1 ? after : before;
@@ -247,7 +245,6 @@ function QuizFlow({ attempt }: { attempt: QuizAttempt }) {
 
   const setDraft = (d: Draft) => setDrafts((all) => ({ ...all, [q.id]: d }));
 
-  // On a phone the feedback lands below the choices, often off screen: bring it up.
   const fbKey = fb ? String(fb.needsSelfGrade) : '';
   const seenFb = useRef({ id: q.id, key: fbKey });
   useEffect(() => {
@@ -264,7 +261,7 @@ function QuizFlow({ attempt }: { attempt: QuizAttempt }) {
       else go(qs.findIndex((qq) => !feedback[qq.id] || feedback[qq.id]?.needsSelfGrade));
       return;
     }
-    if (locked) return; // waiting for a self-grade
+    if (locked) return;
     if (response) submit.mutate({ question: q, response });
     else if (unsendable && draft.type === 'numeric')
       setDrafts((all) => ({ ...all, [q.id]: { ...draft, checked: true } }));
@@ -287,7 +284,6 @@ function QuizFlow({ attempt }: { attempt: QuizAttempt }) {
     exam,
   ]);
 
-  // Keyboard: 1-9 / A-Z choose, Enter submits or continues, arrows and J/K move between questions.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (confirmOpen || e.defaultPrevented || e.altKey) return;
@@ -489,7 +485,6 @@ function QuizFlow({ attempt }: { attempt: QuizAttempt }) {
             className={cn(
               'ml-auto hidden items-center gap-1.5 text-xs text-fg-subtle',
               !(locked && !settled) && 'md:inline-flex',
-              // Key hints are noise on a touch screen.
               'pointer-coarse:hidden!',
             )}
           >

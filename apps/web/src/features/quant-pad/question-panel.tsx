@@ -44,8 +44,7 @@ import {
   roundHeading,
 } from './logic';
 
-/** The current question's clock: time left of its budget, then a quiet "over". */
-export function QuestionTimer({ q, className }: { q: QuantQuestionView; className?: string }) {
+function QuestionTimer({ q, className }: { q: QuantQuestionView; className?: string }) {
   const now = useNow();
   const c = questionClock(q, now);
   return (
@@ -160,7 +159,6 @@ function Pending({ round }: { round: QuantRoundView }) {
   );
 }
 
-/** A quant room with no question open: waiting for the first, between questions, or ended. */
 function HostedWaiting({ round }: { round: QuantRoundView }) {
   const { readOnly } = usePad();
   const w = hostedWaiting(round, readOnly);
@@ -187,8 +185,6 @@ function Finished({ onEnd, ending }: { onEnd: () => void; ending: boolean }) {
   const { state, readOnly } = usePad();
   const stage = useStage();
   const owner = state.role === 'owner';
-  // A stage with another after it: the way on ends this one and opens the next (once the pad
-  // has ended, the banner over the pad offers it).
   if (stage?.hasNext && owner && !readOnly)
     return (
       <div
@@ -306,7 +302,6 @@ export function QuestionPanel({
   ending,
   className,
 }: {
-  /** The round is over and the owner ends the pad from here. */
   onEnd: () => void;
   ending: boolean;
   className?: string;
@@ -342,10 +337,6 @@ export function QuestionPanel({
   );
 }
 
-/**
- * The phone layout's chat pane: the current question kept in view above the conversation, two
- * lines of it, opening the question pane when tapped.
- */
 export function QuestionStrip({ onOpen }: { onOpen: () => void }) {
   const { state } = usePad();
   const round = state.round;

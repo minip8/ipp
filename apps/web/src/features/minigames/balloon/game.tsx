@@ -1,11 +1,6 @@
 'use client';
-/**
- * Balloon risk: the play screen and the review. The stage has a fixed size (the balloon grows
- * inside it, up to 32 pumps), the line under it says the balloon's points or what just happened,
- * and two large buttons pump and bank (Space and Enter from the keyboard).
- */
 import { type BalloonResult, balloon, balloonCount, balloonExpected } from '@ipp/contracts';
-import { type MouseEvent, useCallback, useEffect, useId, useReducer, useRef } from 'react';
+import { type MouseEvent, useCallback, useId, useReducer, useRef } from 'react';
 import { cn } from '@/lib/utils';
 import {
   ChoiceButton,
@@ -17,6 +12,7 @@ import {
   ReviewSection,
   ReviewStats,
   useGameKeys,
+  useReportOver,
   useTicker,
 } from '../shell/kit';
 import { defineMinigameModule, type PlayProps } from '../shell/types';
@@ -34,7 +30,6 @@ import {
   runReducer,
 } from './logic';
 
-/** How a kind looks: a colour token and, so it reads in greyscale, a letter and a pattern. */
 const LOOKS = [
   { letter: 'A', fill: 'fill-accent', pattern: 'none' },
   { letter: 'B', fill: 'fill-ok', pattern: 'stripes' },
@@ -139,12 +134,7 @@ function Play({ mode, seed, onOver }: PlayProps<BalloonResult>) {
   useTicker(useCallback((t: number) => dispatch({ type: 'tick', now: t }), []));
   const looks = useRef(balloonLooks(mode, seed)).current;
 
-  const reported = useRef(false);
-  useEffect(() => {
-    if (state.phase !== 'over' || reported.current) return;
-    reported.current = true;
-    onOver(resultOf(state));
-  }, [state, onOver]);
+  useReportOver(state, resultOf, onOver);
 
   useGameKeys((key) => {
     if (key === ' ') dispatch({ type: 'pump', now: now() });
@@ -241,7 +231,6 @@ function Play({ mode, seed, onOver }: PlayProps<BalloonResult>) {
   );
 }
 
-/** Expected points a balloon against the stopping point, with the best plan and the player's. */
 function ExpectedChart({ k }: { k: KindReview }) {
   const W = 320;
   const H = 150;

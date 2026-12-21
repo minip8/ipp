@@ -1,4 +1,3 @@
-/** Pure helpers for the question bank: URL filters, grouping, navigation, cache updates. */
 import type {
   AnswerFeedback,
   PublicQuizQuestion,
@@ -36,11 +35,6 @@ export function parseFilters(params: Pick<URLSearchParams, 'get'>): BankFilters 
   };
 }
 
-/**
- * Query string for the bank page (`?` included, empty when nothing is set). The page is at one
- * place: an open question, else a subtopic's question list, else the overview of subtopics. A
- * question says which subtopic it is in, so `subtopic` is only written without one.
- */
 export function bankSearch(
   filters: BankFilters,
   question: string | null,
@@ -73,7 +67,7 @@ export const STATUS_LABEL: Record<QuizQuestionStatus, string> = {
   pending: 'Waiting for your self-grade',
 };
 
-export function statusGroup(s: QuizQuestionStatus): Exclude<StatusFilter, 'all'> {
+function statusGroup(s: QuizQuestionStatus): Exclude<StatusFilter, 'all'> {
   if (s === 'unanswered') return 'new';
   return s === 'correct' ? 'correct' : 'missed';
 }
@@ -87,7 +81,6 @@ export function matches(item: QuizBankItem, f: BankFilters): boolean {
   );
 }
 
-/** Search text as it is compared: lower case, runs of spaces collapsed. */
 export function normalizeQuery(text: string): string {
   return text.toLowerCase().replace(/\s+/g, ' ').trim();
 }
@@ -106,11 +99,6 @@ export function matchesQuery(item: QuizBankItem, query: string): boolean {
   return words.every((w) => text.includes(w));
 }
 
-/**
- * Items matching the filters and the search text, in bank order. `keep` holds ids that stay
- * listed even when they no longer match (a question answered under "New" should not vanish while
- * the user is on it).
- */
 export function filterItems(
   items: QuizBankItem[],
   f: BankFilters,
@@ -120,13 +108,12 @@ export function filterItems(
   return items.filter((i) => keep.has(i.question.id) || (matches(i, f) && matchesQuery(i, query)));
 }
 
-export interface SubtopicGroup {
+interface SubtopicGroup {
   subtopic: string;
   items: QuizBankItem[];
 }
 
-/** Consecutive runs of the same subtopic (the API already orders the bank by subtopic). */
-export function groupBySubtopic(items: QuizBankItem[]): SubtopicGroup[] {
+function groupBySubtopic(items: QuizBankItem[]): SubtopicGroup[] {
   const groups: SubtopicGroup[] = [];
   for (const i of items) {
     const last = groups.at(-1);
@@ -149,16 +136,12 @@ export function statusCounts(items: QuizBankItem[]): StatusCounts {
   return c;
 }
 
-/** A subtopic as the overview shows it: what the filters leave, against everything it holds. */
 export interface SubtopicSummary {
   subtopic: string;
-  /** the questions the filters and the search leave, in bank order */
   items: QuizBankItem[];
-  /** progress over every question of the subtopic, whatever the filters */
   overall: StatusCounts;
 }
 
-/** The subtopics that still have a listed question, in bank order. */
 export function summariseSubtopics(all: QuizBankItem[], list: QuizBankItem[]): SubtopicSummary[] {
   const bySubtopic = new Map<string, QuizBankItem[]>();
   for (const i of all) {
@@ -172,7 +155,6 @@ export function summariseSubtopics(all: QuizBankItem[], list: QuizBankItem[]): S
   }));
 }
 
-/** The subtopics on either side of `subtopic`; a missing one has no neighbours. */
 export function subtopicNeighbours<G extends SubtopicGroup>(
   groups: G[],
   subtopic: string | null,
@@ -185,12 +167,10 @@ export function subtopicNeighbours<G extends SubtopicGroup>(
   };
 }
 
-/** Where opening a list of questions lands: the first one still to get right, else the first. */
 export function entryQuestion(items: QuizBankItem[]): string | null {
   return nextToPractise(items, null) ?? items[0]?.question.id ?? null;
 }
 
-/** Previous and next question ids around `id` in `list`; a missing id starts from the top. */
 export function neighbours(
   list: QuizBankItem[],
   id: string | null,
@@ -203,7 +183,6 @@ export function neighbours(
   };
 }
 
-/** The first question after `id` (wrapping) that has not been answered correctly. */
 export function nextToPractise(list: QuizBankItem[], id: string | null): string | null {
   const start = id === null ? -1 : list.findIndex((i) => i.question.id === id);
   for (let k = 1; k <= list.length; k++) {
@@ -213,12 +192,10 @@ export function nextToPractise(list: QuizBankItem[], id: string | null): string 
   return null;
 }
 
-/** Same mapping as an attempt's per-question outcome. */
-export function statusFromFeedback(f: AnswerFeedback): QuizQuestionStatus {
+function statusFromFeedback(f: AnswerFeedback): QuizQuestionStatus {
   return outcomeOf(f) ?? 'unanswered';
 }
 
-/** The bank item after an answer was recorded. */
 export function itemWithFeedback(
   item: QuizBankItem,
   f: AnswerFeedback,

@@ -1,8 +1,4 @@
 'use client';
-/**
- * The shapes of shape code, drawn in SVG, and a row of them. Each shape has its own form and its
- * own colour from the design tokens, so a row reads at a glance and still reads without colour.
- */
 import { SHAPE_CODE_SHAPES, type ShapeCodeShape } from '@ipp/contracts';
 import { cn } from '@/lib/utils';
 import { describeRow } from './logic';
@@ -37,8 +33,7 @@ function Body({ shape }: { shape: ShapeCodeShape }) {
   }
 }
 
-/** One shape, by its index in `SHAPE_CODE_SHAPES`. */
-export function ShapeCodeGlyph({ shape, className }: { shape: number; className?: string }) {
+function ShapeCodeGlyph({ shape, className }: { shape: number; className?: string }) {
   const name = SHAPE_CODE_SHAPES[shape] ?? 'circle';
   return (
     <svg
@@ -54,10 +49,6 @@ export function ShapeCodeGlyph({ shape, className }: { shape: number; className?
   );
 }
 
-/**
- * A row of four shapes, each in a cell of its own, with the place numbers above (`numbered`) and
- * an optional line of small labels under each (the digits of the code that made the row).
- */
 export function ShapeRow({
   row,
   size = 'lg',
@@ -70,11 +61,8 @@ export function ShapeRow({
   row: readonly number[];
   size?: 'lg' | 'sm';
   numbered?: boolean;
-  /** A label under each shape (the digit naming the place it came from). */
   under?: readonly string[];
-  /** The under labels are the answer: drawn in the accent. */
   highlight?: boolean;
-  /** Said to a screen reader before the shapes: "In". */
   label: string;
   testId?: string;
 }) {

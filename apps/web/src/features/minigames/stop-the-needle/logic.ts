@@ -1,15 +1,3 @@
-/**
- * Stop the needle, in the browser: the dials of a run (from its seed), the run as a pure reducer
- * driven by the clock and the presses, and the numbers of the review. The needle's angle and a
- * stop's credit are the contract's (`stopTheNeedleAngle`, `stopTheNeedleCredit`), so what this
- * marks is what the API recomputes.
- *
- * A round goes: its dials shown still (`ready`), the needles sweeping (`sweep`, the time every
- * needle's angle is measured from), then the stopped needles and their marks (`result`). Every
- * change happens at its scheduled time (the sweep starts `READY_MS` after the round appeared, a
- * dial times out its turns after the sweep began), not at the tick that notices it, and a press
- * is placed at its own time, so neither the marking nor the drawing depends on tick granularity.
- */
 import {
   STOP_THE_NEEDLE_MIN_BEHIND,
   STOP_THE_NEEDLE_MIN_CLEAR,
@@ -37,20 +25,11 @@ import { Rng, shuffled } from '../shell/rng';
 
 export type NeedleDial = StopTheNeedleDialSpec;
 
-/** The longest run of dials turning the same way in `single`. */
 export const MAX_DIR_RUN = 3;
-/**
- * The needle takes at least this long to reach its zone's near edge, so the first pass of a
- * fast dial can be timed rather than caught by surprise.
- */
 export const MIN_APPROACH_MS = 600;
 
 const key = (d: NeedleDial) => `${d.speed},${d.dir},${d.start},${d.zone},${d.width}`;
 
-/**
- * The speeds of a round's `n` dials, in a random order, each at least the contract's gap from the
- * others: the slack of the range less the gaps is shared out at random, then the gaps put back.
- */
 function roundSpeeds(range: readonly [number, number], n: number, rng: Rng): number[] {
   const slack = range[1] - range[0] - STOP_THE_NEEDLE_SPEED_GAP * (n - 1);
   const cuts = Array.from({ length: n }, () => rng.int(0, slack)).sort((a, b) => a - b);
@@ -60,13 +39,6 @@ function roundSpeeds(range: readonly [number, number], n: number, rng: Rng): num
   );
 }
 
-/**
- * The dials of a run, round by round, a function of the seed and mode alone. Each dial's speed
- * and zone width are drawn from its round's level; the zone's middle is placed ahead of the start
- * in the direction of travel, with its near edge at least a quarter turn (and `MIN_APPROACH_MS`
- * of travel) away and its far edge short of the start. The dials of one round differ in speed by
- * the contract's gap, and no dial repeats another of the run.
- */
 export function needleRounds(seed: number, mode: string): NeedleDial[][] {
   const rng = new Rng((seed ^ 0x5d1a_77e3) >>> 0);
   const seen = new Set<string>();
@@ -109,14 +81,11 @@ export function needleRounds(seed: number, mode: string): NeedleDial[][] {
   return rounds;
 }
 
-/** When the needle first reaches its zone's middle, ms after the sweep began. */
 export const centreMs = (d: NeedleDial) => (stopTheNeedleLead(d) / d.speed) * 1000;
-/** How long the needle is inside the zone on each pass. */
 export const zoneMs = (d: NeedleDial) => (d.width / d.speed) * 1000;
 
 export type Phase = 'countdown' | 'ready' | 'sweep' | 'result' | 'over';
 
-/** A dial of the round on screen: null while it sweeps, then its press (null for a miss). */
 export type DialStop = { pressMs: number | null } | null;
 
 export interface RunState {
@@ -124,19 +93,14 @@ export interface RunState {
   seed: number;
   rounds: NeedleDial[][];
   phase: Phase;
-  /** When the phase began: the countdown, the round appearing, the sweep, the marks. */
   phaseAt: number;
-  /** The countdown's digit. */
   frame: number;
-  /** The round on screen. */
   index: number;
-  /** One per dial of the round on screen. */
   stops: DialStop[];
-  /** The rounds finished. */
   done: StopTheNeedleRound[];
 }
 
-export type RunAction =
+type RunAction =
   | { type: 'tick'; now: number }
   | { type: 'press'; dial: number; now: number }
   | { type: 'stop' };
@@ -155,7 +119,6 @@ export const initRun = (mode: string, seed: number, now: number): RunState => ({
 
 export const currentDials = (s: RunState): NeedleDial[] => s.rounds[s.index] ?? [];
 
-/** When the needles of the round on screen start (or started); null outside a round. */
 export function sweepAt(s: RunState): number | null {
   if (s.phase === 'ready') return s.phaseAt + STOP_THE_NEEDLE_READY_MS;
   if (s.phase === 'sweep') return s.phaseAt;
@@ -163,7 +126,6 @@ export function sweepAt(s: RunState): number | null {
   return null;
 }
 
-/** When the round on screen was done, from the sweep: its last press or timeout. */
 function roundEndOf(s: RunState): number {
   return Math.max(
     0,
@@ -179,7 +141,6 @@ function startRound(s: RunState, index: number, at: number): RunState {
   return { ...s, phase: 'ready', phaseAt: at, index, stops: Array.from({ length: n }, () => null) };
 }
 
-/** The sweep's dials that have run out of time by `t` ms are misses; all done ends the round. */
 function settle(s: RunState, t: number): RunState {
   const dials = currentDials(s);
   let stops = s.stops;
@@ -205,7 +166,6 @@ function tick(s0: RunState, now: number): RunState {
     if (digit !== null) return digit === s.frame ? s : { ...s, frame: digit };
     s = startRound(s, 0, s.phaseAt + COUNTDOWN_MS);
   }
-  // Catch up with every scheduled change up to `now`, in order.
   for (;;) {
     if (s.phase === 'ready') {
       const at = s.phaseAt + STOP_THE_NEEDLE_READY_MS;
@@ -230,7 +190,6 @@ export function runReducer(s: RunState, a: RunAction): RunState {
       return tick(s, a.now);
     case 'press': {
       const at = tick(s, a.now);
-      // Before the needles start, between rounds, or a dial already stopped or out of time.
       if (at.phase !== 'sweep' || at.stops[a.dial] !== null) return at;
       const d = currentDials(at)[a.dial];
       if (!d) return at;
@@ -245,11 +204,9 @@ export function runReducer(s: RunState, a: RunAction): RunState {
   }
 }
 
-/** What the run reports: null when it was stopped before a round was finished. */
 export const resultOf = (s: RunState): StopTheNeedleResult | null =>
   s.done.length > 0 ? { rounds: s.done } : null;
 
-/** The credits so far: every finished round, and the dials of the round on screen already done. */
 export function runScore(s: RunState): number {
   let sum = 0;
   for (const r of s.done) for (const d of r.dials) sum += stopTheNeedleCredit(d, d.pressMs);
@@ -261,28 +218,19 @@ export function runScore(s: RunState): number {
   return sum;
 }
 
-/** Where a dial's needle is `ms` after its sweep began, its stop or its time limit holding it. */
 export function needleAngle(d: NeedleDial, mode: string, ms: number, stop: DialStop): number {
   if (stop && stop.pressMs !== null) return stopTheNeedleAngle(d, stop.pressMs);
   const limit = stopTheNeedleDialMs(d.speed, mode);
   return stopTheNeedleAngle(d, Math.min(Math.max(0, ms), limit));
 }
 
-// ---------------------------------------------------------------- the review
-
-/**
- * Stops further than this from the zone's middle are left out of the timing figures: they are
- * not a mistimed press but a press at the wrong pass, which says nothing about early or late.
- */
-export const TIMING_WINDOW_DEG = 60;
+const TIMING_WINDOW_DEG = 60;
 
 export interface StopReview {
   dial: StopTheNeedleDial;
   outcome: StopTheNeedleOutcome;
   credit: number;
-  /** Where the needle stopped; null for a miss. */
   angle: number | null;
-  /** Early (negative) or late, in ms of travel; null for a miss or a stop far off. */
   offsetMs: number | null;
 }
 
@@ -298,14 +246,13 @@ export function reviewDial(dial: StopTheNeedleDial): StopReview {
   };
 }
 
-/** Speed bands of the review, by degrees a second: a turn in 2.8 s or more, 1.8 to 2.8 s, less. */
-export const SPEED_BANDS = [
+const SPEED_BANDS = [
   { id: 'slow', label: 'Slow', note: 'a turn in 2.8 s or more', below: 130 },
   { id: 'medium', label: 'Medium', note: 'a turn in 1.8 to 2.8 s', below: 200 },
   { id: 'fast', label: 'Fast', note: 'a turn in under 1.8 s', below: Number.POSITIVE_INFINITY },
 ] as const;
 export type SpeedBand = (typeof SPEED_BANDS)[number]['id'];
-export const bandOf = (speed: number): SpeedBand =>
+const bandOf = (speed: number): SpeedBand =>
   (SPEED_BANDS.find((b) => speed < b.below) ?? SPEED_BANDS[2]).id;
 
 const mean = (xs: number[]) =>
@@ -316,11 +263,8 @@ export interface Tally {
   hits: number;
   outside: number;
   misses: number;
-  /** Mean signed offset of the timed stops, ms (negative early); null without any. */
   biasMs: number | null;
-  /** Mean size of the offset of the timed stops, ms. */
   errorMs: number | null;
-  /** Mean credit, null for no dials. */
   meanCredit: number | null;
 }
 
@@ -337,15 +281,12 @@ function tally(stops: readonly StopReview[]): Tally {
   };
 }
 
-/** Stops in the zone as a whole percentage of the dials, null for none. */
 export const hitPct = (t: Tally) => (t.total > 0 ? Math.round((100 * t.hits) / t.total) : null);
 
 export interface NeedleSummary {
-  /** Round by round, dial by dial. */
   rounds: StopReview[][];
   all: Tally;
   bands: { id: SpeedBand; label: string; note: string; tally: Tally }[];
-  /** In `multi`: the dials of rounds of two and of three. */
   bySize: { size: number; tally: Tally }[];
 }
 
@@ -369,17 +310,14 @@ export function summarize(r: StopTheNeedleResult): NeedleSummary {
   };
 }
 
-/** A mean offset this large, either way, is a habit worth correcting. */
-export const BIAS_MS = 15;
+const BIAS_MS = 15;
 
-/** Early or late in words: "34 ms late", "on time". */
 export function timingWords(ms: number | null): string {
   if (ms === null) return '–';
   if (ms === 0) return 'on time';
   return `${Math.abs(ms)} ms ${ms < 0 ? 'early' : 'late'}`;
 }
 
-/** Advice that depends on how the run went, most useful first. */
 export function advice(s: NeedleSummary, mode: string): string[] {
   const out: string[] = [];
   const timed = s.rounds.flat().filter((x) => x.offsetMs !== null).length;

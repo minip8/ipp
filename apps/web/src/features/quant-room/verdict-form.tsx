@@ -21,7 +21,6 @@ export function VerdictForm({
   idPrefix: string;
   /** Percentages instead of words, where the row is narrow. */
   compact?: boolean;
-  /** Offer "No score" (closing a question without a verdict). */
   allowNone?: boolean;
 }) {
   return (

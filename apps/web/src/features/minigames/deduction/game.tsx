@@ -1,12 +1,6 @@
 'use client';
-/**
- * Hidden figure: the play screen and the review. At the top, the figure being built, large, with
- * the feedback on the last guess and the Guess button beside it; under it a row of four options
- * per attribute of the round; the guesses so far beside (or, on a phone, below). The rows take
- * the room of the mode's largest round from the start, so nothing moves as rounds grow.
- */
 import { DEDUCTION_MAX_GUESSES, type DeductionResult, deduction } from '@ipp/contracts';
-import { type CSSProperties, useCallback, useEffect, useReducer, useRef } from 'react';
+import { type CSSProperties, useCallback, useReducer } from 'react';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
 import { cn } from '@/lib/utils';
@@ -19,6 +13,7 @@ import {
   ReviewSection,
   ReviewStats,
   useGameKeys,
+  useReportOver,
   useTicker,
 } from '../shell/kit';
 import { defineMinigameModule, type PlayProps } from '../shell/types';
@@ -39,19 +34,13 @@ import {
   scoreOf,
 } from './logic';
 
-/** The height of one row of options, with its gap (the rows' room is reserved from it). */
 const ROW_REM = 4;
 
 function Play({ mode, seed, onOver }: PlayProps<DeductionResult>) {
   const [state, dispatch] = useReducer(runReducer, null, () => initRun(mode, seed, now()));
   useTicker(useCallback((t: number) => dispatch({ type: 'tick', now: t }), []));
 
-  const reported = useRef(false);
-  useEffect(() => {
-    if (state.phase !== 'over' || reported.current) return;
-    reported.current = true;
-    onOver(resultOf(state));
-  }, [state, onOver]);
+  useReportOver(state, resultOf, onOver);
 
   const between = finishedRound(state);
   const lastRound = state.index + 1 >= state.plan.length;
@@ -157,8 +146,6 @@ function Play({ mode, seed, onOver }: PlayProps<DeductionResult>) {
             </div>
             <div
               className="mt-4 space-y-1 sm:min-h-(--ded-rows)"
-              // The room of the mode's largest round, beside the history; on a phone the history
-              // follows the rows directly.
               style={{ '--ded-rows': `${maxRows * ROW_REM}rem` } as CSSProperties}
               data-testid="ded-rows"
             >

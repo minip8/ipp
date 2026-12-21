@@ -1,11 +1,4 @@
 'use client';
-/**
- * The Interviews tab's "New interview", the same in both tracks: "Practise with the AI" is the
- * interview builder (a staged mock interview with the AI interviewer), "Interview someone"
- * (`?mode=host`) the track's room setup: a coding room on a problem from the library, or a quant
- * room on questions of the bank. The switch sits at the top of each setup panel, so switching
- * modes leaves it where it was.
- */
 import type { Track } from '@ipp/contracts';
 import dynamic from 'next/dynamic';
 import { Skeleton } from '@/components/ui/skeleton';

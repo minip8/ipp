@@ -14,13 +14,7 @@
  * - OpenRouter `openai/gpt-6.2-sol` (the model the OpenRouter quickstart resolves to)
  */
 import Anthropic from '@anthropic-ai/sdk';
-import {
-  AI_PROVIDERS,
-  type AiKeyProblem,
-  AiModelId,
-  type AiModelOption,
-  type AiProvider,
-} from '@ipp/contracts';
+import { type AiKeyProblem, AiModelId, type AiModelOption, type AiProvider } from '@ipp/contracts';
 import {
   AnthropicModelClient,
   anthropicClient,
@@ -41,28 +35,21 @@ import {
 } from './openai-compat';
 import type { InterviewerConfig } from './types';
 
-export interface ListOptions {
+interface ListOptions {
   fetch?: typeof fetch;
   timeoutMs?: number;
 }
 
-export interface ProviderSpec {
+interface ProviderSpec {
   id: AiProvider;
-  /** Fixed. Nothing a user sends can change where their key is sent. */
   baseURL: string;
   defaultModel: string;
-  /** Env variable overriding `defaultModel`. */
   modelEnv: string;
-  /** Curated ordering (most capable first) and the list shown when live listing fails. */
   curated: { id: string; label: string }[];
   createClient(apiKey: string, model: string, opts?: { fetch?: typeof fetch }): ModelClient;
-  /** Chat-capable models the key can use, as the provider lists them. */
   listModels(apiKey: string, opts?: ListOptions): Promise<{ id: string; label: string }[]>;
-  /** One cheap check that the key works (and, where the API allows, can pay for the model). */
   verify(apiKey: string, model: string, opts?: ListOptions): Promise<VerifyResult>;
 }
-
-// ---------------------------------------------------------------- error classification
 
 const msg = (e: ProviderError) => `${e.message}`.slice(0, 300);
 
@@ -102,7 +89,7 @@ export const classifyOpenAI: HttpClassifier = (status, e) => {
 };
 
 /** Google Gemini: aistudio.google.com/docs/api-errors (array or object bodies). */
-export const classifyGemini: HttpClassifier = (status, e) => {
+const classifyGemini: HttpClassifier = (status, e) => {
   const tags = `${e.status ?? ''} ${e.reasons.join(' ')} ${e.message}`;
   if (
     status === 401 ||
@@ -132,7 +119,7 @@ export const classifyGemini: HttpClassifier = (status, e) => {
 };
 
 /** OpenRouter: openrouter.ai/docs/api-reference/errors. */
-export const classifyOpenRouter: HttpClassifier = (status, e) => {
+const classifyOpenRouter: HttpClassifier = (status, e) => {
   switch (status) {
     case 401:
       return { kind: 'permanent', keyFailure: 'invalid', message: 'invalid key' };
@@ -141,10 +128,8 @@ export const classifyOpenRouter: HttpClassifier = (status, e) => {
         ? { kind: 'permanent', keyFailure: 'spend_limit', message: 'key limit reached' }
         : { kind: 'permanent', keyFailure: 'billing', message: 'insufficient credits' };
     case 403:
-      // A moderation / guardrail block of this request, not a problem with the key.
       return { kind: 'permanent', message: `blocked by moderation: ${msg(e)}` };
     case 404:
-      // No endpoint serves this model (with these parameters): the model, not the key.
       return { kind: 'permanent', modelUnavailable: true, message: `no endpoint: ${msg(e)}` };
     case 429:
       return { kind: 'transient', keyFailure: 'rate_limited', message: 'rate limited' };
@@ -154,8 +139,6 @@ export const classifyOpenRouter: HttpClassifier = (status, e) => {
       return genericHttpFailure(status, e);
   }
 };
-
-// ---------------------------------------------------------------- shared HTTP helpers
 
 async function getJson(
   url: string,
@@ -224,10 +207,8 @@ function verdictOf(f: HttpFailure): VerifyResult {
   return { ok: false, problem: 'unverifiable' };
 }
 
-// ---------------------------------------------------------------- listing filters
-
 /** OpenAI's list has no capability fields: keep general chat/reasoning text models by id. */
-export function openAIChatModel(id: string): boolean {
+function openAIChatModel(id: string): boolean {
   if (!/^(gpt-|o\d|chatgpt-)/.test(id)) return false;
   if (
     /(audio|realtime|transcribe|tts|image|search|embedding|moderation|instruct|dall-e|whisper|codex|computer-use|deep-research|oss)/i.test(
@@ -235,15 +216,11 @@ export function openAIChatModel(id: string): boolean {
     )
   )
     return false;
-  // Dated snapshots duplicate their alias and make the list unusable.
   return !/-\d{4}-\d{2}-\d{2}$/.test(id);
 }
 
 /** Gemini native list entries that can chat (generateContent) and are general text models. */
-export function geminiChatModel(m: {
-  name?: string;
-  supportedGenerationMethods?: string[];
-}): boolean {
+function geminiChatModel(m: { name?: string; supportedGenerationMethods?: string[] }): boolean {
   const id = (m.name ?? '').replace(/^models\//, '');
   if (!id.startsWith('gemini-')) return false;
   if (!m.supportedGenerationMethods?.includes('generateContent')) return false;
@@ -251,8 +228,6 @@ export function geminiChatModel(m: {
 }
 
 const validId = (id: string) => AiModelId.safeParse(id).success;
-
-// ---------------------------------------------------------------- the table
 
 const OPENAI_BASE = 'https://api.openai.com/v1';
 const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta/openai';
@@ -295,7 +270,6 @@ export const PROVIDERS: Record<AiProvider, ProviderSpec> = {
           if (out.length >= 200) break;
           if (m.lifecycle === 'retired') continue;
           const c = m.capabilities;
-          // The interviewer needs adaptive thinking, effort and structured outputs.
           const usable = c
             ? c.thinking?.types?.adaptive?.supported &&
               c.effort?.supported &&
@@ -418,7 +392,6 @@ export const PROVIDERS: Record<AiProvider, ProviderSpec> = {
       reportsCost: true,
     }),
     async listModels(_apiKey, opts = {}) {
-      // The catalogue is public: the key is not sent anywhere for this.
       const { status, body } = await getJson(
         `${OPENROUTER_BASE}/models?supported_parameters=structured_outputs`,
         {},
@@ -445,7 +418,6 @@ export const PROVIDERS: Record<AiProvider, ProviderSpec> = {
         .map((m) => ({ id: m.id as string, label: m.name || (m.id as string) }));
     },
     async verify(apiKey, _model, opts = {}) {
-      // GET /key describes the key without generating anything.
       try {
         const { status, body } = await getJson(
           `${OPENROUTER_BASE}/key`,
@@ -465,9 +437,6 @@ export const PROVIDERS: Record<AiProvider, ProviderSpec> = {
   },
 };
 
-// ---------------------------------------------------------------- entry points
-
-/** Default model per provider: env overrides (config) win over the built-in defaults. */
 export function defaultModelFor(config: InterviewerConfig, provider: AiProvider): string {
   if (provider === 'anthropic') return config.model || PROVIDERS.anthropic.defaultModel;
   return config.models?.[provider] || PROVIDERS[provider].defaultModel;
@@ -483,7 +452,6 @@ export function createModelClient(
   return PROVIDERS[provider].createClient(apiKey, model, opts);
 }
 
-/** One cheap call to check a key before it is stored, on the provider's default model. */
 export function verifyProviderKey(
   provider: AiProvider,
   apiKey: string,
@@ -533,5 +501,3 @@ function arrange(
   }
   return sorted.map((m) => ({ id: m.id, label: m.label, default: m.id === defaultModel }));
 }
-
-export const providerLabel = (p: AiProvider) => AI_PROVIDERS[p].label;

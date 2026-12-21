@@ -3,7 +3,6 @@ import { ToggleGroup } from 'radix-ui';
 import type * as React from 'react';
 import { cn } from '@/lib/utils';
 
-/** Single-choice segmented control. */
 export function Segmented<T extends string>({
   value,
   onValueChange,

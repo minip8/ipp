@@ -1,11 +1,4 @@
 'use client';
-/**
- * The candidate's market on the current game: bid, offer and size, checked as they type with
- * the contract's own `quoteProblem` (each problem in words under its field), posted with Enter.
- * Arrow keys move a field by one tick (Shift: five), Alt with them moves the whole market; the
- * buttons do the same by touch. After a trade or a reveal the last numbers stay as the starting
- * point, so quoting again is one keystroke away.
- */
 import type { QuantGameView } from '@ipp/contracts';
 import { ChevronDownIcon, ChevronUpIcon, SendIcon } from 'lucide-react';
 import { type FormEvent, type KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
@@ -48,7 +41,6 @@ export function QuoteForm({ index, game }: { index: number; game: QuantGameView 
   const [error, setError] = useState<string | null>(null);
   const inputs = useRef<Partial<Record<QuoteField, HTMLInputElement | null>>>({});
 
-  // A market posted by someone else in the pad (a collaborator) becomes the starting point too.
   const live = game.quote;
   const liveRef = useRef(live);
   liveRef.current = live;
@@ -92,7 +84,6 @@ export function QuoteForm({ index, game }: { index: number; game: QuantGameView 
     setError(null);
     try {
       const round = await postQuote({ index, ...quote });
-      // The market as the server keeps it (snapped to the tick), ready to be moved and re-posted.
       const posted = round.questions.find((q) => q.index === index)?.game?.quote;
       if (posted) setDraft(draftOf(posted));
       setDirty(false);

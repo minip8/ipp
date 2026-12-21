@@ -1,11 +1,4 @@
 'use client';
-/**
- * Order book: the play screen and the review. Each instrument is a card with its two prices as
- * buttons ("Sell at 41", "Buy at 43") and the units held between them; under the cards a panel
- * shows the position broken into products and the cash, the mark of the last attempt in a line
- * of its own, and Submit, No arbitrage and Skip. On a phone the cards stack and the panel sticks
- * to the bottom of the screen, so the position is always in sight while trading.
- */
 import {
   type OrderBookInstrument,
   type OrderBookResult,
@@ -15,7 +8,7 @@ import {
   orderBookWrong,
 } from '@ipp/contracts';
 import { CheckIcon, MinusIcon, XIcon } from 'lucide-react';
-import { useCallback, useEffect, useReducer, useRef } from 'react';
+import { useCallback, useReducer } from 'react';
 import { Kbd } from '@/components/ui/kbd';
 import { cn } from '@/lib/utils';
 import {
@@ -28,6 +21,7 @@ import {
   ReviewSection,
   ReviewStats,
   useGameKeys,
+  useReportOver,
   useTicker,
 } from '../shell/kit';
 import { defineMinigameModule, type PlayProps } from '../shell/types';
@@ -50,7 +44,6 @@ import {
   signed,
 } from './logic';
 
-/** Each product's tile: a colour and its letter, so it reads in greyscale too. */
 const PRODUCT_TONE = [
   'border-accent/40 bg-accent-soft text-accent-text',
   'border-ok/40 bg-ok-soft text-ok-text',
@@ -72,7 +65,6 @@ function ProductTile({ p, className }: { p: number; className?: string }) {
   );
 }
 
-/** "2A + B" as tiles. */
 function Composition({ counts }: { counts: readonly number[] }) {
   const terms = counts.flatMap((c, p) => (c > 0 ? [[c, p] as const] : []));
   return (
@@ -197,12 +189,7 @@ function Play({ mode, seed, onOver }: PlayProps<OrderBookResult>) {
   const [state, dispatch] = useReducer(runReducer, null, () => initRun(mode, seed, now()));
   useTicker(useCallback((t: number) => dispatch({ type: 'tick', now: t }), []));
 
-  const reported = useRef(false);
-  useEffect(() => {
-    if (state.phase !== 'over' || reported.current) return;
-    reported.current = true;
-    onOver(resultOf(state));
-  }, [state, onOver]);
+  useReportOver(state, resultOf, onOver);
 
   useGameKeys((key) => {
     const k = key.length === 1 ? key.toLowerCase() : key;

@@ -1,10 +1,4 @@
 'use client';
-/**
- * Code compare: the play screen and the review. The stage has a fixed height (the countdown,
- * the reference and its four candidates, the blank between rounds) and the mark of the last
- * round sits in a reserved line under it, so nothing moves from one round to the next. Picks come
- * from a tap on a candidate or keys 1 to 4.
- */
 import {
   CODE_COMPARE_ROUNDS,
   CODE_COMPARE_WINDOWS,
@@ -13,7 +7,7 @@ import {
   codeCompare,
   codeCompareWindowMs,
 } from '@ipp/contracts';
-import { useCallback, useEffect, useReducer, useRef } from 'react';
+import { useCallback, useReducer } from 'react';
 import { cn } from '@/lib/utils';
 import {
   ChoiceButton,
@@ -25,6 +19,7 @@ import {
   ReviewSection,
   ReviewStats,
   useGameKeys,
+  useReportOver,
   useTicker,
 } from '../shell/kit';
 import { defineMinigameModule, type PlayProps } from '../shell/types';
@@ -44,7 +39,6 @@ import {
 
 const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
 
-/** A code in its reading groups, the groups apart by a little space. */
 function Code({ code, className, testId }: { code: string; className?: string; testId?: string }) {
   return (
     <span
@@ -77,12 +71,7 @@ function Play({ mode, seed, onOver }: PlayProps<CodeCompareResult>) {
     BAR_STEP_MS,
   );
 
-  const reported = useRef(false);
-  useEffect(() => {
-    if (state.phase !== 'over' || reported.current) return;
-    reported.current = true;
-    onOver(resultOf(state));
-  }, [state, onOver]);
+  useReportOver(state, resultOf, onOver);
 
   useGameKeys((key) => {
     if (!/^[1-4]$/.test(key)) return false;

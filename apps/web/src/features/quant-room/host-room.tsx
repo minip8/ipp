@@ -25,29 +25,24 @@ import { EMPTY_VERDICT, newerHostRound, openQuestion, type VerdictDraft, verdict
 
 type Action = 'queue' | 'pose' | 'hint' | 'follow-up' | 'close' | 'verdict';
 
-export type HostRoom = {
+type HostRoom = {
   padId: string;
   view: HostView | undefined;
   round: HostRoundView | null;
   loading: boolean;
   error: unknown;
   refetch: () => void;
-  /** The pad has ended: only missing verdicts can be given. */
   ended: boolean;
-  /** The step in flight, if any (its buttons show a spinner, the others wait). */
   busy: Action | null;
   setQueue: (ids: string[]) => Promise<boolean>;
-  /** Asks a question now; while another is open, the host confirms first (see `confirmPose`). */
   requestPose: (questionId: string) => void;
   pose: (questionId: string) => Promise<boolean>;
   hint: (index: number, rung: number) => Promise<boolean>;
   followUp: (index: number) => Promise<boolean>;
   close: (index: number) => Promise<boolean>;
   verdict: (index: number, d: VerdictDraft) => Promise<boolean>;
-  /** The verdict being written for the open question (kept across tabs and the bank). */
   draft: VerdictDraft;
   setDraft: (d: VerdictDraft) => void;
-  /** A pose waiting for the host to confirm closing the open question. */
   confirmPose: string | null;
   cancelPose: () => void;
   bankOpen: boolean;
@@ -62,7 +57,6 @@ export function useHostRoom(): HostRoom {
   return v;
 }
 
-/** Refusals that mean the host's view is behind the round: fetch it again. */
 const STALE = new Set(['not_open', 'wrong_index', 'already_posed', 'not_closed', 'stale']);
 
 export function HostRoomProvider({ children }: { children: ReactNode }) {
@@ -90,7 +84,6 @@ export function HostRoomProvider({ children }: { children: ReactNode }) {
       void qc.invalidateQueries({ queryKey: qk.hostView(padId), exact: true });
   }, [memberVersion, hostVersion, round, padId, qc]);
 
-  // A new open question starts with an empty verdict.
   const openIndex = round?.open ?? null;
   const lastOpen = useRef(openIndex);
   useEffect(() => {
@@ -103,7 +96,6 @@ export function HostRoomProvider({ children }: { children: ReactNode }) {
       qc.setQueryData<HostView>(qk.hostView(padId), (old) =>
         old ? { ...old, round: newerHostRound(old.round, next) } : old,
       );
-      // What is queued or asked shows in the bank's rows.
       void qc.invalidateQueries({ queryKey: ['pad', padId, 'host', 'bank'] });
     },
     [qc, padId],
@@ -156,10 +148,8 @@ export function HostRoomProvider({ children }: { children: ReactNode }) {
       pose: async (questionId) => {
         setConfirmPose(null);
         const open = openQuestion(round);
-        // A verdict already chosen for the open question is not lost by moving on.
         if (open && verdictOf(draft) && !(await close(open.index))) return false;
         const ok = await pose(questionId);
-        // Back to the desk, where the question just asked is.
         if (ok) setBankOpen(false);
         return ok;
       },

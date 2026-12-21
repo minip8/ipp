@@ -1,8 +1,3 @@
-/**
- * The signed-in user's daily AI usage and their own daily limits (ARCHITECTURE §7, "Spend
- * guard"). Accounts only: a guest has no key, so nothing to limit. Cost is an estimate from list
- * prices; the provider's bill is the truth.
- */
 import { SetAiLimitsRequest } from '@ipp/contracts';
 import { Hono } from 'hono';
 import { deleteLimits, saveLimits, usageStatus } from '../ai/limits';

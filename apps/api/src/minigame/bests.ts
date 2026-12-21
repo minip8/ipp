@@ -1,22 +1,12 @@
-/**
- * Assessment games on the server: personal bests from recorded runs. Pure, so it is unit-tested
- * without a database.
- */
 import { MINIGAME_SPECS, MINIGAMES, type Minigame, type MinigameBest } from '@ipp/contracts';
 
-/** A recorded run, reduced to what a best needs. */
-export interface MinigameBestCandidate {
+interface MinigameBestCandidate {
   game: string;
   mode: string;
   score: number;
   finishedAt: Date;
 }
 
-/**
- * The best per game and mode: the highest score, the earliest run on a tie. Ordered as the
- * contract lists the games and each game its modes; rows of a game or mode the contract no
- * longer has are ignored.
- */
 export function minigameBests(rows: readonly MinigameBestCandidate[]): MinigameBest[] {
   const best = new Map<string, MinigameBestCandidate>();
   for (const r of rows) {

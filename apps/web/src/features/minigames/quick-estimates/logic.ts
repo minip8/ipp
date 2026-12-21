@@ -1,9 +1,3 @@
-/**
- * Quick estimates, in the browser: the run's items (from the seed, `deckFor`), the reading of a
- * typed answer (3,200,000, 3.2e6, 3.2 × 10^6 and 3.2M are one number), the run as a pure reducer
- * driven by the clock and the field, and what the review shows. Points are the contract's
- * (`quickEstimatesPoints`), so what the screen shows is what the API scores.
- */
 import {
   QUICK_ESTIMATES_ANSWER_MAX,
   QUICK_ESTIMATES_FAMILY_IDS,
@@ -28,8 +22,6 @@ import { grouped, itemFrom, type QuickItem, scientific } from './items';
 
 export type { QuickItem } from './items';
 
-// ---------------------------------------------------------------- the deck
-
 const FAMILIES_OF = new Map<QuickEstimatesKind, QuickEstimatesFamily[]>(
   QUICK_ESTIMATES_KINDS.map((k) => [
     k,
@@ -37,8 +29,7 @@ const FAMILIES_OF = new Map<QuickEstimatesKind, QuickEstimatesFamily[]>(
   ]),
 );
 
-/** How many items of each kind: the mode's least of each, the rest spread at random. */
-export function kindCounts(mode: string, rng: Rng): Map<QuickEstimatesKind, number> {
+function kindCounts(mode: string, rng: Rng): Map<QuickEstimatesKind, number> {
   const m = quickEstimatesMode(mode);
   const counts = new Map<QuickEstimatesKind, number>(
     QUICK_ESTIMATES_KINDS.map((k) => [k, m.minPerKind]),
@@ -53,7 +44,7 @@ export function kindCounts(mode: string, rng: Rng): Map<QuickEstimatesKind, numb
 }
 
 /** The order of kinds: never one kind twice running (drawn by what is left, retried if stuck). */
-export function kindsFor(mode: string, rng: Rng): QuickEstimatesKind[] {
+function kindsFor(mode: string, rng: Rng): QuickEstimatesKind[] {
   const counts = kindCounts(mode, rng);
   const total = quickEstimatesMode(mode).items;
   for (let attempt = 0; attempt < 200; attempt++) {
@@ -80,7 +71,6 @@ export function kindsFor(mode: string, rng: Rng): QuickEstimatesKind[] {
 const itemRng = (seed: number, index: number) =>
   new Rng((seed ^ Math.imul(index + 1, 0x9e3779b1)) >>> 0);
 
-/** The run's items, from the seed: the kinds in order, each kind's families shuffled, none twice. */
 export function deckFor(mode: string, seed: number): QuickItem[] {
   const rng = new Rng(seed >>> 0);
   const kinds = kindsFor(mode, rng);
@@ -97,9 +87,7 @@ export function deckFor(mode: string, seed: number): QuickItem[] {
   });
 }
 
-// ---------------------------------------------------------------- typed answers
-
-export type Parsed =
+type Parsed =
   | { ok: true; value: number }
   | { ok: false; reason: 'empty' | 'negative' | 'junk' | 'large' };
 
@@ -110,7 +98,6 @@ const E_NOTATION = /^(.+?)\s*e\s*([+\-−]?\d{1,3})$/i;
 const SUFFIX = /^(.+?)\s*(k|mn|m|bn|b)$/i;
 const SUFFIX_SCALE: Record<string, number> = { k: 1e3, m: 1e6, mn: 1e6, b: 1e9, bn: 1e9 };
 
-/** A plain number: decimals, thousands grouped by commas or spaces (or not at all). */
 function plainNumber(text: string): number | null {
   const t = text.trim();
   if (GROUPED.test(t)) return Number(t.replace(/[,   ]/g, ''));
@@ -119,12 +106,7 @@ function plainNumber(text: string): number | null {
 
 const exponent = (text: string) => Number(text.replace('−', '-'));
 
-/**
- * A typed answer: a plain number (3,200,000 or 3200000), e notation (3.2e6), a power of ten
- * (3.2 × 10^6, 3.2x10^6, 10^6) or a suffix (k a thousand, m or mn a million, b or bn a billion;
- * either case). A leading ≈ or ~ is ignored. Negative numbers are refused: no answer is below 0.
- */
-export function parseAnswer(text: string): Parsed {
+function parseAnswer(text: string): Parsed {
   let t = text.trim().replace(/^[~≈]\s*/, '');
   if (!t) return { ok: false, reason: 'empty' };
   let negative = false;
@@ -152,27 +134,21 @@ export function parseAnswer(text: string): Parsed {
   if (value === null || !Number.isFinite(value)) return { ok: false, reason: 'junk' };
   if (value > QUICK_ESTIMATES_ANSWER_MAX) return { ok: false, reason: 'large' };
   if (negative && value !== 0) return { ok: false, reason: 'negative' };
-  // 3.2 × 10^6 is 3200000.0000000005 in floating point: keep the digits that were typed.
   return { ok: true, value: Number(value.toPrecision(12)) };
 }
 
-// ---------------------------------------------------------------- display
-
-/** A true value: whole numbers in full below 10¹², else four significant figures. */
-export function formatTruth(v: number): string {
+function formatTruth(v: number): string {
   if (v >= 1e12) return scientific(v, 4);
   if (Number.isInteger(v) || v >= 1000) return grouped(Math.round(v));
   return v.toLocaleString('en-US', { maximumSignificantDigits: 4 });
 }
 
-/** An answer as it was read: in full below 10¹², else to six significant figures. */
-export function formatAnswer(v: number): string {
+function formatAnswer(v: number): string {
   if (v >= 1e12) return scientific(v, 6);
   return grouped(v, v < 1 ? 6 : 4);
 }
 
-/** How far an answer is from the truth: "4.2% high", "2.4× too low", "exact", "3 too high". */
-export function offText(rule: QuickEstimatesRule, truth: number, answer: number): string {
+function offText(rule: QuickEstimatesRule, truth: number, answer: number): string {
   if (rule === 'exact') {
     const d = answer - truth;
     if (d === 0) return 'exact';
@@ -204,10 +180,7 @@ export const RULE_LABEL: Record<QuickEstimatesRule, string> = {
   exact: 'Exact answer',
 };
 
-// ---------------------------------------------------------------- the run
-
 export type Phase = 'countdown' | 'asking' | 'mark' | 'over';
-/** The longest text the field takes. */
 export const DRAFT_MAX = 24;
 
 export interface RunState {
@@ -215,14 +188,10 @@ export interface RunState {
   seed: number;
   deck: QuickItem[];
   phase: Phase;
-  /** When the phase began (`performance.now()`). */
   phaseAt: number;
-  /** The countdown's digit, or the whole seconds left on the item. */
   frame: number;
-  /** The item being asked, or marked. */
   index: number;
   draft: string;
-  /** Why the last submit was not taken; `notes` counts them, so a repeat is said again. */
   note: string | null;
   notes: number;
   entries: QuickEstimatesItem[];
@@ -306,7 +275,7 @@ function tick(s: RunState, now: number): RunState {
   return s;
 }
 
-export const NOTES = {
+const NOTES = {
   empty: 'Type a number first.',
   negative: 'No answer here is below zero.',
   junk: 'Type a number, like 3,200,000, 3.2e6 or 3.2M.',
@@ -337,19 +306,16 @@ export function runReducer(s: RunState, a: RunAction): RunState {
   }
 }
 
-/** What the run reports: null when it was stopped before an item was answered or passed. */
 export const resultOf = (s: RunState): QuickEstimatesResult | null =>
   s.entries.length > 0 ? { items: s.entries } : null;
 
 export const runScore = (s: RunState) => quickEstimatesScore({ items: s.entries });
 
-/** What the field reads the draft as, while typing: null when it is not a number yet. */
 export function readingOf(draft: string): string | null {
   const p = parseAnswer(draft);
   return p.ok ? `Reads as ${formatAnswer(p.value)}` : null;
 }
 
-/** The mark of an answer: the true value, how far off, and what it scored. */
 export function markOf(e: QuickEstimatesItem): {
   outcome: 'right' | 'wrong' | 'skipped';
   text: string;
@@ -364,8 +330,6 @@ export function markOf(e: QuickEstimatesItem): {
     text: `${truth} · ${off} · ${points} ${points === 1 ? 'point' : 'points'}`,
   };
 }
-
-// ---------------------------------------------------------------- the review
 
 export type RowOutcome = 'close' | 'far' | 'skipped' | 'timeout';
 
@@ -382,44 +346,38 @@ export interface ReviewRow {
   seconds: number;
 }
 
-export interface KindStats {
+interface KindStats {
   kind: QuickEstimatesKind;
   items: number;
   points: number;
   seconds: number;
 }
 
-export interface QuickEstimatesReview {
+interface QuickEstimatesReview {
   score: number;
   max: number;
   rows: ReviewRow[];
   answered: number;
-  /** Items scoring 7 or more. */
   close: number;
-  /** Median of how far the estimates were off, as a share of the truth (null with none). */
   medianOff: number | null;
-  /** Median of answer ÷ truth over the estimates, in doublings: above 0 runs high. */
   lean: number | null;
   exactItems: number;
   exactRight: number;
   passed: number;
   timeouts: number;
-  /** Mean seconds an answered item took (null with none). */
   meanSeconds: number | null;
   byKind: KindStats[];
 }
 
-/** An item that scored at least this is close; the review counts them. */
 export const CLOSE_POINTS = 7;
 
-export function median(xs: readonly number[]): number | null {
+function median(xs: readonly number[]): number | null {
   if (xs.length === 0) return null;
   const s = [...xs].sort((a, b) => a - b);
   const mid = Math.floor(s.length / 2);
   return s.length % 2 ? (s[mid] as number) : ((s[mid - 1] as number) + (s[mid] as number)) / 2;
 }
 
-/** answer ÷ truth in doublings, kept to ten either way (an answer of 0 is ten below). */
 const clampedDoublings = (truth: number, answer: number) =>
   answer > 0 ? Math.max(-10, Math.min(10, Math.log2(answer / truth))) : -10;
 
@@ -495,7 +453,6 @@ const KIND_PLURAL: Record<QuickEstimatesKind, string> = {
 
 const capitalized = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-/** What to learn from the run, a paragraph each: the lean, the weakest kind, exactness, time. */
 export function lessonOf(r: QuickEstimatesResult): string[] {
   const v = reviewOf(r);
   const out: string[] = [];
@@ -507,7 +464,6 @@ export function lessonOf(r: QuickEstimatesResult): string[] {
   }
   if (v.lean !== null && v.medianOff !== null) {
     const leanShare = 2 ** Math.abs(v.lean) - 1;
-    // A lean is worth naming when it is most of the typical miss: the misses share a side.
     const typical = Math.log2(1 + v.medianOff);
     if (v.answered >= 4 && Math.abs(v.lean) >= 0.04 && Math.abs(v.lean) >= 0.7 * typical)
       out.push(

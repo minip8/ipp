@@ -1,4 +1,10 @@
 'use client';
+import type { DrillConfig } from '@ipp/contracts';
+import { AlertCircleIcon, CheckIcon, SkipForwardIcon, TimerIcon, XIcon } from 'lucide-react';
+import { useEffect, useLayoutEffect, useReducer, useRef } from 'react';
+import { Button } from '@/components/ui/button';
+import { fieldClass } from '@/components/ui/input';
+import { Kbd } from '@/components/ui/kbd';
 /**
  * A run in progress: a 3-2-1 countdown, then one question at a time with the answer field
  * focused throughout. Enter sends, and the next question is there at once; Shift+Enter (or Skip)
@@ -9,12 +15,7 @@
  * fixed heights. Every pointer press outside the field is cancelled, so a tap on the page (or a
  * button) never takes focus from the field and the phone keyboard stays up.
  */
-import type { DrillConfig } from '@ipp/contracts';
-import { AlertCircleIcon, CheckIcon, SkipForwardIcon, TimerIcon, XIcon } from 'lucide-react';
-import { useEffect, useLayoutEffect, useReducer, useRef } from 'react';
-import { Button } from '@/components/ui/button';
-import { fieldClass } from '@/components/ui/input';
-import { Kbd } from '@/components/ui/kbd';
+import { useShake } from '@/features/minigames/shell/kit';
 import { formatClock } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import {
@@ -32,18 +33,8 @@ import {
   worked,
 } from './logic';
 
-/** How often the clock is looked at; the reducer re-renders only when what it shows changes. */
 const TICK_MS = 100;
-/** The clock turns to a warning colour for the last seconds. */
 const LOW_TIME_SEC = 10;
-
-const SHAKE: Keyframe[] = [
-  { transform: 'translateX(0)' },
-  { transform: 'translateX(-6px)' },
-  { transform: 'translateX(5px)' },
-  { transform: 'translateX(-3px)' },
-  { transform: 'translateX(0)' },
-];
 
 function LastMark({ a }: { a: Answered }) {
   if (a.outcome === 'right')
@@ -87,7 +78,6 @@ export function DrillRunScreen({
 }: {
   config: DrillConfig;
   seed: number;
-  /** Called once, when the clock runs out or the run is stopped. */
   onOver: (s: RunState) => void;
 }) {
   const [state, dispatch] = useReducer(runReducer, null, () =>
@@ -100,8 +90,6 @@ export function DrillRunScreen({
   const input = useRef<HTMLInputElement>(null);
   const field = useRef<HTMLDivElement>(null);
 
-  // Focus before paint: the page moved focus to a stand-in field on Start (inside the tap), so
-  // a phone keeps its keyboard up as focus moves here.
   useLayoutEffect(() => {
     input.current?.focus({ preventScroll: true });
   }, []);
@@ -123,13 +111,7 @@ export function DrillRunScreen({
     onOver(state);
   }, [state, onOver]);
 
-  // Text that is not an answer: the field shakes (unless motion is reduced) and keeps it.
-  const shakes = state.invalid?.count ?? 0;
-  useEffect(() => {
-    if (shakes === 0 || !field.current?.animate) return;
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-    field.current.animate(SHAKE, { duration: 260, easing: 'ease-out' });
-  }, [shakes]);
+  useShake(field, state.invalid?.count ?? 0);
 
   const running = state.phase === 'running';
   const q = running ? currentQuestion(state) : null;

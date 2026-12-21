@@ -1,10 +1,4 @@
 'use client';
-/**
- * Grid memory: the play screen and the review. The stage is a square of fixed size (the
- * countdown, then the grid, whichever its side), with a prompt line above and the mark and Give
- * up below, so nothing moves as the run goes from one round to the next. Cells are tapped, or
- * reached with the arrow keys and tapped with Space or Enter.
- */
 import { type GridMemoryResult, type GridMemoryRound, gridMemory } from '@ipp/contracts';
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import {
@@ -17,6 +11,7 @@ import {
   ReviewSection,
   ReviewStats,
   useGameKeys,
+  useReportOver,
   useTicker,
 } from '../shell/kit';
 import { defineMinigameModule, type PlayProps } from '../shell/types';
@@ -41,7 +36,6 @@ const ARROWS: Record<string, [number, number]> = {
   ArrowDown: [0, 1],
 };
 
-/** How each cell of the grid looks right now, and the order numbers shown on it. */
 function looksOf(s: RunState): { looks: CellLook[]; labels: (number | undefined)[] } {
   const side = s.round?.side ?? 4;
   const looks: CellLook[] = Array.from({ length: side * side }, () => 'idle');
@@ -76,12 +70,7 @@ function Play({ mode, seed, onOver }: PlayProps<GridMemoryResult>) {
   );
   const [keysUsed, setKeysUsed] = useState(false);
 
-  const reported = useRef(false);
-  useEffect(() => {
-    if (state.phase !== 'over' || reported.current) return;
-    reported.current = true;
-    onOver(resultOf(state));
-  }, [state, onOver]);
+  useReportOver(state, resultOf, onOver);
 
   useGameKeys((key) => {
     const arrow = ARROWS[key];
@@ -89,7 +78,6 @@ function Play({ mode, seed, onOver }: PlayProps<GridMemoryResult>) {
       setKeysUsed(true);
       dispatch({ type: 'move', dx: arrow[0], dy: arrow[1] });
     } else if (key === ' ' || key === 'Enter') {
-      // The first press only shows where the focus is.
       if (keysUsed) dispatch({ type: 'tapFocus', now: now() });
       setKeysUsed(true);
     } else if (key === 'g' || key === 'G') dispatch({ type: 'giveUp', now: now() });
@@ -97,7 +85,6 @@ function Play({ mode, seed, onOver }: PlayProps<GridMemoryResult>) {
     return true;
   });
 
-  // The keyboard's focus follows the game's, so a screen reader reads the cell the arrows are on.
   const cells = useRef<(HTMLButtonElement | null)[]>([]);
   useEffect(() => {
     if (keysUsed && state.phase !== 'countdown') cells.current[state.focus]?.focus();

@@ -1,10 +1,3 @@
-/**
- * Shape code, in the browser: the run's items (from its seed), the run as a pure reducer driven
- * by the clock and the picks, and what the review shows: each missed item worked through row by
- * row, and what the wrong picks had in common. How a code is applied and how a pick is marked
- * are the contract's (`shapeCodeApply`, `shapeCodeMark`), so what this plays is what the API
- * accepts.
- */
 import {
   SHAPE_CODE_CLOCK_MS,
   SHAPE_CODE_COUNT,
@@ -30,7 +23,7 @@ import { Rng, shuffled } from '../shell/rng';
 export const asMode = (mode: string): ShapeCodeMode =>
   (SHAPE_CODE_MODES as readonly string[]).includes(mode) ? (mode as ShapeCodeMode) : 'single';
 
-export const SHAPE_NAME: Record<ShapeCodeShape, string> = {
+const SHAPE_NAME: Record<ShapeCodeShape, string> = {
   circle: 'Circle',
   square: 'Square',
   triangle: 'Triangle',
@@ -39,14 +32,10 @@ export const SHAPE_NAME: Record<ShapeCodeShape, string> = {
   cross: 'Cross',
 };
 
-/** A row in words: "star, circle, cross, square". */
 export const describeRow = (row: readonly number[]) =>
   row.map((v) => SHAPE_NAME[SHAPE_CODE_SHAPES[v] ?? 'circle'].toLowerCase()).join(', ');
 
-// ---------------------------------------------------------------- codes
-
-/** Every code but the one that changes nothing: the 23 others, in order. */
-export const ALL_CODES: readonly string[] = (() => {
+const ALL_CODES: readonly string[] = (() => {
   const out: string[] = [];
   const go = (prefix: string) => {
     if (prefix.length === SHAPE_CODE_LENGTH) {
@@ -59,8 +48,7 @@ export const ALL_CODES: readonly string[] = (() => {
   return out;
 })();
 
-/** The code that undoes `code`: the place each shape goes to, rather than comes from. */
-export function inverseCode(code: string): string {
+function inverseCode(code: string): string {
   const out = new Array<string>(SHAPE_CODE_LENGTH);
   [...code].forEach((d, i) => {
     out[Number(d) - 1] = String(i + 1);
@@ -68,8 +56,7 @@ export function inverseCode(code: string): string {
   return out.join('');
 }
 
-/** A row taken back through a code: the row that `code` turns into `row`. */
-export function undoCode<T>(code: string, row: readonly T[]): T[] {
+function undoCode<T>(code: string, row: readonly T[]): T[] {
   const out = new Array<T>(row.length);
   [...code].forEach((d, i) => {
     out[Number(d) - 1] = row[i] as T;
@@ -77,16 +64,10 @@ export function undoCode<T>(code: string, row: readonly T[]): T[] {
   return out;
 }
 
-/** The code that takes `from` to `to` (two rows of the same distinct shapes). */
-export const codeBetween = (from: readonly number[], to: readonly number[]) =>
+const codeBetween = (from: readonly number[], to: readonly number[]) =>
   to.map((v) => from.indexOf(v) + 1).join('');
 
-/**
- * The one code that, in place `hidden` of `codes`, takes `input` to `output`: the row before it
- * is the input through the codes before; the row after it is the output taken back through the
- * codes after; the code is read off the two.
- */
-export function solveHidden(
+function solveHidden(
   codes: readonly string[],
   hidden: number,
   input: readonly number[],
@@ -99,14 +80,12 @@ export function solveHidden(
   return codeBetween(before, after);
 }
 
-/** The code with the digits of places `i` and `j` swapped. */
-export const swapDigits = (code: string, i: number, j: number) => {
+const swapDigits = (code: string, i: number, j: number) => {
   const c = [...code];
   [c[i], c[j]] = [c[j] as string, c[i] as string];
   return c.join('');
 };
 
-/** How a wrong candidate relates to the right code. */
 export type NearMiss = 'inverse' | 'swap' | 'order' | 'other';
 
 /**
@@ -131,19 +110,15 @@ function reversedOrderAnswer(it: Pick<ShapeCodeItem, 'codes' | 'hidden' | 'input
   return solveHidden(reversed, it.codes.length - 1 - it.hidden, it.input, it.output);
 }
 
-// ---------------------------------------------------------------- the items
-
 export interface Question {
   input: number[];
   codes: string[];
   hidden: number;
   output: number[];
   options: string[];
-  /** Where the right code is among the options. */
   answer: number;
 }
 
-/** Every code worth showing as a candidate: not the identity, not one already there. */
 const usable = (code: string, taken: readonly string[]) =>
   code !== SHAPE_CODE_IDENTITY && !taken.includes(code);
 
@@ -186,11 +161,6 @@ function distractors(rng: Rng, q: Omit<Question, 'options' | 'answer'>, answer: 
   return out;
 }
 
-/**
- * The run's items: a function of the mode and the seed alone. Each asks for a different code
- * (the codes asked for are a shuffle of all 23), so no item comes twice; the codes shown beside
- * it in a chain are any, as long as the rows in and out differ.
- */
 export function deckOf(mode: string, seed: number): Question[] {
   const m = asMode(mode);
   const rng = new Rng(seed >>> 0);
@@ -219,8 +189,6 @@ export function deckOf(mode: string, seed: number): Question[] {
   });
 }
 
-// ---------------------------------------------------------------- the run
-
 export type Phase = 'countdown' | 'test' | 'over';
 export type Ended = ShapeCodeResult['ended'];
 
@@ -229,20 +197,14 @@ export interface RunState {
   seed: number;
   phase: Phase;
   phaseAt: number;
-  /** The countdown's digit. */
   frame: number;
-  /** When the run's clock started. */
   startAt: number;
-  /** Whole seconds left on the clock, as shown: a tick that leaves it returns the same state. */
   secondsLeft: number;
   deck: Question[];
-  /** The item on screen: also how many have been answered or skipped. */
   index: number;
   given: (number | null)[];
   ms: number[];
-  /** Since when the time on the item on screen has not been counted. */
   viewAt: number;
-  /** The mark of the last answer. */
   last: { index: number; mark: ShapeCodeMark } | null;
   ended: Ended | null;
 }
@@ -301,7 +263,6 @@ function tick(s: RunState, now: number): RunState {
   return left === s.secondsLeft ? s : { ...s, secondsLeft: left };
 }
 
-/** A pick, or a skip (null), for the item on screen; the next comes up. */
 function answer(s: RunState, given: number | null, now: number): RunState {
   // An answer that arrives after the clock ran out is the end the next tick would have seen.
   if (now >= clockEnd(s)) return tick(s, now);
@@ -339,34 +300,26 @@ const itemOf = (q: Question, given: number | null, ms: number): ShapeCodeItem =>
   ms: Math.round(ms),
 });
 
-/** What the run reports: null when it was stopped before anything was answered. */
 export function resultOf(s: RunState): ShapeCodeResult | null {
   const ended = s.ended ?? 'stopped';
-  // Those answered or skipped, and the one on screen when the clock ran out.
   const n = Math.min(s.deck.length, s.index + (ended === 'time' ? 1 : 0));
   if (n === 0) return null;
   const items = s.deck.slice(0, n).map((q, i) => itemOf(q, s.given[i] ?? null, s.ms[i] ?? 0));
   return { items, ended };
 }
 
-/** The score so far, as the API will compute it. */
 export const runningScore = (s: RunState) =>
   shapeCodeScore({
     items: s.deck.slice(0, s.index).map((q, i) => itemOf(q, s.given[i] ?? null, 0)),
   });
 
-// ---------------------------------------------------------------- the review
-
-/** One application of a code in a worked item: the row before it, the code, the row after. */
-export interface Step {
+interface Step {
   code: string;
   before: number[];
   after: number[];
-  /** The code asked for. */
   hidden: boolean;
 }
 
-/** An item's codes applied one by one, the rows between them revealed. */
 export function stepsOf(it: Pick<ShapeCodeItem, 'codes' | 'hidden' | 'input'>): Step[] {
   let row = [...it.input];
   return it.codes.map((code, i) => {
@@ -377,11 +330,6 @@ export function stepsOf(it: Pick<ShapeCodeItem, 'codes' | 'hidden' | 'input'>): 
   });
 }
 
-/**
- * How the hidden code is read off the rows on either side of it, in words: each shape of the row
- * after it found in the row before ("the star in place 1 was in place 3, …"), its digit the place
- * it was in.
- */
 export function readOff(step: Step): string {
   const places = step.after.map((v, i) => {
     const name = SHAPE_NAME[SHAPE_CODE_SHAPES[v] ?? 'circle'].toLowerCase();
@@ -390,7 +338,6 @@ export function readOff(step: Step): string {
   return `${places.join(', ')}: ${step.code}.`;
 }
 
-/** How the row on each side of the hidden code is found, for a chain. */
 export function routeOf(it: Pick<ShapeCodeItem, 'codes' | 'hidden'>): string | null {
   const n = it.codes.length;
   if (n === 1) return null;
@@ -406,24 +353,19 @@ export function routeOf(it: Pick<ShapeCodeItem, 'codes' | 'hidden'>): string | n
 export interface ItemReview extends ShapeCodeItem {
   index: number;
   mark: ShapeCodeMark;
-  /** The right code. */
   code: string;
-  /** What the wrong pick was, seen from the right code. */
   miss: NearMiss | null;
 }
 
-export interface RunSummary {
+interface RunSummary {
   items: ItemReview[];
   right: number;
   wrong: number;
   blank: number;
   score: number;
-  /** Average seconds over the items answered. */
   secondsEach: number | null;
   missed: ItemReview[];
-  /** Wrong picks by what they were. */
   misses: Record<NearMiss, number>;
-  /** Chained only: right of those reached, by where the hidden code was. */
   byPlace: { label: string; right: number; total: number }[];
   advice: string[];
 }

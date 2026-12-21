@@ -1,6 +1,6 @@
 'use client';
 /**
- * Setting up a quant room (ARCHITECTURE §8.4): the host interviews someone on questions of the
+ * Setting up a quant room: the host interviews someone on questions of the
  * bank. They may line questions up now (browsing and searching the bank, any topic of either
  * track), reorder and remove them, or start with an empty room and pick as they go, or never, and
  * just talk over the scratchpad and whiteboard. No AI key is needed.
@@ -48,7 +48,6 @@ import { InlineMd, QuestionMeta } from './material';
 const DURATIONS = [30, 45, 60, 90] as const;
 const NO_LIMIT = 'none';
 
-/** Every topic's public bank (prompts only), fetched in parallel. */
 function usePublicBank() {
   const topics = useQuery({ queryKey: qk.quizTopics, queryFn: api.quizTopics });
   const slugs = useMemo(
@@ -148,11 +147,8 @@ export function QuantRoomSetup({
   track,
   onCreated,
 }: {
-  /** Shown at the top of the setup panel (the Interviews tab puts its kind-of-interview switch here). */
   header?: ReactNode;
-  /** The site track the bank's filter starts on; every question stays a click away. */
   track?: Track;
-  /** After the room is created; by default the browser goes to it. */
   onCreated?: (pad: Pad) => void;
 }) {
   const router = useRouter();

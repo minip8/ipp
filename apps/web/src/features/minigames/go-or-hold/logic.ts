@@ -1,12 +1,6 @@
 /**
  * Go or hold, in the browser: the shapes of a run (from its seed), the run as a pure reducer
- * driven by the clock and the presses, and what the review reads from a result. What makes a
- * target, the timings, the share of shapes to hold and the points are the contract's
- * (`goOrHold`), so what this plays is what the API accepts.
- *
- * Every phase change happens at its own scheduled time (a blank ends `gapMs` after it began, a
- * shape's window `windowMs` after it appeared), not at the tick that notices it, so timing does
- * not depend on tick granularity.
+ * driven by the clock and the presses, and what the review reads from a result.
  */
 import {
   GO_OR_HOLD_FILLS,
@@ -29,21 +23,14 @@ import {
 import { COUNTDOWN_MS, countdownDigit } from '../shell/logic';
 import { Rng, shuffled } from '../shell/rng';
 
-/**
- * The first shapes under a new rule, where the old rule's habit still fires: every shape to hold
- * among them is one the old rule wanted, and the review counts their false alarms apart.
- */
 export const FRESH = 3;
-/** Later in a rule, a shape to hold is one the old rule wanted this often. */
-export const LATER_LURE_CHANCE = 0.4;
+const LATER_LURE_CHANCE = 0.4;
 
 export interface Item {
   rule: number;
   shape: number;
   fill: 0 | 1;
-  /** The blank before this shape. */
   gapMs: number;
-  /** This shape is the first under its rule (not counting the run's first rule). */
   ruleChange: boolean;
 }
 
@@ -54,8 +41,7 @@ const COMBOS = GO_OR_HOLD_SHAPES.flatMap((_, shape) =>
   GO_OR_HOLD_FILLS.map((_f, fill) => ({ shape, fill: fill as 0 | 1 })),
 );
 
-/** The cue's words: "circles", "outlined". */
-export const RULE_WORDS = ['circles', 'squares', 'triangles', 'solid', 'outlined'] as const;
+const RULE_WORDS = ['circles', 'squares', 'triangles', 'solid', 'outlined'] as const;
 export const ruleWord = (rule: number) => RULE_WORDS[rule] ?? '';
 export const shapeName = (shape: number, fill: number) =>
   `${GO_OR_HOLD_FILLS[fill] ?? ''} ${GO_OR_HOLD_SHAPES[shape] ?? ''}`;
@@ -132,8 +118,6 @@ export function goOrHoldItems(seed: number, mode: string): Item[] {
   return items;
 }
 
-// ---------------------------------------------------------------- the run
-
 export type Phase = 'countdown' | 'gap' | 'shape' | 'over';
 
 export interface RunState {
@@ -141,21 +125,14 @@ export interface RunState {
   seed: number;
   items: Item[];
   phase: Phase;
-  /** When the phase began: the countdown, the blank, or the shape appearing. */
   phaseAt: number;
-  /** The countdown's digit. */
   frame: number;
-  /** The end of the countdown. */
   startAt: number;
-  /** The shape being waited for or shown. */
   index: number;
   trials: GoOrHoldTrial[];
 }
 
-export type RunAction =
-  | { type: 'tick'; now: number }
-  | { type: 'press'; now: number }
-  | { type: 'stop' };
+type RunAction = { type: 'tick'; now: number } | { type: 'press'; now: number } | { type: 'stop' };
 
 export const initRun = (mode: string, seed: number, now: number): RunState => ({
   mode,
@@ -174,7 +151,6 @@ export const currentItem = (s: RunState): Item | null =>
 
 export const runScore = (s: RunState) => goOrHoldScore(s.trials, s.mode);
 
-/** When something next happens by itself (the countdown ends, a blank ends, a window runs out). */
 export function nextEventAt(s: RunState): number | null {
   const item = s.items[s.index];
   if (s.phase === 'countdown') return s.startAt;
@@ -199,7 +175,6 @@ function tick(s0: RunState, now: number): RunState {
     s = { ...s, phase: 'gap', phaseAt: s.startAt, index: 0 };
   }
   const { windowMs } = goOrHoldTiming(s.mode);
-  // Catch up with every scheduled change up to `now`, in order.
   for (;;) {
     if (s.phase === 'over') return s;
     const item = s.items[s.index];
@@ -218,7 +193,6 @@ export function runReducer(s: RunState, a: RunAction): RunState {
     case 'press': {
       const at = tick(s, a.now);
       const item = currentItem(at);
-      // During the countdown or a blank, or too soon to have seen the shape: ignored.
       if (!item) return at;
       const ms = Math.floor(a.now - at.phaseAt);
       if (ms < GO_OR_HOLD_MIN_RESPONSE_MS) return at;
@@ -229,26 +203,19 @@ export function runReducer(s: RunState, a: RunAction): RunState {
   }
 }
 
-/** What the run reports: null when it was stopped before a shape was over. */
 export const resultOf = (s: RunState): GoOrHoldResult | null =>
   s.trials.length > 0 ? { trials: s.trials } : null;
 
-// ---------------------------------------------------------------- the review
-
-export interface Reviewed {
+interface Reviewed {
   trial: GoOrHoldTrial;
-  /** 1-based, in the run. */
   n: number;
   outcome: GoOrHoldOutcome;
   points: number;
-  /** Its place under its rule, 0 for the first; null under the run's first rule. */
   sinceChange: number | null;
-  /** A shape to hold that the rule before wanted. */
   lure: boolean;
 }
 
-/** Every trial with what the review needs of it. */
-export function reviewed(r: GoOrHoldResult, mode: string): Reviewed[] {
+function reviewed(r: GoOrHoldResult, mode: string): Reviewed[] {
   const blocks = goOrHoldBlocks(r.trials);
   const out: Reviewed[] = [];
   blocks.forEach((b, k) => {
@@ -273,10 +240,8 @@ export function reviewed(r: GoOrHoldResult, mode: string): Reviewed[] {
 }
 
 export interface Holds {
-  /** Shapes to hold. */
   n: number;
   falseAlarms: number;
-  /** False alarms over shapes to hold, or null without any. */
   rate: number | null;
 }
 
@@ -289,24 +254,19 @@ function holdsOf(xs: readonly Reviewed[]): Holds {
 const mean = (xs: number[]) =>
   xs.length > 0 ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : null;
 
-export interface GoOrHoldSummary {
+interface GoOrHoldSummary {
   total: number;
   targets: number;
   hits: number;
   misses: number;
-  /** Hits over targets, or null without any. */
   hitRate: number | null;
   holds: Holds;
-  /** Shapes to hold among the first `FRESH` under a new rule, and the rest after the first rule. */
   afterChange: Holds;
   later: Holds;
-  /** Shapes to hold that the rule before wanted. */
   lures: Holds;
-  /** Mean reaction time of the hits, and of the false alarms, whole ms. */
   hitMs: number | null;
   falseAlarmMs: number | null;
   score: number;
-  /** The mistakes, in order. */
   mistakes: Reviewed[];
 }
 
@@ -337,7 +297,6 @@ export function summarize(r: GoOrHoldResult, mode: string): GoOrHoldSummary {
 
 export const percent = (x: number | null) => (x === null ? '–' : `${Math.round(x * 100)}%`);
 
-/** What to work on, from how the run went: a few short paragraphs, the most pressing first. */
 export function advice(s: GoOrHoldSummary, mode: string): string[] {
   const out: string[] = [];
   const { windowMs } = goOrHoldTiming(mode);

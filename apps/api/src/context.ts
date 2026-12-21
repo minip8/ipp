@@ -14,13 +14,11 @@ import type { Rooms } from './realtime/rooms';
 import type { Tickets } from './realtime/tickets';
 import type { RunService } from './runs/service';
 
-/** Process-wide services, built once in app.ts. */
 export interface Ctx {
   config: Config;
   log: Logger;
   db: Db;
   sql: postgres.Sql;
-  /** Commands. */
   redis: Redis;
   auth: Auth;
   limiter: RateLimiter;
@@ -28,16 +26,10 @@ export interface Ctx {
   tickets: Tickets;
   collab: Collab;
   ai: InterviewerHost;
-  /** Users' encrypted AI provider API keys (Redis only). */
   aiKeys: AiKeyStore;
   verifyAiKey: KeyVerifier;
   listAiModels: ModelLister;
-  /** List prices for the cost estimate of the spend guard (`ai/limits.ts`). */
   prices: PriceBook;
   runs: RunService;
-  /**
-   * The database's clock (`readDbClock` in pg.ts), read with the given connection or
-   * transaction. What a quant round stamps and decides on; tests may shift it.
-   */
   dbNow(q: Pick<Db, 'execute'>): Promise<Date>;
 }

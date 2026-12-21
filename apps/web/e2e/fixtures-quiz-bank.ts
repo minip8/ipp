@@ -1,7 +1,3 @@
-/**
- * Question-bank fixtures (GET /api/quiz/topics/:slug/questions and friends), kept apart from
- * fixtures.ts. One topic, in the order the API returns it: by subtopic, then easy to hard.
- */
 import { AnswerFeedback, PublicQuizQuestion, type QuizResponse } from '@ipp/contracts';
 import { iso, QUIZ_FEEDBACK, QUIZ_QUESTIONS } from './fixtures';
 
@@ -73,10 +69,6 @@ export const QUIZ_BANK_QUESTIONS = PublicQuizQuestion.array().parse([
   fromAttempt('os-virtual-memory-002'),
 ]);
 
-/**
- * A bank long enough to open as an outline (subtopics collapsed): the questions above, then
- * four more subtopics of six single-choice questions each. Only the ones above can be answered.
- */
 export const QUIZ_BANK_LONG = PublicQuizQuestion.array()
   .parse([
     ...QUIZ_BANK_QUESTIONS,
@@ -116,7 +108,6 @@ const auto = (
     needsSelfGrade: false,
   });
 
-/** How the mock grades each bank question (same shape as QUIZ_FEEDBACK). */
 export const QUIZ_BANK_FEEDBACK: Record<string, (r: QuizResponse) => AnswerFeedback> = {
   'os-processes-001': (r) =>
     auto(
@@ -165,7 +156,6 @@ export const QUIZ_BANK_FEEDBACK: Record<string, (r: QuizResponse) => AnswerFeedb
   },
 };
 
-/** What the signed-in user already answered: one right, one partly, one wrong. */
 export const QUIZ_BANK_PRIOR: Record<string, { response: QuizResponse; at: string }> = {
   'os-processes-001': {
     response: { type: 'single', choice: 'a' },

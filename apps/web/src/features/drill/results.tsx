@@ -1,9 +1,4 @@
 'use client';
-/**
- * A finished run: the score and what went into it, the breakdown by category, and the questions
- * to look at again. The run is recorded by the page as it ends; this shows how that went, with a
- * retry when it failed (the results stand either way).
- */
 import { DRILL_CATEGORY_INFO, type DrillConfig, isFullMix } from '@ipp/contracts';
 import { CheckIcon, RotateCwIcon, SlidersHorizontalIcon, TrophyIcon, XIcon } from 'lucide-react';
 import { useEffect, useRef } from 'react';
@@ -206,7 +201,6 @@ export function DrillResults({
 }: {
   run: FinishedRun;
   save: SaveState;
-  /** The best for this length and level, if any (shown when this run did not beat it). */
   bestScore: number | null;
   onRetry: () => void;
   onPlayAgain: () => void;
@@ -214,7 +208,6 @@ export function DrillResults({
 }) {
   const s = summarize(run.answers, run.elapsedMs);
   const playAgain = useRef<HTMLButtonElement>(null);
-  // Enter plays again straight away.
   useEffect(() => {
     playAgain.current?.focus({ preventScroll: true });
   }, []);

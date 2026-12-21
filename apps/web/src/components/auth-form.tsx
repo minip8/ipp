@@ -53,14 +53,11 @@ export function AuthForm({ mode }: { mode: 'sign-in' | 'sign-up' }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
-  // An OAuth flow that failed at the provider or at account linking returns here with ?error=.
   const socialError = socialErrorMessage(search.get('error'));
   const [error, setError] = useState<unknown>(socialError ? new Error(socialError) : null);
   const wait = useRetryCountdown(error);
   const isSignUp = mode === 'sign-up';
   const hasSocial = Boolean(config.data?.githubAuth || config.data?.googleAuth);
-  // Someone who already has a session has nothing to do here: send them where they were going.
-  // A guest (in a room by its link) is the exception; this is where they get a real account.
   const me = useMe();
   const signedIn = Boolean(me.data && !me.data.guest);
   useEffect(() => {
@@ -82,7 +79,6 @@ export function AuthForm({ mode }: { mode: 'sign-in' | 'sign-up' }) {
     try {
       if (isSignUp) await auth.signUp(name.trim(), email.trim(), password);
       else await auth.signIn(email.trim(), password);
-      // Everything cached so far was fetched signed out (including "no session"); drop it.
       qc.removeQueries({ queryKey: qk.me });
       await qc.invalidateQueries();
       router.replace(next);
@@ -159,7 +155,6 @@ export function AuthForm({ mode }: { mode: 'sign-in' | 'sign-up' }) {
                 name="email"
                 type="email"
                 inputMode="email"
-                // Sign-in: "username" lets password managers pair it with the password field.
                 autoComplete={isSignUp ? 'email' : 'username'}
                 autoCapitalize="none"
                 autoCorrect="off"

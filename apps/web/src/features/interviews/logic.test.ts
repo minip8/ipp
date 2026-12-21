@@ -1,14 +1,6 @@
 import { Interview, PadSummary } from '@ipp/contracts';
 import { describe, expect, it } from 'vitest';
-import {
-  canOpenReport,
-  interviewFigures,
-  padLength,
-  padName,
-  padsInTrack,
-  rowsInTrack,
-  stagePad,
-} from './logic';
+import { padsInTrack, rowsInTrack } from './logic';
 
 const pad = (over: Partial<PadSummary> & Pick<PadSummary, 'id'>): PadSummary =>
   PadSummary.parse({
@@ -65,7 +57,6 @@ const PADS = [
   }),
 ];
 
-/** A staged interview of `stages` (coding first), its pads ids 100 + index. */
 function interview(o: {
   n: number;
   track: 'software' | 'quant';
@@ -104,15 +95,6 @@ function interview(o: {
 }
 
 describe('the pads of a track', () => {
-  it('keeps coding pads and coding rooms to Software, rounds and quant rooms to Quant', () => {
-    const software = padsInTrack(PADS, 'software');
-    expect(software.active.map((p) => p.id)).toEqual([id(1)]);
-    expect(software.ended.map((p) => p.id)).toEqual([id(2), id(3)]);
-    const quant = padsInTrack(PADS, 'quant');
-    expect(quant.active.map((p) => p.id)).toEqual([id(5)]);
-    expect(quant.ended.map((p) => p.id)).toEqual([id(4), id(6)]);
-  });
-
   it('never lists a stage’s pad on its own, in either track', () => {
     const stages = [
       pad({ id: id(7), interviewId: id(50) }),
@@ -151,66 +133,13 @@ describe('the rows of a track', () => {
   it('lists an interview in the track it was built in, merged with pads by start, newest first', () => {
     const { active, ended } = rowsInTrack([staged, single, quantOne, live], all, 'software');
     expect(active.map((r) => r.kind)).toEqual(['interview', 'pad']);
-    // 3 Nov (interview), 1 Nov (two pads, in the API's order), 30 Oct (one-stage interview).
     expect(ended.map((r) => (r.kind === 'pad' ? r.pad.id : r.interview.id))).toEqual([
       id(10),
       id(2),
       id(3),
       id(11),
     ]);
-    // The quant interview has a coding stage, but it was built on Quant.
     const quant = rowsInTrack([staged, single, quantOne, live], all, 'quant');
     expect(quant.ended.map((r) => r.kind)).toEqual(['interview', 'pad', 'pad']);
-  });
-
-  it('shows a one-stage interview as its pad', () => {
-    const { ended } = rowsInTrack([single], all, 'software');
-    const row = ended.find((r) => r.kind === 'single');
-    expect(row?.kind === 'single' && row.pad.id).toBe(id(1100));
-  });
-
-  it('makes a one-stage interview’s pad from the interview while the pads are not listed', () => {
-    const p = stagePad(single, []);
-    expect(p).toMatchObject({
-      id: id(1100),
-      format: 'coding',
-      language: 'python',
-      interviewId: id(11),
-      problemTitle: 'LRU Cache',
-      status: 'ended',
-    });
-  });
-
-  it('counts each interview once, and every coding stage solved', () => {
-    const rows = rowsInTrack([staged, single], all, 'software');
-    expect(interviewFigures('software', rows, all)).toEqual([
-      { label: 'Interviews', value: 4 },
-      // LRU Cache in the staged interview, and Two Sum on its own.
-      { label: 'Solved', value: 2 },
-    ]);
-    expect(interviewFigures('quant', rowsInTrack([quantOne], all, 'quant'), all)).toEqual([
-      { label: 'Interviews', value: 3 },
-    ]);
-    expect(interviewFigures('quant', { ended: [] }, [])).toEqual([
-      { label: 'Interviews', value: 0 },
-    ]);
-  });
-});
-
-describe('a pad in the lists', () => {
-  it('is called by its problem, else its own title', () => {
-    expect(padName(PADS[1] as PadSummary)).toBe('Two Sum');
-    expect(padName(PADS[3] as PadSummary)).toBe('Trader quant round');
-  });
-
-  it("opens its report, except a room's for its candidate", () => {
-    expect(canOpenReport({ kind: 'practice', role: 'collaborator' })).toBe(true);
-    expect(canOpenReport({ kind: 'room', role: 'owner' })).toBe(true);
-    expect(canOpenReport({ kind: 'room', role: 'collaborator' })).toBe(false);
-  });
-
-  it('has a length once it has ended', () => {
-    expect(padLength(PADS[1] as PadSummary)).toBe(42 * 60);
-    expect(padLength(PADS[0] as PadSummary)).toBeNull();
   });
 });

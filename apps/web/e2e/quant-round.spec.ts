@@ -1,9 +1,3 @@
-/**
- * The live quant round: a questions stage started from the builder, the quant pad (question, chat and
- * voice, scratchpad), the round played through to its report, and what keeps the two pad formats
- * apart (Monaco never loads in a quant pad, KaTeX never in a coding pad). The round is played by
- * the mock (mock-quant-round.ts) through the contract's own `advanceRound`.
- */
 import { expect, type Page, test } from '@playwright/test';
 import { ACTIVE_PAD_ID, ENDED_PAD_ID, uuid } from './fixtures';
 import { LINES, QUANT_ENDED_PAD_ID, QUANT_PAD_ID, ROUND_BANK } from './fixtures-quant-round';
@@ -31,7 +25,6 @@ const quantStarts = (b: MockBackend) =>
 const interviewStarts = (b: MockBackend) =>
   b.requests.filter((r) => r.method === 'POST' && r.path === '/api/interviews');
 
-/** What a page loaded: KaTeX's stylesheet (by its font rule), its script, its fonts. */
 const katexLoaded = (page: Page) =>
   page.evaluate(async () => {
     const css = [...document.styleSheets].some((s) => {
@@ -52,11 +45,9 @@ const katexLoaded = (page: Page) =>
 const PROMPT_1 = ROUND_BANK['prob-dice-eight']?.prompt ?? '';
 
 test.describe('starting a round', () => {
-  // The builder itself (presets, the key, refusals) is interview-builder.spec.ts.
   test('a questions stage opens its pad, where the interviewer greets and asks', async ({
     page,
   }) => {
-    // The spec starts the round itself, so the state before the greeting can be looked at.
     const b = await setup(page, (x) => {
       x.quant.autoStart = false;
     });
@@ -71,10 +62,8 @@ test.describe('starting a round', () => {
     await expect(heading(page)).toHaveText('Question 1 of 4');
     await expect(page.getByTestId('question-message')).toContainText(PROMPT_1.slice(0, 20));
     await expect(page.getByTestId('question-topic')).toHaveText('Probability');
-    // A round assembled from the stage's topics: no path, marked by its subject.
     await expect(page.getByTestId('quant-badge')).toHaveText('Quant');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Probability, Statistics');
-    // The plan is kept for next time.
     await page.goto('/quant/interviews');
     await expect(
       page.getByRole('radiogroup', { name: 'Presets' }).getByRole('radio', { name: /^Researcher/ }),
@@ -97,28 +86,23 @@ test.describe('the quant pad', () => {
     await expect(page.getByTestId('question-timer').first()).toHaveText(/\d+:\d\d/);
     await expect(page.getByTestId('quant-badge')).toHaveText('Quant');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Trader quant round');
-    // The conversation in the middle, the scratchpad on the right.
     const q = await page.getByTestId('question-panel').boundingBox();
     const chat = await page.getByRole('region', { name: 'Interviewer chat' }).boundingBox();
     const scratch = await page.getByRole('textbox', { name: 'Scratchpad' }).boundingBox();
     expect(q && chat && scratch && q.x < chat.x && chat.x < scratch.x).toBe(true);
     await expect(page.getByTestId('question-message')).toHaveCount(1);
-    // The topic's title comes with the round: no topic list is fetched for it.
     await expect(page.getByTestId('question-topic')).toHaveText('Probability');
     expect(b.requests.filter((r) => r.path === '/api/quiz/topics')).toEqual([]);
-    // Nothing of a coding pad.
     await expect(page.getByRole('combobox', { name: 'Language' })).toHaveCount(0);
     await expect(page.getByTestId('run-file')).toHaveCount(0);
     await expect(page.getByTestId('submit')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Editor settings' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Keyboard shortcuts' })).toHaveCount(0);
     await expect(page.locator('.monaco-editor')).toHaveCount(0);
-    // The interviewer runs the round: it cannot be turned off here.
     await page.getByRole('button', { name: 'Interviewer options' }).click();
     await expect(page.getByRole('menuitemradio', { name: 'Often' })).toBeVisible();
     await expect(page.getByRole('menuitem', { name: /Turn the interviewer off/ })).toHaveCount(0);
     await page.keyboard.press('Escape');
-    // The whiteboard beside the scratchpad.
     await page.getByRole('tab', { name: 'Whiteboard' }).click();
     await expect(page.getByRole('tab', { name: 'Whiteboard' })).toHaveAttribute(
       'aria-selected',
@@ -147,7 +131,6 @@ test.describe('the quant pad', () => {
       'true',
     );
     await expect(page.getByTestId('question-prompt')).toBeVisible();
-    // A new question while elsewhere marks the tabs.
     await tabs.getByRole('tab', { name: 'Scratchpad' }).click();
     await expect(page.getByRole('textbox', { name: 'Scratchpad' })).toBeVisible();
     await b.quant.close(QUANT_PAD_ID);
@@ -165,40 +148,33 @@ test.describe('the quant pad', () => {
     page,
   }) => {
     const b = await setup(page);
-    // One round of bank questions, an interview of one stage: an ordinary quant pad
-    // (quant-game.spec.ts plays the game).
     await page.goto('/quant/interviews?preset=quant-round');
     await page.getByRole('button', { name: 'Start the interview' }).click();
     await expect(heading(page)).toHaveText('Question 1 of 4', { timeout: 20_000 });
     const id = new URL(page.url()).pathname.split('/')[2] ?? '';
     await expect(page.getByTestId('proactive-message').first()).toContainText('thanks for joining');
 
-    // A hint, counted in the panel, in the interviewer's words in the chat (with its math).
     await say(page, 'hint: I am not sure where to start');
     await expect(page.getByTestId('hints-given')).toHaveText('1 hint so far');
     const hint = page.getByTestId('interviewer-message').last();
     await expect(hint).toContainText('count the outcomes rather than the sums');
     await expect(hint.locator('.katex').first()).toBeVisible();
-    // An ordinary turn stays on the question.
     await say(page, 'So 36 outcomes in all.');
     await expect(page.getByTestId('interviewer-message').last()).toContainText('conditioning on');
     await expect(heading(page)).toHaveText('Question 1 of 4');
 
-    // A close: the feedback, then the next question, in the chat and the panel.
     await say(page, 'answer: 5/36');
     await expect(heading(page)).toHaveText('Question 2 of 4');
     await expect(page.getByTestId('question-message')).toHaveCount(2);
     await expect(page.getByTestId('question-message').last()).toContainText('Question 2');
     await expect(page.getByTestId('question-message').last()).toContainText('two ropes');
     await expect(page.getByTestId('hints-given')).toHaveCount(0);
-    // The earlier question, collapsed to its prompt.
     const earlier = page.getByTestId('earlier-questions');
     await expect(earlier.locator('details')).toHaveCount(1);
     await expect(earlier.getByText('Two fair six-sided dice')).toBeHidden();
     await earlier.getByText('Question 1').click();
     await expect(earlier.getByText('Two fair six-sided dice')).toBeVisible();
 
-    // Past the question's time: a quiet "over time", then closed for time.
     await b.quant.nudge(id);
     const timer = page.getByTestId('question-timer').first();
     await expect(timer).toHaveAttribute('data-over', 'true');
@@ -206,17 +182,14 @@ test.describe('the quant pad', () => {
     await b.quant.timeout(id);
     await expect(heading(page)).toHaveText('Question 3 of 4');
     await expect(page.getByTestId('proactive-message').last()).toContainText(LINES.timeout);
-    // The pad says it timed out (newest first); the one the interviewer closed says nothing.
     await expect(earlier.locator('details')).toHaveCount(2);
     await expect(earlier.getByTestId('question-closed-by')).toHaveText(['Timed out']);
     await expect(
       earlier.locator('details').first().getByTestId('question-closed-by'),
     ).toBeVisible();
-    // The follow-up, asked once.
     await say(page, 'follow me: E = 7?');
     await expect(page.getByTestId('interviewer-message').last()).toContainText('weighted');
 
-    // The round finishes: the wrap-up, and the way to the report.
     await b.quant.finish(id);
     await expect(heading(page)).toHaveText('Round finished');
     await expect(page.getByTestId('proactive-message').last()).toContainText(
@@ -269,7 +242,6 @@ test.describe('the quant pad', () => {
     await say(page, 'Is it $5/36$ then?');
     await expect(page.getByTestId('interviewer-message').last().locator('.katex')).toHaveCount(1);
     await expect(page.getByText('Is it $5/36$ then?')).toBeVisible();
-    // KaTeX's fonts came with the pad's chunk, from this origin.
     await expect
       .poll(() =>
         page.evaluate(() =>
@@ -292,7 +264,6 @@ test.describe('the quant pad', () => {
     for (const ws of b.sockets) await ws.close({ code: 4000, reason: 'dropped' });
     await expect(heading(page)).toHaveText('Question 2 of 4', { timeout: 15_000 });
     await expect(page.getByTestId('question-prompt')).toContainText('two ropes');
-    // The chat never got the question's message: the panel read the round itself.
     await expect(page.getByTestId('question-message')).toHaveCount(1);
   });
 
@@ -304,7 +275,6 @@ test.describe('the quant pad', () => {
       await b.quant.close(QUANT_PAD_ID);
       await expect(heading(page)).toHaveText('Question 2 of 4');
       await expect(page.getByTestId('question-message')).toHaveCount(2);
-      // Numbered by its id in the round, whichever came first.
       await expect(page.getByTestId('question-message').last()).toContainText('Question 2');
       await expect(page.getByTestId('earlier-questions').locator('details')).toHaveCount(1);
     });
@@ -372,7 +342,6 @@ test.describe('the quant pad', () => {
     const spoken = () =>
       page.evaluate(() => (window as unknown as { __spoken: string[] }).__spoken);
     await expect.poll(spoken).toEqual([LINES.greeting, 'Question 1 is on your screen.']);
-    // The interviewer's own LaTeX and markup are said in words; the chat shows them typeset.
     await b.quant.hint(id, 'Try $P(A \\mid B) = \\frac{1}{6}$ first; **each** win pays \\$10.');
     await expect
       .poll(spoken)
@@ -383,7 +352,6 @@ test.describe('the quant pad', () => {
       ]);
     await expect(page.getByTestId('proactive-message').last().locator('.katex')).toHaveCount(1);
 
-    // Streamed text is never spoken: a discarded stream says nothing, a posted one is said once.
     const dropped = uuid(1302);
     await b.quant.streamDeltas(dropped, 'Let me think about');
     await expect(page.getByTestId('streaming-message')).toContainText('Let me think about');
@@ -405,7 +373,6 @@ test.describe('the quant pad', () => {
     const id = uuid(1310);
     await b.quant.streamDeltas(id, 'Think about $\\frac{5}{');
     await expect(streaming).toContainText('Think about');
-    // The formula is not shown until it closes: no raw source, no KaTeX error.
     await expect(streaming).not.toContainText('frac');
     await expect(streaming.locator('.katex, .katex-error')).toHaveCount(0);
     await b.quant.streamDeltas(id, '36}$ first, then');
@@ -417,7 +384,6 @@ test.describe('the quant pad', () => {
     const posted = page.getByTestId('proactive-message').filter({ hasText: 'the complement' });
     await expect(posted).toHaveCount(1);
     await expect(posted.locator('.katex')).toHaveCount(1);
-    // One message, not the stream and the post side by side.
     await expect(page.getByText(/Think about/)).toHaveCount(1);
   });
 
@@ -433,7 +399,6 @@ test.describe('the quant pad', () => {
     await expect(streaming).toHaveCount(0);
     await expect(page.getByText('Before you answer')).toHaveCount(0);
 
-    // A scripted reply streamed by the mock as the API does, then posted under the same id.
     b.quant.streamMessages = true;
     b.quant.streamChunkMs = 60;
     await say(page, 'hint please');
@@ -490,11 +455,9 @@ test.describe('the quant report', () => {
     await expect(stats).toContainText('3 asked · 1 timed out · 1 not reached');
     await expect(stats).toContainText('Mean score');
     await expect(stats).toContainText('Hints used');
-    // A quant pad has no runs: no run figures, not even zeros.
     for (const label of ['Runs', 'Submissions', 'Result'])
       await expect(page.getByText(label, { exact: true })).toHaveCount(0);
 
-    // The five quant dimensions, in order, with their labels.
     const assessment = page.getByRole('region', { name: 'Assessment' });
     await expect(assessment.locator('meter')).toHaveCount(5);
     await expect(assessment.locator('li .text-sm.font-medium')).toHaveText([
@@ -505,7 +468,6 @@ test.describe('the quant report', () => {
       'Independence',
     ]);
     await expect(assessment.locator('.katex').first()).toBeVisible();
-    // The math the assessment writes is typeset everywhere in it, not only in the summary.
     for (const text of ['The one finished answer', 'Counts outcomes', 'Say the answer']) {
       const item = page.locator('li', { hasText: text });
       await expect(item.locator('.katex')).toHaveCount(1);
@@ -530,20 +492,16 @@ test.describe('the quant report', () => {
     await expect(second.getByTestId('review-hints')).toHaveText('2 of 3 hints');
     await expect(second.getByTestId('review-time')).toContainText('(over time)');
     await expect(second).toContainText('Key points');
-    // Judged by the assessment after the round.
     await expect(third.getByTestId('review-score')).toHaveText('20%');
     await expect(third.getByTestId('review-solution')).toContainText('7 (dollars)');
-    // Never asked: collapsed, its question and solution there to read.
     await expect(fourth).toContainText('The round ended before this one');
     await expect(fourth.getByText('Put-call parity')).toBeHidden();
     await fourth.getByText('Question 4').click();
     await expect(fourth.getByText(/Put-call parity/)).toBeVisible();
-    // Topic titles come with the report, not from a topic list.
     await expect(first).toContainText('· Probability');
     await expect(fourth).toContainText('· Options & finance');
     expect(b.requests.filter((r) => r.path === '/api/quiz/topics')).toEqual([]);
 
-    // The playback is the scratchpad's; the transcript shows the questions, typeset.
     const playback = page.getByRole('region', { name: 'Playback' });
     await expect(playback.getByRole('tablist', { name: 'Buffer' })).toHaveCount(0);
     await expect(playback.getByText('Follow active language')).toHaveCount(0);
@@ -603,7 +561,6 @@ test.describe('formats kept apart', () => {
     await expect(ended.getByTestId('quant-badge')).toHaveText('Quant · Trader');
     await expect(ended).not.toContainText('Python');
     await expect(ended).toContainText('Scored in the report');
-    // A coding pad is Software's, with its language; no quant round there.
     await page.goto('/software/interviews?view=history');
     await expect(table.getByRole('row').filter({ hasText: 'LRU Cache' })).toContainText('Python');
     await expect(table.getByRole('row').filter({ hasText: 'Trader quant round' })).toHaveCount(0);

@@ -1,14 +1,3 @@
-/**
- * Intercept, in the browser: the balls of a run (their speeds, times and the field's geometry,
- * from the seed), where everything is drawn at a given moment, the run as a pure reducer handed
- * the time, and the numbers of the review. The timing and credit rules are the contract's, so
- * what this plays is what the API scores.
- *
- * Every position is a function of the time since the ball started to move, and every phase
- * change happens at its own scheduled time (the ball starts `shotMs + INTERCEPT_READY_GAP_MS`
- * after its wait began, the shot lands `shotMs` after the press), not at the tick or frame that
- * notices it. The ideal moment to fire is then exact, and what is drawn is what is scored.
- */
 import {
   INTERCEPT_COVER_LEAD_MS,
   INTERCEPT_COVERS,
@@ -33,59 +22,38 @@ import {
 import { COUNTDOWN_MS, countdownDigit } from '../shell/logic';
 import { Rng, shuffled } from '../shell/rng';
 
-// ---------------------------------------------------------------- the field
-
-/** The field in drawing units (the SVG's viewBox), wide like a screen. */
 export const FIELD_W = 560;
 export const FIELD_H = 270;
-/** The ball's speed of each class, in units a second. */
-export const BALL_SPEEDS = [50, 80, 120] as const;
+const BALL_SPEEDS = [50, 80, 120] as const;
 export const BALL_R = 14;
 export const SHOT_R = 8;
-/** The ball starts at least this far inside the field's side. */
 const EDGE = 16;
-/** Where the crossing may be: across, and down from the top. */
 const CROSS_X: readonly [number, number] = [170, 390];
 const CROSS_Y: readonly [number, number] = [60, 120];
-/** The launcher sits on this line near the bottom, at most this far to either side of the crossing. */
 export const LAUNCHER_Y = FIELD_H - 24;
 const LAUNCHER_REACH = 220;
 const LAUNCHER_X: readonly [number, number] = [40, FIELD_W - 40];
-/** The longest track the field holds, from a start inside the side to a crossing at the far end. */
-export const MAX_TRACK = FIELD_W - EDGE - CROSS_X[0];
-/** The practice shot leaves this long after the ball appears at its start. */
-export const PREVIEW_LEAD_MS = 300;
+const MAX_TRACK = FIELD_W - EDGE - CROSS_X[0];
+const PREVIEW_LEAD_MS = 300;
 
 export interface InterceptBall {
   speed: number;
   ballMs: number;
   shotMs: number;
-  /** 0 in `open`. */
   hiddenMs: number;
-  /** 1: the ball runs to the right; -1: to the left. */
   dir: 1 | -1;
-  /** The crossing. */
   cx: number;
   cy: number;
-  /** The launcher's position across (it sits on `LAUNCHER_Y`). */
   lx: number;
 }
 
-export const ballSpeed = (b: Pick<InterceptBall, 'speed'>) =>
-  BALL_SPEEDS[b.speed] ?? BALL_SPEEDS[0];
-/** How far the ball runs to the crossing. */
-export const trackLength = (b: InterceptBall) => (ballSpeed(b) * b.ballMs) / 1000;
-/** The length of track the cover hides, ending at the crossing. */
-export const coverLength = (b: InterceptBall) => (ballSpeed(b) * b.hiddenMs) / 1000;
+const ballSpeed = (b: Pick<InterceptBall, 'speed'>) => BALL_SPEEDS[b.speed] ?? BALL_SPEEDS[0];
+const trackLength = (b: InterceptBall) => (ballSpeed(b) * b.ballMs) / 1000;
+const coverLength = (b: InterceptBall) => (ballSpeed(b) * b.hiddenMs) / 1000;
 export const idealMs = (b: Pick<InterceptBall, 'ballMs' | 'shotMs'>) => b.ballMs - b.shotMs;
 
 const mix = (seed: number, salt: number) => (seed ^ Math.imul(salt + 1, 0x9e3779b1)) >>> 0;
 
-/**
- * One ball's times and geometry, drawn until the track fits the field (a fast ball covers more
- * ground in the same time) and its times are new to the run. Should that fail, the shortest
- * times, which always fit, nudged a millisecond at a time until they are new.
- */
 function drawBall(
   rng: Rng,
   mode: string,
@@ -153,37 +121,28 @@ export interface Point {
   x: number;
   y: number;
 }
-
-export const crossingOf = (b: InterceptBall): Point => ({ x: b.cx, y: b.cy });
-export const launcherOf = (b: InterceptBall): Point => ({ x: b.lx, y: LAUNCHER_Y });
+const launcherOf = (b: InterceptBall): Point => ({ x: b.lx, y: LAUNCHER_Y });
 export const ballStartOf = (b: InterceptBall): Point => ({
   x: b.cx - b.dir * trackLength(b),
   y: b.cy,
 });
 
-/** The ball's centre `t` ms after it started to move (before the start it waits there). */
 export function ballAt(b: InterceptBall, t: number): Point {
   const s = (ballSpeed(b) * Math.max(0, t)) / 1000;
   return { x: b.cx - b.dir * (trackLength(b) - s), y: b.cy };
 }
 
-/** The shot `t` ms after it left the launcher: on its line, then past the crossing at the same speed. */
 export function shotAt(b: InterceptBall, t: number): Point {
   const f = Math.max(0, t) / b.shotMs;
   const l = launcherOf(b);
   return { x: l.x + (b.cx - l.x) * f, y: l.y + (b.cy - l.y) * f };
 }
 
-/** The cover's span across, in `covered`: it hides the ball for the last `hiddenMs` before the crossing. */
 export function coverSpan(b: InterceptBall): [number, number] | null {
   if (b.hiddenMs <= 0) return null;
-  // The ball is wholly hidden from `hiddenMs` before the crossing, and pokes out again only at
-  // the crossing itself, after the moment to fire has passed.
   const near = b.cx - b.dir * (coverLength(b) + BALL_R);
   return b.dir === 1 ? [near, b.cx] : [b.cx, near];
 }
-
-// ---------------------------------------------------------------- the run
 
 export type Phase = 'countdown' | 'ready' | 'moving' | 'result' | 'over';
 
@@ -192,23 +151,15 @@ export interface RunState {
   seed: number;
   balls: InterceptBall[];
   phase: Phase;
-  /** When the phase began: the countdown, the wait at the start, the ball moving, the meeting. */
   phaseAt: number;
-  /** The countdown's digit. */
   frame: number;
-  /** The ball being played (or just played, in `result`). */
   index: number;
-  /** When the current ball started (or will start) to move. */
   motionAt: number;
-  /** When the current ball was fired at, from `motionAt`; null before a press. */
   fireMs: number | null;
   trials: InterceptTrial[];
 }
 
-export type RunAction =
-  | { type: 'tick'; now: number }
-  | { type: 'fire'; now: number }
-  | { type: 'stop' };
+type RunAction = { type: 'tick'; now: number } | { type: 'fire'; now: number } | { type: 'stop' };
 
 export const initRun = (mode: string, seed: number, now: number): RunState => ({
   mode,
@@ -225,8 +176,7 @@ export const initRun = (mode: string, seed: number, now: number): RunState => ({
 
 export const currentBall = (s: RunState): InterceptBall | null => s.balls[s.index] ?? null;
 
-/** When the ball's fate is settled, from `motionAt`: the shot lands, or the unshot ball arrives. */
-export const resolveMs = (b: InterceptBall, fireMs: number | null) =>
+const resolveMs = (b: InterceptBall, fireMs: number | null) =>
   fireMs === null ? b.ballMs : fireMs + b.shotMs;
 
 export const runScore = (s: RunState) => interceptScore(s.trials);
@@ -251,7 +201,6 @@ function tick(s0: RunState, now: number): RunState {
     if (digit !== null) return digit === s.frame ? s : { ...s, frame: digit };
     s = ready(s, 0, s.phaseAt + COUNTDOWN_MS);
   }
-  // Catch up with every scheduled change up to `now`, in order.
   for (;;) {
     if (s.phase === 'over') return s;
     const ball = currentBall(s);
@@ -286,10 +235,7 @@ export function runReducer(s: RunState, a: RunAction): RunState {
     case 'fire': {
       const at = tick(s, a.now);
       const ball = currentBall(at);
-      // Before the ball moves, after it reached the crossing, or a second press: ignored.
       if (at.phase !== 'moving' || at.fireMs !== null || !ball) return at;
-      // Whole milliseconds, and always before the ball's arrival (a press in the very
-      // millisecond it arrives rounds down to the last one in which firing was open).
       const fireMs = Math.min(Math.max(0, Math.round(a.now - at.motionAt)), ball.ballMs - 1);
       return { ...at, fireMs };
     }
@@ -298,19 +244,14 @@ export function runReducer(s: RunState, a: RunAction): RunState {
   }
 }
 
-/** What the run reports: null when it was stopped before a ball was settled. */
 export const resultOf = (s: RunState): InterceptResult | null =>
   s.trials.length > 0 ? { trials: s.trials } : null;
 
 export interface Scene {
   ball: Point;
-  /** The real shot, once fired. */
   shot: Point | null;
-  /** The practice shot, while the ball waits. */
   preview: Point | null;
-  /** The ball moving behind the cover (it is drawn under it). */
   hidden: boolean;
-  /** The meeting is on screen: everything stands still where it was when the ball was settled. */
   frozen: boolean;
 }
 
@@ -345,15 +286,12 @@ export function sceneAt(s: RunState, now: number): Scene | null {
   };
 }
 
-// ---------------------------------------------------------------- the review
-
 export const SPEED_LABELS = ['Slow', 'Medium', 'Fast'] as const;
 export const COVER_LABELS: Record<InterceptCover, string> = {
   short: 'Short cover',
   long: 'Long cover',
 };
 
-/** How a shot did, in words: "Direct hit", "84 ms late", "No shot". */
 export function errorText(errorMs: number | null): string {
   if (errorMs === null) return 'No shot';
   if (Math.abs(errorMs) <= INTERCEPT_FULL_MS)
@@ -363,7 +301,6 @@ export function errorText(errorMs: number | null): string {
   return `${Math.abs(errorMs)} ms ${errorMs < 0 ? 'early' : 'late'}`;
 }
 
-/** A trial's mark: good (half the credit or more), poor, or no shot. */
 export function outcomeOf(errorMs: number | null): 'right' | 'wrong' | 'skipped' {
   if (errorMs === null) return 'skipped';
   return interceptCredit(errorMs) >= 50 ? 'right' : 'wrong';
@@ -374,13 +311,9 @@ const mean = (xs: readonly number[]) =>
 
 export interface InterceptTally {
   total: number;
-  /** Balls fired at. */
   fired: number;
-  /** Mean credit a ball, no shots counted as 0. */
   meanCredit: number | null;
-  /** Mean size of the error, early or late, over the shots. */
   meanAbsMs: number | null;
-  /** Mean signed error over the shots: negative early, positive late. */
   biasMs: number | null;
 }
 
@@ -398,14 +331,10 @@ function tally(trials: readonly InterceptTrial[]): InterceptTally {
 
 export interface InterceptReview {
   all: InterceptTally;
-  /** The spread of the signed errors (their standard deviation), null with fewer than two shots. */
   spreadMs: number | null;
-  /** Shots within the full-credit window. */
   hits: number;
   noShots: number;
-  /** Slow, medium and fast. */
   speeds: InterceptTally[];
-  /** In `covered`: short and long covers. */
   covers: Record<InterceptCover, InterceptTally> | null;
   rows: {
     index: number;
@@ -449,12 +378,10 @@ export function reviewOf(r: InterceptResult, mode: string): InterceptReview {
   };
 }
 
-/** A bias this large, one way, is a habit worth correcting. */
-export const LARGE_BIAS_MS = 40;
+const LARGE_BIAS_MS = 40;
 
 const lateness = (ms: number) => `${Math.abs(ms)} ms ${ms < 0 ? 'early' : 'late'}`;
 
-/** Advice that depends on how the run went, most useful first. */
 export function adviceOf(rv: InterceptReview): string[] {
   const out: string[] = [];
   const bias = rv.all.biasMs;

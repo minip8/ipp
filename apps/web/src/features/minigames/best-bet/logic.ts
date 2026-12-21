@@ -1,10 +1,3 @@
-/**
- * Best bet, in the browser: the run's twelve rounds of wagers (chances from `./chances.ts`, a
- * stake and a payout fitted to an expected value the dealer aims for, then checked exactly
- * against the mode's rule), the run as a pure reducer driven by the clock, taps and keys, and
- * what the review shows. Marking and scoring are the contract's (`bestBetBest`,
- * `bestBetRoundPoints`), so what this plays is what the API accepts.
- */
 import {
   BEST_BET_FEEDBACK_MS,
   BEST_BET_GAPS,
@@ -32,28 +25,18 @@ import { COUNTDOWN_MS, countdownDigit } from '../shell/logic';
 import { Rng, shuffled } from '../shell/rng';
 import { CHANCE_KINDS, CHANCES_BY_KIND, type Chance, type ChanceKind } from './chances';
 
-export const FEEDBACK_MS = BEST_BET_FEEDBACK_MS;
+const FEEDBACK_MS = BEST_BET_FEEDBACK_MS;
 
-/** A wager as dealt: what the result records, and where its chance came from. */
-export interface DealtWager extends BestBetWager {
+interface DealtWager extends BestBetWager {
   key: string;
   kind: ChanceKind;
 }
-export type DealtRound = readonly DealtWager[];
+type DealtRound = readonly DealtWager[];
 
-// ---------------------------------------------------------------- dealing the rounds
-
-/** The stakes a wager may ask, in dollars. */
-export const STAKES = [5, 10, 15, 20, 25, 30, 40, 50] as const;
-/** Pass is right in this many of a run's rounds (drawn from the range, placed at random). */
-export const PASS_ROUNDS = { min: 2, max: 4 } as const;
-/** How often a round hides a trap: a long shot or a likely win that loses on average. */
+const STAKES = [5, 10, 15, 20, 25, 30, 40, 50] as const;
+const PASS_ROUNDS = { min: 2, max: 4 } as const;
 const TRAP_SHARE = 0.65;
 
-/**
- * A long shot: a small chance of a payout many times the stake. A favourite: a likely win. Both
- * are the trap when their EV is negative: the payout, or the chance, looks better than it is.
- */
 export const isLongShot = (w: Pick<BestBetWager, 'num' | 'den' | 'stake' | 'payout'>) =>
   w.num * 8 <= w.den && w.payout >= 5 * w.stake;
 export const isFavourite = (w: Pick<BestBetWager, 'num' | 'den'>) => w.num * 4 >= w.den * 3;
@@ -64,10 +47,6 @@ const fitsTrap = (c: Chance, trap: Trap | null) =>
 
 const uniform = (rng: Rng, lo: number, hi: number) => lo + rng.float() * (hi - lo);
 
-/**
- * A stake and a payout on a chance whose EV comes near `ev` dollars, or null. A payout of $200
- * or more is a multiple of 5, as such prizes are; the edge stays within 70% of the stake.
- */
 function fitAmounts(rng: Rng, c: Chance, ev: number): { stake: number; payout: number } | null {
   for (const stake of shuffled(STAKES, rng)) {
     if (Math.abs(ev) > 0.7 * stake) continue;
@@ -78,7 +57,6 @@ function fitAmounts(rng: Rng, c: Chance, ev: number): { stake: number; payout: n
   return null;
 }
 
-/** One wager of a kind aimed at an EV, from chances not yet used in the run. */
 function dealWager(
   rng: Rng,
   kind: ChanceKind,
@@ -98,7 +76,6 @@ function dealWager(
   return null;
 }
 
-/** An EV at least 0.6 from even, drawn from `[lo, hi]` (null when the range has no room). */
 function edge(rng: Rng, lo: number, hi: number): number | null {
   if (hi < lo) return null;
   for (let i = 0; i < 20; i++) {
@@ -108,12 +85,6 @@ function edge(rng: Rng, lo: number, hi: number): number | null {
   return null;
 }
 
-/**
- * The EVs a round aims for, best first, and whether its last is a trap. With a wager worth
- * taking: the best, a runner-up the mode's gap below it, the rest below that (in four-wager
- * rounds one of them close behind). With Pass right: every wager negative, the best of them the
- * gap below 0.
- */
 function targets(rng: Rng, mode: string, pass: boolean): { evs: number[]; trap: boolean } | null {
   const count = bestBetWagerCount(mode);
   const gap = BEST_BET_GAPS[mode === 'four-wagers' ? 'four-wagers' : 'standard'];
@@ -160,7 +131,6 @@ function dealRound(rng: Rng, mode: string, pass: boolean, used: ReadonlySet<stri
       wagers.push(w);
     }
     if (wagers.length !== count) continue;
-    // The aim was near; the rule is exact.
     if (!bestBetEdgesOk(wagers) || !bestBetGapOk(wagers, mode)) continue;
     if ((bestBetBest(wagers) === 'pass') !== pass) continue;
     return shuffled(wagers, rng);
@@ -168,7 +138,6 @@ function dealRound(rng: Rng, mode: string, pass: boolean, used: ReadonlySet<stri
   throw new Error(`no round could be dealt for ${mode}`);
 }
 
-/** The run's rounds: a function of the seed and the mode alone. */
 export function dealRun(seed: number, mode: string): DealtRound[] {
   const rng = new Rng(seed);
   const passes = new Set(
@@ -187,29 +156,23 @@ export function dealRun(seed: number, mode: string): DealtRound[] {
   return out;
 }
 
-/** The best choice of a dealt round: a wager's index, or Pass. */
 export const bestOf = (round: readonly BestBetWager[]) => bestBetBest(round);
 
-// ---------------------------------------------------------------- the run
+type Phase = 'countdown' | 'round' | 'feedback' | 'over';
+type Choice = number | 'pass';
 
-export type Phase = 'countdown' | 'round' | 'feedback' | 'over';
-export type Choice = number | 'pass';
-
-export interface RunState {
+interface RunState {
   mode: string;
   seed: number;
   phase: Phase;
-  /** When the phase began (`performance.now()`). */
   phaseAt: number;
-  /** The countdown's digit, or the whole seconds left on the round's clock. */
   frame: number;
   rounds: DealtRound[];
-  /** The round showing (the one just marked, in feedback). */
   index: number;
   answers: BestBetRound[];
 }
 
-export type RunAction =
+type RunAction =
   | { type: 'tick'; now: number }
   | { type: 'choose'; choice: Choice; now: number }
   | { type: 'stop' };
@@ -238,12 +201,7 @@ const ask = (s: RunState, index: number, at: number): RunState => ({
   index,
 });
 
-/** What the result records of a round: the wagers as the contract has them, the choice, the time. */
-export function recordOf(
-  round: DealtRound,
-  choice: BestBetRound['choice'],
-  ms: number,
-): BestBetRound {
+function recordOf(round: DealtRound, choice: BestBetRound['choice'], ms: number): BestBetRound {
   return {
     wagers: round.map(({ text, num, den, stake, payout }) => ({ text, num, den, stake, payout })),
     choice,
@@ -307,21 +265,15 @@ export function runReducer(s: RunState, a: RunAction): RunState {
   }
 }
 
-/** What the run reports: null when it was stopped before a round was answered. */
 export const resultOf = (s: RunState): BestBetResult | null =>
   s.answers.length > 0 ? { rounds: s.answers } : null;
 
-/** The running score, the spec's. */
 export const scoreOf = (s: RunState) => bestBetScore(s.answers);
 
 export const lastAnswer = (s: RunState) => s.answers.at(-1) ?? null;
 
-// ---------------------------------------------------------------- showing numbers
-
-/** `$1,250` */
 export const money = (dollars: number) => `$${dollars.toLocaleString('en-US')}`;
 
-/** `+$4.17`, `−$2.00`, `$0` */
 export function evText(v: BestBetValue | number): string {
   const x = typeof v === 'number' ? v : bestBetDollars(v);
   const cents = Math.round(x * 100);
@@ -329,20 +281,15 @@ export function evText(v: BestBetValue | number): string {
   return `${cents < 0 ? '−' : '+'}$${(Math.abs(cents) / 100).toFixed(2)}`;
 }
 
-/** The chance as the card states it: `35%` for a percentage, else the fraction `5/12`. */
-export const chanceText = (w: Pick<BestBetWager, 'text' | 'num' | 'den'>) =>
+const chanceText = (w: Pick<BestBetWager, 'text' | 'num' | 'den'>) =>
   w.text.includes('%') ? `${(w.num * 100) / w.den}%` : `${w.num}/${w.den}`;
 
-/** The working of a wager's EV: `5/12 × $40 − $15 = +$1.67`. */
 export const workedEv = (w: BestBetWager) =>
   `${chanceText(w)} × ${money(w.payout)} − ${money(w.stake)} = ${evText(bestBetEv(w))}`;
 
-/** The number a wager has on its card and its key: 1 to 4. */
 export const wagerLabel = (i: number) => String(i + 1);
 export const choiceText = (c: number | 'pass') =>
   c === 'pass' ? 'Pass' : `wager ${wagerLabel(c)}`;
-
-// ---------------------------------------------------------------- the review
 
 export interface RoundReview {
   index: number;
@@ -355,16 +302,12 @@ export interface RoundReview {
 export interface RunReview {
   tally: BestBetTally;
   score: number;
-  /** The most the run could have scored. */
   max: number;
   rounds: RoundReview[];
-  /** The EV of the choices made (a timeout 0), and of the best choices, in dollars. */
   captured: number;
   available: number;
-  /** Losing wagers taken that were long shots, and that were favourites. */
   longShots: number;
   favourites: number;
-  /** The average time to a choice, timeouts included, in ms. */
   meanMs: number;
 }
 

@@ -1,10 +1,3 @@
-/**
- * Prints the quiz questions of the given topics, and the market-making games (games/) of those
- * topics, as JSON for scripts/verify-quant-quiz.py, read with the same schemas the app uses.
- * Numeric answers and a game's exact `expect` figures come out as exact rationals.
- *
- *   tsx scripts/quant-dump.ts probability statistics
- */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -56,7 +49,6 @@ for (const topic of topics) {
   }
 }
 
-// Games of the same topics, as items of type `game`.
 const files = existsSync(GAMES)
   ? readdirSync(GAMES)
       .filter((f) => f.endsWith('.yaml'))
@@ -86,6 +78,5 @@ for (const file of files) {
   });
 }
 
-// No process.exit: it can cut a long write to a pipe short.
 process.stdout.write(JSON.stringify(out));
 process.exitCode = failed ? 1 : 0;

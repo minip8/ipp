@@ -1,6 +1,3 @@
-/**
- * Pad event channel: /ws/pads/:padId?ticket=  (ServerEvent / ClientEvent, JSON text frames).
- */
 import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { CAPS, ClientEvent, type Language, type ServerEvent } from '@ipp/contracts';
@@ -21,7 +18,6 @@ export class EventsGateway {
   private heartbeat: NodeJS.Timeout;
 
   constructor(private readonly ctx: Ctx) {
-    // Drop sockets that stop answering protocol-level pings.
     this.heartbeat = setInterval(() => {
       for (const ws of this.wss.clients) {
         const w = ws as WebSocket & { alive?: boolean };
@@ -78,7 +74,6 @@ export class EventsGateway {
         ctx.ai.release(padId);
     });
     ws.on('error', () => {});
-    // Serialize this socket's events so chat order is preserved.
     let chain = Promise.resolve();
     ws.on('message', (data, isBinary) => {
       chain = chain.then(() =>
@@ -103,7 +98,6 @@ export class EventsGateway {
     if (round) send(client, { type: 'round.updated', round });
   }
 
-  /** session_started is sent once per pad, the first time anyone opens its event channel. */
   private async maybeStartSession(padId: string): Promise<void> {
     const updated = await this.ctx.db
       .update(pads)
@@ -146,7 +140,6 @@ export class EventsGateway {
       return send(client, { type: 'error', code: 'pad_ended', message: 'This pad has ended' });
     }
     if (ev.type === 'telemetry' || ev.type === 'language') {
-      // Each one writes a timeline row (playback, interviewer context) and raises a trigger.
       const wait = await ctx.limiter.hit([
         { key: `padev:u:${userId}:${padId}`, ...ctx.config.limits.padEvents.userBurst },
       ]);
@@ -185,7 +178,6 @@ export class EventsGateway {
           .insert(messages)
           .values({
             padId,
-            // In a room the host is the interviewer and the conversation is between people.
             role: pad.kind === 'room' && pad.ownerId === userId ? 'interviewer' : 'candidate',
             kind: 'chat',
             intent: null,
@@ -201,7 +193,6 @@ export class EventsGateway {
         return;
       }
       case 'telemetry': {
-        // A quant pad has no code to paste into: only leaving the tab is kept, for playback.
         if (pad.format === 'quant' && ev.kind === 'paste') return;
         const chars = clampInt(ev.chars);
         const ms = clampInt(ev.ms);

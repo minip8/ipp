@@ -4,9 +4,6 @@ import { Segmented } from '@/components/ui/segmented';
 import { cn } from '@/lib/utils';
 import { PATHS } from './logic';
 
-/**
- * The Trader | Researcher choice of the Quant track's Roadmap study path, kept in `?path=`.
- */
 export function QuantPathPicker({
   value,
   onValueChange,

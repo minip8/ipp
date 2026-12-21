@@ -1,11 +1,4 @@
 'use client';
-/**
- * Go or hold: the play screen and the review. The cue sits above a stage of fixed size (the
- * countdown, the dot of a blank, or the shape), with the mark of the last shape in a reserved
- * line under it and one large Go button below, so nothing moves from shape to shape. Shapes are
- * drawn in the text colour, filled or as a thick outline, so the two fills differ without
- * relying on colour. A new rule outlines the cue for its first shape.
- */
 import {
   GO_OR_HOLD_FALSE_ALARM_POINTS,
   GO_OR_HOLD_HIT_POINTS,
@@ -18,7 +11,7 @@ import {
   goOrHoldPoints,
   goOrHoldTiming,
 } from '@ipp/contracts';
-import { useCallback, useEffect, useReducer, useRef } from 'react';
+import { useCallback, useEffect, useReducer } from 'react';
 import { cn } from '@/lib/utils';
 import {
   ChoiceButton,
@@ -30,6 +23,7 @@ import {
   ReviewSection,
   ReviewStats,
   useGameKeys,
+  useReportOver,
   useTicker,
 } from '../shell/kit';
 import { defineMinigameModule, type PlayProps } from '../shell/types';
@@ -49,8 +43,7 @@ import {
   summarize,
 } from './logic';
 
-/** One shape in a 100 by 100 box: solid ones filled, outlined ones a thick stroke. */
-export function ShapeGlyph({
+function ShapeGlyph({
   shape,
   fill,
   className,
@@ -93,8 +86,6 @@ function Play({ mode, seed, onOver }: PlayProps<GoOrHoldResult>) {
   const [state, dispatch] = useReducer(runReducer, null, () => initRun(mode, seed, now()));
   useTicker(useCallback((t: number) => dispatch({ type: 'tick', now: t }), []));
 
-  // The ticker is a fallback; a timer at the next due moment puts each shape up on time, so a
-  // reaction time is measured from when the shape was really drawn.
   const due = nextEventAt(state);
   useEffect(() => {
     if (due === null) return;
@@ -105,12 +96,7 @@ function Play({ mode, seed, onOver }: PlayProps<GoOrHoldResult>) {
     return () => window.clearTimeout(id);
   }, [due]);
 
-  const reported = useRef(false);
-  useEffect(() => {
-    if (state.phase !== 'over' || reported.current) return;
-    reported.current = true;
-    onOver(resultOf(state));
-  }, [state, onOver]);
+  useReportOver(state, resultOf, onOver);
 
   const press = () => dispatch({ type: 'press', now: now() });
   useGameKeys((key) => {
@@ -226,7 +212,6 @@ function HoldsRow({ label, h }: { label: string; h: Holds }) {
 }
 
 const ordinal = (n: number) => (n === 1 ? '1st' : n === 2 ? '2nd' : n === 3 ? '3rd' : `${n}th`);
-/** Mistakes listed in the review; the rest are counted. */
 const MISTAKES_SHOWN = 12;
 
 function Review({ mode, result }: { mode: string; result: GoOrHoldResult }) {

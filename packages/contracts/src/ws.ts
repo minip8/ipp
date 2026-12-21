@@ -16,12 +16,7 @@ export const ServerEvent = z.discriminatedUnion('type', [
   z.object({ type: z.literal('run.created'), run: Run }),
   z.object({ type: z.literal('run.progress'), runId: Id, event: JudgeProgress.shape.event }),
   z.object({ type: z.literal('run.finished'), run: Run }),
-  /** A complete message (candidate echo to other participants, or a proactive interviewer message). */
   z.object({ type: z.literal('message.created'), message: Message }),
-  /**
-   * Streaming interviewer reply: zero or more deltas, then message.created with the same id (which
-   * replaces the streamed text), or message.discarded.
-   */
   z.object({ type: z.literal('message.delta'), messageId: Id, delta: z.string() }),
   /**
    * What was streamed under this id will not be posted (the turn was aborted, refused or stayed
@@ -29,23 +24,14 @@ export const ServerEvent = z.discriminatedUnion('type', [
    */
   z.object({ type: z.literal('message.discarded'), messageId: Id }),
   z.object({ type: z.literal('interviewer.thinking'), active: z.boolean() }),
-  /** The pad owner's API key changed state (saved, deleted, expired, rejected by its provider). */
   z.object({
     type: z.literal('interviewer.status'),
     key: AiKeyState,
-    /** The model the interviewer now runs on (absent from older servers). */
     model: InterviewerModel.nullable().optional(),
   }),
   z.object({ type: z.literal('pad.updated'), pad: Pad }),
-  /** A room's host changed its problem: the editor now holds that problem's code. */
   z.object({ type: z.literal('pad.problem'), pad: Pad, problem: ProblemDetail.nullable() }),
-  /** Someone joined by the invite link. */
   z.object({ type: z.literal('member.joined'), member: PadMember }),
-  /**
-   * A quant pad's round changed (a question posed or closed, a hint given): the whole view. Sent
-   * after the step's messages, and to every new socket of a quant pad on connection. A client
-   * keeps the view with the highest `version`.
-   */
   z.object({ type: z.literal('round.updated'), round: QuantRoundView }),
   z.object({ type: z.literal('error'), code: z.string(), message: z.string() }),
   z.object({ type: z.literal('pong') }),
@@ -58,7 +44,6 @@ export const ClientEvent = z.discriminatedUnion('type', [
     text: z.string().min(1),
     via: z.enum(['text', 'voice']).default('text'),
   }),
-  /** Editor telemetry that the interviewer and the timeline care about. */
   z.object({
     type: z.literal('telemetry'),
     kind: z.enum(['paste', 'blur']),

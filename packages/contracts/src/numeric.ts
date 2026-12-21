@@ -1,47 +1,20 @@
-/**
- * Numbers as people type them in a numeric quiz answer, and how one is compared with the answer.
- * Pure and shared: the browser uses it to tell the user their input is not a number before
- * sending it, and the API grades with it.
- *
- * Accepted forms (surrounding space ignored, `−` read as `-`):
- *
- *   integer    42   -7   1,000,000
- *   fraction   1/3  -5/36  (integers either side, non-zero denominator)
- *   decimal    0.25  .5  1.5e-3  12.5%  (a percent sign divides by 100)
- *
- * Every form is an exact rational, so `1/3`, `2/6` and `0.5` vs `1/2` compare exactly.
- */
-
-/** Longest numeric answer the API accepts; also bounds the BigInt work per answer. */
 export const NUMERIC_INPUT_MAX = 40;
-/** Largest decimal exponent read (`1e30`). */
 const MAX_EXPONENT = 30;
 
-/**
- * How a value was written, which decides how strictly it is compared (`numericMatches`):
- * a fraction claims to be exact, a decimal or a whole number may be a rounding.
- */
-export type NumericForm = 'integer' | 'fraction' | 'decimal';
+type NumericForm = 'integer' | 'fraction' | 'decimal';
 
-/** `num / den` in lowest terms, `den > 0`. */
 export interface NumericValue {
   num: bigint;
   den: bigint;
   form: NumericForm;
 }
 
-export interface NumericTolerance {
-  /** Accept when |given − answer| ≤ abs. */
+interface NumericTolerance {
   abs?: number | undefined;
-  /** Accept when |given − answer| ≤ rel · |answer|. */
   rel?: number | undefined;
 }
 
-/**
- * Tolerance for a rounded answer when the question sets none: half a percent, so any correct
- * rounding (or truncation) to three significant figures is accepted and two figures is not.
- */
-export const NUMERIC_DEFAULT_REL = 0.005;
+const NUMERIC_DEFAULT_REL = 0.005;
 
 const gcd = (a: bigint, b: bigint): bigint => {
   let x = a < 0n ? -a : a;
@@ -62,7 +35,6 @@ const DECIMAL_RE = new RegExp(
   'i',
 );
 
-/** Reads a typed number; null when the text is not one of the accepted forms. */
 export function parseNumeric(text: string): NumericValue | null {
   if (text.length > NUMERIC_INPUT_MAX * 2) return null;
   const s = text
@@ -100,17 +72,6 @@ export function parseNumeric(text: string): NumericValue | null {
 
 export const numericToNumber = (v: NumericValue): number => Number(v.num) / Number(v.den);
 
-/**
- * Whether `given` counts as the answer `expected`.
- *
- *  1. Equal as rationals: always.
- *  2. The question sets a tolerance: within `abs` or within `rel` of the answer, however the
- *     value was written (estimates, simulated or irrational answers).
- *  3. No tolerance, and the answer is not a whole number: a decimal or a whole number within
- *     `NUMERIC_DEFAULT_REL` of it, so `0.333` is accepted for `1/3` and `105` for `105.13`. A
- *     fraction claims to be exact and has to be (`333/1000` is not `1/3`).
- *  4. No tolerance and a whole-number answer (a count): only the exact value.
- */
 export function numericMatches(
   expected: NumericValue,
   given: NumericValue,

@@ -1,36 +1,3 @@
-/**
- * Mock of staged interviews (`packages/contracts/src/interview.ts`), kept apart from mock-api.ts
- * (which delegates here):
- *
- *   POST   /api/interviews            create it and start stage 0 -> { interview, padId }
- *   GET    /api/interviews            newest first
- *   GET    /api/interviews/:id
- *   POST   /api/interviews/:id/next   { from }: end stage `from`'s pad if still active, start the
- *                                     next (after the last, end the interview: padId null);
- *                                     the interview as it is once it has moved past `from`
- *   POST   /api/interviews/:id/end    end the active pad and the interview
- *   DELETE /api/interviews/:id        the interview and every stage's pad
- *
- * With the API's refusals: 403 for a guest, 409 `ai_key_missing` without a usable key, 404 for an
- * unknown problem, 409 `quant_unavailable` (naming the stage) when a stage's topics are short of
- * questions. A stage's pad is made when it starts, as the API does: a coding pad on the chosen or
- * a random problem, or a quant pad (MockQuantRounds) with no path and the topics' subject.
- * Statuses come from the contract's `stageStatuses`. mock-api.ts adds the rest: `PadDetail.interview`,
- * `in_interview` on deleting a stage's pad, ending the last stage's pad ending the interview, and
- * a stage's report pending or ready as a spec sets it here (`setReport`).
- *
- * And saved plans (interview templates), with the API's semantics:
- *
- *   GET    /api/interview-templates       the user's, every track, by name
- *   POST   /api/interview-templates       201; 409 `template_limit` past INTERVIEW_TEMPLATES_MAX,
- *                                         409 `template_name_taken` for a name of the same track
- *                                         in any case
- *   PUT    /api/interview-templates/:id   name and/or stages; 409 `template_name_taken`
- *   DELETE /api/interview-templates/:id   { templateId }
- *
- * 404 for an unknown id, 400 for a body the contract refuses, 403 for a guest. A spec preloads
- * them with `addTemplate`.
- */
 import {
   AdvanceInterviewRequest,
   type AiKeyStatus,
@@ -59,7 +26,6 @@ import { type BankQuestion, gamePick, ROUND_BANK } from './fixtures-quant-round'
 import type { MockQuantRounds } from './mock-quant-round';
 import { QUANT_ASSESSMENT } from './mock-quant-round';
 
-/** What the mock needs of MockBackend (an interface, so the two files do not import each other). */
 export interface InterviewHost {
   pads: Map<string, PadDetail>;
   summaries: PadSummary[];
@@ -67,7 +33,6 @@ export interface InterviewHost {
   me: { id: string; guest?: boolean };
   quant: MockQuantRounds;
   removePad(id: string): unknown;
-  /** A pad ended (as POST /api/pads/:id/end does it: pad.updated, the round's end). */
   endPadNow(id: string, at: Date): void;
 }
 
@@ -79,7 +44,6 @@ type Stored = {
   ended: boolean;
   current: number;
   stages: InterviewStage[];
-  /** Each started stage's pad. */
   padIds: (string | null)[];
   interviewer: InterviewSettings;
   startedAt: string;
@@ -94,10 +58,6 @@ function response(status: number, code: string, message: string) {
 
 const topicTitle = (slug: string) => QUIZ_TOPICS.find((t) => t.slug === slug)?.title ?? slug;
 
-/**
- * A questions stage's picks, as the API's assembler spreads them: one topic after another, the
- * next unused question of each, until the stage has its count. Null when the topics are short.
- */
 function stagePicks(topics: readonly string[], count: number): BankQuestion[] | null {
   const byTopic = topics.map((t) => Object.values(ROUND_BANK).filter((q) => q.topic === t));
   const picks: BankQuestion[] = [];
@@ -114,18 +74,12 @@ function stagePicks(topics: readonly string[], count: number): BankQuestion[] | 
 
 export class MockInterviews {
   list: Stored[] = [];
-  /** A stage's report, by its pad (absent: ready). */
   reports = new Map<string, ReportState>();
-  /** A stage's recommendation, by its pad (absent: the fixture assessment's). */
   recommendations = new Map<string, Recommendation>();
-  /** Stage indexes whose start is refused with `quant_unavailable`, whatever their topics. */
   unavailable = new Set<number>();
-  /** Saved plans, in the order they were made (the list is sorted when served). */
   templates: InterviewTemplate[] = [];
 
   constructor(private host: InterviewHost) {}
-
-  // ---------------------------------------------------------------- views
 
   private padStatus(s: Stored, index: number): 'active' | 'ended' | undefined {
     const id = s.padIds[index];
@@ -193,7 +147,6 @@ export class MockInterviews {
     return null;
   }
 
-  /** `PadDetail.interview` for a stage's pad (the owner's). */
   padInterview(padId: string): PadInterview | null {
     const at = this.ofPad(padId);
     if (!at) return null;
@@ -210,7 +163,6 @@ export class MockInterviews {
 
   isStagePad = (padId: string) => this.ofPad(padId) !== null;
 
-  /** POST /api/pads/:id/end on a stage's pad: the last stage's ends the interview. */
   padEnded(padId: string, at: Date) {
     const found = this.ofPad(padId);
     if (!found || found.s.ended) return;
@@ -220,7 +172,6 @@ export class MockInterviews {
     }
   }
 
-  /** A stage's report as a spec set it: pending (being written) or failed, else as it is. */
   adjustReport(padId: string, report: Report): Report {
     const state = this.reports.get(padId);
     if (state === 'pending')
@@ -232,7 +183,6 @@ export class MockInterviews {
     return report;
   }
 
-  /** A spec: stage `index` of the latest interview (or of `interviewId`) has this report. */
   setReport(index: number, state: ReportState, interviewId?: string) {
     const s = interviewId ? this.find(interviewId) : this.list[0];
     const id = s?.padIds[index];
@@ -240,9 +190,6 @@ export class MockInterviews {
     this.reports.set(id, state);
   }
 
-  // ---------------------------------------------------------------- starting stages
-
-  /** Why stage `index` cannot start (as the API's 409 or 404), or null. */
   private refusal(stage: InterviewStage, index: number): Response | null {
     if (
       stage.kind === 'coding' &&
@@ -266,7 +213,6 @@ export class MockInterviews {
     return null;
   }
 
-  /** The stage's pad, made now (what it draws is chosen now, as on the API). */
   private startStage(s: Stored, index: number, startedAt: Date): string {
     const stage = s.stages[index];
     if (!stage) throw new Error(`no stage ${index}`);
@@ -363,11 +309,6 @@ export class MockInterviews {
     return s;
   }
 
-  /**
-   * An interview played already (for the lists, the hub and screens): its first `started`
-   * stages, each 20 minutes apart from `startedAt`; those before the last started are done, the
-   * last too unless `activeLast`. `ended` ends it (the rest skipped).
-   */
   seed(o: {
     track: Track;
     stages: InterviewStage[];
@@ -377,7 +318,6 @@ export class MockInterviews {
     preset?: string | null;
     ended?: boolean;
     activeLast?: boolean;
-    /** Coding stages (by index) whose pad has an accepted submission. */
     accepted?: number[];
   }): Interview {
     const t0 = Date.parse(o.startedAt);
@@ -407,9 +347,6 @@ export class MockInterviews {
     return this.view(s);
   }
 
-  // ---------------------------------------------------------------- saved plans
-
-  /** A spec: a saved plan the user already has. */
   addTemplate(o: { name: string; track: Track; stages: InterviewStage[]; at?: string }) {
     const at = o.at ?? new Date(Date.now() - 86_400_000).toISOString();
     const t: InterviewTemplate = {
@@ -476,8 +413,6 @@ export class MockInterviews {
     }
     return undefined;
   }
-
-  // ---------------------------------------------------------------- routes
 
   handle(method: string, path: string, body: unknown): Response | object | undefined {
     if (path === '/api/interview-templates' || path.startsWith('/api/interview-templates/'))
@@ -547,7 +482,6 @@ export class MockInterviews {
       if (!parsed.success)
         return response(400, 'validation_error', parsed.error.issues[0]?.message ?? 'Invalid');
       const { from } = parsed.data;
-      // Moved past `from` already (a second click, another tab): as it is.
       if (s.ended || from < s.current) return { interview: this.view(s), padId: activePad() };
       if (from > s.current) return response(409, 'wrong_stage', 'That stage has not started yet');
       const now = new Date();

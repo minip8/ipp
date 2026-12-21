@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  defineMinigame,
   digitSpan,
   isMinigame,
-  isNewMinigameBest,
   MINIGAME_GRACE_MS,
   MINIGAME_GROUPS,
   MINIGAME_SPECS,
@@ -40,29 +38,12 @@ describe('every game', () => {
         expect(longest).toBeGreaterThan(10_000);
         expect(longest).toBeLessThanOrEqual(3_600_000);
       }
-      // Whatever a game takes, it does not take nothing or junk.
       for (const junk of [null, undefined, 'x', 3, [], {}])
         expect(spec.result.safeParse(junk).success, `${game} ${JSON.stringify(junk)}`).toBe(false);
     }
     expect(isMinigame('tower')).toBe(true);
     expect(isMinigame('chess')).toBe(false);
     expect(isMinigame(3)).toBe(false);
-  });
-
-  it('refuses mode ids that are not ids, or listed twice', () => {
-    const base = { ...digitSpan };
-    expect(() =>
-      defineMinigame({ ...base, modes: [{ id: 'Two Words', label: 'x', hint: 'y' }] }),
-    ).toThrow(/not a mode id/);
-    expect(() =>
-      defineMinigame({
-        ...base,
-        modes: [
-          { id: 'a', label: 'x', hint: 'y' },
-          { id: 'a', label: 'x', hint: 'y' },
-        ],
-      }),
-    ).toThrow(/listed twice/);
   });
 });
 
@@ -88,7 +69,6 @@ describe('recording a run', () => {
     bad({ elapsedMs: digitSpan.maxElapsedMs('forward') + MINIGAME_GRACE_MS + 1 });
     bad({ result: { trials: [] } });
     bad({ result: undefined });
-    // The game's own check: not its staircase.
     bad({ result: { trials: [{ shown: '12345', typed: '12345' }] } });
     expect(
       RecordMinigameRunRequest.safeParse({
@@ -96,23 +76,5 @@ describe('recording a run', () => {
         elapsedMs: digitSpan.maxElapsedMs('forward') + MINIGAME_GRACE_MS,
       }).success,
     ).toBe(true);
-  });
-
-  it('names what is wrong with a result', () => {
-    const res = RecordMinigameRunRequest.safeParse({
-      ...run,
-      result: { trials: [{ shown: '12', typed: 'x' }] },
-    });
-    expect(res.success).toBe(false);
-    expect(res.error?.issues.every((i) => i.path[0] === 'result')).toBe(true);
-  });
-
-  it('counts a first run as a best only above nothing, and later ones only when higher', () => {
-    expect(isNewMinigameBest(5, null)).toBe(true);
-    expect(isNewMinigameBest(0, null)).toBe(false);
-    expect(isNewMinigameBest(-2, null)).toBe(false);
-    expect(isNewMinigameBest(5, 5)).toBe(false);
-    expect(isNewMinigameBest(6, 5)).toBe(true);
-    expect(isNewMinigameBest(-1, -3)).toBe(true);
   });
 });

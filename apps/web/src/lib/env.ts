@@ -1,4 +1,3 @@
-/** Public runtime configuration. NEXT_PUBLIC_WS_URL is inlined at build time by next.config. */
 export function wsBaseUrl(): string {
   const fromEnv = process.env.NEXT_PUBLIC_WS_URL;
   if (fromEnv) return fromEnv.replace(/\/$/, '');

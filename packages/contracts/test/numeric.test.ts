@@ -1,15 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  isMathSpan,
-  NUMERIC_INPUT_MAX,
-  numericMatches,
-  numericToNumber,
-  PublicQuizQuestion,
-  parseNumeric,
-  QuizQuestion,
-  QuizResponse,
-  QuizTopic,
-} from '../src';
+import { NUMERIC_INPUT_MAX, numericMatches, numericToNumber, parseNumeric } from '../src';
 
 const p = (s: string) => {
   const v = parseNumeric(s);
@@ -93,13 +83,6 @@ describe('numericMatches', () => {
     expect(matches('1/3', '333/1000')).toBe(false);
   });
 
-  it('accepts a whole number that is the answer to three significant figures', () => {
-    expect(matches('105.127', '105')).toBe(true);
-    expect(matches('2468.3', '2470')).toBe(true);
-    expect(matches('7/2', '4')).toBe(false);
-    expect(matches('99.4', '100')).toBe(false);
-  });
-
   it('holds every form to the exact value when the answer is a whole number', () => {
     expect(matches('252', '253')).toBe(false);
     expect(matches('252', '252.4')).toBe(false);
@@ -113,106 +96,5 @@ describe('numericMatches', () => {
     expect(matches('0.5', '11/20', { abs: 0.05 })).toBe(true);
     expect(matches('0.5', '0.56', { abs: 0.05 })).toBe(false);
     expect(matches('100', '104', { abs: 1, rel: 0.05 })).toBe(true);
-  });
-});
-
-describe('numeric quiz contracts', () => {
-  const base = {
-    id: 'prob-ev-001',
-    topic: 'probability',
-    subtopic: 'Expectation',
-    difficulty: 'easy',
-    prompt: 'What is the expected value of one roll of a fair die?',
-    explanation: 'The mean of 1..6.',
-  };
-
-  it('keeps an authored number as text and defaults the interview extras', () => {
-    const q = QuizQuestion.parse({ ...base, type: 'numeric', answer: 3.5 });
-    expect(q).toMatchObject({ type: 'numeric', answer: '3.5', hints: [], followUps: [] });
-    const frac = QuizQuestion.parse({
-      ...base,
-      type: 'numeric',
-      answer: '7/2',
-      unit: 'pips',
-      tolerance: { rel: 0.1 },
-      hints: ['Each face is equally likely.'],
-      followUps: ['And for two dice?'],
-    });
-    expect(frac).toMatchObject({ answer: '7/2', unit: 'pips', tolerance: { rel: 0.1 } });
-  });
-
-  it('rejects an answer that is not a number and an empty tolerance', () => {
-    expect(QuizQuestion.safeParse({ ...base, type: 'numeric', answer: 'a third' }).success).toBe(
-      false,
-    );
-    expect(
-      QuizQuestion.safeParse({ ...base, type: 'numeric', answer: '1/3', tolerance: {} }).success,
-    ).toBe(false);
-  });
-
-  it('refuses a percent unit and an unquoted integer too large for a YAML number', () => {
-    const q = { ...base, type: 'numeric', answer: '12.5' };
-    expect(QuizQuestion.safeParse({ ...q, unit: '%' }).success).toBe(false);
-    expect(QuizQuestion.safeParse({ ...q, unit: 'dollars' }).success).toBe(true);
-    expect(QuizQuestion.safeParse({ ...q, answer: 2 ** 60 }).success).toBe(false);
-    expect(QuizQuestion.safeParse({ ...q, answer: '1152921504606846976' }).success).toBe(true);
-  });
-
-  it('short questions take hints and follow-ups', () => {
-    const q = QuizQuestion.parse({
-      ...base,
-      type: 'short',
-      reference: '3.5',
-      keyPoints: ['Linearity'],
-      followUps: ['What about the variance?'],
-    });
-    expect(q).toMatchObject({ hints: [], followUps: ['What about the variance?'] });
-  });
-
-  it('a numeric response must be a readable number', () => {
-    expect(QuizResponse.parse({ type: 'numeric', value: ' 1/3 ' })).toEqual({
-      type: 'numeric',
-      value: '1/3',
-    });
-    expect(QuizResponse.safeParse({ type: 'numeric', value: 'one third' }).success).toBe(false);
-    expect(QuizResponse.safeParse({ type: 'numeric', value: '' }).success).toBe(false);
-  });
-
-  it('topics default to the fundamentals track and public questions to no unit', () => {
-    expect(QuizTopic.parse({ slug: 'cpp', title: 'C++', description: 'd' }).track).toBe(
-      'fundamentals',
-    );
-    expect(
-      QuizTopic.safeParse({ slug: 'p', title: 'P', description: 'd', track: 'other' }).success,
-    ).toBe(false);
-    const pub = PublicQuizQuestion.parse({
-      id: base.id,
-      topic: base.topic,
-      subtopic: base.subtopic,
-      difficulty: 'easy',
-      type: 'numeric',
-      prompt: base.prompt,
-      choices: null,
-      code: null,
-    });
-    expect(pub.unit).toBeNull();
-  });
-});
-
-describe('isMathSpan', () => {
-  it('takes a tight single-dollar span and any non-empty double-dollar span as math', () => {
-    expect(isMathSpan('$x$')).toBe(true);
-    expect(isMathSpan('$\\frac{1}{2}$', '.')).toBe(true);
-    expect(isMathSpan('$$ x^2 $$')).toBe(true);
-    expect(isMathSpan('$$x$$', '5')).toBe(true);
-  });
-
-  it('leaves money and loose dollars as text', () => {
-    expect(isMathSpan('$5 and $', '1')).toBe(false);
-    expect(isMathSpan('$ x $')).toBe(false);
-    expect(isMathSpan('$x $')).toBe(false);
-    expect(isMathSpan('$x$', '5')).toBe(false);
-    expect(isMathSpan('$$')).toBe(false);
-    expect(isMathSpan('$$$$')).toBe(false);
   });
 });

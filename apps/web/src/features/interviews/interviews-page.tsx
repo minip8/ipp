@@ -1,10 +1,4 @@
 'use client';
-/**
- * The Interviews tab, the same page in both tracks (the skeleton Practice and Roadmap share):
- * the title and the track's figures, what is under way, then "New interview" (the builder, or
- * hosting) and "History" (what was finished). Every list and figure is the track's own: its
- * staged interviews (`interview.track`) and the pads started on their own (`padsInTrack`).
- */
 import type { Track } from '@ipp/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
@@ -42,12 +36,10 @@ export function InterviewsPage({ track }: { track: Track }) {
   const [toDelete, setToDelete] = useState<DeleteTarget | null>(null);
   const failed = pads.isError ? pads : interviews.isError ? interviews : null;
 
-  // What is under way, then a switch between starting something new and what you did before.
   return (
     <div
       className={cn(
         'mx-auto max-w-6xl px-4 pt-8 sm:px-6 lg:pb-8',
-        // Room for the setup bar fixed to the bottom of phones (the start view).
         view === 'start'
           ? 'pb-[calc(6rem_+_env(safe-area-inset-bottom))]'
           : 'pb-[calc(2rem_+_env(safe-area-inset-bottom))]',
@@ -71,7 +63,6 @@ export function InterviewsPage({ track }: { track: Track }) {
           { value: 'history', label: 'History', count: loaded ? ended.length : null },
         ]}
       >
-        {/* Kept mounted while hidden: what was chosen in the setup survives a look at History. */}
         <PageTabPanel value="start" keepMounted className="mt-5">
           <NewInterview track={track} />
         </PageTabPanel>

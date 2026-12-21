@@ -1,8 +1,3 @@
-/**
- * The interview presets (@ipp/contracts `INTERVIEW_PRESETS`) name quiz topics by slug. The
- * contracts cannot see the content, so this is where a preset that names a topic the bank does
- * not have, or one too thin to fill its stage, is caught.
- */
 import {
   INTERVIEW_PRESETS,
   LANGUAGE_TOPIC,
@@ -18,7 +13,6 @@ const questions = loadQuizQuestions();
 const problems = loadProblems();
 const games = loadQuantGames();
 
-/** What a round may ask: `short` questions, and `numeric` ones with hints or follow-ups. */
 const askable = (topic: string) =>
   questions.filter(
     (q) =>
@@ -39,7 +33,6 @@ describe('interview presets', () => {
           if (stage.kind === 'questions') {
             for (const topic of stage.topics) expect(topics.has(topic), topic).toBe(true);
             const pool = stage.topics.reduce((n, t) => n + askable(t), 0);
-            // Several rounds' worth, so recently posed questions can be left out.
             expect(pool).toBeGreaterThanOrEqual(6 * (stageQuestionCount(stage) ?? 0));
           } else if (stage.kind === 'game') {
             expect(games.length).toBeGreaterThan(0);

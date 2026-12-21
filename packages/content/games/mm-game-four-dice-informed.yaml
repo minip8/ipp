@@ -1,4 +1,4 @@
-# A market-making game played live in a trader round (ARCHITECTURE §8.3). The server draws the
+# A market-making game played live in a trader round. The server draws the
 # dice, keeps the books and settles; the interviewer only trades and reveals. The counterparty is
 # informed from the first quote; the candidate is not told so and should infer it from the trades.
 id: mm-game-four-dice-informed

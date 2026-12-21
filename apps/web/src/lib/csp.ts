@@ -1,5 +1,5 @@
 /**
- * Content-Security-Policy for every page (docs/ARCHITECTURE.md §9). Scripts need a per-request
+ * Content-Security-Policy for every page. Scripts need a per-request
  * nonce ('strict-dynamic' lets the nonced Next.js bundles load Monaco's AMD files from /monaco);
  * no 'unsafe-inline' for scripts, so an injected <script> or inline handler cannot run on a page
  * where users paste their API key. Styles keep 'unsafe-inline' because Monaco and React set
@@ -24,7 +24,6 @@ export function buildCsp(opts: { nonce: string; dev: boolean; wsUrl?: string }):
   ].join('; ');
 }
 
-/** 128 random bits, base64. */
 export function newNonce(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   let s = '';

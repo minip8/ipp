@@ -1,8 +1,3 @@
-/**
- * The mental math drill: the browser plays and marks a run, the API stores its result for the
- * user's own history and bests. The request is the contract's word for what is consistent and
- * humanly possible; totals and score are computed here.
- */
 import {
   DRILL_HISTORY_LIMIT,
   type DrillHistory,
@@ -90,7 +85,6 @@ export function drillRoutes(ctx: Ctx) {
     return c.json(res);
   });
 
-  /** The caller's recent runs, bests and count (`GET`, and the answer to a delete). */
   async function historyOf(userId: string): Promise<DrillHistory> {
     const mine = eq(drillRuns.userId, userId);
     const [rows, candidates, [total]] = await Promise.all([
@@ -100,7 +94,6 @@ export function drillRoutes(ctx: Ctx) {
         .where(mine)
         .orderBy(desc(drillRuns.finishedAt), desc(drillRuns.id))
         .limit(DRILL_HISTORY_LIMIT),
-      // One row per duration, level and score (its earliest run); drillBests picks the top one.
       db
         .select({
           durationSec: drillRuns.durationSec,
@@ -134,11 +127,6 @@ export function drillRoutes(ctx: Ctx) {
     if (wait > 0) throw rateLimited(wait);
   }
 
-  /**
-   * Deletes one of the caller's runs and answers with the history as it now is: a run that held
-   * a best hands it to the next highest run of its duration and level, or to none. Someone
-   * else's id is a 404.
-   */
   r.delete('/drill/runs/:id', async (c) => {
     const user = requireAccount(c);
     await deleteLimit(user.id);
@@ -152,7 +140,6 @@ export function drillRoutes(ctx: Ctx) {
     return c.json(await historyOf(user.id));
   });
 
-  /** Deletes every run of the caller's, and so every best. */
   r.delete('/drill/runs', async (c) => {
     const user = requireAccount(c);
     await deleteLimit(user.id);

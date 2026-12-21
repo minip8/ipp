@@ -43,13 +43,12 @@ const RECOMMENDATIONS: { value: Recommendation; label: string; tone: 'bad' | 'wa
   { value: 'strong_hire', label: 'Strong hire', tone: 'ok' },
 ];
 
-export const DIMENSION_LABEL: Record<Dimension, string> = {
+const DIMENSION_LABEL: Record<Dimension, string> = {
   problem_solving: 'Problem solving',
   coding: 'Coding',
   communication: 'Communication',
   testing: 'Testing',
   complexity_analysis: 'Complexity analysis',
-  // A quant round's (QUANT_REPORT_DIMENSIONS; communication is shared).
   structuring: 'Structuring',
   correctness: 'Correctness',
   speed: 'Speed',
@@ -66,7 +65,6 @@ const toneSelected = {
   ok: 'border-ok/60 bg-ok-soft text-ok-text',
 } as const;
 
-/** A recommendation in a line of text (a list's outcome, an interview's stages): its word, toned. */
 export function RecommendationBadge({
   value,
   className,
@@ -74,7 +72,6 @@ export function RecommendationBadge({
 }: {
   value: Recommendation;
   className?: string;
-  /** Read before the word, e.g. "Overall". */
   prefix?: string;
 }) {
   const r = RECOMMENDATIONS.find((x) => x.value === value) ?? RECOMMENDATIONS[2];
@@ -93,10 +90,6 @@ export function RecommendationBadge({
   );
 }
 
-/**
- * A short scorecard: each dimension's score as the full report's meter draws it, without the
- * evidence (an interview's page shows each stage's so).
- */
 export function ScoreBars({
   scores,
   dimensions,
@@ -166,7 +159,6 @@ export function RecommendationScale({ value }: { value: Recommendation }) {
               key={r.value}
               aria-current={selected ? 'true' : undefined}
               className={cn(
-                // Phones: five columns are ~55px wide, so the check goes above the label.
                 'flex min-h-9 items-center justify-center gap-1 rounded-md border px-1 text-center text-2xs leading-tight font-medium max-sm:flex-col max-sm:gap-0.5 max-sm:py-1 sm:text-xs',
                 selected ? toneSelected[r.tone] : 'border-border bg-surface-2 text-fg-subtle',
               )}
@@ -185,7 +177,7 @@ export function RecommendationScale({ value }: { value: Recommendation }) {
 
 type ItemText = ComponentType<{ children: string; className?: string }>;
 
-export function DimensionMeter({
+function DimensionMeter({
   dimension,
   score,
   evidence,
@@ -339,10 +331,8 @@ function codingTiles(stats: Report['stats']): { label: string; value: ReactNode 
   ];
 }
 
-/** The stats strip of a quant round: how far it got, how well, with how much help, how long. */
 export function QuantStatsStrip({ stats, quant }: { stats: Report['stats']; quant: QuantReport }) {
   const f = roundFigures(quant);
-  // A quant room's: the questions its host asked and the host's own verdicts; no total.
   const hosted = quant.mode === 'hosted';
   const tiles: { label: string; value: ReactNode; sub?: string }[] = [
     { label: 'Duration', value: formatDuration(stats.durationSec) },
@@ -431,22 +421,18 @@ function Notice({
 const isNothingToAssess = (e: unknown) =>
   e instanceof ApiRequestError && e.code === 'nothing_to_assess';
 
-/** Ask for the assessment now (the owner just added a key, or an earlier attempt failed). */
 function useRequestAssessment(padId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: () => api.requestAssessment(padId),
-    // A pending report makes the page poll until the assessment is written.
     onSuccess: (r) => qc.setQueryData(qk.report(padId), r),
     onError: (e) => {
-      // An empty quant room: said in place of the offer, not as an error.
       if (isNothingToAssess(e)) return;
       toast.error('Could not start the assessment', { description: errorMessage(e) });
     },
   });
 }
 
-/** A room's host has not asked for an assessment yet: offer it (it runs on their own key). */
 function RoomAssessmentOffer({ pad }: { pad: PadDetail }) {
   const padId = pad.pad.id;
   const ask = useRequestAssessment(padId);
@@ -571,12 +557,7 @@ export function Assessment({
   report: Report;
   pad: PadDetail;
   onRetry: () => void;
-  /** The scorecard's dimensions in order: the coding ones unless given (a quant round's). */
   dimensions?: readonly ReportDimension[];
-  /**
-   * Renders the summary (Markdown unless given), and when given also the evidence, strengths
-   * and improvements: a quant report typesets the math the assessment writes in all of them.
-   */
   Text?: ItemText;
 }) {
   if (report.status === 'pending') {

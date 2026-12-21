@@ -57,17 +57,13 @@ import { InterviewerSettings, ReportAssessment } from './pad';
 import { quantQuestionCount } from './quant-round';
 import { Track } from './track';
 
-/** Stages in one interview. */
 export const INTERVIEW_STAGES_MAX = 6;
 
-/** The interviewer's settings for every stage; it is always on. */
 export const InterviewSettings = InterviewerSettings.omit({ enabled: true });
 export type InterviewSettings = z.infer<typeof InterviewSettings>;
 
 export const CreateInterviewRequest = z.object({
-  /** The track's Interviews tab it was built in, and is listed on. */
   track: Track,
-  /** The preset it started from (`INTERVIEW_PRESETS`), changed or not; null: built from nothing. */
   preset: Slug.nullable().default(null),
   title: z.string().trim().max(120).optional(),
   stages: z.array(InterviewStage).min(1).max(INTERVIEW_STAGES_MAX),
@@ -95,21 +91,15 @@ export const InterviewStageView = z.object({
   index: z.int().min(0),
   stage: InterviewStage,
   status: StageStatus,
-  /** The stage's pad once it has started. */
   pad: z
     .object({
       id: Id,
       title: z.string(),
-      /** A coding stage's problem, chosen when the stage started. */
       problemTitle: z.string().nullable(),
       startedAt: IsoDate,
       endedAt: IsoDate.nullable(),
     })
     .nullable(),
-  /**
-   * The headline of the stage's report once its pad has ended (the full report is the pad's own,
-   * `GET /api/pads/:id/report`): `pending` while the assessment is being written.
-   */
   result: z
     .object({
       report: z.enum(['pending', 'ready', 'failed']),
@@ -125,7 +115,6 @@ export const Interview = z.object({
   track: Track,
   preset: Slug.nullable(),
   status: z.enum(['active', 'ended']),
-  /** The index of the latest stage started. */
   current: z.int().min(0),
   stages: z.array(InterviewStageView).min(1),
   interviewer: InterviewSettings,
@@ -134,20 +123,15 @@ export const Interview = z.object({
 });
 export type Interview = z.infer<typeof Interview>;
 
-// ---------------------------------------------------------------- saved plans
-
-/** Templates one user may keep, over both tracks. */
 export const INTERVIEW_TEMPLATES_MAX = 30;
 export const INTERVIEW_TEMPLATE_NAME_MAX = 60;
 
 const TemplateName = z.string().trim().min(1).max(INTERVIEW_TEMPLATE_NAME_MAX);
 const Plan = z.array(InterviewStage).min(1).max(INTERVIEW_STAGES_MAX);
 
-/** A plan saved under a name, to start interviews from. */
 export const InterviewTemplate = z.object({
   id: Id,
   name: z.string(),
-  /** The track's builder it was saved in, and is offered in. */
   track: Track,
   stages: Plan,
   createdAt: IsoDate,
@@ -173,39 +157,25 @@ export type UpdateInterviewTemplateRequest = z.infer<typeof UpdateInterviewTempl
 export const DeleteInterviewTemplateResponse = z.object({ templateId: Id });
 export type DeleteInterviewTemplateResponse = z.infer<typeof DeleteInterviewTemplateResponse>;
 
-/** `POST /api/interviews/:id/next`: move on from stage `from`. */
 export const AdvanceInterviewRequest = z.object({
-  /**
-   * The stage the caller is leaving. When the interview has already moved past it (a second
-   * click, another tab) nothing changes and the answer is the interview as it is.
-   */
   from: z.int().min(0),
 });
 export type AdvanceInterviewRequest = z.infer<typeof AdvanceInterviewRequest>;
 
-/** The interview, and the pad to open: the stage under way; null once it has ended. */
 export const InterviewStart = z.object({ interview: Interview, padId: Id.nullable() });
 export type InterviewStart = z.infer<typeof InterviewStart>;
 
 export const DeleteInterviewResponse = z.object({ interviewId: Id });
 export type DeleteInterviewResponse = z.infer<typeof DeleteInterviewResponse>;
 
-// ---------------------------------------------------------------- pure rules
-
-/** How many questions a stage puts to the candidate; null for a coding stage. */
 export function stageQuestionCount(stage: InterviewStage): number | null {
   if (stage.kind === 'questions') return quantQuestionCount(stage.durationMin);
   return stage.kind === 'game' ? 1 : null;
 }
 
-/** The planned length of an interview: its stages' minutes. */
 export const interviewMinutes = (stages: readonly Pick<InterviewStage, 'durationMin'>[]) =>
   stages.reduce((sum, s) => sum + s.durationMin, 0);
 
-/**
- * Each stage's status, from what is stored: `current` (the latest stage started), whether the
- * interview has ended, and the status of each stage's pad (absent: it has none).
- */
 export function stageStatuses(a: {
   count: number;
   current: number;
@@ -220,7 +190,6 @@ export function stageStatuses(a: {
   });
 }
 
-/** The stage under way (its pad is open), or null. */
 export const activeStage = (interview: Pick<Interview, 'stages'>): InterviewStageView | null =>
   interview.stages.find((s) => s.status === 'active') ?? null;
 
@@ -234,12 +203,6 @@ export const upcomingStage = (
 
 const RECOMMENDATIONS = ['no_hire', 'lean_no_hire', 'lean_hire', 'hire', 'strong_hire'] as const;
 
-/**
- * The interview's overall recommendation: the mean of its assessed stages', weighted by each
- * stage's planned length, rounded to the nearest step (a tie goes to the lower one). Arithmetic,
- * not a model's judgement: the stages' own reports carry the reasoning. null with no assessed
- * stage.
- */
 export function overallRecommendation(
   stages: readonly Pick<InterviewStageView, 'stage' | 'result'>[],
 ): Recommendation | null {
@@ -257,13 +220,9 @@ export function overallRecommendation(
   return RECOMMENDATIONS[mean - lower > 0.5 ? lower + 1 : lower] ?? null;
 }
 
-// ---------------------------------------------------------------- presets
-
-/** A preset's coding stage takes the user's language when the plan is made from it. */
 type PresetStage =
   | Omit<CodingStage, 'language'>
   | (QuestionsStage & {
-      /** Also draw from the topic of the user's language, when it has one (`LANGUAGE_TOPIC`). */
       languageTopic?: boolean;
     })
   | GameStage;
@@ -276,12 +235,10 @@ export interface InterviewPreset {
   stages: readonly PresetStage[];
 }
 
-/** The quiz topic about a language, for the languages that have one. */
 export const LANGUAGE_TOPIC: Partial<Record<Language, string>> = { cpp: 'cpp', python: 'python' };
 
 const SYSTEMS = ['operating-systems', 'concurrency', 'networking', 'computer-architecture'];
 
-/** In the order the builder offers them; a track's first is its default. */
 export const INTERVIEW_PRESETS: readonly InterviewPreset[] = [
   {
     id: 'coding-round',
@@ -376,10 +333,6 @@ export const presetsOf = (track: Track): InterviewPreset[] =>
 export const presetById = (id: string | null | undefined): InterviewPreset | null =>
   INTERVIEW_PRESETS.find((p) => p.id === id) ?? null;
 
-/**
- * A preset as a plan for someone who codes in `language`: its coding stages take the language,
- * and a questions stage that asks for it gains the language's own topic, first.
- */
 export function presetStages(preset: InterviewPreset, language: Language): InterviewStage[] {
   return preset.stages.map((s): InterviewStage => {
     if (s.kind === 'coding') return { ...s, language };

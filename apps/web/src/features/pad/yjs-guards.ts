@@ -10,7 +10,6 @@ const SAFE_COLOR = /^#[0-9a-fA-F]{6}$/;
 const FALLBACK_COLOR = '#8b5cf6';
 const MAX_NAME = 60;
 
-/** A remote awareness `user` field as something safe to render, or null if unusable. */
 export function presenceUser(raw: unknown): PresenceUser | null {
   if (!raw || typeof raw !== 'object') return null;
   const r = raw as Record<string, unknown>;
@@ -35,18 +34,13 @@ export type Shape =
 
 const COLORS = new Set<string>(['ink', 'blue', 'red', 'green', 'amber']);
 const SEGMENT_TYPES = new Set<string>(['line', 'arrow', 'rect', 'ellipse']);
-/** Pen strokes are capped (x,y pairs); far more than a real stroke, small enough to render. */
 export const MAX_PEN_COORDS = 20_000;
-export const MAX_TEXT = 500;
+const MAX_TEXT = 500;
 const LIMIT = 1e7;
 
 const coord = (v: unknown): number | null =>
   typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= LIMIT ? v : null;
 
-/**
- * A whiteboard entry from the shared Y.Map as a well-formed shape, or null to ignore it.
- * The shape's id is always its map key, so erase/move/delete act on the entry that was drawn.
- */
 export function parseShape(key: string, raw: unknown): Shape | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const r = raw as Record<string, unknown>;
@@ -86,7 +80,6 @@ export function parseShape(key: string, raw: unknown): Shape | null {
   return null;
 }
 
-/** Every well-formed shape in the map, bottom to top. */
 export function readShapes(entries: Iterable<[string, unknown]>): Shape[] {
   const out: Shape[] = [];
   for (const [k, v] of entries) {

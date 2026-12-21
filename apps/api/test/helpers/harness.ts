@@ -47,7 +47,6 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
     limits: structuredClone(DEFAULT_LIMITS),
     timing: {
       tickMs: 200,
-      // Off: a sweep would race the tests that move a round's clock; they call it themselves.
       quantSweepMs: 0,
       watchdogMs: 200,
       runGraceMs: 30_000,
@@ -66,11 +65,9 @@ export async function flushRedis(): Promise<void> {
   r.disconnect();
 }
 
-/** Test keys. The fake verifier accepts anything with "good" in it. */
 export const TEST_AI_KEY = 'sk-ant-api03-good-TESTKEY-4f9c2d1e8b7a6c5d4e3f2a1b0c9d8e7f-QWER';
 export const TEST_AI_KEY_2 = 'sk-ant-api03-good-SECONDKEY-0a1b2c3d4e5f6a7b8c9d0e1f2a3b-ZXCV';
 
-/** Stand-in for the one real provider call made when a key is saved. */
 export class FakeVerifier {
   calls: string[] = [];
   providers: AiProvider[] = [];
@@ -84,15 +81,8 @@ export class FakeVerifier {
   };
 }
 
-/**
- * A scripted stand-in for @ipp/interviewer that uses the deps boundary like the real one: every
- * reply, assessment and grade first resolves the key of whoever pays (pad owner / quiz taker)
- * and stays silent without one. `rejectNext` makes the next model call fail as if Anthropic
- * refused the key.
- */
 export class FakeInterviewer implements Interviewer {
   deps!: InterviewerDeps;
-  /** Plaintext keys the fake was handed, in order (what a real client would be built with). */
   keysUsed: string[] = [];
   rejectNext: 'invalid' | 'billing' | null = null;
   triggers: { padId: string; trigger: Trigger }[] = [];
@@ -117,31 +107,17 @@ export class FakeInterviewer implements Interviewer {
     if (trigger.type === 'session_started') void this.quantStart(padId);
   }
 
-  // ---------------------------------------------------------------- quant rounds
-  // Drives a quant pad's round through `applyQuantStep`, as the real interviewer would: it greets
-  // and starts the round, and reads each candidate message as a command:
-  //   "hint…"   the next authored hint (or one in its own words when none is left)
-  //   "follow…" the question's one follow-up
-  //   "answer…" closes the question with a verdict      "skip…" closes it without one
-  //   anything else: stays on the question
-
-  /** false: `session_started` does not start the round (a test drives it with `quantStep`). */
   quantAutoStart = true;
-  /** false: a candidate message on a quant pad is recorded as a trigger and not answered. */
   quantReplies = true;
-  /** Every quant context the fake loaded, in order. */
   quantContexts: QuantContext[] = [];
-  /** Every step the fake applied, with its result. */
   quantSteps: { padId: string; step: QuantStep; result: QuantStepResult }[] = [];
 
-  /** Loads the pad's quant context (recorded); null for a coding pad. */
   async quantContext(padId: string, scope: 'current' | 'all' = 'current') {
     const ctx = (await this.deps.loadQuantContext?.(padId, scope)) ?? null;
     if (ctx) this.quantContexts.push(ctx);
     return ctx;
   }
 
-  /** Decides a step on the round as it is now and applies it. */
   async quantStep(
     padId: string,
     decide: (ctx: QuantContext) => QuantStep,
@@ -170,7 +146,6 @@ export class FakeInterviewer implements Interviewer {
     if (!this.quantReplies) return;
     const current = ctx.questions[0];
     const version = ctx.round.version;
-    // Nothing to step on before the round starts or after it finished.
     if (ctx.round.phase !== 'asking' || !current) return;
     const index = current.index;
     const cmd = text.trim().toLowerCase();
@@ -210,7 +185,6 @@ export class FakeInterviewer implements Interviewer {
     if (result) this.quantSteps.push({ padId, step, result });
   }
 
-  /** Resolve the key and "call the model"; null = stay silent. */
   private async model(scope: Parameters<InterviewerDeps['resolveKey']>[0]): Promise<boolean> {
     const key = await this.deps.resolveKey(scope);
     if (!key.ok) return false;
@@ -239,7 +213,6 @@ export class FakeInterviewer implements Interviewer {
     return true;
   }
 
-  /** Merged into the usage every "model call" records (model, provider, token counts). */
   usage: Partial<ModelUsage> = {};
 
   private async reply(padId: string, text: string) {
@@ -268,7 +241,6 @@ export class FakeInterviewer implements Interviewer {
   }
   generateAssessment = async (padId: string) =>
     (await this.model({ padId })) ? this.assessment : null;
-  /** What the room adviser was shown, per call (host notes and all). */
   roomContexts: RoomContext[] = [];
   reviewQuestions: (string | undefined)[] = [];
   quantAssessment: ReportAssessment = {
@@ -284,7 +256,6 @@ export class FakeInterviewer implements Interviewer {
     strengths: ['setup'],
     improvements: ['speed'],
   };
-  /** Like the real one: judges every closed question without a verdict first, then assesses. */
   generateQuantAssessment = async (padId: string) => {
     if (!(await this.model({ padId }))) return null;
     const ctx = await this.quantContext(padId, 'all');
@@ -333,9 +304,7 @@ export class FakeInterviewer implements Interviewer {
       },
     };
   };
-  /** What the quant room adviser was shown, per call. */
   quantRoomContexts: QuantRoomContext[] = [];
-  /** The second opinions asked for, in order. */
   quantRoomReviews: { padId: string; index: number; question?: string }[] = [];
   reviewQuantRoom = async (
     padId: string,
@@ -372,7 +341,6 @@ export class FakeInterviewer implements Interviewer {
     this.quantRoomContexts.push(ctx);
     return this.quantAssessment;
   };
-  /** The questions handed to `gradeShortAnswer`, in order. */
   gradeCalls: unknown[] = [];
   gradeShortAnswer = async (userId: string, question: unknown) => {
     if (!(await this.model({ userId }))) return null;
@@ -380,7 +348,6 @@ export class FakeInterviewer implements Interviewer {
     await new Promise((r) => setTimeout(r, 5));
     return this.shortGrade;
   };
-  /** What each discussion step answers, in order; the last one repeats. Null = the model failed. */
   discussionSteps: (DiscussionStep | null)[] = [
     { score: 0.4, feedback: 'Partly there.', followUp: 'What happens under contention?' },
     { score: 0.9, feedback: 'Covered the key points.', followUp: '' },
@@ -401,16 +368,11 @@ export class FakeInterviewer implements Interviewer {
   };
 }
 
-/**
- * OpenRouter's public catalogue as the price book fetches it, so no test reaches the network:
- * one priced model (`vendor/priced`, $1 in and $2 out per million tokens).
- */
 export const fakeOpenRouterCatalogue = (async () =>
   Response.json({
     data: [{ id: 'vendor/priced', pricing: { prompt: '0.000001', completion: '0.000002' } }],
   })) as unknown as typeof fetch;
 
-/** Stand-in for the provider's list-models endpoint; `fail` makes it throw like an outage. */
 export class FakeLister {
   calls: { apiKey: string; provider: AiProvider }[] = [];
   fail = false;
@@ -432,7 +394,6 @@ export interface Harness {
   wsBase: string;
   fake: FakeInterviewer;
   verifier: FakeVerifier;
-  /** Every log line, when started with `captureLogs`. */
   logs: string[];
   stop(): Promise<void>;
 }
@@ -441,10 +402,8 @@ export async function startApi(
   opts: {
     config?: Partial<Config>;
     fake?: FakeInterviewer;
-    /** Another interviewer than the fake (e.g. the real one, helpers/real-interviewer.ts). */
     interviewerFactory?: InterviewerFactory;
     captureLogs?: boolean;
-    /** Model prices (default: the static table, and a fake OpenRouter catalogue). */
     prices?: PriceBook;
   } = {},
 ): Promise<Harness> {
@@ -477,7 +436,6 @@ export async function startApi(
   };
 }
 
-/** HTTP client with a cookie jar that behaves like a browser on the web origin. */
 export class Client {
   cookies = new Map<string, string>();
   constructor(
@@ -521,7 +479,6 @@ export class Client {
   put = (p: string, b: unknown) => this.req('PUT', p, b);
   del = (p: string) => this.req('DELETE', p);
 
-  /** Saves an API key for the signed-in user (through the fake verifier). */
   async saveKey(apiKey = TEST_AI_KEY, provider?: AiProvider) {
     const res = await this.put('/api/ai-key', provider ? { apiKey, provider } : { apiKey });
     if (res.status !== 200) throw new Error(`saving key failed: ${res.status} ${res.text}`);
@@ -547,7 +504,6 @@ export class Client {
   }
 }
 
-/** Event-channel socket that records every server event. */
 export class EventSocket {
   events: ServerEvent[] = [];
   raw: string[] = [];

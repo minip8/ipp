@@ -1,13 +1,4 @@
 'use client';
-/**
- * Rotation: the play screen and the review. The stage has a fixed size (the countdown, the two
- * square panels of a pair, empty in the blank between pairs), with the mark of the last answer
- * in a reserved line under it and the two answer buttons below, so nothing moves from pair to
- * pair. Figures are drawn in SVG as grid cells under one transform per side (`figureTransform`);
- * a net's cells and the drawn cube's faces carry marks that look the same whichever way up a
- * face is, drawn in the face's own square under its matrix (`cubeFaces`), so a cube's faces
- * show them in perspective.
- */
 import {
   ROTATION_MARKS,
   ROTATION_SHOWN_MISSES,
@@ -18,7 +9,7 @@ import {
   rotationClockMs,
   rotationIsCubes,
 } from '@ipp/contracts';
-import { useCallback, useEffect, useReducer, useRef } from 'react';
+import { useCallback, useReducer } from 'react';
 import { cn } from '@/lib/utils';
 import {
   ChoiceButton,
@@ -30,6 +21,7 @@ import {
   ReviewSection,
   ReviewStats,
   useGameKeys,
+  useReportOver,
   useTicker,
 } from '../shell/kit';
 import { defineMinigameModule, type PlayProps } from '../shell/types';
@@ -57,9 +49,6 @@ import {
   type Tally,
 } from './logic';
 
-// ---------------------------------------------------------------- drawing
-
-/** A mark in its face's unit square. Strokes keep their width under the face's matrix. */
 function Glyph({ mark, stroke }: { mark: number; stroke: number }) {
   const line = {
     className: 'fill-none stroke-fg',
@@ -136,7 +125,6 @@ function Net({ net, stroke }: { net: readonly RotationCell[]; stroke: number }) 
   );
 }
 
-/** Light from above: the top face lightest, the right one darkest. */
 const FACE_FILL = { top: 'fill-surface', left: 'fill-surface-3', right: 'fill-border' } as const;
 
 function Cube({ view, stroke }: { view: readonly number[]; stroke: number }) {
@@ -159,7 +147,6 @@ function Cube({ view, stroke }: { view: readonly number[]; stroke: number }) {
   );
 }
 
-/** One side of a pair in its square panel; empty when there is no pair (the blank). */
 function Panel({
   pair,
   side,
@@ -208,8 +195,6 @@ function Panel({
   );
 }
 
-// ---------------------------------------------------------------- the run
-
 const WRONG_TEXT: Record<RotationKind, string> = {
   same: 'it was only turned',
   mirror: 'it was a mirror image',
@@ -227,12 +212,7 @@ function Play({ mode, seed, onOver }: PlayProps<RotationResult>) {
   const [state, dispatch] = useReducer(runReducer, null, () => initRun(mode, seed, now()));
   useTicker(useCallback((t: number) => dispatch({ type: 'tick', now: t }), []));
 
-  const reported = useRef(false);
-  useEffect(() => {
-    if (state.phase !== 'over' || reported.current) return;
-    reported.current = true;
-    onOver(resultOf(state));
-  }, [state, onOver]);
+  useReportOver(state, resultOf, onOver);
 
   const words = answerWords(mode);
   const answer = (same: boolean) => dispatch({ type: 'answer', same, now: now() });
@@ -315,8 +295,6 @@ function Play({ mode, seed, onOver }: PlayProps<RotationResult>) {
     </PlayFrame>
   );
 }
-
-// ---------------------------------------------------------------- the review
 
 const ms = (v: number | null) => (v === null ? '–' : seconds(v));
 const pct = (t: Tally) => {

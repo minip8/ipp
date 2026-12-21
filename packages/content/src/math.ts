@@ -17,13 +17,11 @@ import remarkParse from 'remark-parse';
 import { unified } from 'unified';
 import { visit } from 'unist-util-visit';
 
-/** One Markdown field of a question as the site renders it, e.g. `explanation` or `choices.b`. */
-export interface MarkdownField {
+interface MarkdownField {
   field: string;
   text: string;
 }
 
-/** Every field of a question that the site renders as Markdown. */
 export function quizMarkdownFields(q: QuizQuestion): MarkdownField[] {
   const out: MarkdownField[] = [
     { field: 'prompt', text: q.prompt },
@@ -53,7 +51,6 @@ interface MdNode {
   position?: { start: Point; end: Point } | undefined;
 }
 
-/** Offsets in `source` of each `$` not escaped by a backslash. */
 function bareDollars(source: string): number[] {
   const out: number[] = [];
   for (let i = 0; i < source.length; i++) {
@@ -67,7 +64,6 @@ function bareDollars(source: string): number[] {
 
 const excerpt = (s: string) => JSON.stringify(s.length > 60 ? `${s.slice(0, 57)}...` : s);
 
-/** What is wrong with the mathematics in one Markdown text of a topic of `track` (empty: nothing). */
 export function markdownMathErrors(text: string, track: QuizTrack): string[] {
   const errors: string[] = [];
   visit(parser.parse(text), (node: MdNode) => {
@@ -79,14 +75,11 @@ export function markdownMathErrors(text: string, track: QuizTrack): string[] {
         );
         return;
       }
-      // The site typesets a `$…$` pair only when `isMathSpan` says it is one; any other pair is
-      // shown as written, dollars and all.
       const from = node.position?.start.offset;
       const to = node.position?.end.offset;
       if (node.type === 'inlineMath' && from !== undefined && to !== undefined) {
         const raw = text.slice(from, to);
         if (raw.includes('\n')) {
-          // One-line summaries (the bank's rows) cut a prompt at its first line break.
           errors.push(`${excerpt(raw)} runs over a line break: keep an inline formula on one line`);
           return;
         }
@@ -98,7 +91,6 @@ export function markdownMathErrors(text: string, track: QuizTrack): string[] {
         }
       }
       try {
-        // `strict: 'ignore'` as on the site: only a real error fails, not a style warning.
         katex.renderToString(tex, {
           throwOnError: true,
           strict: 'ignore',
@@ -127,10 +119,6 @@ export function markdownMathErrors(text: string, track: QuizTrack): string[] {
   return errors;
 }
 
-/**
- * Math problems across questions, as "question-id field: message" strings. A question whose topic
- * has no known track is checked as `fundamentals`.
- */
 export function quizMathErrors(
   questions: readonly QuizQuestion[],
   trackOf: ReadonlyMap<string, QuizTrack>,
@@ -145,7 +133,7 @@ export function quizMathErrors(
 }
 
 /**
- * Math problems in market-making games (ARCHITECTURE §8.3), as "game-id field: message" strings.
+ * Math problems in market-making games, as "game-id field: message" strings.
  * A game belongs to a quant topic, so its prompt (posted word for word as the question) and its
  * explanation (shown in the report) are checked as quant Markdown: every formula must typeset.
  */

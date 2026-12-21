@@ -26,7 +26,7 @@ import { z } from 'zod';
 import type { Db } from './client';
 import { problems, problemTests, quantGames, quizQuestions, quizTopics } from './schema';
 
-export interface SeedReport {
+interface SeedReport {
   problems: number;
   topics: number;
   questions: number;
@@ -44,7 +44,6 @@ function firstLine(e: unknown): string {
   return msg.split('\n').slice(0, 4).join(' | ');
 }
 
-/** Per-question tolerant version of @ipp/content's loadQuizQuestions (same rules). */
 function loadQuestionsTolerant(
   root: string,
   topics: Set<string>,
@@ -111,7 +110,6 @@ function loadQuestionsTolerant(
   return out;
 }
 
-/** Every game file that loads (`loadQuantGame`'s rules); the others are skipped, one by one. */
 function loadGamesTolerant(
   root: string,
   topics: readonly QuizTopic[],
@@ -160,7 +158,6 @@ export async function seed(db: Db, opts: SeedOptions = {}): Promise<SeedReport> 
   }
 
   await db.transaction(async (tx) => {
-    // Serialize concurrent seeds (e.g. two test workers) on one advisory lock.
     await tx.execute(sql`select pg_advisory_xact_lock(724100)`);
 
     for (const p of loaded) {
@@ -217,7 +214,6 @@ export async function seed(db: Db, opts: SeedOptions = {}): Promise<SeedReport> 
         .values({ slug: t.slug, ...set })
         .onConflictDoUpdate({ target: quizTopics.slug, set });
     }
-    // Batched upsert: content has on the order of a thousand questions.
     for (let i = 0; i < questions.length; i += 200) {
       const rows = questions.slice(i, i + 200).map((q) => ({
         id: q.id,
@@ -243,7 +239,6 @@ export async function seed(db: Db, opts: SeedOptions = {}): Promise<SeedReport> 
           },
         });
     }
-    // The roadmap has no say in which questions exist.
     const brokenQuiz = skipped.some((s) => s.where.startsWith('quiz/') && s.where !== ROADMAP_FILE);
     if (!brokenQuiz) {
       const ids = questions.map((q) => q.id);

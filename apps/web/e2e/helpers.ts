@@ -10,7 +10,6 @@ export async function setup(page: Page, configure?: (b: MockBackend) => void) {
 
 const SCREEN_DIR = 'e2e/.screens';
 
-/** Screenshot in light and dark. Only used by screens.spec.ts (SCREENS=1). */
 export async function shoot(page: Page, name: string, opts: { fullPage?: boolean } = {}) {
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
@@ -23,7 +22,6 @@ export async function shoot(page: Page, name: string, opts: { fullPage?: boolean
   }
 }
 
-/** Turns a display option of the problem library ("Topics" or "Companies") on or off. */
 export async function toggleLibraryDisplay(page: Page, option: 'Topics' | 'Companies') {
   await page.getByRole('button', { name: 'Display options' }).click();
   await page.getByRole('menuitemcheckbox', { name: option }).click();

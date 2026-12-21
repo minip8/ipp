@@ -1,12 +1,7 @@
 'use client';
-/**
- * Digit span: the play screen and the review. The screen has one stage of fixed height (the
- * countdown, the digit being shown, the answer being typed, the mark), so nothing moves as the
- * run goes from one to the next; digits come from the keyboard or the keypad under it.
- */
 import { type DigitSpanResult, digitSpan } from '@ipp/contracts';
 import { CheckIcon, XIcon } from 'lucide-react';
-import { useCallback, useEffect, useReducer, useRef } from 'react';
+import { useCallback, useReducer } from 'react';
 import { cn } from '@/lib/utils';
 import {
   Countdown,
@@ -18,6 +13,7 @@ import {
   ReviewSection,
   ReviewStats,
   useGameKeys,
+  useReportOver,
   useTicker,
 } from '../shell/kit';
 import { defineMinigameModule, type PlayProps } from '../shell/types';
@@ -36,12 +32,7 @@ function Play({ mode, seed, onOver }: PlayProps<DigitSpanResult>) {
   const [state, dispatch] = useReducer(runReducer, null, () => initRun(mode, seed, now()));
   useTicker(useCallback((t: number) => dispatch({ type: 'tick', now: t }), []));
 
-  const reported = useRef(false);
-  useEffect(() => {
-    if (state.phase !== 'over' || reported.current) return;
-    reported.current = true;
-    onOver(resultOf(state));
-  }, [state, onOver]);
+  useReportOver(state, resultOf, onOver);
 
   useGameKeys((key) => {
     if (/^\d$/.test(key)) dispatch({ type: 'digit', digit: key });

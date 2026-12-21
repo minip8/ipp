@@ -1,5 +1,5 @@
 /**
- * The daily spend guard per user (ARCHITECTURE §7, "Spend guard"): today's usage in `ai_usage`,
+ * The daily spend guard per user: today's usage in `ai_usage`,
  * the user's own caps in `ai_limits`, and the rule that decides whether the AI may be called.
  *
  * With no caps saved the server defaults apply exactly as before (messages, and input and output
@@ -27,10 +27,10 @@ import { defaultModel } from '../interviewer/wiring';
 export const utcDay = (d = new Date()) => d.toISOString().slice(0, 10);
 
 /** The next UTC midnight, when today's usage starts again from zero. */
-export const nextUtcMidnight = (d = new Date()) =>
+const nextUtcMidnight = (d = new Date()) =>
   new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1));
 
-export type UsageRow = Pick<
+type UsageRow = Pick<
   AiUsageToday,
   'messages' | 'inputTokens' | 'outputTokens' | 'costMicros' | 'unpricedTokens'
 >;
@@ -43,17 +43,13 @@ const NO_USAGE: UsageRow = {
   unpricedTokens: 0,
 };
 
-export const defaultLimits = (config: Config): AiDefaultLimits => ({
+const defaultLimits = (config: Config): AiDefaultLimits => ({
   messages: config.aiDailyMessageLimit,
   inputTokens: config.aiDailyInputTokenLimit,
   outputTokens: config.aiDailyOutputTokenLimit,
 });
 
-/**
- * Which cap today's usage has reached, or null when there is allowance left. Pure: the whole
- * rule, so it can be read (and tested) in one place.
- */
-export function limitReached(
+function limitReached(
   u: UsageRow,
   limits: AiDailyLimits | null,
   defaults: AiDefaultLimits,
@@ -76,7 +72,7 @@ export function limitReached(
 
 type DbOf = Pick<Ctx, 'db'>;
 
-export async function usageToday({ db }: DbOf, userId: string): Promise<UsageRow> {
+async function usageToday({ db }: DbOf, userId: string): Promise<UsageRow> {
   const [row] = await db
     .select({
       messages: aiUsage.messages,
@@ -90,7 +86,7 @@ export async function usageToday({ db }: DbOf, userId: string): Promise<UsageRow
   return row ?? NO_USAGE;
 }
 
-export async function loadLimits({ db }: DbOf, userId: string): Promise<AiDailyLimits | null> {
+async function loadLimits({ db }: DbOf, userId: string): Promise<AiDailyLimits | null> {
   const [row] = await db.select().from(aiLimits).where(eq(aiLimits.userId, userId));
   if (!row) return null;
   return {
@@ -100,7 +96,6 @@ export async function loadLimits({ db }: DbOf, userId: string): Promise<AiDailyL
   };
 }
 
-/** The reason to show when the user has no allowance left today, else null. */
 export async function overDailyLimit(
   ctx: Pick<Ctx, 'db' | 'config'>,
   userId: string,
@@ -127,10 +122,6 @@ export async function deleteLimits({ db }: DbOf, userId: string): Promise<void> 
   await db.delete(aiLimits).where(eq(aiLimits.userId, userId));
 }
 
-/**
- * Adds one model call to today's usage: its tokens, and its estimated cost, or its tokens as
- * unpriced when the model has no known price. Input counts cache reads and writes.
- */
 export async function addCall(
   { db }: DbOf,
   userId: string,
@@ -159,8 +150,7 @@ export async function addCall(
     });
 }
 
-/** Whether the user's calls on their key's default model can be costed, and at what price. */
-export async function costTracking(
+async function costTracking(
   ctx: Pick<Ctx, 'config' | 'aiKeys'> & { prices: PriceBook },
   userId: string,
 ): Promise<AiCostTracking | null> {
@@ -187,7 +177,6 @@ export async function costTracking(
   };
 }
 
-/** `GET /api/ai-usage` (and the answer of the limit routes). */
 export async function usageStatus(
   ctx: Pick<Ctx, 'db' | 'config' | 'aiKeys'> & { prices: PriceBook },
   userId: string,

@@ -1,60 +1,34 @@
 /**
- * Stop the needle: a needle sweeps round a dial at a steady speed and the player stops it inside
- * a marked zone. In `single` the dials come one at a time, twenty of them, faster and with
- * narrower zones as the run goes on; in `multi` two dials sweep at once, then three, each at its
- * own speed and stopped by its own key. A stop at the zone's middle is worth 100, falling to 50
- * at its edge; a stop outside the zone, or a needle never stopped, costs 25. The score is the sum.
- *
- * The needle's angle is a pure function of the time since its dial started (`stopTheNeedleAngle`),
- * so a result reports each dial (speed, direction, start, zone) and the press time, and the score
- * is recomputed from those here exactly as the browser marked them.
+ * Stop the needle: a needle sweeps round a dial at a steady speed and the player stops it inside a
+ * marked zone.
  */
 import { z } from 'zod';
 import { defineMinigame, MINIGAME_GRACE_MS } from './spec';
 
-export const STOP_THE_NEEDLE_MODES = ['single', 'multi'] as const;
-export type StopTheNeedleMode = (typeof STOP_THE_NEEDLE_MODES)[number];
+const STOP_THE_NEEDLE_MODES = ['single', 'multi'] as const;
+type StopTheNeedleMode = (typeof STOP_THE_NEEDLE_MODES)[number];
 
-/** A round's dials are shown still for this long before their needles start. */
 export const STOP_THE_NEEDLE_READY_MS = 700;
-/** The stopped needles and their marks stay up this long before the next round. */
 export const STOP_THE_NEEDLE_RESULT_MS = 900;
 
-/** A stop at the zone's middle. */
-export const STOP_THE_NEEDLE_TOP_CREDIT = 100;
-/** A stop at the zone's edge (the credit falls linearly from the middle to here). */
-export const STOP_THE_NEEDLE_EDGE_CREDIT = 50;
-/**
- * What a stop outside the zone, or a needle not stopped in time, costs. A press at a random
- * moment lands in the widest zone (60°) one time in six for about 75: 12.5 against 21 lost the
- * other five times, so mashing loses on every dial.
- */
-export const STOP_THE_NEEDLE_LOSS = 25;
+const STOP_THE_NEEDLE_TOP_CREDIT = 100;
+const STOP_THE_NEEDLE_EDGE_CREDIT = 50;
+const STOP_THE_NEEDLE_LOSS = 25;
 
-/** Bounds of every dial, any mode: speeds in degrees a second, zone widths in degrees. */
-export const STOP_THE_NEEDLE_MIN_SPEED = 70;
-export const STOP_THE_NEEDLE_MAX_SPEED = 270;
-export const STOP_THE_NEEDLE_MIN_WIDTH = 24;
-export const STOP_THE_NEEDLE_MAX_WIDTH = 60;
-/**
- * Where a needle starts: the zone's near edge at least this far ahead in the direction of
- * travel, so no press in the first quarter turn lands in it.
- */
+const STOP_THE_NEEDLE_MIN_SPEED = 70;
+const STOP_THE_NEEDLE_MAX_SPEED = 270;
+const STOP_THE_NEEDLE_MIN_WIDTH = 24;
+const STOP_THE_NEEDLE_MAX_WIDTH = 60;
 export const STOP_THE_NEEDLE_MIN_CLEAR = 90;
-/** And the zone's far edge at least this far short of a full turn, so the start is outside it. */
 export const STOP_THE_NEEDLE_MIN_BEHIND = 20;
-/** Two dials of one round differ in speed by at least this, so they drift apart. */
 export const STOP_THE_NEEDLE_SPEED_GAP = 35;
 
-export interface StopTheNeedleLevel {
-  /** Dials at once. */
+interface StopTheNeedleLevel {
   size: 1 | 2 | 3;
-  /** Speed and zone width ranges, inclusive. */
   speed: readonly [number, number];
   width: readonly [number, number];
 }
 
-/** `single`: four stages of five dials, from generous to tight. */
 const SINGLE_STAGES: readonly StopTheNeedleLevel[] = [
   { size: 1, speed: [90, 120], width: [50, 60] },
   { size: 1, speed: [130, 170], width: [38, 46] },
@@ -62,7 +36,6 @@ const SINGLE_STAGES: readonly StopTheNeedleLevel[] = [
   { size: 1, speed: [230, 270], width: [24, 28] },
 ];
 const SINGLE_PER_STAGE = 5;
-/** `multi`: five rounds of two dials, then five of three. */
 const MULTI_LEVELS: readonly StopTheNeedleLevel[] = [
   { size: 2, speed: [70, 180], width: [40, 52] },
   { size: 3, speed: [70, 200], width: [34, 46] },
@@ -71,13 +44,11 @@ const MULTI_PER_LEVEL = 5;
 
 const modeOf = (mode: string): StopTheNeedleMode => (mode === 'multi' ? 'multi' : 'single');
 
-/** Rounds in a run: 20 single dials, or 10 rounds of several. */
 export const stopTheNeedleRounds = (mode: string) =>
   modeOf(mode) === 'multi'
     ? MULTI_LEVELS.length * MULTI_PER_LEVEL
     : SINGLE_STAGES.length * SINGLE_PER_STAGE;
 
-/** The level of a run's `index`-th round (0-based). */
 export function stopTheNeedleLevel(mode: string, index: number): StopTheNeedleLevel {
   const i = Math.max(0, index);
   if (modeOf(mode) === 'multi')
@@ -89,49 +60,34 @@ export function stopTheNeedleLevel(mode: string, index: number): StopTheNeedleLe
   ] as StopTheNeedleLevel;
 }
 
-/** Full turns a needle makes before it counts as not stopped: more with several dials to watch. */
 export const stopTheNeedleTurns = (mode: string) => (modeOf(mode) === 'multi' ? 3 : 2);
 
-/** How long a dial of this speed sweeps before it is a miss, whole milliseconds. */
 export const stopTheNeedleDialMs = (speed: number, mode: string) =>
   Math.round((stopTheNeedleTurns(mode) * 360_000) / speed);
 
 const STOP_THE_NEEDLE_MAX_DIAL_MS = stopTheNeedleDialMs(STOP_THE_NEEDLE_MIN_SPEED, 'multi');
 
-/** An angle in [0, 360). */
 export const stopTheNeedleMod = (deg: number) => ((deg % 360) + 360) % 360;
 
 export interface StopTheNeedleDialSpec {
-  /** Degrees a second. */
   speed: number;
-  /** 1 clockwise, -1 anticlockwise. */
   dir: 1 | -1;
-  /** Where the needle starts, degrees clockwise from the top. */
   start: number;
-  /** The middle of the zone, degrees clockwise from the top. */
   zone: number;
-  /** The zone's width in degrees. */
   width: number;
 }
 
-/** Where the needle of `d` points `ms` after its dial started: start + speed × t. */
 export const stopTheNeedleAngle = (d: StopTheNeedleDialSpec, ms: number) =>
   stopTheNeedleMod(d.start + (d.dir * d.speed * ms) / 1000);
 
-/** How far ahead of the start the zone's middle is, in the direction of travel. */
 export const stopTheNeedleLead = (d: StopTheNeedleDialSpec) =>
   stopTheNeedleMod((d.zone - d.start) * d.dir);
 
-/**
- * Where an angle is against the zone's middle, in degrees in the direction of travel: negative
- * before it (early), positive past it (late), in (−180, 180].
- */
 export function stopTheNeedleOffset(d: StopTheNeedleDialSpec, angle: number): number {
   const off = stopTheNeedleMod((angle - d.zone) * d.dir);
   return off > 180 ? off - 360 : off;
 }
 
-/** The same in milliseconds of the needle's travel: how early or late the press was. */
 export const stopTheNeedleOffsetMs = (d: StopTheNeedleDialSpec, angle: number) =>
   Math.round((stopTheNeedleOffset(d, angle) / d.speed) * 1000);
 
@@ -147,7 +103,6 @@ export const stopTheNeedleOutcome = (
       ? 'hit'
       : 'outside';
 
-/** What a dial is worth: 100 at the zone's middle to 50 at its edge, −25 outside or not stopped. */
 export function stopTheNeedleCredit(d: StopTheNeedleDialSpec, pressMs: number | null): number {
   if (pressMs === null) return -STOP_THE_NEEDLE_LOSS;
   const off = Math.abs(stopTheNeedleOffset(d, stopTheNeedleAngle(d, pressMs)));
@@ -176,7 +131,6 @@ export const StopTheNeedleRound = z.object({
 export type StopTheNeedleRound = z.infer<typeof StopTheNeedleRound>;
 
 export const StopTheNeedleResult = z.object({
-  /** The rounds finished, in order (one cut short by Stop is not here). */
   rounds: z
     .array(StopTheNeedleRound)
     .min(1)
@@ -184,11 +138,10 @@ export const StopTheNeedleResult = z.object({
 });
 export type StopTheNeedleResult = z.infer<typeof StopTheNeedleResult>;
 
-/** When a round's last dial was done, from its needles' start: the last press or timeout. */
-export const stopTheNeedleRoundEndMs = (r: StopTheNeedleRound, mode: string) =>
+const stopTheNeedleRoundEndMs = (r: StopTheNeedleRound, mode: string) =>
   Math.max(...r.dials.map((d) => d.pressMs ?? stopTheNeedleDialMs(d.speed, mode)));
 
-export const stopTheNeedleScore = (r: StopTheNeedleResult) =>
+const stopTheNeedleScore = (r: StopTheNeedleResult) =>
   r.rounds.reduce(
     (sum, round) => sum + round.dials.reduce((s, d) => s + stopTheNeedleCredit(d, d.pressMs), 0),
     0,
@@ -253,7 +206,6 @@ export const stopTheNeedle = defineMinigame<StopTheNeedleResult>({
   },
   score: (result) => stopTheNeedleScore(result),
   scoreUnit: 'points',
-  // The 3-2-1, then every round at its slowest: ready, no dial stopped, the marks.
   maxElapsedMs: (mode) => {
     let ms = 3_000;
     for (let i = 0; i < stopTheNeedleRounds(mode); i++)

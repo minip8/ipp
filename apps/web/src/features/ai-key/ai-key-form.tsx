@@ -42,7 +42,6 @@ import {
 } from './logic';
 import { useAiKeyMutations } from './use-ai-key';
 
-/** Where to create a key: the chosen provider's console. */
 export function ConsoleLink({
   provider = 'anthropic',
   children,
@@ -62,7 +61,6 @@ export function ConsoleLink({
   );
 }
 
-/** Saved key: last four, expiry, replace and remove. */
 function SavedKey({
   status,
   onReplace,
@@ -117,8 +115,7 @@ function SavedKey({
   );
 }
 
-/** Rejected by its provider while in use. */
-export function RejectedNotice({ status }: { status: AiKeyStatus }) {
+function RejectedNotice({ status }: { status: AiKeyStatus }) {
   return (
     <div
       role="status"
@@ -148,10 +145,8 @@ export function AiKeyForm({
   status: AiKeyStatus | undefined;
   onSaved?: (s: AiKeyStatus) => void;
   autoFocus?: boolean;
-  /** Dialog version: less text. */
   compact?: boolean;
   submitLabel?: string;
-  /** Extra action next to the submit button (e.g. "Start without the interviewer"). */
   secondary?: React.ReactNode;
 }) {
   const id = useId();
@@ -162,7 +157,6 @@ export function AiKeyForm({
   const [touched, setTouched] = useState(false);
   const [replacing, setReplacing] = useState(false);
   const [provider, setProvider] = useState<AiProvider>(status?.provider ?? 'anthropic');
-  // The status may arrive after the form (dialogs): start from the saved key's provider.
   const savedProvider = status?.provider;
   useEffect(() => {
     if (savedProvider) setProvider(savedProvider);
@@ -256,7 +250,6 @@ export function AiKeyForm({
             autoCorrect="off"
             autoCapitalize="off"
             spellCheck={false}
-            // Password managers should neither offer nor capture this field.
             data-1p-ignore=""
             data-lpignore="true"
             data-bwignore=""
@@ -270,7 +263,6 @@ export function AiKeyForm({
               if (save.error) save.reset();
             }}
             onPaste={(e) => {
-              // Pasted keys often carry a trailing newline; validate right away.
               const text = e.clipboardData.getData('text');
               if (text) {
                 e.preventDefault();

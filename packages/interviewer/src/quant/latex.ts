@@ -14,10 +14,6 @@
  * `repairLatexEscapes` fixes the first on the decoded strings. Both are pure.
  */
 
-/**
- * Commands that start with `n`: a newline is a common real character, so only these count. Not
- * `\ne` or `\ni`: a real line of display math may well start with `e^x` or `i + j`.
- */
 const N_COMMANDS = [
   'nu',
   'neq',
@@ -43,7 +39,6 @@ const N_COMMANDS = [
   'nsim',
   'nparallel',
 ];
-/** What follows the newline that `\n` became: the command's name without its `n`. */
 const N_COMMAND = new RegExp(
   `^(?:${N_COMMANDS.map((c) => c.slice(1))
     .sort((a, b) => b.length - a.length)
@@ -57,7 +52,7 @@ const N_COMMAND = new RegExp(
  * `\t` in it is left alone and does not open a formula. A run of backticks that never closes is
  * plain text.
  */
-export function mathMask(s: string): boolean[] {
+function mathMask(s: string): boolean[] {
   const mask: boolean[] = new Array(s.length).fill(false);
   let inline = false;
   let display = false;
@@ -149,11 +144,6 @@ export function repairLatexEscapes(s: string): string {
   return out;
 }
 
-/**
- * Raw JSON with a backslash that starts no valid escape (`\alpha`, `\$`, `\u` without four hex
- * digits): each such backslash is doubled, so it decodes to itself. Valid escapes, including an
- * escaped backslash, are copied unchanged.
- */
 export function repairJsonEscapes(raw: string): string {
   let out = '';
   for (let i = 0; i < raw.length; i++) {
@@ -178,7 +168,6 @@ export function repairJsonEscapes(raw: string): string {
   return out;
 }
 
-/** Parses a model's JSON output, repairing stray backslashes and a code fence; null if hopeless. */
 export function parseModelJson(text: string): unknown {
   let t = text.trim();
   const fence = /^```(?:json)?\s*([\s\S]*?)\s*```$/.exec(t);

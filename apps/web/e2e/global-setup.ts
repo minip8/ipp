@@ -12,7 +12,6 @@ const portInUse = (port: number) =>
   });
 
 export default async function globalSetup() {
-  // Several Playwright runs may share one collab server (e.g. screenshots beside the suite).
   if (await portInUse(COLLAB_PORT)) return;
   const server = await startCollabServer();
   return async () => {

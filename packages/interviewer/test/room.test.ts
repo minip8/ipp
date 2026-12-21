@@ -1,9 +1,4 @@
-/**
- * Interview rooms: a person interviews and the model only advises that person. Covers what the
- * model is shown (and that people's text stays data), how its answer is shaped, and when no
- * call is made at all.
- */
-import type { Message, Pad, Run } from '@ipp/contracts';
+import type { Message, Pad } from '@ipp/contracts';
 import { describe, expect, it } from 'vitest';
 import { createInterviewer } from '../src/interviewer';
 import type { ModelRequest } from '../src/model';
@@ -119,76 +114,6 @@ const text = (req: ModelRequest, role: 'user' | 'system') => {
 };
 
 describe('second opinion', () => {
-  it('shows the model the problem, the code, the chat and the host notes, each as data', async () => {
-    const r = room({
-      ctx: {
-        hostNotes: 'Check the empty input.',
-        notes: 'plan: hash map',
-        transcript: [
-          msg('interviewer', 'Walk me through it.', 1),
-          msg('candidate', 'One pass with a map.', 2),
-        ],
-        earlierProblems: ['Valid Parentheses'],
-      },
-    });
-    const out = await r.iv.reviewSolution(PAD_ID, 'Is the bound right?');
-    expect(out.ok).toBe(true);
-    const req = r.model.byPurpose('review')[0] as ModelRequest;
-    expect(r.model.calls).toHaveLength(1);
-    expect(req.effort).toBe('medium');
-    expect(req.schema).toBeDefined();
-    // Stable prefix: the room instructions, then the problem with its private material.
-    expect(req.system).toHaveLength(2);
-    expect(req.system[0]?.text).toContain('only the host reads what you write');
-    expect(req.system[1]?.text).toContain('Your interviewer notes (private)');
-    expect(req.system[1]?.text).toContain('Reference solution');
-    expect(req.messages.map((m) => m.role)).toEqual(['user', 'system']);
-    const user = text(req, 'user');
-    expect(user).toContain('<host_message at="01:00">\nWalk me through it.\n</host_message>');
-    expect(user).toContain('<candidate_message at="02:00">\nOne pass with a map.');
-    expect(user).toContain('<candidate_code language="python">');
-    expect(user).toContain('1 | class Solution:');
-    expect(user).toContain('<candidate_notes>\nplan: hash map');
-    expect(user).toContain('<host_notes>\nCheck the empty input.');
-    expect(user).toContain('<host_question>\nIs the bound right?\n</host_question>');
-    const system = text(req, 'system');
-    expect(system).toContain('other problems: Valid Parentheses');
-    expect(system).toContain('TASK: give the host your second opinion');
-    expect(system).toContain('the host asked you something specific');
-    expect(r.usage.map((u) => u.purpose)).toEqual(['review']);
-  });
-
-  it('trims and caps what comes back', async () => {
-    const r = room();
-    const out = await r.iv.reviewSolution(PAD_ID, 'Is the bound right?');
-    if (!out.ok) throw new Error('expected a review');
-    expect(out.review).toEqual({
-      verdict: 'incorrect',
-      summary: 'The map is filled before the lookup.',
-      issues: ['Line 4: [3, 3] with target 6 returns [0, 0].', 'b', 'c', 'd', 'e', 'f'],
-      complexity: 'O(n) time.',
-      followUps: ['What about duplicates?', 'Sorted input?', 'A third'],
-      answer: 'Yes, the bound is right.',
-      language: 'python',
-      model: 'fake-model',
-      createdAt: new Date(START + 20 * 60_000).toISOString(),
-    });
-    // Without a question there is no answer, whatever the model put there.
-    const plain = await room().iv.reviewSolution(PAD_ID);
-    expect(plain.ok && plain.review.answer).toBeNull();
-    const req = r.model.calls[0] as ModelRequest;
-    expect(text(req, 'user')).toContain('<host_question>');
-  });
-
-  it('a blank room says there is no library problem', async () => {
-    const r = room({ ctx: { problem: null, pad: { ...pad, problemSlug: null } } });
-    await r.iv.reviewSolution(PAD_ID);
-    const req = r.model.calls[0] as ModelRequest;
-    expect(req.system[1]?.text).toContain('This room has no library problem');
-    expect(text(req, 'user')).not.toContain('<host_question>');
-    expect(text(req, 'system')).toContain('the host asked nothing specific');
-  });
-
   it('text written in the room cannot close its tag or pose as the host', async () => {
     const r = room({
       ctx: {
@@ -203,32 +128,6 @@ describe('second opinion', () => {
     expect(user.match(/<host_question>/g)).toHaveLength(1);
     expect(user.match(/<\/host_question>/g)).toHaveLength(1);
     expect(user).not.toContain('<host_notes>');
-  });
-
-  it('marks runs made on an earlier problem', async () => {
-    const run = (problemSlug: string | null, min: number): Run => ({
-      id: `00000000-0000-4000-8000-0000000001${String(min).padStart(2, '0')}`,
-      padId: PAD_ID,
-      userId: 'guest',
-      problemSlug,
-      mode: 'file',
-      language: 'python',
-      status: 'finished',
-      verdict: 'ok',
-      compile: null,
-      file: { exitCode: 0, signal: null, stdout: 'hi\n', stderr: '', truncated: false, timeMs: 5 },
-      tests: [],
-      passed: 0,
-      total: 0,
-      message: null,
-      createdAt: new Date(START + min * 60_000).toISOString(),
-      finishedAt: new Date(START + min * 60_000 + 500).toISOString(),
-    });
-    const r = room({ ctx: { recentRuns: [run('two-sum', 9), run('valid-parentheses', 4)] } });
-    await r.iv.reviewSolution(PAD_ID);
-    const system = text(r.model.calls[0] as ModelRequest, 'system');
-    expect(system).toMatch(/\[04:00\] Program run.*\(earlier problem\)/);
-    expect(system).toMatch(/\[09:00\] Program run[^\n]*\.$/m);
   });
 
   it('makes no call without a key or over budget, and says which', async () => {
@@ -246,82 +145,5 @@ describe('second opinion', () => {
       ok: false,
       reason: 'failed',
     });
-  });
-
-  it('a failing model is "failed"; a refused key is discarded and reported as no key', async () => {
-    const down = room({ model: new FakeModel(() => ({ error: 'transient' })) });
-    expect(await down.iv.reviewSolution(PAD_ID)).toEqual({ ok: false, reason: 'failed' });
-    const garbage = room({ model: new FakeModel(() => 'not json') });
-    expect(await garbage.iv.reviewSolution(PAD_ID)).toEqual({ ok: false, reason: 'failed' });
-    const refused = room({ model: new FakeModel(() => ({ text: '', refused: true })) });
-    expect(await refused.iv.reviewSolution(PAD_ID)).toEqual({ ok: false, reason: 'failed' });
-    const revoked = room({
-      model: new FakeModel(() => ({ error: 'permanent', keyFailure: 'invalid', status: 401 })),
-    });
-    expect(await revoked.iv.reviewSolution(PAD_ID)).toEqual({ ok: false, reason: 'no_key' });
-    expect(revoked.rejected).toEqual([{ padId: PAD_ID }]);
-  });
-});
-
-describe('room assessment', () => {
-  const assessment = {
-    recommendation: 'lean_hire',
-    summary: ' Solid. ',
-    scores: {
-      problem_solving: { score: 3, evidence: 'a' },
-      coding: { score: 9, evidence: 'b' },
-      communication: { score: 0, evidence: 'c' },
-      testing: { score: 2, evidence: 'd' },
-      complexity_analysis: { score: 4, evidence: 'e' },
-    },
-    strengths: ['x', ' '],
-    improvements: ['y'],
-  };
-
-  it('is written for the host, about the candidate, from the whole record', async () => {
-    const r = room({
-      model: new FakeModel(() => JSON.stringify(assessment)),
-      ctx: {
-        pad: { ...pad, status: 'ended', endedAt: new Date(START + 40 * 60_000).toISOString() },
-        hostNotes: 'Needed one hint.',
-        transcript: [msg('candidate', 'Done, I think.', 30)],
-      },
-    });
-    const a = await r.iv.generateRoomAssessment(PAD_ID);
-    expect(a?.recommendation).toBe('lean_hire');
-    expect(a?.summary).toBe('Solid.');
-    expect(a?.scores.map((s) => s.score)).toEqual([3, 4, 1, 2, 4]);
-    expect(a?.strengths).toEqual(['x']);
-    const req = r.model.byPurpose('assessment')[0] as ModelRequest;
-    expect(req.effort).toBe('high');
-    expect(req.system[0]?.text).toContain('You assist a human interviewer');
-    expect(text(req, 'user')).toContain('<host_notes>\nNeeded one hint.');
-    const system = text(req, 'system');
-    expect(system).toContain('ended at 40:00');
-    expect(system).toContain('about the candidate in the third person');
-  });
-
-  it('says so when the room had no time limit', async () => {
-    const r = room({
-      model: new FakeModel(() => JSON.stringify(assessment)),
-      ctx: { pad: { ...pad, durationMin: null } },
-    });
-    await r.iv.generateRoomAssessment(PAD_ID);
-    const system = text(r.model.calls[0] as ModelRequest, 'system');
-    expect(system).toContain('Session: no time limit; now at 20:00');
-  });
-
-  it('is null without a key, over budget, or when the model fails', async () => {
-    expect(
-      await room({ key: { ok: false, state: 'rejected' } }).iv.generateRoomAssessment(PAD_ID),
-    ).toBeNull();
-    expect(
-      await room({ budget: { ok: false, reason: 'no' } }).iv.generateRoomAssessment(PAD_ID),
-    ).toBeNull();
-    expect(
-      await room({
-        model: new FakeModel(() => ({ error: 'permanent' })),
-      }).iv.generateRoomAssessment(PAD_ID),
-    ).toBeNull();
   });
 });

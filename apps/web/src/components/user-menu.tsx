@@ -14,7 +14,6 @@ import { cn } from '@/lib/utils';
 import { ThemeItems } from './theme-toggle';
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from './ui/menu';
 
-/** Below `sm` the header has no theme button (see app-header.tsx): the theme is in this menu. */
 const PHONE = '(max-width: 639.98px)';
 function subscribePhone(cb: () => void) {
   const m = window.matchMedia(PHONE);
@@ -69,7 +68,6 @@ export function UserMenu() {
   const me = useMe();
   const qc = useQueryClient();
   const router = useRouter();
-  // A guest has no key and may not ask (403 account_required): only an account has one.
   const key = useAiKey(Boolean(me.data && !me.data.guest));
   const track = useTrack();
   const phone = usePhone();

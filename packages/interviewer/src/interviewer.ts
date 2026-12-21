@@ -69,9 +69,7 @@ import type {
 
 type UsableKey = Extract<ResolvedKey, { ok: true }>;
 
-// ---------------------------------------------------------------- schemas for structured output
-
-export const DecisionSchema = z.object({
+const DecisionSchema = z.object({
   reason: z.string(),
   speak: z.boolean(),
   /** `question` is posed by the server in a quant round, never chosen by a decision. */
@@ -79,10 +77,10 @@ export const DecisionSchema = z.object({
   message: z.string(),
   note: z.string(),
 });
-export type Decision = z.infer<typeof DecisionSchema>;
+type Decision = z.infer<typeof DecisionSchema>;
 
 const Dimension = z.object({ score: z.number().int(), evidence: z.string() });
-export const AssessmentSchema = z.object({
+const AssessmentSchema = z.object({
   recommendation: ReportAssessment.shape.recommendation,
   summary: z.string(),
   scores: z.object({
@@ -96,7 +94,7 @@ export const AssessmentSchema = z.object({
   improvements: z.array(z.string()),
 });
 
-export const GradeSchema = z.object({
+const GradeSchema = z.object({
   key_points: z.array(
     z.object({ point: z.number().int(), status: z.enum(['covered', 'partial', 'missed']) }),
   ),
@@ -104,9 +102,9 @@ export const GradeSchema = z.object({
   feedback: z.string(),
 });
 
-export const DiscussSchema = GradeSchema.extend({ follow_up: z.string() });
+const DiscussSchema = GradeSchema.extend({ follow_up: z.string() });
 
-export const ReviewSchema = z.object({
+const ReviewSchema = z.object({
   verdict: SolutionReview.shape.verdict,
   summary: z.string(),
   issues: z.array(z.string()),
@@ -115,21 +113,17 @@ export const ReviewSchema = z.object({
   answer: z.string(),
 });
 
-/** A quant room's second opinion on one question (`QuantSecondOpinion`). */
-export const QuantRoomReviewSchema = z.object({
+const QuantRoomReviewSchema = z.object({
   verdict: QuantSecondOpinion.shape.verdict,
   summary: z.string(),
   covered: z.array(z.string()),
   missing: z.array(z.string()),
   follow_ups: z.array(z.string()),
-  /** 0..1, or -1 when there is nothing to score yet. */
   suggested_score: z.number(),
   answer: z.string(),
 });
 
-// ---------------------------------------------------------------- call settings per purpose (§7)
-
-export const CALLS = {
+const CALLS = {
   decision: { effort: 'low', maxTokens: 6_000, timeoutMs: 45_000 },
   reply: { effort: 'medium', maxTokens: 8_000, timeoutMs: 90_000 },
   assessment: { effort: 'high', maxTokens: 32_000, timeoutMs: 240_000 },
@@ -152,8 +146,6 @@ const MESSAGES = {
   modelUnavailable: (provider: AiProvider, chosen: string, fallback: string) =>
     `The model chosen for this interview (\`${chosen}\`) isn't available with this ${AI_PROVIDERS[provider].label} key, so I'm switching to the default, \`${fallback}\`. The pad owner can pick another model in the interviewer options.`,
 };
-
-// ---------------------------------------------------------------- tracing (for the simulator / debugging)
 
 export type TraceEvent =
   | { type: 'hydrated' }
@@ -184,36 +176,18 @@ export type TraceEvent =
   | QuantTraceEvent;
 
 export interface InterviewerOptions {
-  /**
-   * Build the model client for a key and model (tests inject a fake). Defaults to the client of
-   * the key's provider (providers.ts).
-   */
   clientFor?: (key: { provider: AiProvider; apiKey: string }, model: string) => ModelClient;
-  /** Shorthand for tests: use this client whatever the key. */
   modelClient?: ModelClient;
-  /** Bounds of the per-key client cache. */
   clientCache?: { max?: number; idleMs?: number };
   trace?: (padId: string, event: TraceEvent) => void;
-  /**
-   * Quant pads on voice: how long (real time) to wait after a spoken message for the next piece
-   * of it before replying; the pieces are answered together. Default 1500 ms; 0 replies at once.
-   */
   voiceSettleMs?: number;
 }
 
-/** The Interviewer plus test/simulation helpers. */
 export interface InterviewerRuntime extends Interviewer {
-  /** Resolves when the pad has no queued or running work. */
   idle(padId: string): Promise<void>;
-  /** SDK clients currently cached (each holds one user's key in memory). */
   cachedClients(): number;
 }
 
-/**
- * Model clients per key id and model, least recently used first. A client holds a decrypted
- * key, so the cache is small, drops clients unused for `idleMs`, and drops every client of a key
- * as soon as that key is refused, replaced or removed.
- */
 export class ClientCache {
   private readonly entries = new Map<string, { keyId: string; client: ModelClient; at: number }>();
   private readonly timer: ReturnType<typeof setInterval>;
@@ -243,7 +217,6 @@ export class ClientCache {
     }
     return client;
   }
-  /** Every client of this key (all models). */
   drop(keyId: string): void {
     for (const [id, e] of this.entries) if (e.keyId === keyId) this.entries.delete(id);
   }
@@ -262,23 +235,19 @@ interface PadRuntime {
   hydrated: boolean;
   events: SessionEvent[];
   replyQueue: { text: string; via: 'text' | 'voice'; at: number }[];
-  /** Bumped on every candidate message; a proactive result from an older epoch is discarded. */
   epoch: number;
   inflight: AbortController | null;
   inflightKind: 'decision' | 'reply' | null;
   pump: Promise<void> | null;
   budgetNoticeSent: boolean;
-  /** Key id of the last key resolved for this pad (for its backoff), null without a key. */
   keyId: string | null;
   keyState: 'active' | 'missing' | 'rejected' | null;
-  /** Key id for which the "your key was rejected" notice was already posted here. */
   keyNoticeFor: string | null;
   /** A chosen model the provider would not serve: this pad uses the provider default instead. */
   unavailableModel: string | null;
   silentDecisions: { at: number; kind: string; reason: string }[];
   runs: number;
   released: boolean;
-  /** Set for a quant pad (null for a coding pad): the round as last seen. */
   quant: QuantMirror | null;
 }
 
@@ -343,8 +312,6 @@ export function createInterviewer(
     return rt;
   }
 
-  // ------------------------------------------------------------ model call wrapper
-
   const scopeLog = (scope: AiScope) =>
     'padId' in scope ? { padId: scope.padId } : { userId: scope.userId };
 
@@ -382,8 +349,6 @@ export function createInterviewer(
       if (e.kind === 'aborted') throw e;
       const fallback = defaultModel(key.provider);
       if (e.modelUnavailable && model !== fallback) {
-        // The chosen model, not the key, is the problem: keep the key, switch this pad to the
-        // provider default, say so once, and answer with the default right away.
         deps.log.warn(
           { ...scopeLog(scope), purpose: req.purpose, status: e.status, model, fallback },
           'chosen model unavailable; using the provider default',
@@ -392,8 +357,6 @@ export function createInterviewer(
         return callModel(scope, key, req, fallback);
       }
       if (e.keyFailure && e.keyFailure !== 'rate_limited') {
-        // The key is no good: forget its client and let the host discard it. Every later call
-        // resolves to "rejected" and stays silent until a new key is saved.
         clients.drop(key.keyId);
         breakers.delete(key.keyId);
         deps.log.warn(
@@ -425,7 +388,6 @@ export function createInterviewer(
     }
   }
 
-  /** The pad owner's key, or null (silence) when there is none or the provider rejected it. */
   async function padKey(rt: PadRuntime): Promise<UsableKey | null> {
     let r: ResolvedKey;
     try {
@@ -441,7 +403,6 @@ export function createInterviewer(
     return r.ok ? r : null;
   }
 
-  /** The pad's chosen model was refused: remember, tell the host, post one notice. */
   async function chosenModelUnavailable(
     padId: string,
     provider: AiProvider,
@@ -455,7 +416,6 @@ export function createInterviewer(
     } catch (err) {
       deps.log.warn({ padId, err: String(err) }, 'modelUnavailable failed');
     }
-    // No runtime: an assessment after the pad ended; nobody is there to read a notice.
     if (!rt || rt.released) return;
     try {
       await deps.saveMessage(padId, {
@@ -468,7 +428,6 @@ export function createInterviewer(
     }
   }
 
-  /** One notice per pad and key, then silence (the key now resolves as rejected). */
   async function keyRejectedNotice(rt: PadRuntime, key: UsableKey): Promise<void> {
     if (rt.keyNoticeFor === key.keyId || rt.released) return;
     rt.keyNoticeFor = key.keyId;
@@ -482,8 +441,6 @@ export function createInterviewer(
       deps.log.warn({ padId: rt.padId, err: String(err) }, 'saveMessage (key notice) failed');
     }
   }
-
-  // ------------------------------------------------------------ quant rounds
 
   const quant = createQuantRuntime<PadRuntime>({
     deps,
@@ -501,8 +458,6 @@ export function createInterviewer(
     voiceSettleMs: options.voiceSettleMs ?? 1500,
   });
 
-  // ------------------------------------------------------------ hydration (first work for a pad)
-
   function applyContext(rt: PadRuntime, ctx: InterviewContext): void {
     const s = rt.policy;
     s.settings = { ...ctx.pad.interviewer };
@@ -519,7 +474,6 @@ export function createInterviewer(
       try {
         q = await deps.loadQuantContext(rt.padId);
       } catch (err) {
-        // The pad's format is unknown: try again on the next trigger.
         rt.hydrated = false;
         throw err;
       }
@@ -568,8 +522,6 @@ export function createInterviewer(
     s.lastActivityAt ??= s.startedAt;
     trace(rt.padId, { type: 'hydrated' });
   }
-
-  // ------------------------------------------------------------ trigger intake
 
   function handle(padId: string, trigger: Trigger): void {
     const rt = runtime(padId);
@@ -631,7 +583,6 @@ export function createInterviewer(
       default:
         break;
     }
-    // Bound memory for very long sessions (history rendering only needs recent windows).
     if (rt.events.length > MAX_EVENTS) rt.events.splice(0, rt.events.length - MAX_EVENTS);
     kick(rt);
   }
@@ -681,16 +632,12 @@ export function createInterviewer(
       rt.policy.backoffUntil = (rt.keyId && breakers.get(rt.keyId)?.openUntil) || null;
       const m = policy.poll(rt.policy, now());
       if (!m) return;
-      // Without a usable key the moment stays pending, so e.g. the greeting still happens if the
-      // owner adds a key a few minutes in.
       const key = await padKey(rt);
       if (!key) return;
       policy.take(rt.policy, m);
       await doMoment(rt, m, key);
     }
   }
-
-  // ------------------------------------------------------------ budget
 
   async function budgetOk(rt: PadRuntime, kind: 'chat' | 'proactive'): Promise<boolean> {
     let res: Awaited<ReturnType<InterviewerDeps['checkBudget']>>;
@@ -742,8 +689,6 @@ export function createInterviewer(
     };
   }
 
-  // ------------------------------------------------------------ streamed messages (replies, greeting)
-
   async function streamMessage(
     rt: PadRuntime,
     ctx: InterviewContext,
@@ -777,7 +722,6 @@ export function createInterviewer(
           ...CALLS.reply,
           signal: abort.signal,
           onText: (delta) => {
-            // Skip leading whitespace-only deltas so the first visible delta starts the text.
             if (!streamed && /^\s*$/.test(delta)) return;
             streamed += delta;
             deps.emit(rt.padId, { type: 'message.delta', messageId, delta });
@@ -831,7 +775,6 @@ export function createInterviewer(
   async function doReply(rt: PadRuntime): Promise<void> {
     const queued = rt.replyQueue.splice(0);
     const voice = queued[queued.length - 1]?.via === 'voice';
-    // No key: the chat panel already tells everyone why the interviewer is quiet.
     const key = await padKey(rt);
     if (!key) return;
     deps.emit(rt.padId, { type: 'interviewer.thinking', active: true });
@@ -854,8 +797,6 @@ export function createInterviewer(
       deps.emit(rt.padId, { type: 'interviewer.thinking', active: false });
     }
   }
-
-  // ------------------------------------------------------------ proactive moments
 
   async function doMoment(rt: PadRuntime, m: policy.Moment, key: UsableKey): Promise<void> {
     const s = rt.policy;
@@ -885,7 +826,6 @@ export function createInterviewer(
       });
       return;
     }
-    // A candidate message may have arrived while we loaded the context.
     if (rt.replyQueue.length > 0) {
       trace(rt.padId, { type: 'moment_dropped', kind: m.kind, why: 'candidate message arrived' });
       return;
@@ -900,7 +840,6 @@ export function createInterviewer(
           kind: 'proactive',
           intent: 'greeting',
         });
-        // The greeting is an opening, not an unanswered nudge.
         s.unanswered = Math.max(0, s.unanswered - 1);
       } finally {
         deps.emit(rt.padId, { type: 'interviewer.thinking', active: false });
@@ -1006,8 +945,6 @@ export function createInterviewer(
     }
   }
 
-  // ------------------------------------------------------------ assessment and grading
-
   async function generateAssessment(padId: string): Promise<ReportAssessment | null> {
     const rt = pads.get(padId);
     try {
@@ -1045,7 +982,6 @@ export function createInterviewer(
     }
   }
 
-  /** Shapes the model's assessment output into the report's (clamped scores, trimmed text). */
   function toAssessment(out: z.infer<typeof AssessmentSchema>): ReportAssessment {
     return ReportAssessment.parse({
       recommendation: out.recommendation,
@@ -1060,14 +996,9 @@ export function createInterviewer(
     });
   }
 
-  // ------------------------------------------------------------ quant rounds
-
-  /** Verdicts for questions closed without one, then the assessment (./quant/round.ts). */
   async function generateQuantAssessment(padId: string): Promise<ReportAssessment | null> {
     return quant.assess(padId);
   }
-
-  // ------------------------------------------------------------ rooms (the host interviews)
 
   async function generateRoomAssessment(padId: string): Promise<ReportAssessment | null> {
     try {
@@ -1151,13 +1082,10 @@ export function createInterviewer(
         { padId, err: err instanceof Error ? err.message : String(err) },
         'solution review failed',
       );
-      // The key was refused mid-call: the host has to save one again.
       if (e?.keyFailure && e.keyFailure !== 'rate_limited') return { ok: false, reason: 'no_key' };
       return { ok: false, reason: 'failed' };
     }
   }
-
-  // ------------------------------------------------------------ quant rooms (the host interviews)
 
   async function reviewQuantRoom(
     padId: string,
@@ -1341,8 +1269,7 @@ export function createInterviewer(
   };
 }
 
-/** Score from per-key-point judgements: covered 1, partial 0.5; each wrong claim costs 0.15 (max 0.3). */
-export function scoreGrade(out: z.infer<typeof GradeSchema>, keyPointCount: number): number {
+function scoreGrade(out: z.infer<typeof GradeSchema>, keyPointCount: number): number {
   const byPoint = new Map<number, number>();
   for (const k of out.key_points) {
     if (k.point >= 1 && k.point <= keyPointCount)
@@ -1355,8 +1282,7 @@ export function scoreGrade(out: z.infer<typeof GradeSchema>, keyPointCount: numb
   return Math.round(Math.min(1, Math.max(0, base - penalty)) * 100) / 100;
 }
 
-/** Strip role labels and surrounding quotes the model occasionally adds. */
-export function clean(text: string): string {
+function clean(text: string): string {
   let t = text.trim();
   t = t.replace(/^(interviewer|assistant)\s*:\s*/i, '');
   if (t.length > 1 && t.startsWith('"') && t.endsWith('"') && !t.slice(1, -1).includes('"'))

@@ -72,7 +72,6 @@ function Figure({
   caption: string;
   testId: string;
   strong?: boolean;
-  /** Not the candidate's doing: shown without a good or bad colour. */
   neutral?: boolean;
 }) {
   return (

@@ -19,7 +19,6 @@ function useMounted() {
   return mounted;
 }
 
-/** Light, dark or system, as menu radio items: the theme button's menu, and on phones the account menu's. */
 export function ThemeItems() {
   const { theme, setTheme } = useTheme();
   const mounted = useMounted();

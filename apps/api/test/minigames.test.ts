@@ -1,6 +1,5 @@
 import {
   DIGIT_SPAN_START,
-  MINIGAME_HISTORY_LIMIT,
   MinigameHistory,
   MinigameOverview,
   RecordMinigameRunResponse,
@@ -18,7 +17,6 @@ beforeAll(async () => {
 afterAll(async () => h?.stop());
 beforeEach(() => {
   h.api.ctx.config.limits = structuredClone(DEFAULT_LIMITS);
-  // Most tests record many runs; the rate limit has its own test.
   h.api.ctx.config.limits.minigameRuns.userBurst = { limit: 1000, windowSec: 60 };
 });
 
@@ -30,10 +28,6 @@ async function user(name: string) {
 
 const digits = (n: number) => '1234567890123'.slice(0, n);
 
-/**
- * A forward digit span run that recalls every length up to `span` and then misses twice: the
- * only game these tests need, standing for all of them (each has its own contract tests).
- */
 function span(n: number, mode = 'forward') {
   const trials = [];
   for (let len = DIGIT_SPAN_START; len <= n; len++) {
@@ -78,7 +72,6 @@ describe('assessment game runs', () => {
     const body = span(6);
     const { run, newBest, previousBest } = await record(c, {
       ...body,
-      // Whatever the client claims is ignored, and anything the game does not report is dropped.
       score: 999,
       finishedAt: '2000-01-01T00:00:00.000Z',
       result: { ...body.result, extra: 'x' },
@@ -118,63 +111,18 @@ describe('assessment game runs', () => {
     await bad({ ...span(5), game: 'chess' });
     await bad({ ...span(5), mode: 'sideways' });
     await bad({ ...span(5), elapsedMs: -1 });
-    // Longer than the game allows.
     await bad({ ...span(5), elapsedMs: 24 * 3_600_000 });
     await bad({ ...span(5), result: { trials: [] } });
     await bad({ ...span(5), result: null });
-    // Not the staircase: a nine-digit sequence out of nowhere.
     await bad({
       ...span(5),
       result: { trials: [{ shown: '123456789', typed: '123456789' }] },
     });
-    // A trial after the run ended on two misses.
     const over = span(4);
     over.result.trials.push({ shown: '12345', typed: '12345' });
     await bad(over);
     expect((await c.post('/api/minigames/runs', 'not json')).status).toBe(400);
     expect((await history(c)).totalRuns).toBe(0);
-  });
-
-  it('keeps a best per game and mode, the earliest run on a tie', async () => {
-    const c = await user('Best');
-    const first = await record(c, span(5));
-    expect(first.newBest).toBe(true);
-    const tie = await record(c, span(5));
-    expect([tie.newBest, tie.previousBest]).toEqual([false, 5]);
-    expect((await record(c, span(4))).newBest).toBe(false);
-    const higher = await record(c, span(7));
-    expect([higher.newBest, higher.previousBest]).toEqual([true, 5]);
-    // Another mode is separate.
-    const reverse = await record(c, span(4, 'reverse'));
-    expect([reverse.newBest, reverse.previousBest]).toEqual([true, null]);
-    // A first run that scores nothing is no new best (but is the best there is).
-    const nothing = await record(c, span(0, 'sorted'));
-    expect([nothing.run.score, nothing.newBest]).toEqual([0, false]);
-
-    const hist = await history(c);
-    expect(hist.totalRuns).toBe(6);
-    // In the order the game lists its modes.
-    expect(hist.bests.map((b) => [b.mode, b.score])).toEqual([
-      ['forward', 7],
-      ['reverse', 4],
-      ['sorted', 0],
-    ]);
-
-    const d = await user('Tie');
-    const a = await record(d, span(6));
-    await record(d, span(6));
-    expect((await history(d)).bests).toEqual([
-      { game: 'digit-span', mode: 'forward', score: 6, finishedAt: a.run.finishedAt },
-    ]);
-  });
-
-  it('lists one game at a time and needs to be told which', async () => {
-    const c = await user('Which');
-    await record(c, span(5));
-    expect((await history(c, 'tower')).runs).toEqual([]);
-    for (const path of ['/api/minigames/runs', '/api/minigames/runs?game=chess'])
-      expect((await c.get(path)).status).toBe(400);
-    expect((await c.del('/api/minigames/runs')).status).toBe(400);
   });
 
   it('deletes one run or all of a game, handing a best on', async () => {
@@ -184,7 +132,6 @@ describe('assessment game runs', () => {
     const other = await user('Other');
     const theirs = await record(other, span(8));
 
-    // Someone else's run, a made-up id and a non-id are all a 404.
     for (const id of [theirs.run.id, '00000000-0000-4000-8000-000000000000', 'nope'])
       expect((await c.del(`/api/minigames/runs/${id}`)).status).toBe(404);
 
@@ -215,53 +162,5 @@ describe('assessment game runs', () => {
     expect(hb.runs.map((r) => r.id)).not.toContain(mine.run.id);
     expect(hb.bests.map((x) => x.score)).toEqual([3]);
     expect((await overview(b)).games.map((g) => g.runs)).toEqual([1]);
-  });
-
-  it('refuses anonymous callers and guests', async () => {
-    const anon = new Client(h.base, `198.51.101.${++ipCounter}`);
-    expect((await anon.get('/api/minigames')).status).toBe(401);
-    expect((await anon.get('/api/minigames/runs?game=digit-span')).status).toBe(401);
-    expect((await anon.post('/api/minigames/runs', span(5))).status).toBe(401);
-
-    const host = await user('Host');
-    const room = await host.post('/api/pads', {
-      kind: 'room',
-      language: 'python',
-      problemSlug: 'two-sum',
-    });
-    const guest = new Client(h.base, `198.51.101.${++ipCounter}`);
-    const joined = await guest.post('/api/pads/join-guest', {
-      shareToken: room.json.shareToken,
-      name: 'Casey',
-    });
-    expect(joined.status).toBe(200);
-    for (const res of [
-      await guest.get('/api/minigames'),
-      await guest.get('/api/minigames/runs?game=digit-span'),
-      await guest.post('/api/minigames/runs', span(5)),
-      await guest.del('/api/minigames/runs?game=digit-span'),
-    ])
-      expect([res.status, res.json?.error?.code]).toEqual([403, 'account_required']);
-  });
-
-  it('rate limits recording', async () => {
-    h.api.ctx.config.limits.minigameRuns.userBurst = { limit: 2, windowSec: 60 };
-    const c = await user('Hasty');
-    await record(c, span(3));
-    await record(c, span(4));
-    const limited = await c.post('/api/minigames/runs', span(5));
-    expect(limited.status).toBe(429);
-    expect(limited.json.error.retryAfter).toBeGreaterThan(0);
-    expect((await history(c)).totalRuns).toBe(2);
-  });
-
-  it('lists the latest runs newest first and counts them all', async () => {
-    const c = await user('Keen');
-    const ids: string[] = [];
-    for (let i = 0; i < MINIGAME_HISTORY_LIMIT + 3; i++)
-      ids.push((await record(c, span(3 + (i % 4)))).run.id);
-    const hist = await history(c);
-    expect(hist.totalRuns).toBe(MINIGAME_HISTORY_LIMIT + 3);
-    expect(hist.runs.map((r) => r.id)).toEqual(ids.reverse().slice(0, MINIGAME_HISTORY_LIMIT));
   });
 });

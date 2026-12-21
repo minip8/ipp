@@ -1,7 +1,3 @@
-/**
- * Staged interviews (@ipp/contracts `interview.ts` has the route table): accounts only, and only
- * the owner (anyone else's is 404). The work is in `interviews/service.ts`.
- */
 import {
   AdvanceInterviewRequest,
   CreateInterviewRequest,

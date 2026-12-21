@@ -51,10 +51,6 @@ export function useConfig() {
   return useQuery({ queryKey: qk.config, queryFn: api.config, staleTime: 10 * 60_000 });
 }
 
-/**
- * The user's solved and attempted problems. Marks only: a failure leaves the library usable, so
- * it is not retried and nothing waits on it.
- */
 export function useProblemProgress(enabled = true) {
   return useQuery({
     queryKey: qk.problemProgress,
@@ -64,12 +60,10 @@ export function useProblemProgress(enabled = true) {
   });
 }
 
-/** The signed-in user's AI key status (state, last four, expiry). */
 export function useAiKey(enabled = true) {
   return useQuery({ queryKey: qk.aiKey, queryFn: api.aiKey, staleTime: 60_000, enabled });
 }
 
-/** The models the saved key can use; only while there is an active key. */
 export function useAiModels(enabled = true) {
   return useQuery({
     queryKey: qk.aiModels,

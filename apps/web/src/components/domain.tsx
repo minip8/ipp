@@ -64,7 +64,6 @@ export function DifficultyBadge({
   );
 }
 
-/** Neutral outline: the category is context, not a rating like difficulty. */
 export function CategoryBadge({
   category,
   className,
@@ -85,7 +84,6 @@ export function CategoryBadge({
   );
 }
 
-/** Where a problem was reported, e.g. "Citadel OA". */
 export function CompanyBadge({ tag, className }: { tag: ProblemCompany; className?: string }) {
   return (
     <span
@@ -226,8 +224,7 @@ export function LanguageTag({ language, className }: { language: Language; class
   );
 }
 
-/** Marks a quant round beside its title (the pad's top bar, the report); the path is its tooltip. */
-export function QuantPathBadge({ path, className }: { path: QuantPath; className?: string }) {
+function QuantPathBadge({ path, className }: { path: QuantPath; className?: string }) {
   return (
     <span
       data-testid="quant-badge"
@@ -243,18 +240,12 @@ export function QuantPathBadge({ path, className }: { path: QuantPath; className
   );
 }
 
-/** What a round assembled from chosen topics is marked with (its subject's label is the tooltip). */
 const SUBJECT_BADGE: Record<QuantSubject, string> = {
   quant: 'Quant',
   technical: 'Technical',
   mixed: 'Questions',
 };
 
-/**
- * Marks an AI round beside its title: its path when it has one (a quant round), else its
- * subject (a staged interview's questions stage: quant, technical or both). A quant room's
- * round has neither and is not marked.
- */
 export function RoundBadge({
   round,
   className,
@@ -280,10 +271,6 @@ export function RoundBadge({
   );
 }
 
-/**
- * What a pad is in a list: its language, or "Quant · Trader" for a quant round (whose stored
- * language means nothing), with its path when the summary has one.
- */
 export function PadTag({
   pad,
   className,
@@ -297,7 +284,6 @@ export function PadTag({
   className?: string;
 }) {
   if (pad.format !== 'quant') return <LanguageTag language={pad.language} className={className} />;
-  // A quant room: someone interviewed on questions of the bank, no path.
   if (pad.kind === 'room')
     return (
       <span
