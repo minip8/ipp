@@ -1,0 +1,20 @@
+slug: best-window-minimum
+title: Best Window Minimum
+difficulty: medium
+category: dsa
+tags: [array, sliding-window, monotonic-queue]
+companies:
+  - { company: citadel-securities, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: bestWindowMinimum
+      params:
+        - { name: nums, type: { array: int } }
+        - { name: k, type: int }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Citadel Securities online assessments (maximum of sliding-window minimums; compare LeetCode 239)
+  url: https://leetcode.com/problems/sliding-window-maximum/

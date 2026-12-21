@@ -1,0 +1,19 @@
+slug: distinct-subarray-ors
+title: Distinct ORs of Subarrays
+difficulty: medium
+category: dsa
+tags: [array, bit-manipulation, hash-table]
+companies:
+  - { company: citadel-securities, round: oa, match: similar }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: countDistinctOrs
+      params:
+        - { name: nums, type: { array: int } }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Close to a problem reported in Citadel Securities online assessments (distinct bitwise ORs; compare LeetCode 898)
+  url: https://leetcode.com/problems/bitwise-ors-of-subarrays/

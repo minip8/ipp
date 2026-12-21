@@ -1,0 +1,19 @@
+slug: point-in-triangle
+title: Points Inside a Triangle
+difficulty: easy
+category: dsa
+tags: [math, geometry]
+companies:
+  - { company: citadel-securities, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: insideTriangle
+      params:
+        - { name: triangle, type: { array: { array: int } } }
+        - { name: points, type: { array: { array: int } } }
+      returns: { array: bool }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Citadel Securities online assessments (point-in-triangle geometry)

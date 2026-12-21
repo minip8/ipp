@@ -1,0 +1,19 @@
+slug: best-ordered-triplet
+title: Best Ordered Triplet
+difficulty: medium
+category: dsa
+tags: [array, prefix-sum, greedy]
+companies:
+  - { company: citadel-securities, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: bestTripletValue
+      params:
+        - { name: nums, type: { array: int } }
+      returns: long
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Citadel Securities online assessments (maximum value of a valid triplet; compare LeetCode 2874)
+  url: https://leetcode.com/problems/maximum-value-of-an-ordered-triplet-ii/

@@ -1,0 +1,19 @@
+slug: longest-subarray-under-cap
+title: Longest Subarray Under a Sum Cap
+difficulty: hard
+category: dsa
+tags: [array, prefix-sum, binary-search]
+companies:
+  - { company: citadel-securities, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: longestUnderCap
+      params:
+        - { name: nums, type: { array: int } }
+        - { name: k, type: long }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Citadel Securities online assessments (longest subarray with sum at most k)
