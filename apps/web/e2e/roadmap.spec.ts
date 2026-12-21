@@ -223,8 +223,6 @@ test.describe('quiz roadmap', () => {
     const link = talk.getByRole('link', { name: 'Interview on this topic' });
     // A questions stage is chosen by topic, so the link is the topic's and says so.
     await expect(link).toHaveAttribute('href', '/software/interviews?topics=cpp');
-    await expect(talk).toContainText('open questions from all of C++, not only this area');
-    await expect(talk).toContainText('It runs on your AI key.');
     // Practice needs no key: nothing in the panel asks for one, even with none saved.
     await expect(panel.getByRole('button', { name: 'Add API key' })).toHaveCount(0);
     await expect(panel.getByRole('button', { name: 'Practise' })).toBeEnabled();

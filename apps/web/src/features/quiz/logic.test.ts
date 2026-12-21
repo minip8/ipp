@@ -366,10 +366,9 @@ describe('tracks', () => {
     expect(attemptsInTrack(attempts, topics, 'quant').map((a) => a.id)).toEqual(['b', 'c', 'd']);
   });
 
-  it('names the drill only in Quant', () => {
-    expect(modeHint('practice', 'software')).not.toMatch(/drill/);
-    expect(modeHint('practice', 'quant')).toMatch(/mental math drill/);
-    expect(modeHint('exam', 'quant')).toBe(modeHint('exam', 'software'));
+  it('says when each mode shows the answers', () => {
+    expect(modeHint('practice')).toMatch(/after each question/);
+    expect(modeHint('exam')).toMatch(/until you finish/);
   });
 
   it('keeps one setup per track', () => {

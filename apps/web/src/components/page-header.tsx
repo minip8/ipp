@@ -1,25 +1,17 @@
 import type * as React from 'react';
 
-/**
- * The top of a track tab (Interviews, Practice, Roadmap): title and one line on the left, a few
- * figures on the right.
- */
+/** The top of a track tab (Interviews, Practice, Roadmap): the title, and a few figures on the right. */
 export function PageHeader({
   title,
-  description,
   stats,
 }: {
   title: string;
-  description: React.ReactNode;
   /** Shown once known; label and value. */
   stats?: { label: string; value: React.ReactNode }[] | null;
 }) {
   return (
     <div className="flex flex-wrap items-end justify-between gap-4">
-      <div className="min-w-0">
-        <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
-        <p className="mt-1 text-sm text-fg-muted">{description}</p>
-      </div>
+      <h1 className="min-w-0 text-xl font-semibold tracking-tight">{title}</h1>
       {stats && stats.length > 0 && (
         <dl className="flex gap-6 text-right">
           {stats.map((s) => (

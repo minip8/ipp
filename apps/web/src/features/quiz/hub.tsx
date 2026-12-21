@@ -82,11 +82,6 @@ import { ProblemsView } from './problems-view';
 import { useStartAttempt } from './start';
 import { TopicProgress } from './topic-progress';
 
-const BLURB: Record<Track, string> = {
-  software: 'Short quizzes on the fundamentals developer interviewers like to probe.',
-  quant: 'Probability, markets and statistics, with numeric answers marked as you go.',
-};
-
 /** Phones: segmented controls at a size a finger can hit (desktop keeps the compact size). */
 const TOUCH_SEGMENTS = 'max-sm:[&>*]:h-9';
 
@@ -201,7 +196,7 @@ function SetupPanel({
             onValueChange={(m) => update({ mode: m })}
             options={SETUP_MODES.map((m) => ({ value: m, label: MODE_LABEL[m] }))}
           />
-          <p className="text-xs text-fg-muted">{modeHint(mode, track)}</p>
+          <p className="text-xs text-fg-muted">{modeHint(mode)}</p>
         </div>
         <div className="space-y-1.5">
           <Label>Difficulty</Label>
@@ -273,11 +268,6 @@ function SetupPanel({
           <MessagesSquareIcon className="mt-[3px] size-3.5 shrink-0 max-sm:mt-0" />
           Talk open questions through in an interview
         </Link>
-        <p className="mt-0.5 text-xs text-fg-muted">
-          {interview.length > 0
-            ? 'On the topics you selected. It runs on your AI key; quizzes do not.'
-            : 'On the topics you choose. It runs on your AI key; quizzes do not.'}
-        </p>
       </div>
     </section>
   );
@@ -479,7 +469,6 @@ export function QuizHub({ track }: { track: Track }) {
     >
       <PageHeader
         title="Practice"
-        description={BLURB[track]}
         stats={
           mine.length > 0
             ? [

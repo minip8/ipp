@@ -55,7 +55,6 @@ test.describe('each track lists its own pads', () => {
     await setup(page, withQuantPads);
     await page.goto('/quant/interviews');
     await expect(page.getByRole('heading', { level: 1, name: 'Interviews' })).toBeVisible();
-    await expect(page.getByText('questions, games and code')).toBeVisible();
     // The round under way, not the coding pad.
     await expect(active(page)).toHaveCount(1);
     await expect(active(page)).toContainText('Trader quant round');

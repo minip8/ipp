@@ -56,12 +56,10 @@ test('Quant: two paths, kept in the URL', async ({ page }) => {
     'aria-checked',
     'true',
   );
-  await expect(page.getByText('what trading interviews lean on')).toBeVisible();
   await expect(headings(page)).toHaveText(TRADER);
 
   await picker(page).getByRole('radio', { name: 'Researcher' }).click();
   await expect(page).toHaveURL(/\/quant\/roadmap\?path=researcher$/);
-  await expect(page.getByText('the maths research interviews build on')).toBeVisible();
   await expect(headings(page)).toHaveText(RESEARCHER);
 
   // A link keeps the path, and Back returns to the one before.
@@ -95,12 +93,12 @@ test('Software: one path of all its topics in study order, no picker', async ({ 
     'Step 6: Concurrency',
   ]);
   await expect(picker(page)).toHaveCount(0);
-  await expect(page.getByTestId('path-description')).toContainText('The languages first');
   // C++ is under way, so next up; no drill in this track.
   await expect(steps(page).nth(0).getByText('Next up', { exact: true })).toBeVisible();
   await expect(page.getByTestId('drill-card')).toHaveCount(0);
-  await expect(talk(page)).toContainText(
-    'An interview of open questions from C++, Python, Computer architecture, Operating systems, Networking and Concurrency',
+  await expect(talk(page).getByRole('link')).toHaveAttribute(
+    'href',
+    '/software/interviews?topics=cpp%2Cpython%2Ccomputer-architecture%2Coperating-systems%2Cnetworking%2Cconcurrency',
   );
 });
 
@@ -150,9 +148,6 @@ test('a topic the server does not have is skipped', async ({ page }) => {
   ]);
   // The next topic that is not complete moves up.
   await expect(steps(page).nth(1).getByText('Next up', { exact: true })).toBeVisible();
-  await expect(talk(page)).toContainText(
-    'open questions from Probability, Betting & market making and Options & finance',
-  );
   await expect(talk(page).getByRole('link')).toHaveAttribute(
     'href',
     '/quant/interviews?topics=probability%2Cbetting-market-making%2Coptions',
@@ -222,10 +217,6 @@ test.describe('actions', () => {
   test('the path’s open questions lead to an interview on its topics', async ({ page }) => {
     const backend = await setup(page);
     await page.goto('/quant/roadmap?path=researcher');
-    await expect(talk(page)).toContainText(
-      'An interview of open questions from Probability, Statistics, Linear algebra & calculus and Options & finance',
-    );
-    await expect(talk(page)).toContainText('It runs on your AI key.');
     await expect(page.getByRole('button', { name: 'Start discussion' })).toHaveCount(0);
     const link = talk(page).getByRole('link', { name: 'Interview on these topics' });
     await expect(link).toHaveAttribute(
@@ -259,7 +250,6 @@ test.describe('actions', () => {
     await page.goto('/quant/roadmap');
     // The key is asked for where the interview starts, not here.
     await expect(page.getByRole('button', { name: 'Add API key' })).toHaveCount(0);
-    await expect(talk(page)).toContainText('It runs on your AI key.');
     await expect(talk(page).getByRole('link', { name: 'Interview on these topics' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Practise Probability' })).toBeEnabled();
   });
@@ -271,7 +261,6 @@ test.describe('actions', () => {
       );
     });
     await page.goto('/quant/roadmap');
-    await expect(talk(page)).toContainText('An interview of open questions from Probability:');
     await expect(talk(page).getByRole('link', { name: 'Interview on this topic' })).toHaveAttribute(
       'href',
       '/quant/interviews?topics=probability',

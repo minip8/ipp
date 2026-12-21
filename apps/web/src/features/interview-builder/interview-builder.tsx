@@ -455,10 +455,6 @@ export function InterviewBuilder({ track, header }: { track: Track; header?: Rea
           <p className="mt-1.5 font-medium tabular" aria-live="polite" data-testid="plan-total">
             {total}
           </p>
-          <p className="mt-1 text-sm text-fg-muted">
-            Each stage opens in its own pad with its own clock, and you start the next when you are
-            ready. Every stage gets a report, and the interview an overall result.
-          </p>
         </div>
         <div className="space-y-5 p-4">
           {needsKey && (
@@ -508,9 +504,6 @@ export function InterviewBuilder({ track, header }: { track: Track; header?: Rea
             {start.isPending ? <Spinner /> : <PlayIcon />}
             Start the interview
           </Button>
-          <p className="text-center text-xs text-fg-muted">
-            The first stage’s clock starts when its pad opens.
-          </p>
         </div>
       </section>
 

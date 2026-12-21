@@ -21,9 +21,6 @@ test('the Games tab of Practice lists the drill and every game, each with its be
   await expect(page.getByTestId('mg-lobby')).toHaveCount(0);
   await tabs.getByRole('tab', { name: 'Games' }).click();
   await expect(page).toHaveURL(/\/quant\/practice\?view=games$/);
-  await expect(page.getByTestId('mg-played')).toHaveText(
-    `You have played 1 of ${MINIGAMES.length}.`,
-  );
   for (const game of MINIGAMES)
     await expect(page.getByTestId(`mg-card-${game}`)).toContainText(MINIGAME_SPECS[game].title);
   // Every game is under one of the groups, the drill first among the speed tests.

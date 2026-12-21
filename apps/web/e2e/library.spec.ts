@@ -32,7 +32,6 @@ test.describe('problem library', () => {
     await page.goto(LIBRARY);
     await expect(rows(page)).toHaveCount(15);
     await page.getByRole('tab', { name: /^Implementation/ }).click();
-    await expect(page.getByText('Practical code with no trick to spot')).toBeVisible();
     expect(await titles(page)).toEqual(['Key-Value Store with Transactions', 'Text Justification']);
     await page.getByRole('tab', { name: /^Data structures/ }).click();
     expect(await titles(page)).toEqual(['LRU Cache', 'Min Stack', 'Unique Pointer']);
@@ -96,7 +95,6 @@ test.describe('problem library', () => {
     // In Python the C++-only Unique Pointer is never picked, which leaves two candidates.
     await page.getByRole('radio', { name: 'Python' }).click();
     await page.getByRole('tab', { name: /^Data structures/ }).click();
-    await expect(page.getByText('One of the 2 problems in Python that match')).toBeVisible();
     await page.getByRole('button', { name: 'Pick a random problem' }).click();
     const title = page.getByTestId('selected-problem');
     const first = await title.textContent();

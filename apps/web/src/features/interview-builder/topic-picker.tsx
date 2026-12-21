@@ -92,11 +92,7 @@ export function TopicPicker({
         </>
       )}
       <p className="mt-2 text-xs text-fg-muted" aria-live="polite">
-        {full
-          ? `${value.length} topics chosen, the most one stage takes.`
-          : value.length === 1
-            ? '1 topic chosen. The questions are spread over the topics you choose.'
-            : `${value.length} topics chosen. The questions are spread over them.`}
+        {full ? `${value.length} topics chosen, the most one stage takes.` : null}
       </p>
     </div>
   );

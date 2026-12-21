@@ -23,13 +23,6 @@ import { interviewFigures, rowsInTrack } from './logic';
 import { NewInterview } from './new-interview';
 import { ActiveRows, History } from './pad-lists';
 
-const BLURB: Record<Track, string> = {
-  software:
-    'A mock interview in stages with the AI interviewer, built your way, or interview someone yourself.',
-  quant:
-    'A mock interview in stages with the AI interviewer: questions, games and code, or interview someone yourself.',
-};
-
 export function InterviewsPage({ track }: { track: Track }) {
   const [view, setView] = usePageView(INTERVIEW_VIEWS);
   const pads = useQuery({ queryKey: qk.pads, queryFn: api.pads });
@@ -55,7 +48,6 @@ export function InterviewsPage({ track }: { track: Track }) {
     >
       <PageHeader
         title="Interviews"
-        description={BLURB[track]}
         stats={loaded ? interviewFigures(track, { ended }, pads.data ?? []) : null}
       />
 
