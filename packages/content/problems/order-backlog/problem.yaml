@@ -1,0 +1,20 @@
+slug: order-backlog
+title: Order Backlog
+difficulty: medium
+category: dsa
+tags: [heap, simulation, trading]
+companies:
+  - { company: optiver, round: oa, match: similar }
+  - { company: imc, round: oa, match: similar }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: backlogSize
+      params:
+        - { name: orders, type: { array: { array: int } } }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Close to the order-book problems reported in Optiver and IMC Trading online assessments (compare LeetCode 1801)
+  url: https://leetcode.com/problems/number-of-orders-in-the-backlog/

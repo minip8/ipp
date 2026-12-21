@@ -1,0 +1,27 @@
+slug: log-server
+title: Recent Log Server
+difficulty: easy
+category: data-structure
+tags: [design, queue]
+companies:
+  - { company: optiver, round: oa, match: reported }
+signature:
+  className: LogServer
+  kind: design
+  ctorParams:
+    - { name: m, type: int }
+  methods:
+    - name: recordLog
+      params:
+        - { name: logId, type: int }
+        - { name: timestamp, type: int }
+      returns: void
+    - name: getLogs
+      params: []
+      returns: { list: int }
+    - name: getLogCount
+      params: []
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Optiver online assessments (a log server that keeps the last hour of logs)

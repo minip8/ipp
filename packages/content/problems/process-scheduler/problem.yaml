@@ -1,0 +1,20 @@
+slug: process-scheduler
+title: Process Scheduler With Dependencies
+difficulty: medium
+category: dsa
+tags: [graph, topological-sort, heap, simulation]
+companies:
+  - { company: optiver, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: schedule
+      params:
+        - { name: release, type: { array: int } }
+        - { name: duration, type: { array: int } }
+        - { name: dependencies, type: { array: { array: int } } }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Optiver online assessments (a scheduler for processes with start times and dependencies)
