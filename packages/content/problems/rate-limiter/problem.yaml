@@ -3,6 +3,8 @@ title: Sliding Window Rate Limiter
 difficulty: medium
 category: implementation
 tags: [design, queue, hash-table]
+companies:
+  - { company: citadel-securities, round: oa, match: reported }
 signature:
   className: RateLimiter
   kind: design

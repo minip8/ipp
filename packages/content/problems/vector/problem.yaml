@@ -4,6 +4,8 @@ difficulty: hard
 category: data-structure
 languages: [cpp]
 tags: [design, array, memory-management, move-semantics]
+companies:
+  - { company: jump, round: interview, match: reported }
 signature:
   className: VectorHarness
   kind: design

@@ -3,6 +3,12 @@ title: Find Median from Data Stream
 difficulty: hard
 category: dsa
 tags: [design, heap]
+companies:
+  - { company: hrt, round: oa, match: similar }
+  - { company: citadel-securities, round: oa, match: similar }
+  - { company: jump, round: oa, match: similar }
+  - { company: imc, round: oa, match: similar }
+  - { company: optiver, round: oa, match: similar }
 signature:
   className: MedianFinder
   kind: design

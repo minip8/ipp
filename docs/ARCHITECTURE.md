@@ -128,7 +128,7 @@ Better Auth owns `user`, `session`, `account`, `verification` (text ids). App ta
 
 | Table | Key columns |
 |---|---|
-| `problems` | `slug` pk, title, difficulty, category, tags text[], statement, signature jsonb, limits jsonb, interviewer_notes, reference_solutions jsonb, languages text[], starter_code jsonb, harness jsonb (server-only), source jsonb |
+| `problems` | `slug` pk, title, difficulty, category, tags text[], companies jsonb, statement, signature jsonb, limits jsonb, interviewer_notes, reference_solutions jsonb, languages text[], starter_code jsonb, harness jsonb (server-only), source jsonb |
 | `problem_tests` | problem_slug, idx, hidden, data jsonb (`TestCase`) |
 | `pads` | id uuid, owner_id, title, kind (`practice` / `room`), format (`coding` / `quant`, §8.2), problem_slug (null: a blank room, and every quant pad), language (stored as `python` and unused for a quant pad), status, duration_min (null: no time limit), interviewer jsonb, share_token, host_notes (rooms, host-only), started_at, ended_at, interview_id and stage_index (the staged interview it is a stage of, §4.2; both null otherwise; unique together) |
 | `interviews` | id uuid, owner_id, title, track (the site track it was built in), preset (null: built from nothing), stages jsonb (`InterviewStage[]`, the plan), interviewer jsonb (`InterviewSettings`), status, current (the latest stage started), started_at, ended_at — a staged interview (§4.2) |

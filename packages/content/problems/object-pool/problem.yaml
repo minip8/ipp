@@ -3,6 +3,8 @@ title: Object Pool with Generational Handles
 difficulty: medium
 category: data-structure
 tags: [design, array, stack]
+companies:
+  - { company: hrt, round: interview, match: similar }
 signature:
   className: ObjectPool
   kind: design

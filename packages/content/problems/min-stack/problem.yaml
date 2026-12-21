@@ -3,6 +3,8 @@ title: Min Stack
 difficulty: easy
 category: data-structure
 tags: [design, stack]
+companies:
+  - { company: imc, round: oa, match: similar }
 signature:
   className: MinStack
   kind: design

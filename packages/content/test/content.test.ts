@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+  COMPANY_SLUGS,
   groupTags,
   PROBLEM_CATEGORIES,
   QUANT_PATH_INFO,
@@ -49,6 +50,11 @@ describe('content', () => {
     const used = new Set(problems().flatMap((p) => p.tags));
     for (const g of TOPIC_GROUPS)
       for (const t of groupTags(g)) expect(used.has(t), `${g.slug}: ${t}`).toBe(true);
+  });
+  it('every company has problems, and a problem with companies names its source', () => {
+    const used = new Set(problems().flatMap((p) => p.companies.map((c) => c.company)));
+    for (const c of COMPANY_SLUGS) expect(used.has(c), c).toBe(true);
+    for (const p of problems()) if (p.companies.length) expect(p.source?.name, p.slug).toBeTruthy();
   });
   it('every quiz question validates', () => {
     expect(() => loadQuizTopics()).not.toThrow();

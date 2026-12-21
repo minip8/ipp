@@ -3,6 +3,8 @@ title: Product of Array Except Self
 difficulty: medium
 category: dsa
 tags: [array, prefix-sum]
+companies:
+  - { company: hrt, round: oa, match: similar }
 signature:
   className: Solution
   kind: function

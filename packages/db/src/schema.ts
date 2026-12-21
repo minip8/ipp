@@ -17,6 +17,7 @@ import type {
   Minigame,
   PadFormat,
   ProblemCategory,
+  ProblemCompany,
   ProblemLimits,
   ProblemSignature,
   QuantGame,
@@ -139,6 +140,8 @@ export const problems = pgTable('problems', {
   /** Default only so the column can be added to a populated table; the seed writes the real one. */
   category: text('category').$type<ProblemCategory>().notNull().default('dsa'),
   tags: text('tags').array().notNull().default(sql`'{}'::text[]`),
+  /** Companies the problem was reported at (@ipp/contracts `company.ts`). */
+  companies: jsonb('companies').$type<ProblemCompany[]>().notNull().default([]),
   statement: text('statement').notNull(),
   signature: jsonb('signature').$type<ProblemSignature>().notNull(),
   limits: jsonb('limits').$type<ProblemLimits>().notNull(),

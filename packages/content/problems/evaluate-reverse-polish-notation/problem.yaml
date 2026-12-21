@@ -3,6 +3,8 @@ title: Evaluate Reverse Polish Notation
 difficulty: medium
 category: implementation
 tags: [array, stack, math, parsing]
+companies:
+  - { company: jump, round: oa, match: reported }
 signature:
   className: Solution
   kind: function

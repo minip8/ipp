@@ -3,6 +3,8 @@ title: Merge Intervals
 difficulty: medium
 category: dsa
 tags: [array, intervals, sorting]
+companies:
+  - { company: jump, round: oa, match: similar }
 signature:
   className: Solution
   kind: function

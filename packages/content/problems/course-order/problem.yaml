@@ -3,6 +3,8 @@ title: Course Order
 difficulty: medium
 category: dsa
 tags: [graph, topological-sort, heap]
+companies:
+  - { company: optiver, round: oa, match: similar }
 signature:
   className: Solution
   kind: function

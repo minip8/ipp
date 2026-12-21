@@ -3,6 +3,9 @@ title: Single-Threaded CPU
 difficulty: medium
 category: implementation
 tags: [heap, sorting, simulation]
+companies:
+  - { company: hrt, round: oa, match: similar }
+  - { company: optiver, round: oa, match: similar }
 signature:
   className: Solution
   kind: function

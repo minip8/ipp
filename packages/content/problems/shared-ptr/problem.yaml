@@ -4,6 +4,8 @@ difficulty: medium
 category: data-structure
 languages: [cpp]
 tags: [design, memory-management, move-semantics]
+companies:
+  - { company: imc, round: interview, match: reported }
 signature:
   className: SharedPtrHarness
   kind: design

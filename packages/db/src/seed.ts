@@ -170,6 +170,7 @@ export async function seed(db: Db, opts: SeedOptions = {}): Promise<SeedReport> 
         difficulty: p.difficulty,
         category: p.category,
         tags: p.tags,
+        companies: p.companies,
         statement: p.statement,
         signature: p.signature,
         limits: p.limits,

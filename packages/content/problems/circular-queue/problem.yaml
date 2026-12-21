@@ -3,6 +3,9 @@ title: Circular Queue (Ring Buffer)
 difficulty: easy
 category: data-structure
 tags: [design, queue, array]
+companies:
+  - { company: citadel-securities, round: interview, match: reported }
+  - { company: optiver, round: interview, match: reported }
 signature:
   className: CircularQueue
   kind: design

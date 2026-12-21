@@ -1,11 +1,14 @@
 'use client';
 import {
   CATEGORY_INFO,
+  companyTagLabel,
+  companyTagTitle,
   type Difficulty,
   LANGUAGE_LABELS,
   type Language,
   type PadFormat,
   type ProblemCategory,
+  type ProblemCompany,
   QUANT_PATH_INFO,
   QUANT_SUBJECT_LABEL,
   type QuantPath,
@@ -78,6 +81,22 @@ export function CategoryBadge({
       )}
     >
       {CATEGORY_INFO[category].short}
+    </span>
+  );
+}
+
+/** Where a problem was reported: "Citadel OA", or "Like Citadel OA" for a close match. */
+export function CompanyBadge({ tag, className }: { tag: ProblemCompany; className?: string }) {
+  return (
+    <span
+      title={companyTagTitle(tag)}
+      data-testid="company-tag"
+      className={cn(
+        'inline-flex h-5 items-center rounded-[4px] border border-border px-1.5 text-2xs whitespace-nowrap text-fg-muted',
+        className,
+      )}
+    >
+      {companyTagLabel(tag)}
     </span>
   );
 }

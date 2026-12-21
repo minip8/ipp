@@ -3,6 +3,8 @@ title: Largest Number
 difficulty: medium
 category: dsa
 tags: [array, string, sorting, greedy]
+companies:
+  - { company: jump, round: oa, match: similar }
 signature:
   className: Solution
   kind: function

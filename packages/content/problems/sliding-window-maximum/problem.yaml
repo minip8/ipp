@@ -3,6 +3,8 @@ title: Sliding Window Maximum
 difficulty: hard
 category: dsa
 tags: [array, sliding-window, monotonic-queue, deque]
+companies:
+  - { company: citadel-securities, round: oa, match: similar }
 signature:
   className: Solution
   kind: function

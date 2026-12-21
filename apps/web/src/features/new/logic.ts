@@ -3,6 +3,10 @@
  * user's own standing on each problem.
  */
 import {
+  COMPANY_INFO,
+  COMPANY_SLUGS,
+  type CompanySlug,
+  companiesOf,
   type Difficulty,
   groupOfTag,
   groupTags,
@@ -26,6 +30,7 @@ export const ALL = 'all';
 export type CategoryFilter = typeof ALL | ProblemCategory;
 export type DifficultyFilter = typeof ALL | Difficulty;
 export type StatusFilter = typeof ALL | ProblemStatus;
+export type CompanyFilter = typeof ALL | CompanySlug;
 
 export interface LibraryFilters {
   query: string;
@@ -39,6 +44,8 @@ export interface LibraryFilters {
   showTopics: boolean;
   /** The user's own standing on the problem (see `ProblemStatus`); absent means 'all'. */
   status?: StatusFilter;
+  /** A company the problem was reported at (`ProblemSummary.companies`); absent means 'all'. */
+  company?: CompanyFilter;
 }
 
 export const NO_FILTERS: Omit<LibraryFilters, 'showTopics'> = {
@@ -48,6 +55,7 @@ export const NO_FILTERS: Omit<LibraryFilters, 'showTopics'> = {
   group: ALL,
   subtopic: ALL,
   status: ALL,
+  company: ALL,
 };
 
 // ---------------------------------------------------------------- the user's progress
@@ -85,6 +93,12 @@ export const parseCategory = (v: string | null): CategoryFilter =>
 export const parseDifficulty = (v: string | null): DifficultyFilter =>
   v === 'easy' || v === 'medium' || v === 'hard' ? v : ALL;
 
+export const parseCompany = (v: string | null): CompanyFilter =>
+  COMPANY_SLUGS.includes(v as CompanySlug) ? (v as CompanySlug) : ALL;
+
+const matchesCompany = (p: ProblemSummary, company: CompanyFilter): boolean =>
+  company === ALL || p.companies.some((c) => c.company === company);
+
 function matchesTopic(p: ProblemSummary, group: string, subtopic: string): boolean {
   if (group === ALL) return true;
   const g = topicGroup(group);
@@ -97,6 +111,14 @@ function matchesTopic(p: ProblemSummary, group: string, subtopic: string): boole
 function matchesQuery(p: ProblemSummary, text: string, showTopics: boolean): boolean {
   if (!text) return true;
   if (p.title.toLowerCase().includes(text)) return true;
+  // Companies are not spoilers: a search for "citadel" finds its problems with topics hidden.
+  if (
+    p.companies.some((c) => {
+      const info = COMPANY_INFO[c.company];
+      return info.name.toLowerCase().includes(text) || info.short.toLowerCase().includes(text);
+    })
+  )
+    return true;
   if (!showTopics) return false;
   const slug = text.replace(/\s+/g, '-');
   return p.tags.some(
@@ -116,6 +138,7 @@ export function filterProblems(
       (f.category === ALL || p.category === f.category) &&
       (f.difficulty === ALL || p.difficulty === f.difficulty) &&
       (status === ALL || statusOf(progress, p.slug) === status) &&
+      matchesCompany(p, f.company ?? ALL) &&
       matchesTopic(p, f.group, f.subtopic) &&
       matchesQuery(p, text, f.showTopics),
   );
@@ -138,6 +161,10 @@ export function groupOptions(problems: readonly ProblemSummary[]): TopicGroup[] 
   const used = new Set(problems.flatMap((p) => p.tags.map((t) => groupOfTag(t)?.slug)));
   return TOPIC_GROUPS.filter((g) => used.has(g.slug));
 }
+
+/** The companies at least one problem in the library was reported at, in registry order. */
+export const companyOptions = (problems: readonly ProblemSummary[]): CompanySlug[] =>
+  companiesOf(problems);
 
 /** The group's subtopics that at least one problem in the library has. */
 export function subtopicOptions(problems: readonly ProblemSummary[], group: string): Subtopic[] {

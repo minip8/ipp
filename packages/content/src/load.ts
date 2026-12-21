@@ -1,8 +1,8 @@
 /**
  * Loads and validates everything under packages/content. Layout:
  *
- *   problems/<slug>/problem.yaml    slug, title, difficulty, category, tags, signature, limits?,
- *                                   source?, languages? (absent = all)
+ *   problems/<slug>/problem.yaml    slug, title, difficulty, category, tags, companies?,
+ *                                   signature, limits?, source?, languages? (absent = all)
  *                   statement.md    shown to the candidate
  *                   notes.md        interviewer notes (server-only)
  *                   tests.json      TestCase[]

@@ -40,6 +40,7 @@ const detail: PadDetail = {
     difficulty: 'easy',
     category: 'dsa',
     tags: [],
+    companies: [],
     languages: ['cpp', 'python', 'java'],
     statement: '',
     signature: sig,
