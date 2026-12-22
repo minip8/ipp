@@ -320,6 +320,12 @@ describe('publicRound', () => {
           if (q.posedAt === null) expect(json).not.toContain(`PROMPT-${qi}:`);
           else expect(json).toContain(`PROMPT-${qi}:`);
         });
+        const ended = publicRound(r.state, r.version, { bankIds: true });
+        expect(ended.questions.map((q) => q.bankId)).toEqual(
+          r.state.questions
+            .filter((q) => q.posedAt !== null)
+            .map((q) => (q.game ? null : q.questionId)),
+        );
         for (const q of view.questions) {
           expect(Object.keys(q).sort()).toEqual(Object.keys(QuantQuestionView.shape).sort());
         }

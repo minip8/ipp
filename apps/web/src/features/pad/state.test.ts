@@ -263,6 +263,7 @@ describe('quant rounds', () => {
       hintsGiven: 0,
       posedMessageId: null,
       game: null,
+      bankId: null,
     })),
   });
   const quant: PadDetail = {

@@ -125,6 +125,7 @@ export class MockInterviews {
                 id: d.pad.id,
                 title: d.pad.title,
                 problemTitle: d.problem?.title ?? null,
+                problemSlug: d.problem?.slug ?? null,
                 startedAt: d.pad.startedAt,
                 endedAt: d.pad.endedAt,
               }

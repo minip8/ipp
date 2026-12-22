@@ -154,6 +154,11 @@ export const QuantQuestionView = z.object({
   hintsGiven: z.int().min(0),
   posedMessageId: Id.nullable(),
   game: QuantGameView.nullable().default(null),
+  /**
+   * The bank question's id, to link back to it. Null while the pad is active (it would lead to the
+   * answer), for a room's candidate, and for a game, which is not in the bank.
+   */
+  bankId: Slug.nullable().default(null),
 });
 export type QuantQuestionView = z.infer<typeof QuantQuestionView>;
 
@@ -310,10 +315,15 @@ export const quantPhase = (state: Pick<QuantRoundState, 'current' | 'questions'>
 
 /**
  * The browser's view of a round: the posed questions only, field by field, so nothing the view
- * does not name (question ids, subtopics, verdicts, hint rungs, nudges, the prompts still to
- * come) can reach it. How a question closed is named: it happened in front of everyone.
+ * does not name (subtopics, verdicts, hint rungs, nudges, the prompts still to come) can reach it.
+ * How a question closed is named: it happened in front of everyone. `bankIds` adds the question ids:
+ * only for someone who may read the report of a pad that has ended.
  */
-export function publicRound(state: QuantRoundState, version: number): QuantRoundView {
+export function publicRound(
+  state: QuantRoundState,
+  version: number,
+  { bankIds = false }: { bankIds?: boolean } = {},
+): QuantRoundView {
   const hosted = quantMode(state) === 'hosted';
   const questions: QuantQuestionView[] = [];
   state.questions.forEach((q, index) => {
@@ -332,6 +342,7 @@ export function publicRound(state: QuantRoundState, version: number): QuantRound
       hintsGiven: q.hintRungs.length,
       posedMessageId: q.posedMessageId,
       game: q.game ? gameView(q.game) : null,
+      bankId: bankIds && !q.game ? q.questionId : null,
     });
   });
   // Field by field: a hosted round's queue is never named here.

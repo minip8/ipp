@@ -18,6 +18,7 @@ import {
 import Link from 'next/link';
 import { DifficultyBadge } from '@/components/domain';
 import { MathMarkdown } from '@/components/math-markdown';
+import { SourceLink } from '@/components/source-link';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
@@ -31,6 +32,7 @@ import {
   SettledGame,
 } from '@/features/quant-game/game-panel';
 import { hostedWaiting } from '@/features/quant-room/logic';
+import { questionHref } from '@/features/quiz/bank-logic';
 import { formatClock, plural } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import {
@@ -245,6 +247,7 @@ function Finished({ onEnd, ending }: { onEnd: () => void; ending: boolean }) {
 }
 
 function Earlier({ questions }: { questions: QuantQuestionView[] }) {
+  const { me } = usePad();
   if (questions.length === 0) return null;
   return (
     <section
@@ -283,6 +286,16 @@ function Earlier({ questions }: { questions: QuantQuestionView[] }) {
                 <MathMarkdown className="px-3 pt-0.5 pb-3 text-[13.5px] text-fg-muted">
                   {q.prompt}
                 </MathMarkdown>
+                {q.bankId && !me.guest && (
+                  <p className="px-3 pb-3 text-xs">
+                    <SourceLink
+                      href={questionHref(q.topic, q.bankId)}
+                      className="text-fg-muted hover:text-fg"
+                    >
+                      Open in the question bank
+                    </SourceLink>
+                  </p>
+                )}
                 {q.game && (
                   <div className="px-3 pb-3">
                     <GameSummary game={q.game} />

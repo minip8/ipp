@@ -70,6 +70,7 @@ async function stagePadsOf(ctx: Ctx, ids: readonly string[]): Promise<Map<string
       startedAt: pads.startedAt,
       endedAt: pads.endedAt,
       problemTitle: problems.title,
+      problemSlug: problems.slug,
       reportStatus: reports.status,
       recommendation: sql<unknown>`${reports.assessment}->'recommendation'`,
     })
@@ -89,6 +90,7 @@ async function stagePadsOf(ctx: Ctx, ids: readonly string[]): Promise<Map<string
       startedAt: r.startedAt,
       endedAt: r.endedAt,
       problemTitle: r.problemTitle,
+      problemSlug: r.problemSlug,
       report: r.reportStatus ? { status: r.reportStatus, recommendation: r.recommendation } : null,
     });
     out.set(r.interviewId, list);

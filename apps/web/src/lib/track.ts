@@ -57,6 +57,12 @@ export function practiceHref(
   return withQuery(tabHref(track, 'practice'), q);
 }
 
+export const PROBLEM_PARAM = 'problem';
+
+/** A coding problem in the library, opened on its card. */
+export const problemHref = (slug: string) =>
+  `${tabHref('software', 'practice')}?${new URLSearchParams({ view: 'problems', [PROBLEM_PARAM]: slug })}`;
+
 export const TOPICS_PARAM = 'topics';
 
 export function interviewsHref(

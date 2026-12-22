@@ -59,6 +59,8 @@ export function bankHref(
   return `/quiz/topics/${encodeURIComponent(topic)}${bankSearch(filters, question, subtopic)}`;
 }
 
+export const questionHref = (topic: string, id: string) => bankHref(topic, DEFAULT_FILTERS, id);
+
 export const STATUS_LABEL: Record<QuizQuestionStatus, string> = {
   unanswered: 'Not answered',
   correct: 'Correct',

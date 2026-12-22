@@ -127,6 +127,7 @@ export interface StagePadRow {
   startedAt: Date;
   endedAt: Date | null;
   problemTitle: string | null;
+  problemSlug: string | null;
   report: { status: Report['status']; recommendation: unknown } | null;
 }
 
@@ -157,6 +158,7 @@ export function interviewView(row: InterviewRow, stagePads: readonly StagePadRow
               id: pad.id,
               title: pad.title,
               problemTitle: pad.format === 'coding' ? pad.problemTitle : null,
+              problemSlug: pad.format === 'coding' ? pad.problemSlug : null,
               startedAt: pad.startedAt.toISOString(),
               endedAt: pad.endedAt?.toISOString() ?? null,
             }

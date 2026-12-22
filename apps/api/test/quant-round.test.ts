@@ -553,6 +553,7 @@ describe('a round, step by step', () => {
           hintsGiven: 0,
           posedMessageId: posedMsg?.message.id,
           game: null,
+          bankId: null,
         },
       ]);
       expect(q0?.topicTitle).toBe(topicTitle(q0?.topic));
@@ -1037,6 +1038,10 @@ describe('ending a quant pad', () => {
     expect(ended.json.status).toBe('ended');
     const finished = await s.waitFor('round.updated', (e) => e.round.version === 4);
     expect(finished.round.phase).toBe('finished');
+    const past = await owner.get(`/api/pads/${id}`);
+    expect(past.json.round.questions.map((q: { bankId: string | null }) => q.bankId)).toEqual(
+      (await roundRow(id)).state.questions.slice(0, 2).map((q) => q.questionId),
+    );
     const order = s.events.slice(mark).map(label);
     expect(order.indexOf('pad.updated')).toBeLessThan(order.indexOf('round:4'));
     let state = (await roundRow(id)).state;

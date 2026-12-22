@@ -328,6 +328,9 @@ test.describe('old discussions', () => {
     await expect(review).toContainText('And so the final ACK can be resent');
     await expect(review).toContainText('Missed: letting old duplicate segments expire');
     await expect(review).toContainText('Graded by the AI');
+    await expect(
+      review.getByRole('link', { name: 'Open in the question bank' }).first(),
+    ).toHaveAttribute('href', /^\/quiz\/topics\/networking\?question=/);
 
     await expect(page.getByRole('button', { name: /Discuss/ })).toHaveCount(0);
     const again = page.getByRole('link', { name: 'Interview on this topic' });

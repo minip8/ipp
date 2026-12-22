@@ -96,6 +96,7 @@ export const InterviewStageView = z.object({
       id: Id,
       title: z.string(),
       problemTitle: z.string().nullable(),
+      problemSlug: Slug.nullable().default(null),
       startedAt: IsoDate,
       endedAt: IsoDate.nullable(),
     })

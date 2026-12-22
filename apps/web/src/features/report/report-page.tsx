@@ -21,6 +21,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { DifficultyBadge, LanguageTag, RoundBadge } from '@/components/domain';
 import { LazyMathMarkdown } from '@/components/lazy-math-markdown';
+import { SourceLink } from '@/components/source-link';
 import { EmptyState, ErrorState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
@@ -30,7 +31,7 @@ import { type DeleteTarget, deleteCopy } from '@/features/delete-pad/logic';
 import { PrivateNotes } from '@/features/room/host-tools';
 import { ApiRequestError, api } from '@/lib/api';
 import { qk, useMe } from '@/lib/queries';
-import { interviewsHref } from '@/lib/track';
+import { interviewsHref, problemHref } from '@/lib/track';
 import { useTrack } from '@/lib/track-hooks';
 import { Player } from './player';
 import { Assessment, QuantStatsStrip, StatsStrip } from './scorecard';
@@ -175,7 +176,13 @@ export function ReportPage({ id }: { id: string }) {
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2.5">
                 <h1 className="text-xl font-semibold tracking-tight">
-                  {pad.data.problem?.title ?? pad.data.pad.title}
+                  {pad.data.problem && ended ? (
+                    <SourceLink href={problemHref(pad.data.problem.slug)}>
+                      {pad.data.problem.title}
+                    </SourceLink>
+                  ) : (
+                    (pad.data.problem?.title ?? pad.data.pad.title)
+                  )}
                 </h1>
                 {pad.data.problem && <DifficultyBadge difficulty={pad.data.problem.difficulty} />}
                 {pad.data.round && <RoundBadge round={pad.data.round} />}

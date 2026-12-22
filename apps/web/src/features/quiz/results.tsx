@@ -13,6 +13,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useMemo, useState } from 'react';
 import { MathMarkdown, MathText } from '@/components/math-markdown';
+import { SourceLink } from '@/components/source-link';
 import { InlineError } from '@/components/states';
 import { OUTCOME_ICON, OUTCOME_TEXT } from '@/components/status-icon';
 import { Badge } from '@/components/ui/badge';
@@ -26,6 +27,7 @@ import { qk } from '@/lib/queries';
 import { interviewsHref, practiceHref } from '@/lib/track';
 import { useTrack } from '@/lib/track-hooks';
 import { cn } from '@/lib/utils';
+import { questionHref } from './bank-logic';
 import {
   formatCorrect,
   formatResponse,
@@ -199,7 +201,12 @@ function ReviewItem({
               <MathMarkdown className="text-sm">{f.explanation}</MathMarkdown>
             </div>
           )}
-          {f && <p className="text-xs text-fg-subtle">{GRADED_BY_LABEL[f.gradedBy]}</p>}
+          <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-fg-subtle">
+            {f && <span>{GRADED_BY_LABEL[f.gradedBy]}</span>}
+            <SourceLink href={questionHref(q.topic, q.id)} className="text-fg-muted hover:text-fg">
+              Open in the question bank
+            </SourceLink>
+          </p>
         </div>
       )}
     </li>
