@@ -498,6 +498,14 @@ test.describe('the quant report', () => {
     await expect(fourth.getByText('Put-call parity')).toBeHidden();
     await fourth.getByText('Question 4').click();
     await expect(fourth.getByText(/Put-call parity/)).toBeVisible();
+    await expect(fourth.getByTestId('source-link')).toHaveAttribute(
+      'href',
+      /^\/quiz\/topics\/[a-z-]+\?question=[a-z0-9-]+$/,
+    );
+    await expect(first.getByRole('link', { name: 'Question 1' })).toHaveAttribute(
+      'href',
+      /^\/quiz\/topics\/probability\?question=[a-z0-9-]+$/,
+    );
     await expect(first).toContainText('· Probability');
     await expect(fourth).toContainText('· Options & finance');
     expect(b.requests.filter((r) => r.path === '/api/quiz/topics')).toEqual([]);
@@ -513,6 +521,17 @@ test.describe('the quant report', () => {
     ]);
     await expect(playback.getByRole('list').locator('.katex').first()).toBeVisible();
   });
+});
+
+test('a past quant pad links each earlier question to the bank', async ({ page }) => {
+  await setup(page);
+  await page.goto(`/pads/${QUANT_ENDED_PAD_ID}`);
+  const earlier = page.getByTestId('earlier-questions').getByRole('listitem');
+  await earlier.first().locator('summary').click();
+  await expect(earlier.first().getByTestId('source-link')).toHaveAttribute(
+    'href',
+    /^\/quiz\/topics\/[a-z-]+\?question=[a-z0-9-]+$/,
+  );
 });
 
 test.describe('formats kept apart', () => {

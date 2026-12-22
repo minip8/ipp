@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { ACTIVE_PAD_ID, aiKeyStatus, PROBLEMS, RUNS } from './fixtures';
+import { ACTIVE_PAD_ID, aiKeyStatus, ENDED_PAD_ID, PROBLEMS, RUNS } from './fixtures';
 import { setup } from './helpers';
 import type { MockBackend } from './mock-api';
 
@@ -507,4 +507,19 @@ test.describe('the pad fills the window exactly', () => {
       await expect.poll(async () => (await height()).doc).toBe(win);
     });
   }
+});
+
+test('a past pad and its report link back to the problem in the library', async ({ page }) => {
+  await setup(page);
+  const href = '/software/practice?view=problems&problem=';
+  await page.goto(`/pads/${ENDED_PAD_ID}`);
+  await expect(page.getByTestId('source-link')).toHaveAttribute(
+    'href',
+    new RegExp(`^${href.replace('?', '\\?')}`),
+  );
+  await page.goto(`/pads/${ENDED_PAD_ID}/report`);
+  const link = page.getByRole('heading', { level: 1 }).getByRole('link');
+  const title = (await link.textContent()) ?? '';
+  await link.click();
+  await expect(page.getByTestId('selected-problem')).toHaveText(title);
 });

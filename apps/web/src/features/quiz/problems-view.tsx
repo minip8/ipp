@@ -21,10 +21,8 @@ import { api } from '@/lib/api';
 import { useOnScreen } from '@/lib/layout-hooks';
 import { loadStartPrefs } from '@/lib/prefs';
 import { qk } from '@/lib/queries';
-import { interviewsHref } from '@/lib/track';
+import { interviewsHref, PROBLEM_PARAM } from '@/lib/track';
 import { cn } from '@/lib/utils';
-
-const PROBLEM_PARAM = 'problem';
 
 function StatusLine({ status }: { status: ProblemStatus }) {
   return (

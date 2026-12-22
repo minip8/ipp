@@ -533,7 +533,7 @@ export class MockQuantRounds {
     }
     d.messages.push(...messages);
     const view = publicRound(r.state, r.version);
-    d.round = view;
+    d.round = publicRound(r.state, r.version, { bankIds: d.pad.status === 'ended' });
     if (send && !this.muted) {
       this.broadcast.push(view);
       const updated: ServerEvent = { type: 'round.updated', round: view };

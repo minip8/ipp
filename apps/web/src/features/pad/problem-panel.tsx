@@ -13,11 +13,13 @@ import {
 import { useEffect, useState } from 'react';
 import { CategoryBadge, CompanyBadge, DifficultyBadge } from '@/components/domain';
 import { Markdown } from '@/components/markdown';
+import { SourceLink } from '@/components/source-link';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { loadShowCompanies, reportedCompanies } from '@/features/new/logic';
 import { HostGuide } from '@/features/room/host-tools';
 import { formatMs, humanize, plural } from '@/lib/format';
+import { problemHref } from '@/lib/track';
 import { cn } from '@/lib/utils';
 import { NotesEditor } from './notes';
 import { usePad } from './session';
@@ -146,7 +148,8 @@ function BlankProblem({ onChangeProblem }: { onChangeProblem?: () => void }) {
 }
 
 function ProblemTab({ onChangeProblem }: { onChangeProblem?: () => void }) {
-  const { problem } = usePad().state;
+  const { state, me, readOnly } = usePad();
+  const { problem } = state;
   const [showTopics, setShowTopics] = useState(false);
   const [showCompanies, setShowCompanies] = useState(true);
   useEffect(() => setShowCompanies(loadShowCompanies()), []);
@@ -155,7 +158,13 @@ function ProblemTab({ onChangeProblem }: { onChangeProblem?: () => void }) {
     <div className="space-y-5 px-4 py-4">
       <div>
         <div className="flex items-start justify-between gap-2">
-          <h2 className="text-lg font-semibold tracking-tight">{problem.title}</h2>
+          <h2 className="text-lg font-semibold tracking-tight">
+            {readOnly && !me.guest ? (
+              <SourceLink href={problemHref(problem.slug)}>{problem.title}</SourceLink>
+            ) : (
+              problem.title
+            )}
+          </h2>
           <ChangeProblemButton onClick={onChangeProblem} label="Change" />
         </div>
         <div className="mt-1.5 flex flex-wrap items-center gap-1.5">

@@ -18,15 +18,18 @@ import {
 import Link from 'next/link';
 import { LazyMathMarkdown } from '@/components/lazy-math-markdown';
 import { Markdown } from '@/components/markdown';
+import { SourceLink } from '@/components/source-link';
 import { ErrorState } from '@/components/states';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
+import { questionHref } from '@/features/quiz/bank-logic';
 import { RecommendationBadge, ScoreBars } from '@/features/report/scorecard';
 import { api } from '@/lib/api';
 import { formatTimeOfDay } from '@/lib/format';
 import { qk } from '@/lib/queries';
+import { problemHref } from '@/lib/track';
 import { cn } from '@/lib/utils';
 import { type Names, STAGE_STATUS_LABEL, stageDetail } from './logic';
 import { STAGE_ICON } from './stage-icon';
@@ -111,6 +114,22 @@ function Brief({ report, onRetry }: { report: Report; onRetry: () => void }) {
   );
 }
 
+function QuestionLinks({ report }: { report: Report }) {
+  const questions = report.quant?.questions.filter((q) => q.type !== 'game') ?? [];
+  if (questions.length === 0) return null;
+  return (
+    <ul className="flex flex-wrap gap-x-4 gap-y-1.5 text-sm" aria-label="Questions of this stage">
+      {questions.map((q) => (
+        <li key={q.index}>
+          <SourceLink href={questionHref(q.topic, q.questionId)}>
+            Question {q.index + 1}: {q.topicTitle}
+          </SourceLink>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function StageReport({ padId }: { padId: string }) {
   const report = useQuery({
     queryKey: qk.report(padId),
@@ -134,7 +153,12 @@ function StageReport({ padId }: { padId: string }) {
         compact
       />
     );
-  return <Brief report={report.data} onRetry={() => report.refetch()} />;
+  return (
+    <div className="space-y-4">
+      <Brief report={report.data} onRetry={() => report.refetch()} />
+      <QuestionLinks report={report.data} />
+    </div>
+  );
 }
 
 export function StageResult({ view, names }: { view: InterviewStageView; names: Names }) {
@@ -178,7 +202,11 @@ export function StageResult({ view, names }: { view: InterviewStageView; names: 
             {STAGE_KIND_INFO[view.stage.kind].label}
           </h3>
           <p className="truncate text-xs text-fg-muted" data-testid="interview-stage-summary">
-            {summary}
+            {view.status === 'done' && view.pad?.problemSlug ? (
+              <SourceLink href={problemHref(view.pad.problemSlug)}>{summary}</SourceLink>
+            ) : (
+              summary
+            )}
           </p>
         </div>
         <Badge tone={STATUS_TONE[view.status]} data-testid="stage-status">

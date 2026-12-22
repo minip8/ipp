@@ -88,6 +88,10 @@ test('a whole interview: three stages, each moving on to the next, then its resu
     'href',
     /\/pads\/[0-9a-f-]{36}\/report$/,
   );
+  await expect(stages.nth(1).getByTestId('source-link')).toHaveAttribute(
+    'href',
+    /^\/software\/practice\?view=problems&problem=[a-z0-9-]+$/,
+  );
   const overall = page.getByTestId('interview-overall');
   await expect(overall.getByText('Hire', { exact: true }).first()).toBeVisible();
   await expect(overall.getByTestId('overall-note')).toContainText('not an AI’s judgement');

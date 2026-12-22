@@ -81,9 +81,13 @@ export async function loadRound(ctx: Ctx, padId: string): Promise<QuantRoundRow 
   return row ?? null;
 }
 
-export async function roundView(ctx: Ctx, padId: string): Promise<QuantRoundView | null> {
+export async function roundView(
+  ctx: Ctx,
+  padId: string,
+  opts: { bankIds?: boolean } = {},
+): Promise<QuantRoundView | null> {
   const row = await loadRound(ctx, padId);
-  return row ? publicRound(row.state, row.version) : null;
+  return row ? publicRound(row.state, row.version, opts) : null;
 }
 
 /** How many times a step that lost the compare-and-swap to a concurrent write is decided again. */

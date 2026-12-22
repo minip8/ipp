@@ -11,6 +11,7 @@ import {
 import { type ReactNode, useState } from 'react';
 import { DifficultyBadge, toneText } from '@/components/domain';
 import { MathMarkdown } from '@/components/math-markdown';
+import { SourceLink } from '@/components/source-link';
 import { InlineError } from '@/components/states';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -18,6 +19,7 @@ import { Card, CardHeader, CardTitle } from '@/components/ui/card';
 import { Spinner } from '@/components/ui/spinner';
 import { EMPTY_VERDICT, hintsSummary, TYPE_LABEL, verdictOf } from '@/features/quant-room/logic';
 import { VerdictForm } from '@/features/quant-room/verdict-form';
+import { questionHref } from '@/features/quiz/bank-logic';
 import { api } from '@/lib/api';
 import { plural } from '@/lib/format';
 import { qk } from '@/lib/queries';
@@ -136,9 +138,16 @@ function QuestionReview({
   const time = timeLabel(q);
   const score = q.verdict && scoreView(q.verdict.score);
   const reached = q.status !== 'not_reached';
+  const bankHref = q.type === 'game' ? null : questionHref(q.topic, q.questionId);
   const head = (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-      <h3 className="font-medium">Question {q.index + 1}</h3>
+      <h3 className="font-medium">
+        {!bankHref || !reached ? (
+          `Question ${q.index + 1}`
+        ) : (
+          <SourceLink href={bankHref}>Question {q.index + 1}</SourceLink>
+        )}
+      </h3>
       <span className="text-sm text-fg-muted">· {q.topicTitle}</span>
       <DifficultyBadge difficulty={q.difficulty} />
       {hosted && q.type !== 'game' && (
@@ -178,6 +187,11 @@ function QuestionReview({
           <div className="mt-3 space-y-3 pl-6">
             <MathMarkdown className="text-[14px] leading-relaxed">{q.prompt}</MathMarkdown>
             <Solution q={q} />
+            {bankHref && (
+              <p className="text-sm">
+                <SourceLink href={bankHref}>Open in the question bank</SourceLink>
+              </p>
+            )}
           </div>
         </details>
       </li>

@@ -236,6 +236,7 @@ describe('creating an interview', () => {
       id: padId,
       title: 'Two Sum',
       problemTitle: 'Two Sum',
+      problemSlug: 'two-sum',
       endedAt: null,
     });
     expect(interview.stages[0]?.result).toBeNull();
