@@ -27,6 +27,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Segmented } from '@/components/ui/segmented';
 import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
+import { soloDetail } from '@/features/problem/logic';
 import { isHosted, roundProgress } from '@/features/quant-pad/logic';
 import { hostedEndNote } from '@/features/quant-room/logic';
 import { formatDuration } from '@/lib/format';
@@ -411,6 +412,7 @@ export function EndDialog({
   const { state, endPad, isRoom } = usePad();
   const router = useRouter();
   const stage = useStage();
+  const solo = soloDetail(state);
   const [busy, setBusy] = useState(false);
   const elapsed = (Date.now() - Date.parse(state.pad.startedAt)) / 1000;
   const submissions = state.runs.filter((r) => r.mode === 'submit' && r.status === 'finished');
@@ -441,7 +443,9 @@ export function EndDialog({
               ? 'End this stage?'
               : stage
                 ? 'End the last stage?'
-                : 'End the interview?'}
+                : solo
+                  ? 'Finish this attempt?'
+                  : 'End the interview?'}
           </DialogTitle>
           <DialogDescription>
             {stage?.hasNext
@@ -450,7 +454,9 @@ export function EndDialog({
                 ? 'This is the last stage of the interview: ending it ends the interview. Its page has the report of every stage and the overall result.'
                 : isRoom
                   ? 'The room becomes read-only for everyone. The report, with the playback and your notes, is for you alone.'
-                  : 'The pad becomes read-only for everyone and your report is generated.'}
+                  : solo
+                    ? 'The pad becomes read-only and is kept in your Practice history.'
+                    : 'The pad becomes read-only for everyone and your report is generated.'}
           </DialogDescription>
         </DialogHeader>
         <DialogBody>
@@ -482,8 +488,8 @@ export function EndDialog({
                 <p className="text-fg-muted">Nothing has been submitted on this problem.</p>
               ) : (
                 <p className="text-fg-muted">
-                  You have not submitted yet. Submitting runs the hidden tests, and the result is
-                  part of your report.
+                  You have not submitted yet. Submitting runs the hidden tests
+                  {solo ? '.' : ', and the result is part of your report.'}
                 </p>
               )}
               {!accepted && submissions.length > 0 && (
@@ -517,7 +523,9 @@ export function EndDialog({
               ? 'End stage'
               : stage
                 ? 'End and see the results'
-                : 'End and see report'}
+                : solo
+                  ? 'Finish'
+                  : 'End and see report'}
           </Button>
         </DialogFooter>
       </DialogContent>

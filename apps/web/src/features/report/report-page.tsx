@@ -28,10 +28,11 @@ import { Card, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { DeletePadDialog } from '@/features/delete-pad/delete-pad-dialog';
 import { type DeleteTarget, deleteCopy } from '@/features/delete-pad/logic';
+import { soloDetail } from '@/features/problem/logic';
 import { PrivateNotes } from '@/features/room/host-tools';
 import { ApiRequestError, api } from '@/lib/api';
 import { qk, useMe } from '@/lib/queries';
-import { interviewsHref, problemHref } from '@/lib/track';
+import { interviewsHref, practiceHref, problemHref } from '@/lib/track';
 import { useTrack } from '@/lib/track-hooks';
 import { Player } from './player';
 import { Assessment, QuantStatsStrip, StatsStrip } from './scorecard';
@@ -50,15 +51,27 @@ function formatDate(iso: string) {
   });
 }
 
-function BackLink({ track, interview }: { track: Track; interview?: PadDetail['interview'] }) {
+const SOLO_HISTORY = practiceHref('software', { view: 'history' });
+
+function BackLink({
+  track,
+  interview,
+  solo,
+}: {
+  track: Track;
+  interview?: PadDetail['interview'];
+  solo?: boolean;
+}) {
   const staged = interview && interview.total > 1;
   return (
     <Link
-      href={staged ? `/interviews/${interview.id}` : interviewsHref(track)}
+      href={staged ? `/interviews/${interview.id}` : solo ? SOLO_HISTORY : interviewsHref(track)}
       className="inline-flex max-w-full items-center gap-1 text-sm text-fg-muted hover:text-fg"
     >
       <ArrowLeftIcon className="size-3.5 shrink-0" aria-hidden />{' '}
-      <span className="truncate">{staged ? interview.title : 'Interviews'}</span>
+      <span className="truncate">
+        {staged ? interview.title : solo ? 'Practice' : 'Interviews'}
+      </span>
     </Link>
   );
 }
@@ -81,7 +94,13 @@ function reportDeleteTarget(d: PadDetail): DeleteTarget | null {
       interview: { stages: 1, started: 1 },
     };
   }
-  return { id: d.pad.id, problemTitle: title, status: d.pad.status, role: d.role };
+  return {
+    id: d.pad.id,
+    problemTitle: title,
+    status: d.pad.status,
+    role: d.role,
+    solo: soloDetail(d),
+  };
 }
 
 function ReportSkeleton() {
@@ -124,6 +143,7 @@ export function ReportPage({ id }: { id: string }) {
   const quant = pad.data?.pad.format === 'quant';
   const quantRoom = quant && pad.data?.pad.kind === 'room';
   const ended = pad.data?.pad.status === 'ended' && !deleted && !hostOnly;
+  const solo = pad.data ? soloDetail(pad.data) : false;
   const target = pad.data ? reportDeleteTarget(pad.data) : null;
   const subject = pad.data?.round?.subject ?? 'quant';
   const report = useQuery({
@@ -143,7 +163,7 @@ export function ReportPage({ id }: { id: string }) {
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
       {deleted ? (
         <p role="status" className="text-sm text-fg-muted">
-          Returning to your interviews…
+          {solo ? 'Returning to your practice…' : 'Returning to your interviews…'}
         </p>
       ) : pad.isPending ? (
         <ReportSkeleton />
@@ -171,7 +191,7 @@ export function ReportPage({ id }: { id: string }) {
         </>
       ) : (
         <>
-          <BackLink track={track} interview={pad.data.interview} />
+          <BackLink track={track} interview={pad.data.interview} solo={solo} />
           <header className="mt-2 flex flex-wrap items-end justify-between gap-4">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2.5">
@@ -193,7 +213,9 @@ export function ReportPage({ id }: { id: string }) {
                     ? 'Quant interview report'
                     : quant
                       ? `${QUANT_SUBJECT_LABEL[subject]} report`
-                      : 'Interview report'}
+                      : solo
+                        ? 'Practice report'
+                        : 'Interview report'}
                 </span>
                 {pad.data.interview && pad.data.interview.total > 1 && (
                   <>
@@ -245,16 +267,20 @@ export function ReportPage({ id }: { id: string }) {
             <Card className="mt-6">
               <EmptyState
                 icon={PlayIcon}
-                title="This interview is still in progress"
+                title={
+                  solo ? 'This attempt is still in progress' : 'This interview is still in progress'
+                }
                 action={
                   <Button asChild variant="primary" size="sm">
                     <Link href={`/pads/${id}`}>
-                      <PlayIcon /> Resume interview
+                      <PlayIcon /> {solo ? 'Resume' : 'Resume interview'}
                     </Link>
                   </Button>
                 }
               >
-                The report is written when the interview ends.
+                {solo
+                  ? 'The report is written when you finish.'
+                  : 'The report is written when the interview ends.'}
               </EmptyState>
             </Card>
           ) : (
@@ -343,7 +369,7 @@ export function ReportPage({ id }: { id: string }) {
         onClose={() => setConfirming(false)}
         onDeleted={() => {
           setDeleted(true);
-          router.replace(interviewsHref(track));
+          router.replace(solo ? SOLO_HISTORY : interviewsHref(track));
         }}
       />
     </div>

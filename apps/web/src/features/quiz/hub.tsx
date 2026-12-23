@@ -36,6 +36,10 @@ import {
   attemptTarget,
   clearQuizHistoryCopy,
 } from '@/features/delete-history/logic';
+import { DeletePadDialog } from '@/features/delete-pad/delete-pad-dialog';
+import type { DeleteTarget } from '@/features/delete-pad/logic';
+import { soloRows } from '@/features/interviews/logic';
+import { ActiveRows, History } from '@/features/interviews/pad-lists';
 import { MinigameLobby } from '@/features/minigames/shell/lobby';
 import { api } from '@/lib/api';
 import { formatPercent, formatRelative, plural } from '@/lib/format';
@@ -386,6 +390,9 @@ export function QuizHub({ track }: { track: Track }) {
   if (view === 'problems' && !problemsSeen) setProblemsSeen(true);
   const topics = useQuery({ queryKey: qk.quizTopics, queryFn: api.quizTopics });
   const attempts = useQuery({ queryKey: qk.attempts, queryFn: api.attempts });
+  const pads = useQuery({ queryKey: qk.pads, queryFn: api.pads, enabled: track === 'software' });
+  const solo = useMemo(() => soloRows(pads.data ?? []), [pads.data]);
+  const [padToDelete, setPadToDelete] = useState<DeleteTarget | null>(null);
   const params = useSearchParams();
   const router = useRouter();
   const [setup, setSetup] = useState<QuizSetup>(() => {
@@ -420,6 +427,8 @@ export function QuizHub({ track }: { track: Track }) {
   }, [mine]);
   const history =
     attempts.data && topics.data ? attemptsInTrack(attempts.data, topics.data, track) : null;
+  const historyCount =
+    history && (track === 'quant' || pads.data) ? history.length + solo.ended.length : null;
   const card = (t: QuizTopicStats) => (
     <TopicCard
       key={t.slug}
@@ -453,6 +462,8 @@ export function QuizHub({ track }: { track: Track }) {
         }
       />
 
+      {track === 'software' && <ActiveRows rows={solo.active} onDelete={setPadToDelete} />}
+
       <PageTabs
         className="mt-6"
         label="Practice"
@@ -463,7 +474,7 @@ export function QuizHub({ track }: { track: Track }) {
           ...(track === 'software'
             ? [{ value: 'problems' as const, label: 'Problems' }]
             : [{ value: 'games' as const, label: 'Games' }]),
-          { value: 'history', label: 'History', count: history?.length ?? null },
+          { value: 'history', label: 'History', count: historyCount },
         ]}
       >
         <PageTabPanel value="start" keepMounted className="mt-5">
@@ -509,10 +520,23 @@ export function QuizHub({ track }: { track: Track }) {
             <MinigameLobby />
           </PageTabPanel>
         )}
-        <PageTabPanel value="history" className="mt-5">
+        <PageTabPanel value="history" className="mt-5 space-y-6">
+          {track === 'software' &&
+            (pads.isError ? (
+              <Card>
+                <ErrorState error={pads.error} onRetry={() => pads.refetch()} compact />
+              </Card>
+            ) : pads.isPending ? (
+              <div role="status" aria-busy="true" aria-label="Loading your problems">
+                <Skeleton className="h-40 w-full" />
+              </div>
+            ) : (
+              <History track={track} solo rows={solo.ended} onDelete={setPadToDelete} />
+            ))}
           <HistoryList track={track} topics={topics.data ?? []} pending={topics.isPending} />
         </PageTabPanel>
       </PageTabs>
+      <DeletePadDialog target={padToDelete} onClose={() => setPadToDelete(null)} />
       {showBar && (
         <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/95 px-4 pt-2 pb-[calc(0.5rem_+_env(safe-area-inset-bottom))] backdrop-blur-sm lg:hidden">
           <div className="mx-auto flex max-w-6xl items-center gap-3">

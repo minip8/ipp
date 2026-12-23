@@ -29,6 +29,7 @@ import {
 } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import { Tooltip } from '@/components/ui/tooltip';
+import { soloDetail, soloHome } from '@/features/problem/logic';
 import { ChangeProblemDialog } from '@/features/room/change-problem-dialog';
 import { InviteBanner } from '@/features/room/invite-banner';
 import { RoomSidePanel } from '@/features/room/side-panel';
@@ -661,7 +662,9 @@ export function Workspace() {
       <EndDialog
         open={dialog === 'end'}
         onOpenChange={(o) => setDialog(o ? 'end' : null)}
-        onEnded={() => router.push(`/pads/${state.pad.id}/report`)}
+        onEnded={() =>
+          router.push(soloDetail(state) ? soloHome(state.pad) : `/pads/${state.pad.id}/report`)
+        }
       />
     </div>
   );

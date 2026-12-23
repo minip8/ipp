@@ -355,7 +355,7 @@ export function PadSessionProvider({
       void qc.invalidateQueries({ queryKey: ['pads'] });
       return true;
     } catch (e) {
-      toast.error('Could not end the interview', { description: errorMessage(e) });
+      toast.error('Could not end the session', { description: errorMessage(e) });
       return false;
     }
   }, [padId, qc]);
