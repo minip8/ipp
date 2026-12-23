@@ -31,10 +31,10 @@ def perm_missing(n, missing, noise=0):
     return a
 
 tests = [
-    case("s1", False, [3, 4, -1, 1]),
-    case("s2", False, [1, 2, 0]),
+    case("s1", False, [3, 4, -1, 1], "1 is present and 2 is not."),
+    case("s2", False, [1, 2, 0], "1 and 2 are present, 3 is not."),
     case("s3", False, [7, 8, 9, 11], "1 itself is missing."),
-    case("s4", False, [2, 2, 1, 1], "Duplicates must not cause an infinite loop."),
+    case("s4", False, [2, 2, 1, 1], "1 and 2 are present (twice each), 3 is not."),
     case("h-single-one", True, [1]),
     case("h-single-two", True, [2]),
     case("h-single-neg", True, [-1]),

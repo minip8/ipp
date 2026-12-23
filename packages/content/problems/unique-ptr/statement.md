@@ -43,7 +43,9 @@ Getting the copy/move signatures, `noexcept` on the default constructor and the 
 
 **How the tests work**
 
-The tests never see your class directly. A hidden harness has **eight slots** (`0`..`7`), each either empty or holding one `UniquePtr<Tracked>`. `Tracked` is a small object with an integer `value`; the harness records every `Tracked` that is constructed and destroyed. Each test call performs one C++ operation:
+You write only `UniquePtr` and `makeUnique`. Each test is a list of calls such as the ones in the example below. The calls are functions of our test harness, which runs your class and reports what it did. The **expected output** of a call is the value it should return; a call shown without one returns nothing.
+
+The harness has **eight slots** (`0`..`7`), each either empty or holding one `UniquePtr<Tracked>`. `Tracked` is a small object with an integer `value`; the harness records every `Tracked` that is constructed and destroyed. Each test call performs one C++ operation:
 
 | Test call | What the harness does |
 |---|---|

@@ -14,7 +14,7 @@ def case(id, hidden, n, explanation=None):
 
 rng = random.Random(338)
 tests = [
-    case("s1", False, 2),
+    case("s1", False, 2, "0 = 0b0, 1 = 0b1 and 2 = 0b10 have 0, 1 and 1 one-bits."),
     case("s2", False, 6, "5 = 0b101 has two ones; 6 = 0b110 has two ones."),
     case("s3", False, 0, "Only the number 0."),
     case("h-one", True, 1),

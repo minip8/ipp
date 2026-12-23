@@ -40,7 +40,7 @@ def gen(size, letters, skew=1.0):
 tests = [
     case("s1", False, "AAABBB", 2, "A B idle A B idle A B"),
     case("s2", False, "ACABDB", 1, "Enough variety that the CPU never idles."),
-    case("s3", False, "AAABBB", 0),
+    case("s3", False, "AAABBB", 0, "With n = 0 equal tasks may run back to back, so there is no idling."),
     case("s4", False, "AAAABC", 3, "Three idle gaps of 3 after each A, partly filled by B and C."),
     case("h-single", True, "Z", 100),
     case("h-one-label", True, "AAAAA", 4, "(5 - 1) * 5 + 1 = 21"),

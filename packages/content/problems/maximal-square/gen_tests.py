@@ -48,8 +48,8 @@ for _ in range(300):
 
 tests = [
     case("s1", False, ["10100", "10111", "11111", "10010"], "Rows 1-2, columns 2-3 form a 2x2 block of ones."),
-    case("s2", False, ["01", "10"]),
-    case("s3", False, ["000"]),
+    case("s2", False, ["01", "10"], "The two 1s touch only diagonally, so the best square is one cell."),
+    case("s3", False, ["000"], "There is no 1 in the grid."),
     case("h-single-one", True, ["1"]),
     case("h-single-zero", True, ["0"]),
     case("h-row", True, ["1111111"], "A single row can only hold a 1x1 square."),

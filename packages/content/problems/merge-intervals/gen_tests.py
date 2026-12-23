@@ -39,10 +39,10 @@ for _ in range(3000):
     assert mod.Solution().merge(copy.deepcopy(iv)) == brute(iv), iv
 
 tests = [
-    case("s1", False, [[8, 10], [1, 3], [2, 6], [15, 18]]),
+    case("s1", False, [[8, 10], [1, 3], [2, 6], [15, 18]], "[1, 3] and [2, 6] overlap and become [1, 6]; the others stand alone."),
     case("s2", False, [[1, 4], [4, 5]], "Touching intervals merge."),
     case("s3", False, [[1, 10], [2, 3], [4, 5]], "Intervals inside [1, 10] disappear."),
-    case("s4", False, [[5, 5], [1, 2]]),
+    case("s4", False, [[5, 5], [1, 2]], "Nothing overlaps, so the intervals are only sorted."),
     case("h-single", True, [[0, 1000000]]),
     case("h-gap-of-one", True, [[1, 3], [4, 6]], "3 and 4 are adjacent integers, but the intervals don't touch."),
     case("h-contained-last", True, [[1, 10], [2, 3]], "Taking the later interval's end would shrink [1, 10]."),

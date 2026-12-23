@@ -16,9 +16,10 @@ When a new order arrives it first trades against resting orders on the opposite 
   The order is **rejected** — return `-1`, change nothing — if `price <= 0`, `qty <= 0`, or `id` has been used by any earlier accepted order (even one that has since been filled or cancelled).
 - `cancel(id) -> bool` — if order `id` is resting in the book, remove it (whatever quantity remains) and return `true`. Otherwise (unknown, already fully filled, already cancelled) return `false`.
 - `modify(id, newQty) -> bool` — changes the remaining quantity of resting order `id` to `newQty`. Returns `false` and changes nothing if the order is not resting or `newQty <= 0`. Otherwise:
-  - if `newQty <= ` its current remaining quantity, the order **keeps its place** in the queue;
-  - if `newQty >` its current remaining quantity, the order **loses its place**: it moves to the back of the queue at its price, as if it had just arrived (it does not match against anything — its price did not change).
-  Returns `true` in both cases. A modify never triggers trading.
+  - if `newQty` is **at most** its current remaining quantity, the order **keeps its place** in the queue;
+  - if `newQty` is **greater than** its current remaining quantity, the order **loses its place**: it moves to the back of the queue at its price, as if it had just arrived.
+
+  Both cases return `true`. A modify never triggers trading, because the price does not change.
 - `bestBid() -> int` — the highest price of any resting buy, or `-1` if there is none.
 - `bestAsk() -> int` — the lowest price of any resting sell, or `-1` if there is none.
 - `volumeAt(side, price) -> int` — total remaining quantity of resting orders on `side` at exactly `price` (0 if none).

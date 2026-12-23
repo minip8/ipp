@@ -33,7 +33,7 @@ for _ in range(3000):
 
 tests = [
     case("s1", False, [[1, 3], [2, 4], [3, 5], [1, 5]], "Keep [1, 3] and [3, 5]; remove the other two."),
-    case("s2", False, [[1, 2], [1, 2], [1, 2]]),
+    case("s2", False, [[1, 2], [1, 2], [1, 2]], "All three are the same booking, so only one can stay."),
     case("s3", False, [[1, 2], [2, 3]], "Touching bookings don't conflict."),
     case("h-single", True, [[-50000, 50000]]),
     case("h-long-first", True, [[1, 100], [2, 3], [4, 5], [6, 7]], "Keeping the earliest-starting interval is wrong."),

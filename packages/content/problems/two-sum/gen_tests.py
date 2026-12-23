@@ -28,7 +28,7 @@ rng = random.Random(1)
 tests = [
     case("s1", False, [2, 7, 11, 15], 9, "2 + 7 = 9"),
     case("s2", False, [3, 2, 4], 6, "The 3 cannot be used twice."),
-    case("s3", False, [3, 3], 6),
+    case("s3", False, [3, 3], 6, "3 + 3 = 6, using two different positions."),
     case("h-negatives", True, [-3, 4, 3, 90], 0),
     case("h-zeros", True, [0, 4, 3, 0], 0),
     case("h-extremes", True, [1000000000, -1000000000, 5, 999999999], 1999999999),

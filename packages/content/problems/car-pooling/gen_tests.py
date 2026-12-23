@@ -33,7 +33,7 @@ for _ in range(2000):
 
 tests = [
     case("s1", False, [[2, 1, 5], [3, 3, 7]], 4, "Between km 3 and 5 there are 5 passengers."),
-    case("s2", False, [[2, 1, 5], [3, 3, 7]], 5),
+    case("s2", False, [[2, 1, 5], [3, 3, 7]], 5, "The busiest stretch, km 3 to 5, has 5 passengers, which just fits."),
     case("s3", False, [[3, 2, 6], [4, 6, 9]], 4, "Drop-offs at km 6 happen before pick-ups."),
     case("h-single-over", True, [[10, 0, 1]], 9),
     case("h-single-exact", True, [[10, 0, 1000000]], 10),

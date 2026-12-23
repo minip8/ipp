@@ -9,10 +9,10 @@ signature:
   className: LocalMinimumCheck
   kind: function
   methods:
-    - name: check
+    - name: findLocalMinimum
       params:
         - { name: nums, type: { array: int } }
-      returns: string
+      returns: int
 limits: { timeMs: 1000, memoryMb: 256 }
 source:
   name: Reported by candidates in Hudson River Trading online assessments (local minimum by binary search; compare LeetCode 162)

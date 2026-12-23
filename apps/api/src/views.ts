@@ -76,6 +76,7 @@ export function problemDetail(row: ProblemRow, tests: TestRow[]): ProblemDetail 
     ...problemSummary(row),
     statement: row.statement,
     signature: row.signature,
+    hasHarness: Object.keys(row.harness).length > 0,
     limits: row.limits,
     sampleTests: visible.map((t) => t.data),
     hiddenTestCount: tests.length - visible.length,

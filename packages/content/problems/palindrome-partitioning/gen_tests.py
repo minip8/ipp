@@ -38,8 +38,8 @@ for _ in range(300):
     assert sorted(map(tuple, mod.Solution().partition(s))) == brute(s)
 
 tests = [
-    case("s1", False, "abb"),
-    case("s2", False, "z"),
+    case("s1", False, "abb", "\"bb\" can stay whole or be cut in two; \"ab\" and \"abb\" are not palindromes."),
+    case("s2", False, "z", "A single letter is a palindrome."),
     case("s3", False, "abab", "\"bab\" and \"aba\" are palindromes, but \"abab\" is not."),
     case("h-two-diff", True, "ab"),
     case("h-two-same", True, "aa"),

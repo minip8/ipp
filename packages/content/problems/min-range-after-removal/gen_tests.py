@@ -24,7 +24,7 @@ rng = random.Random(7)
 tests = [
     case("s1", False, [3, 9, 1, 4, 5], 2, "Removing [9, 1] leaves [3, 4, 5]."),
     case("s2", False, [5, 1, 2, 3, 10], 1, "Remove either end: removing 10 leaves range 5 - 1 = 4."),
-    case("s3", False, [7, 7, 7], 2),
+    case("s3", False, [7, 7, 7], 2, "One 7 is left, and its range is 7 - 7 = 0."),
     case("h-remove-prefix", True, [100, 1, 2, 3], 1),
     case("h-remove-suffix", True, [1, 2, 3, 100], 1),
     case("h-leave-one", True, [4, 8, 15, 16, 23], 4),

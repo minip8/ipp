@@ -27,8 +27,8 @@ for _ in range(3000):
 
 tests = [
     case("s1", False, [2, 1, 5, 6, 2, 3], "Bars of height 5 and 6 give a 5 x 2 rectangle."),
-    case("s2", False, [2, 4]),
-    case("s3", False, [3, 3, 3, 1]),
+    case("s2", False, [2, 4], "Either the bar of height 4 alone, or both bars at height 2: the area is 4."),
+    case("s3", False, [3, 3, 3, 1], "The first three bars at height 3: 3 * 3 = 9."),
     case("h-single-zero", True, [0]),
     case("h-single", True, [100000]),
     case("h-increasing", True, [1, 2, 3, 4, 5], "Nothing is popped until the end: the stack must be flushed."),

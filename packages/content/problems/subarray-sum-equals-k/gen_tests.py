@@ -28,7 +28,7 @@ for _ in range(2000):
 
 tests = [
     case("s1", False, [1, 2, 3, -2, 2], 3, "[1,2], [3], [2,3,-2] and [3,-2,2]."),
-    case("s2", False, [1, 1, 1], 2),
+    case("s2", False, [1, 1, 1], 2, "Positions 0-1 and 1-2 both hold [1, 1]."),
     case("s3", False, [0, 0, 0], 0, "All 6 subarrays sum to 0."),
     case("h-single-hit", True, [5], 5),
     case("h-single-miss", True, [5], -5),

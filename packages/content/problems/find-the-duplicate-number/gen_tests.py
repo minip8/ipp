@@ -34,9 +34,9 @@ for _ in range(3000):
     assert mod.Solution().findDuplicate(a) == brute(a)
 
 tests = [
-    case("s1", False, [1, 4, 3, 2, 4]),
-    case("s2", False, [3, 1, 3, 2, 3], "3 appears three times, so a sum formula fails."),
-    case("s3", False, [1, 1]),
+    case("s1", False, [1, 4, 3, 2, 4], "4 appears twice; 1, 2 and 3 appear once."),
+    case("s2", False, [3, 1, 3, 2, 3], "3 appears three times, and 4 does not appear at all."),
+    case("s3", False, [1, 1], "1 is the only value allowed when n = 1."),
     case("h-all-same", True, [2, 2, 2]),
     case("h-dup-is-n", True, [5, 1, 2, 3, 4, 5]),
     case("h-dup-is-1", True, [1, 3, 4, 2, 1]),

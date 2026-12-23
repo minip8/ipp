@@ -34,7 +34,7 @@ for _ in range(3000):
 tests = [
     case("s1", False, [[1, 2], [5, 7], [9, 12]], [3, 4], "Fits in a gap; nothing merges."),
     case("s2", False, [[1, 2], [5, 7], [9, 12]], [6, 9], "Overlaps [5, 7] and touches [9, 12]."),
-    case("s3", False, [], [4, 8]),
+    case("s3", False, [], [4, 8], "The list was empty, so the new interval is the whole result."),
     case("s4", False, [[1, 3], [6, 9]], [3, 6], "Touches both neighbours."),
     case("h-before-all", True, [[5, 6], [8, 9]], [0, 1]),
     case("h-after-all", True, [[5, 6], [8, 9]], [20, 30]),

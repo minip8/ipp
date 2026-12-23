@@ -27,7 +27,8 @@ import { describeTest, tyName } from './tests-format';
 
 function Signature() {
   const { problem } = usePad().state;
-  if (!problem) return null;
+  // With a harness the statement gives the interface; this signature is a class the candidate never writes.
+  if (!problem || problem.hasHarness) return null;
   const sig = problem.signature;
   return (
     <div className="rounded-md border border-border bg-surface-2 px-3 py-2.5 font-mono text-xs leading-relaxed">

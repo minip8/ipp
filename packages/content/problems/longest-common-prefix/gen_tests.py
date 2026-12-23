@@ -24,9 +24,9 @@ def with_prefix(p, count, extra):
     return [p + word(rng.randint(0, extra)) for _ in range(count)]
 
 tests = [
-    case("s1", False, ["interview", "internet", "interval"]),
-    case("s2", False, ["cpp", "python", "java"]),
-    case("s3", False, ["same", "same"]),
+    case("s1", False, ["interview", "internet", "interval"], "All three start with \"inter\"; the next letters are v, n and v."),
+    case("s2", False, ["cpp", "python", "java"], "The first letters already differ."),
+    case("s3", False, ["same", "same"], "The words are equal, so the whole word is the prefix."),
     case("s4", False, ["ab", "", "abc"], "An empty word has only the empty prefix."),
     case("h-single", True, ["alone"]),
     case("h-single-empty", True, [""]),

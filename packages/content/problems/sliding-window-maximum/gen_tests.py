@@ -31,9 +31,9 @@ for _ in range(3000):
     assert mod.Solution().maxSlidingWindow(a, k) == brute(a, k)
 
 tests = [
-    case("s1", False, [4, 2, 12, 3, 8, 1, 7], 3),
-    case("s2", False, [9, 8, 7, 6], 2),
-    case("s3", False, [5], 1),
+    case("s1", False, [4, 2, 12, 3, 8, 1, 7], 3, "The windows are [4, 2, 12], [2, 12, 3], [12, 3, 8], [3, 8, 1] and [8, 1, 7]."),
+    case("s2", False, [9, 8, 7, 6], 2, "The windows are [9, 8], [8, 7] and [7, 6]."),
+    case("s3", False, [5], 1, "One window with one element."),
     case("h-k1", True, [3, -1, 2, -5], 1, "Every element is its own window."),
     case("h-k-equals-n", True, [3, -1, 2, -5], 4),
     case("h-increasing", True, list(range(10)), 3),

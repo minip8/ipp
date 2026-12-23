@@ -5,11 +5,9 @@ Formally, return the number of increasing index sequences `i1 < i2 < ... < ik` (
 **Examples**
 
 ```
-s = "banana", t = "ban"   ->  3
-    positions (0,1,2), (0,1,4), (0,3,4)   ->   b-a-n using b at 0, an 'a', then a later 'n'
-
-s = "aaa", t = "aa"       ->  3     (positions (0,1), (0,2), (1,2))
-s = "abc", t = "abcd"     ->  0
+s = "banana", t = "ban"   ->   3     positions (0,1,2), (0,1,4) and (0,3,4)
+s = "aaa",    t = "aa"    ->   3     positions (0,1), (0,2) and (1,2)
+s = "abc",    t = "abcd"  ->   0     t is longer than s
 ```
 
 **Constraints**

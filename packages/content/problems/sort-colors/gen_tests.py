@@ -18,9 +18,9 @@ for _ in range(5000):
     assert mod.Solution().sortColors(list(a)) == sorted(a)
 
 tests = [
-    case("s1", False, [2, 0, 2, 1, 1, 0]),
-    case("s2", False, [1, 2, 0]),
-    case("s3", False, [2]),
+    case("s1", False, [2, 0, 2, 1, 1, 0], "Two 0s, two 1s, two 2s."),
+    case("s2", False, [1, 2, 0], "One of each value."),
+    case("s3", False, [2], "A single element is already in order."),
     case("h-201", True, [2, 0, 1], "After swapping the 2 to the back, the 1 that arrives must still be examined."),
     case("h-all-zero", True, [0, 0, 0]),
     case("h-all-two", True, [2, 2, 2, 2]),

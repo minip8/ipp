@@ -2,9 +2,9 @@ An alien language uses lowercase English letters, but in an unknown alphabetical
 
 Deduce an alphabet: a string containing **each letter that appears in `words` exactly once** (and no other letters), in an order consistent with the dictionary.
 
-Usually several alphabets are consistent, so return the one built by this rule: **repeatedly append the smallest (in normal English order) letter that has no remaining constraint saying another unplaced letter must come before it.** (Equivalently: the lexicographically smallest consistent alphabet.)
+If several alphabets are consistent, return the **lexicographically smallest** one: at each step, append the smallest letter (in normal English order) that no unplaced letter has to come before.
 
-Return `""` if no alphabet is consistent with the claimed order — that is, if the constraints contain a cycle, or a word is immediately followed by a proper prefix of itself (like `"abc"` before `"ab"`).
+Return `""` if no alphabet is consistent. That happens when the constraints contain a cycle, or when a word is immediately followed by a proper prefix of itself (like `"abc"` before `"ab"`).
 
 **Examples**
 

@@ -83,7 +83,7 @@ for _ in range(500):
     assert solve(n, e) == brute(n, e), (n, e)
 
 tests = [
-    case("s1", False, 5, [[0, 1], [0, 2], [0, 3], [1, 4]]),
+    case("s1", False, 5, [[0, 1], [0, 2], [0, 3], [1, 4]], "All 5 nodes are connected and there is no cycle."),
     case("s2", False, 5, [[0, 1], [1, 2], [2, 3], [1, 3], [1, 4]], "Edges 1-2, 2-3, 3-1 form a cycle."),
     case("s3", False, 4, [[0, 1], [2, 3]], "Two separate pieces: not connected."),
     case("h-single-node", True, 1, []),

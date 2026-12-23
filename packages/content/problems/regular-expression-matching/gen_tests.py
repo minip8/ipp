@@ -68,7 +68,7 @@ for _ in range(3000):
 
 tests = [
     case("s1", False, "aab", "c*a*b", "c* matches nothing, a* matches 'aa', b matches 'b'."),
-    case("s2", False, "mississippi", "mis*is*p*."),
+    case("s2", False, "mississippi", "mis*is*p*.", "The pattern can cover at most \"mississi\", which leaves \"ppi\" unmatched."),
     case("s3", False, "abcd", ".*d", "'.*' absorbs 'abc'."),
     case("s4", False, "aaa", "a", "The whole string must be matched."),
     case("h-dot-star-fail", True, "ab", ".*c"),

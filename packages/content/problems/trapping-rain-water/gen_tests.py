@@ -29,7 +29,7 @@ for _ in range(3000):
 
 tests = [
     case("s1", False, [3, 0, 2, 0, 4], "3 + 1 + 3 units: the level is capped by the left bar of height 3."),
-    case("s2", False, [0, 1, 0, 2, 1, 0, 1, 3, 2, 1, 2, 1]),
+    case("s2", False, [0, 1, 0, 2, 1, 0, 1, 3, 2, 1, 2, 1], "1 unit above position 2, then 1 + 2 + 1 above positions 4 to 6, and 1 above position 9."),
     case("s3", False, [5, 4, 3], "Nothing on the right to hold the water."),
     case("h-single", True, [7]),
     case("h-two", True, [5, 5]),

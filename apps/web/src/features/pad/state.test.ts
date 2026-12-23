@@ -44,6 +44,7 @@ const detail: PadDetail = {
     languages: ['cpp', 'python', 'java'],
     statement: '',
     signature: sig,
+    hasHarness: false,
     limits: { timeMs: 1000, memoryMb: 256 },
     sampleTests: [],
     hiddenTestCount: 0,

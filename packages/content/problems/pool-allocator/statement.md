@@ -26,7 +26,9 @@ public:
 
 **How the tests work**
 
-A hidden harness, `PoolHarness`, holds at most one `PoolAllocator` and drives it. Each test call performs one operation:
+You write only `PoolAllocator`. Each test is a list of calls such as the ones in the example below. The calls are functions of our test harness, which runs your class and reports what it did. The **expected output** of a call is the value it should return; a call shown without one returns nothing.
+
+The harness, `PoolHarness`, holds at most one `PoolAllocator` and drives it. Each test call performs one operation:
 
 | Test call | What the harness does |
 |---|---|

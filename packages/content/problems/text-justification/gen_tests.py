@@ -40,7 +40,7 @@ for _ in range(2000):
     check(ws, w, mod.Solution().fullJustify(ws, w))
 
 tests = [
-    case("s1", False, ["We", "fix", "bugs", "fast", "and", "ship", "often."], 14),
+    case("s1", False, ["We", "fix", "bugs", "fast", "and", "ship", "often."], 14, "Line 1 has 5 spaces for 2 gaps (3 and 2), line 2 has 3 spaces for 2 gaps (2 and 1). The last line is padded on the right."),
     case("s2", False, ["Practice", "makes", "permanent."], 10, "A single word on a line is left-justified."),
     case("s3", False, ["a", "b", "c"], 5, "The first line is also the last line."),
     case("h-one-word-exact", True, ["exact"], 5),

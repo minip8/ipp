@@ -7,10 +7,10 @@ Return the **minimum number of time units** needed to run all the tasks.
 **Examples**
 
 ```
-tasks = [A, A, A, B, B, B], n = 2   ->   8     A B _ A B _ A B
-tasks = [A, C, A, B, D, B], n = 1   ->   6     A B A B C D (no idling)
-tasks = [A, A, A, B, B, B], n = 0   ->   6
-tasks = [A, A, A, A, B, C], n = 3   ->   13    A B C _ A _ _ _ A _ _ _ A
+tasks = ["A", "A", "A", "B", "B", "B"], n = 2   ->   8     A B _ A B _ A B
+tasks = ["A", "C", "A", "B", "D", "B"], n = 1   ->   6     A B A B C D (no idling)
+tasks = ["A", "A", "A", "B", "B", "B"], n = 0   ->   6
+tasks = ["A", "A", "A", "A", "B", "C"], n = 3   ->   13    A B C _ A _ _ _ A _ _ _ A
 ```
 
 **Constraints**

@@ -1,22 +1,23 @@
-An array `nums` of `n` **distinct** integers is hidden from you. Index `i` is a **local minimum** if `nums[i]` is smaller than each of its neighbours that exist: `nums[i] < nums[i - 1]` when `i > 0`, and `nums[i] < nums[i + 1]` when `i < n - 1`. Every such array has at least one local minimum.
+An array `nums` of `n` **distinct** integers is hidden from you. Index `i` is a **local minimum** if `nums[i]` is smaller than the elements directly before and after it. An element at either end of the array has only one neighbour to beat, and a single element is always a local minimum.
 
-Implement `findLocalMinimum(n, at)`, which returns the index of **any** local minimum. You can only read the array through `at(i)`, which returns `nums[i]` for `0 <= i < n`, and reading is expensive: you may call `at` at most
+Implement `findLocalMinimum(n, at)`. It returns the **index** of a local minimum. If there are several, return any one of them; there is always at least one.
+
+You can only read the array by calling `at(i)`, which returns `nums[i]`. Reading is expensive, so you may call `at` at most
 
 ```
 3 · ⌈log₂(n + 1)⌉ + 3
 ```
 
-times (54 calls when `n = 10^5`). Reading outside `0 .. n - 1` is an error.
+times. For `n = 10^5` that is 54 calls. Going over the limit, or reading outside `0 .. n - 1`, stops the test with an error.
 
-**Example**
+**Examples**
 
 ```
-nums = [9, 4, 7, 2, 5, 8, 6]   ->   1, 3 or 6
+nums = [9, 6, 4, 7, 8]         ->   2             nums[2] = 4 is below 6 and 7
+nums = [9, 4, 7, 2, 5, 8, 6]   ->   1, 3 or 6     the values 4, 2 and 6
 ```
 
-`nums[1] = 4` is below 9 and 7, `nums[3] = 2` is below 7 and 5, and `nums[6] = 6` is below its only neighbour 8. Any of the three is accepted.
-
-**How it is tested.** The tests call a checker, `LocalMinimumCheck.check(nums)`, that builds `at` over `nums`, calls your `findLocalMinimum`, and returns `"ok"` when the index you return is a local minimum, you stayed within the budget and never read out of range. Otherwise it returns a message saying what went wrong.
+The samples show the whole array as `nums`, but your function receives only `n` and `at`.
 
 **Constraints**
 

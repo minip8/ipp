@@ -34,10 +34,10 @@ for n in range(1, 9):  # every rotation, every present and absent target
             assert mod.Solution().search(a, t) == brute(a, t)
 
 tests = [
-    case("s1", False, [5, 8, 9, 12, 1, 3], 1),
-    case("s2", False, [5, 8, 9, 12, 1, 3], 6),
+    case("s1", False, [5, 8, 9, 12, 1, 3], 1, "1 is at index 4."),
+    case("s2", False, [5, 8, 9, 12, 1, 3], 6, "6 is not in the array."),
     case("s3", False, [2, 4, 7], 7, "Rotation by 0."),
-    case("s4", False, [10], 10),
+    case("s4", False, [10], 10, "10 is at index 0."),
     case("h-single-miss", True, [10], 3),
     case("h-two-rotated-first", True, [3, 1], 3),
     case("h-two-rotated-second", True, [3, 1], 1),

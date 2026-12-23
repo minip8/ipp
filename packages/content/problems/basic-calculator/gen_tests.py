@@ -59,8 +59,8 @@ for _ in range(3000):
     assert mod.Solution().calculate(t) == v, (t, v)
 
 tests = [
-    case("s1", False, "1 + 2 * 3", 7),
-    case("s2", False, "(1+2)*3", 9),
+    case("s1", False, "1 + 2 * 3", 7, "2 * 3 = 6 is evaluated first, then 1 + 6 = 7."),
+    case("s2", False, "(1+2)*3", 9, "The parentheses come first: 3 * 3 = 9."),
     case("s3", False, "-(5 - 12) / 2", 3, "-(-7) = 7, then 7 / 2 = 3."),
     case("s4", False, "2*(3+(4-10)/4)", 4, "(4 - 10) / 4 truncates to -1."),
     case("h-example-5", True, "100 - 2 * 3 - 4", 90),

@@ -22,7 +22,7 @@ for _ in range(3000):
 
 tests = [
     case("s1", False, [2, 7, 3, 6, 4, 1], "Walls 1 and 3 (6 * 2) or walls 1 and 4 (4 * 3)."),
-    case("s2", False, [1, 1]),
+    case("s2", False, [1, 1], "The only pair: min(1, 1) * 1 = 1."),
     case("s3", False, [5, 1, 1, 1, 5], "The outer walls: 5 * 4."),
     case("h-zeros", True, [0, 0, 0]),
     case("h-one-zero", True, [0, 10000]),

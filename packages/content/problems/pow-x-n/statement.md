@@ -1,6 +1,6 @@
 Compute `x` raised to the integer power `n` (`x^n`). Do not call a library power function (`pow`, `**`, `Math.pow`, ...).
 
-`n` may be negative (`x^-n = 1 / x^n`) and may be as large as `2^31 - 1` or as small as `-2^31` in magnitude, so multiplying `x` by itself `n` times is too slow.
+`n` may be negative (`x^-n = 1 / x^n`). It can be anywhere from `-2^31` to `2^31 - 1`, so multiplying `x` by itself `n` times is too slow.
 
 Answers are accepted within an absolute or relative error of `1e-6`.
 

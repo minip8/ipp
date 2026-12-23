@@ -1,8 +1,8 @@
 There are `numCourses` courses labelled `0` to `numCourses - 1`. Each entry `prerequisites[i] = [a, b]` means course `b` must be completed before course `a`.
 
-Produce a plan that takes every course exactly once, one at a time, respecting all prerequisites. Many plans may be valid, so build it with this rule: **at every step, take the course with the smallest label among those whose prerequisites are all already completed.** (Equivalently: return the lexicographically smallest valid order.)
+Return an order in which to take every course exactly once, one at a time, respecting all prerequisites. If several orders are valid, return the **lexicographically smallest** one: at each step, take the course with the smallest label among those whose prerequisites are all completed.
 
-Return the plan as a list of course labels. If no valid plan exists, return an empty list.
+If no valid order exists, return an empty list.
 
 **Examples**
 

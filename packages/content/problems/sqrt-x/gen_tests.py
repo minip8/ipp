@@ -19,10 +19,10 @@ rng = random.Random(69)
 M = 2**53 - 1
 r = math.isqrt(M)
 tests = [
-    case("s1", False, 16),
+    case("s1", False, 16, "4 * 4 = 16 exactly."),
     case("s2", False, 27, "5*5 = 25 <= 27 < 36 = 6*6"),
-    case("s3", False, 0),
-    case("s4", False, 10**12),
+    case("s3", False, 0, "0 * 0 = 0"),
+    case("s4", False, 10**12, "10^6 * 10^6 = 10^12 exactly."),
     case("h-one", True, 1),
     case("h-two", True, 2),
     case("h-three", True, 3),

@@ -38,7 +38,7 @@ def balanced(n):
     return "".join(out)
 
 tests = [
-    case("s1", False, "{[]()}"),
+    case("s1", False, "{[]()}", "[] and () are both closed inside the braces."),
     case("s2", False, "([)]", "The ( is closed by ] before the [ is closed: the pairs cross."),
     case("s3", False, "((", "Opened but never closed."),
     case("s4", False, "])", "The first ] has nothing to match."),

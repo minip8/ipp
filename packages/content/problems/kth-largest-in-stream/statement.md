@@ -13,8 +13,8 @@ It is guaranteed that `nums.length >= k - 1`, so after every `add` at least `k` 
 KthLargest t(3, [6, 1, 9, 4])
 t.add(2)    -> 4      scores 9 6 4 2 1
 t.add(7)    -> 6      scores 9 7 6 4 2 1
-t.add(10)   -> 7
-t.add(7)    -> 7      9 10 7 7 ... : 3rd largest is 7
+t.add(10)   -> 7      scores 10 9 7 6 4 2 1
+t.add(7)    -> 7      scores 10 9 7 7 6 4 2 1
 t.add(0)    -> 7
 ```
 

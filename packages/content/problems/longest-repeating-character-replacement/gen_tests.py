@@ -43,9 +43,9 @@ for _ in range(3000):
 
 U = string.ascii_uppercase
 tests = [
-    case("s1", False, "ABAB", 2),
+    case("s1", False, "ABAB", 2, "Change both B's to get \"AAAA\"."),
     case("s2", False, "AABABBA", 1, "\"AABA\" -> \"AAAA\" or \"BABB\" -> \"BBBB\"."),
-    case("s3", False, "XYZ", 0),
+    case("s3", False, "XYZ", 0, "No changes allowed and no letter repeats, so the best is a single character."),
     case("h-single", True, "Q", 0),
     case("h-k-equals-n", True, "ABCDE", 5),
     case("h-k-zero-run", True, "AABBBBCC", 0),

@@ -35,8 +35,8 @@ for m in range(1, 9):
         assert mod.Solution().spiralOrder(seq(m, n)) == brute(seq(m, n))
 
 tests = [
-    case("s1", False, seq(3, 3)),
-    case("s2", False, seq(2, 4)),
+    case("s1", False, seq(3, 3), "Around the outside clockwise, then the 5 in the centre."),
+    case("s2", False, seq(2, 4), "Right along the top row, then back along the bottom row."),
     case("s3", False, [[1], [2], [3]], "A single column."),
     case("h-1x1", True, [[-7]]),
     case("h-1xn", True, seq(1, 6)),

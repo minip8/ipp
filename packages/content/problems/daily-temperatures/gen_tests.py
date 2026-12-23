@@ -24,9 +24,9 @@ for _ in range(3000):
     assert mod.Solution().dailyTemperatures(t) == brute(t)
 
 tests = [
-    case("s1", False, [70, 68, 72, 71, 69, 75]),
+    case("s1", False, [70, 68, 72, 71, 69, 75], "70 waits 2 days for 72, 68 waits 1, 72 waits 3 days for 75, and so on. No later day beats 75."),
     case("s2", False, [50, 50, 50], "Equal temperatures are not warmer."),
-    case("s3", False, [30, 40, 50]),
+    case("s3", False, [30, 40, 50], "Each day is warmer than the one before; the last day has no later day."),
     case("h-single", True, [0]),
     case("h-descending", True, [60, 50, 40, 30, 20]),
     case("h-negatives", True, [-50, -49, -50, -48]),

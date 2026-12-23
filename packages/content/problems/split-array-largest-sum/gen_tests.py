@@ -35,7 +35,7 @@ for _ in range(1500):
 
 tests = [
     case("s1", False, [7, 2, 5, 10, 8], 2, "[7, 2, 5] and [10, 8]."),
-    case("s2", False, [1, 2, 3, 4, 5], 2),
+    case("s2", False, [1, 2, 3, 4, 5], 2, "[1, 2, 3] sums to 6 and [4, 5] to 9. Every other split has a part summing to 10 or more."),
     case("s3", False, [1, 4, 4], 3, "Each element alone."),
     case("h-k1", True, [3, 1, 4, 1, 5], 1, "One part: the whole sum."),
     case("h-single", True, [0], 1),

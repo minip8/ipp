@@ -25,9 +25,9 @@ def case(id, hidden, n, explanation=None):
 
 rng = random.Random(13)
 tests = [
-    case("s1", False, 8),
+    case("s1", False, 8, "V (5) + I + I + I"),
     case("s2", False, 94, "XC (90) + IV (4)"),
-    case("s3", False, 2026),
+    case("s3", False, 2026, "MM (2000) + XX (20) + V (5) + I (1)"),
     case("s4", False, 449, "CD (400) + XL (40) + IX (9)"),
 ]
 for i, n in enumerate([1, 3, 4, 9, 14, 40, 90, 400, 900, 1994, 3999, 3888, 444, 999, 1444, 3049]):

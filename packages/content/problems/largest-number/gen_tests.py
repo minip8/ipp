@@ -22,10 +22,10 @@ for _ in range(1500):
     assert mod.Solution().largestNumber(a) == brute(a), a
 
 tests = [
-    case("s1", False, [10, 2], "Numeric order would give \"102\"."),
-    case("s2", False, [3, 30, 34, 5, 9]),
+    case("s1", False, [10, 2], "\"2\" + \"10\" = 210 beats \"10\" + \"2\" = 102."),
+    case("s2", False, [3, 30, 34, 5, 9], "The numbers in the order 9, 5, 34, 3, 30."),
     case("s3", False, [0, 0, 0], "No leading zeros: just \"0\"."),
-    case("s4", False, [121, 12], "\"12121\" > \"12112\"."),
+    case("s4", False, [121, 12], "\"12\" + \"121\" = 12121 beats \"121\" + \"12\" = 12112."),
     case("h-single-zero", True, [0]),
     case("h-zero-and-one", True, [0, 1]),
     case("h-lexi-trap", True, [3, 30], "Lexicographic descending gives \"303\"."),

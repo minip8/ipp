@@ -44,9 +44,9 @@ for _ in range(3000):
 
 tests = [
     case("s1", False, [2, 3, 1, 1, 4], "0 -> 1 -> 4."),
-    case("s2", False, [2, 3, 0, 1, 4]),
+    case("s2", False, [2, 3, 0, 1, 4], "0 -> 1 -> 4."),
     case("s3", False, [0], "Already at the last index."),
-    case("s4", False, [1, 1, 1, 1]),
+    case("s4", False, [1, 1, 1, 1], "Each jump covers one position, so 3 jumps are needed."),
     case("h-one-big", True, [1000] + [0] * 999),
     case("h-two", True, [1, 0]),
     case("h-far-greedy-trap", True, [3, 1, 1, 5, 1, 1, 1, 1], "Jumping as far as possible from index 0 isn't optimal."),

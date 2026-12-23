@@ -1,6 +1,6 @@
 Implement a key-value cache holding at most `capacity` entries that, when full, evicts the entry that has been **used the fewest times**. Among entries with the same (smallest) use count, it evicts the one whose last use is the oldest.
 
-Every key in the cache has a *use count*:
+Every key in the cache has a *use count*, which starts at 1 when the key is inserted and goes up by 1 each time the key is used.
 
 - `LFUCache(capacity)` creates an empty cache.
 - `get(key)` returns the value stored for `key`, or `-1` if absent. A successful `get` increments the key's use count and makes it the most recent use.

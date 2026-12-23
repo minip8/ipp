@@ -36,8 +36,8 @@ def case(id, hidden, n, explanation=None):
 
 
 tests = [
-    case("s1", False, 1),
-    case("s2", False, 2),
+    case("s1", False, 1, "One pair can only be written one way."),
+    case("s2", False, 2, "The two pairs are either nested or side by side."),
     case("s3", False, 3, "5 balanced strings (the 3rd Catalan number)."),
 ]
 for n in range(4, 10):

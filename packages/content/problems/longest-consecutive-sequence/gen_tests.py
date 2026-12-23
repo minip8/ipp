@@ -35,7 +35,7 @@ def runs(n, spread):
 tests = [
     case("s1", False, [10, 4, 20, 1, 3, 2], "1, 2, 3, 4"),
     case("s2", False, [5, 6, 6, 7, -1, 0], "5, 6, 7; duplicates count once."),
-    case("s3", False, []),
+    case("s3", False, [], "No values, so no run."),
     case("h-single", True, [42]),
     case("h-all-dupes", True, [3, 3, 3]),
     case("h-negatives", True, [-3, -1, -2, 5, -4]),
