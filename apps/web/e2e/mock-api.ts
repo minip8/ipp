@@ -21,6 +21,7 @@ import {
   JoinGuestRequest,
   LANGUAGE_LABELS,
   type Language,
+  LSP_CLOSE,
   type Message,
   type Pad,
   type PadDetail,
@@ -111,6 +112,7 @@ export class MockBackend {
   replyText =
     'Good instinct. A hash map from value to index gives you O(n) time. What would you store as the key, and when would you check for the complement?';
   sockets: WebSocketRoute[] = [];
+  languageServer: ((ws: WebSocketRoute) => void) | null = null;
   received: ClientEvent[] = [];
   requests: { method: string; path: string; body: unknown }[] = [];
   report = REPORT_READY;
@@ -239,7 +241,12 @@ export class MockBackend {
       return route.fulfill({ status: 200, json: res });
     });
 
-    await page.routeWebSocket(/\/ws\/pads\//, (ws) => {
+    await page.routeWebSocket(/\/ws\/pads\/[0-9a-f-]+\/lsp\?/, (ws) => {
+      if (this.languageServer) this.languageServer(ws);
+      else void ws.close({ code: LSP_CLOSE.unavailable });
+    });
+
+    await page.routeWebSocket(/\/ws\/pads\/[0-9a-f-]+\?/, (ws) => {
       this.sockets.push(ws);
       const socketPad = /\/ws\/pads\/([0-9a-f-]{36})/.exec(ws.url())?.[1] ?? '';
       this.quant.connected(ws, socketPad);

@@ -9,7 +9,8 @@ operator pays for no model usage: AI runs only on a key each user saves. Shapes 
 ```
 browser ── /api/* (Next rewrite, same origin, cookie session) ──▶ apps/api (Hono)
    ├─ WS /ws/pads/:id   JSON events                                  │  Postgres (Drizzle)
-   └─ WS /collab        Yjs via Hocuspocus (the editor document)     │  Redis
+   ├─ WS /collab        Yjs via Hocuspocus (the editor document)     │  Redis
+   └─ WS /ws/pads/:id/lsp  completion, live errors ── unix socket ──▶│  apps/lsp (clangd, Pyright)
                                                                      ▼
                      judge:jobs stream ─▶ apps/judge (Rust) ─▶ judge:results stream
                                             one sandboxed container per run (gVisor, no network)
@@ -17,7 +18,7 @@ browser ── /api/* (Next rewrite, same origin, cookie session) ──▶ apps
 
 - The API is a single instance. Scaling out would need the Hocuspocus Redis extension and pub/sub for
   room events.
-- Both sockets authenticate with a single-use ticket (30 s, bound to user and pad).
+- All three sockets authenticate with a single-use ticket (30 s, bound to user and pad).
 - The API holds the live Y.Doc, so the interviewer reads the code without the browser sending it.
 - Internal packages export TypeScript source; there is no build step.
 
@@ -35,6 +36,20 @@ candidate's declarations with tree-sitter, adds a driver, compiles, runs and com
   `judge:*`, and no route to Postgres or the API.
 
 The sandbox, queue protocol and gVisor details are in `apps/judge/README.md`.
+
+## Code intelligence
+
+`apps/lsp` runs clangd (C++) or Pyright (Python) for an editor once someone types in it. They parse
+strangers' code on the app host, so:
+
+- The container has no network, no secrets, a read-only disk and capped memory, CPU and processes.
+  The API reaches it through a unix socket on a shared volume.
+- Each language server runs as a user of its own and sees only the text its own browser sent.
+- The browser speaks a small protocol, not LSP, so it cannot name files, compiler flags or settings.
+- Servers that hang, outgrow their memory or sit idle for 10 minutes are killed. About four C++
+  editors fit at once; the next is refused and falls back to words from the file.
+
+It is not gVisor: a clangd exploit would hold an empty container, one kernel bug from the app host.
 
 ## AI interviewer
 

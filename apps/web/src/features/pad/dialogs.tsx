@@ -163,13 +163,24 @@ export function SettingsDialog({
           </SettingRow>
           <SettingRow
             label="Autocomplete"
-            hint="Word and keyword suggestions as you type."
+            hint="Members, functions and parameters as you type. In Java, words from the file."
             htmlFor="set-ac"
           >
             <Switch
               id="set-ac"
               checked={s.autocomplete}
               onCheckedChange={(autocomplete) => set({ autocomplete })}
+            />
+          </SettingRow>
+          <SettingRow
+            label="Live errors"
+            hint="Underline mistakes as you type, in C++ and Python."
+            htmlFor="set-errors"
+          >
+            <Switch
+              id="set-errors"
+              checked={s.liveErrors}
+              onCheckedChange={(liveErrors) => set({ liveErrors })}
             />
           </SettingRow>
           <SettingRow label="Word wrap" htmlFor="set-wrap">

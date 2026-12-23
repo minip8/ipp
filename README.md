@@ -7,6 +7,7 @@ interviewer that speaks up on its own, quant question banks, fundamentals quizze
 |---|---|
 | `apps/web` | Next.js frontend |
 | `apps/api` | Hono API, auth, WebSockets, collaborative editor server, hosts the interviewer |
+| `apps/lsp` | Language servers (clangd, Pyright) for the pads |
 | `apps/judge`, `crates/*` | Rust judge: class extraction, driver, sandboxed execution |
 | `infra/sandbox` | One Docker image per language |
 | `packages/contracts` | Shared Zod schemas and cross-language fixtures |
@@ -29,10 +30,11 @@ pnpm db:migrate && pnpm db:seed
 infra/sandbox/build.sh          # first time, and after changing the images
 cargo build --release -j 4
 
-# three processes:
+# three processes, and a fourth for completion and live errors (C++ needs clangd installed):
 pnpm --filter @ipp/api dev
 SANDBOX_RUNTIME=runc JUDGE_ALLOW_INSECURE_RUNTIME=1 target/release/judge
 pnpm --filter @ipp/web dev      # http://localhost:3000
+pnpm --filter @ipp/lsp dev
 ```
 
 `runc` is for development only. **Before anyone you do not trust can reach the site, run the judge

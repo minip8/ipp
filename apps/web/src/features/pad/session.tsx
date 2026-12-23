@@ -38,6 +38,8 @@ type PadSession = {
   state: PadState;
   me: Me;
   collab: Collab | null;
+  /** A single-use ticket for another of this pad's sockets. */
+  getTicket: () => Promise<string>;
   socketStatus: SocketStatus;
   socketRetryInMs: number | null;
   collabStatus: CollabStatus;
@@ -399,6 +401,7 @@ export function PadSessionProvider({
       state: visible,
       me,
       collab,
+      getTicket,
       socketStatus,
       socketRetryInMs,
       collabStatus,
@@ -428,6 +431,7 @@ export function PadSessionProvider({
       visible,
       me,
       collab,
+      getTicket,
       socketStatus,
       socketRetryInMs,
       collabStatus,
