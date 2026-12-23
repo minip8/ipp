@@ -73,7 +73,7 @@ for _ in range(300):
 tests = [
     case("s1", False, [I("card"), S("car"), P("car"), I("car"), S("car"), P("cart"), S("card"), P("card")],
          "\"car\" is only a prefix until it is inserted itself; a word is a prefix of itself."),
-    case("s2", False, [S("a"), P("a"), I("a"), S("a"), P("a"), S("aa")]),
+    case("s2", False, [S("a"), P("a"), I("a"), S("a"), P("a"), S("aa")], "Nothing is found until \"a\" is inserted. After that \"a\" is both a word and a prefix, but \"aa\" is not in the set."),
     case("h-no-node-creation", True, [S("hello"), P("hello"), I("help"), S("hello"), P("hel"), S("hel"), P("helpx")],
          "Lookups must not create nodes."),
     case("h-duplicate-insert", True, [I("abc"), I("abc"), S("abc"), S("ab"), P("ab"), I("ab"), S("ab")]),

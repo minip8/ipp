@@ -21,9 +21,9 @@ def gen(n, lo, hi):
     return sorted(rng.randint(lo, hi) for _ in range(n))
 
 tests = [
-    case("s1", False, [-5, -2, 0, 3, 4]),
-    case("s2", False, [-3, -3, 1]),
-    case("s3", False, [2, 6]),
+    case("s1", False, [-5, -2, 0, 3, 4], "The squares are 25, 4, 0, 9 and 16, then sorted."),
+    case("s2", False, [-3, -3, 1], "The squares are 9, 9 and 1, then sorted."),
+    case("s3", False, [2, 6], "With no negative numbers the squares are already in order."),
     case("h-single-neg", True, [-10000]),
     case("h-all-negative", True, [-9, -7, -3, -1]),
     case("h-all-positive", True, [0, 1, 2, 10000]),

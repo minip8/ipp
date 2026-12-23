@@ -35,7 +35,7 @@ for n in range(1, 13):
 tests = [
     case("s1", False, 2, "1+1 or 2."),
     case("s2", False, 4, "1+1+1+1, 1+1+2, 1+2+1, 2+1+1, 2+2."),
-    case("s3", False, 1),
+    case("s3", False, 1, "A single 1-step move."),
 ]
 for n in [3, 5, 6, 10, 17, 25, 33, 38]:
     tests.append(case(f"h-n{n}", True, n))

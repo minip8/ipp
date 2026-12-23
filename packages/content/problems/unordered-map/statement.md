@@ -78,7 +78,9 @@ The signatures, member types, `noexcept` on the default constructor and the move
 
 **How the tests work**
 
-The test's constructor argument `hashMode` picks the hash function: `0` is the identity (`hash(k) == k`), `1` sends **every** key to bucket `0` (one long chain). A hidden harness has **four slots** (`0`..`3`), each either empty or holding one `HashMap<Key, Val, KeyHash, KeyEq>`. `Key` and `Val` hold an integer `value`; `Key` has no default constructor and no `operator==`, `Val` default-constructs to `0`, both have counted copy and `noexcept` move constructors (a moved-from object has value `-1`), and the harness knows the address of every live `Key` and `Val`. Each test call performs one C++ operation (`Key(k)` below is a local `Key` built by the harness):
+You write only `HashMap`. Each test is a list of calls such as the ones in the example below. The calls are functions of our test harness, which runs your class and reports what it did. The **expected output** of a call is the value it should return; a call shown without one returns nothing.
+
+The test's constructor argument `hashMode` picks the hash function: `0` is the identity (`hash(k) == k`), `1` sends **every** key to bucket `0` (one long chain). The harness has **four slots** (`0`..`3`), each either empty or holding one `HashMap<Key, Val, KeyHash, KeyEq>`. `Key` and `Val` hold an integer `value`; `Key` has no default constructor and no `operator==`, `Val` default-constructs to `0`, both have counted copy and `noexcept` move constructors (a moved-from object has value `-1`), and the harness knows the address of every live `Key` and `Val`. Each test call performs one C++ operation (`Key(k)` below is a local `Key` built by the harness):
 
 | Test call | What the harness does |
 |---|---|

@@ -43,9 +43,9 @@ def gen(groups, size, length, alpha="abcdefghijklmnopqrstuvwxyz"):
     return out
 
 tests = [
-    case("s1", False, ["listen", "stone", "silent", "notes", "pots", "enlist"]),
+    case("s1", False, ["listen", "stone", "silent", "notes", "pots", "enlist"], "listen, silent and enlist use the same letters; so do stone and notes. pots has no anagram in the list."),
     case("s2", False, ["", "b", ""], "Duplicates (including empty strings) are kept."),
-    case("s3", False, ["abc"]),
+    case("s3", False, ["abc"], "A single word is a group of its own."),
     case("h-same-letters-diff-counts", True, ["aab", "abb", "bab", "aba"], "Same letter set, different multisets."),
     case("h-count-collision", True, ["a" + "b" * 11, "a" * 11 + "b", "b" * 11 + "a"], "Counts [1, 11] vs [11, 1]: keys need separators."),
     case("h-all-same", True, ["abc", "bca", "cab", "abc"]),

@@ -34,7 +34,7 @@ for _ in range(200):
 
 tests = [
     case("s1", False, "29", "3 letters for 2 times 4 letters for 9 gives 12 strings."),
-    case("s2", False, "7"),
+    case("s2", False, "7", "One key press: any letter on key 7."),
     case("s3", False, "", "No digits means no combinations at all."),
     case("h-single-2", True, "2"),
     case("h-single-9", True, "9"),

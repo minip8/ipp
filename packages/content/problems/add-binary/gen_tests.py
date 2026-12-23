@@ -21,7 +21,7 @@ for _ in range(3000):
 
 tests = [
     case("s1", False, "1011", "110", "11 + 6 = 17"),
-    case("s2", False, "0", "0"),
+    case("s2", False, "0", "0", "0 + 0 = 0, written as a single \"0\"."),
     case("s3", False, "1111", "1", "The carry ripples out into a new leading digit."),
     case("h-one-one", True, "1", "1"),
     case("h-zero-left", True, "0", "101"),

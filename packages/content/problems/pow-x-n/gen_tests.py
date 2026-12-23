@@ -28,10 +28,10 @@ def case(id, hidden, x, n, explanation=None):
 rng = random.Random(50)
 M, m = 2**31 - 1, -2**31
 tests = [
-    case("s1", False, 2.0, 10),
-    case("s2", False, 2.1, 3),
-    case("s3", False, 2.0, -2),
-    case("s4", False, -1.0, m, "|n| doesn't fit in a 32-bit int; also (-1)^even = 1."),
+    case("s1", False, 2.0, 10, "2^10 = 1024."),
+    case("s2", False, 2.1, 3, "2.1 * 2.1 * 2.1 = 9.261; the tiny rounding error is within the tolerance."),
+    case("s3", False, 2.0, -2, "2^-2 = 1 / 4."),
+    case("s4", False, -1.0, m, "-1 raised to an even power is 1."),
     case("h-n-zero", True, 37.5, 0),
     case("h-zero-base", True, 0.0, 5),
     case("h-one-max", True, 1.0, M),

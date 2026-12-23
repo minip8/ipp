@@ -39,8 +39,8 @@ for _ in range(400):
 
 tests = [
     case("s1", False, "kitten", "sitting", "One longest common subsequence is \"ittn\"."),
-    case("s2", False, "abc", "abc"),
-    case("s3", False, "abc", "xyz"),
+    case("s2", False, "abc", "abc", "Equal strings: the whole string is common."),
+    case("s3", False, "abc", "xyz", "No character appears in both strings."),
     case("h-single-match", True, "a", "a"),
     case("h-single-miss", True, "a", "b"),
     case("h-greedy-trap", True, "abcd", "bcda", "Matching the leading 'a' first gives 1; the answer is \"bcd\"."),

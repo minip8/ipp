@@ -56,7 +56,7 @@ for _ in range(500):
 
 tests = [
     case("s1", False, [[1, 3], [-2, 2], [5, -1]], 2, "Squared distances 10, 8, 26."),
-    case("s2", False, [[0, 4], [3, 3], [-1, -1], [2, -5]], 1),
+    case("s2", False, [[0, 4], [3, 3], [-1, -1], [2, -5]], 1, "Squared distances 16, 18, 2 and 29: [-1, -1] is closest."),
     case("h-all", True, [[5, 5], [1, 1], [-3, 2]], 3, "k equals n: return everything."),
     case("h-single", True, [[10000, -10000]], 1),
     case("h-duplicates", True, [[1, 1], [1, 1], [2, 2], [0, 3], [1, 1]], 3, "The repeated point appears three times."),

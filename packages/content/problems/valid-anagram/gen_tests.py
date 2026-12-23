@@ -22,10 +22,10 @@ def tweak(s):
     return s[:i] + c + s[i + 1:]
 
 tests = [
-    case("s1", False, "listen", "silent"),
-    case("s2", False, "rat", "tar"),
+    case("s1", False, "listen", "silent", "Both use e, i, l, n, s and t once each."),
+    case("s2", False, "rat", "tar", "Both use a, r and t once each."),
     case("s3", False, "aab", "abb", "Same set of letters, different counts."),
-    case("s4", False, "ab", "abc"),
+    case("s4", False, "ab", "abc", "t has an extra c."),
     case("h-single-same", True, "z", "z"),
     case("h-single-diff", True, "z", "y"),
     case("h-identical", True, "anagram", "anagram"),

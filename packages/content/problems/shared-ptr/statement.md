@@ -41,7 +41,9 @@ The copy/move signatures, `explicit`, and the `noexcept` requirements are checke
 
 **How the tests work**
 
-A hidden harness has **eight slots** (`0`..`7`), each either empty or holding one `SharedPtr<Tracked>`. `Tracked` is a small object with an integer `value`; the harness records every `Tracked` that is constructed and destroyed, and it counts the heap blocks your code allocates with `new` and has not yet freed. Each test call performs one C++ operation:
+You write only `SharedPtr`. Each test is a list of calls such as the ones in the example below. The calls are functions of our test harness, which runs your class and reports what it did. The **expected output** of a call is the value it should return; a call shown without one returns nothing.
+
+The harness has **eight slots** (`0`..`7`), each either empty or holding one `SharedPtr<Tracked>`. `Tracked` is a small object with an integer `value`; the harness records every `Tracked` that is constructed and destroyed, and it counts the heap blocks your code allocates with `new` and has not yet freed. Each test call performs one C++ operation:
 
 | Test call | What the harness does |
 |---|---|

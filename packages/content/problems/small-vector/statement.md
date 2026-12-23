@@ -66,7 +66,9 @@ public:
 
 **How the tests work**
 
-A hidden harness has **four slots** (`0`..`3`), each either empty or holding one `SmallVector<Tracked, 4>`. `Tracked` holds an integer `value`, has **no default constructor**, a counted copy constructor and copy assignment, and a counted `noexcept` move constructor and move assignment (a moved-from `Tracked` has value `-1`). The harness knows the address of every live `Tracked`, so it notices an element that was never constructed or is destroyed twice. Each test call performs one C++ operation:
+You write only `SmallVector`. Each test is a list of calls such as the ones in the example below. The calls are functions of our test harness, which runs your class and reports what it did. The **expected output** of a call is the value it should return; a call shown without one returns nothing.
+
+The harness has **four slots** (`0`..`3`), each either empty or holding one `SmallVector<Tracked, 4>`. `Tracked` holds an integer `value`, has **no default constructor**, a counted copy constructor and copy assignment, and a counted `noexcept` move constructor and move assignment (a moved-from `Tracked` has value `-1`). The harness knows the address of every live `Tracked`, so it notices an element that was never constructed or is destroyed twice. Each test call performs one C++ operation:
 
 | Test call | What the harness does |
 |---|---|

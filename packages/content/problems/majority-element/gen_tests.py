@@ -42,9 +42,9 @@ for _ in range(3000):
     assert solve(a) == brute(a), a
 
 tests = [
-    case("s1", False, [4, 1, 4]),
+    case("s1", False, [4, 1, 4], "4 appears 2 times out of 3."),
     case("s2", False, [7, 7, 2, 2, 7, 3, 7], "7 appears 4 times out of 7."),
-    case("s3", False, [-5]),
+    case("s3", False, [-5], "The only element."),
     case("h-two", True, [9, 9]),
     case("h-just-over-half", True, [1, 2, 1, 2, 1]),
     case("h-majority-last", True, [3, 3, 3, 8, 8, 8, 8]),

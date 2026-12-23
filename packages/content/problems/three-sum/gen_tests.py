@@ -39,8 +39,8 @@ for _ in range(1500):
 
 tests = [
     case("s1", False, [-2, 0, 1, 1, 2, -1], "[-1, 0, 1] can be formed twice but is listed once."),
-    case("s2", False, [0, 0, 0, 0]),
-    case("s3", False, [1, 2, -4]),
+    case("s2", False, [0, 0, 0, 0], "Any three of the zeros give the same triple, so it is listed once."),
+    case("s3", False, [1, 2, -4], "The only triple sums to 1 + 2 - 4 = -1."),
     case("h-dup-after-hit", True, [-2, 0, 0, 2, 2], "Skip equal values after recording a match."),
     case("h-repeated-in-triple", True, [-4, 2, 2, 2, 1, 3]),
     case("h-no-reuse", True, [1, -2, 5], "Can't use the 1 twice."),

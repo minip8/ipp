@@ -29,10 +29,10 @@ for _ in range(3000):
     assert mod.Solution().minWindow(s, t) == brute(s, t), (s, t)
 
 tests = [
-    case("s1", False, "XADOBECODEBANC", "ABC"),
-    case("s2", False, "aa", "aa"),
+    case("s1", False, "XADOBECODEBANC", "ABC", "\"BANC\" contains A, B and C; no shorter window does."),
+    case("s2", False, "aa", "aa", "Both a's are needed, so the window is all of s."),
     case("s3", False, "a", "aa", "Only one 'a' available."),
-    case("s4", False, "abcab", "ab", "Two windows of length 2; return the leftmost."),
+    case("s4", False, "abcab", "ab", "\"ab\" occurs at index 0 and index 3; return the leftmost."),
     case("h-equal", True, "abc", "cba"),
     case("h-t-longer", True, "ab", "abc"),
     case("h-case-sensitive", True, "aAbBa", "AB"),

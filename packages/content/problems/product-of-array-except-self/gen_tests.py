@@ -46,7 +46,7 @@ def gen(n, big=4, zeros=0):
     return a
 
 tests = [
-    case("s1", False, [2, 3, 4, 5]),
+    case("s1", False, [2, 3, 4, 5], "3*4*5 = 60, 2*4*5 = 40, 2*3*5 = 30 and 2*3*4 = 24."),
     case("s2", False, [3, 0, 2, -1], "Only the position of the zero gets a non-zero product."),
     case("s3", False, [0, 4, 0], "Two zeros: every product includes at least one zero."),
     case("h-two", True, [7, -3]),

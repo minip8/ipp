@@ -198,6 +198,8 @@ export type ProblemProgress = z.infer<typeof ProblemProgress>;
 export const ProblemDetail = ProblemSummary.extend({
   statement: z.string(),
   signature: ProblemSignature,
+  /** The signature is the test harness's class, not one the candidate writes. */
+  hasHarness: z.boolean().default(false),
   limits: ProblemLimits,
   sampleTests: z.array(TestCase),
   hiddenTestCount: z.int(),

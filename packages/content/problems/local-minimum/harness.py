@@ -1,28 +1,28 @@
 # interview++ test harness for "local-minimum". Appended after the candidate's code in judged runs.
-# Builds at() over the test's array, counts the candidate's probes and checks the answer.
+# Builds at() over the test's array and returns the candidate's own answer; breaking the reading
+# rules raises. Each test has a single local minimum, so the judge can compare answers directly.
 
 
 class LocalMinimumCheck:
-    def check(self, nums):
+    def findLocalMinimum(self, nums):
         n = len(nums)
         budget = 3 * n.bit_length() + 3  # 3 * ceil(log2(n + 1)) + 3
-        state = {"probes": 0, "outside": None}
+        calls = 0
+        broken = None
 
         def at(i):
-            state["probes"] += 1
-            if not (isinstance(i, int) and 0 <= i < n):
-                if state["outside"] is None:
-                    state["outside"] = i
-                return 0
+            nonlocal calls, broken
+            calls += 1
+            if broken is None:
+                if not (isinstance(i, int) and 0 <= i < n):
+                    broken = f"at({i}) is outside 0..{n - 1}"
+                elif calls > budget:
+                    broken = f"at() was called more than {budget} times, the limit for n = {n}"
+            if broken is not None:
+                raise RuntimeError(broken)
             return nums[i]
 
-        i = Solution().findLocalMinimum(n, at)
-        if state["outside"] is not None:
-            return f"read at({state['outside']}), outside 0..{n - 1}"
-        if state["probes"] > budget:
-            return f"used {state['probes']} probes; at most {budget} are allowed for n = {n}"
-        if not (isinstance(i, int) and 0 <= i < n):
-            return f"returned {i}, outside 0..{n - 1}"
-        if (i > 0 and nums[i] > nums[i - 1]) or (i < n - 1 and nums[i] > nums[i + 1]):
-            return f"index {i} is not a local minimum"
-        return "ok"
+        answer = Solution().findLocalMinimum(n, at)
+        if broken is not None:  # the candidate caught it
+            raise RuntimeError(broken)
+        return answer

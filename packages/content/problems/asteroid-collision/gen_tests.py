@@ -31,7 +31,7 @@ for _ in range(3000):
     assert mod.Solution().asteroidCollision(a) == brute(a)
 
 tests = [
-    case("s1", False, [4, 9, -6]),
+    case("s1", False, [4, 9, -6], "9 meets -6 and destroys it. 4 and 9 move the same way and never meet."),
     case("s2", False, [7, -7], "Equal sizes: both explode."),
     case("s3", False, [3, 5, -8, 2], "-8 destroys 5, then 3; 2 moves away to the right."),
     case("s4", False, [-2, -1, 1, 2], "Left-movers on the left and right-movers on the right never meet."),

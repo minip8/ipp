@@ -46,9 +46,9 @@ def with_line(n_noise, k_line, r=10**4):
     return pts
 
 tests = [
-    case("s1", False, [[1, 1], [2, 2], [3, 3]]),
+    case("s1", False, [[1, 1], [2, 2], [3, 3]], "All three points lie on y = x."),
     case("s2", False, [[0, 0], [4, 2], [2, 1], [1, 3], [-2, -1], [5, 5]], "Four points on y = x / 2."),
-    case("s3", False, [[7, -3]]),
+    case("s3", False, [[7, -3]], "A single point."),
     case("h-two", True, [[0, 0], [10000, -10000]]),
     case("h-vertical", True, [[3, 1], [3, 5], [3, -7], [1, 1], [2, 2]]),
     case("h-horizontal", True, [[-5, 4], [0, 4], [9, 4], [1, 1]]),

@@ -138,7 +138,7 @@ tests = []
 p, f = make_puzzle()
 tests.append(case("s1", False, thin_to(p, f, 36), f, "A gentle puzzle: most cells are forced by a single candidate."))
 p, f = make_puzzle()
-tests.append(case("s2", False, thin_to(p, f, 28), f))
+tests.append(case("s2", False, thin_to(p, f, 28), f, "28 clues, and only this grid completes them."))
 
 p, f = make_puzzle()
 tests.append(case("h-one-missing", True, thin_to(p, f, 80), f))

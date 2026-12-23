@@ -67,9 +67,9 @@ def unique_instance(n, hi, solvable=True):
             return g, c
 
 tests = [
-    case("s1", False, [1, 2, 3, 4, 5], [3, 4, 5, 1, 2]),
+    case("s1", False, [1, 2, 3, 4, 5], [3, 4, 5, 1, 2], "From station 3 the tank holds 3, 6, 4, 2 and 0 on arrival at each next station, so it never runs dry."),
     case("s2", False, [2, 3, 4], [3, 4, 3], "Total gas 9 is less than total cost 10."),
-    case("s3", False, [5], [5]),
+    case("s3", False, [5], [5], "The one station supplies exactly the 5 units the loop costs."),
     case("h-single-fail", True, [4], [5]),
     case("h-zeros-single", True, [0], [0]),
     case("h-start-last", True, [0, 0, 0, 9], [3, 3, 3, 0]),

@@ -37,9 +37,9 @@ for _ in range(3000):
     assert mod.Solution().countSmaller(a) == brute(a)
 
 tests = [
-    case("s1", False, [5, 2, 6, 1]),
+    case("s1", False, [5, 2, 6, 1], "To the right of 5, both 2 and 1 are smaller. For 2 and for 6 only the 1 is. Nothing is to the right of 1."),
     case("s2", False, [3, 3, 1], "Equal values are not smaller."),
-    case("s3", False, [-1]),
+    case("s3", False, [-1], "Nothing is to the right of a single element."),
     case("h-extremes", True, [10000, -10000, 10000, -10000]),
     case("h-sorted", True, [1, 2, 3, 4, 5]),
     case("h-reverse", True, [5, 4, 3, 2, 1]),

@@ -34,9 +34,9 @@ for _ in range(3000):
     assert mod.Solution().minMeetingRooms(iv) == brute(iv)
 
 tests = [
-    case("s1", False, [[0, 30], [5, 10], [15, 20]]),
-    case("s2", False, [[7, 10], [2, 4]]),
-    case("s3", False, [[1, 5], [5, 9], [2, 6], [6, 8]], "Rooms freed at 5 and 6 are reused immediately."),
+    case("s1", False, [[0, 30], [5, 10], [15, 20]], "[0, 30] occupies one room throughout; the other two meetings share a second room."),
+    case("s2", False, [[7, 10], [2, 4]], "The meetings do not overlap, so one room is enough."),
+    case("s3", False, [[1, 5], [5, 9], [2, 6], [6, 8]], "Never more than two meetings at once: rooms freed at 5 and 6 are reused immediately."),
     case("h-single", True, [[0, 1000000]]),
     case("h-all-same", True, [[1, 2]] * 5),
     case("h-back-to-back", True, [[3, 4], [1, 2], [2, 3], [4, 5]], "Process ends before starts at equal times."),

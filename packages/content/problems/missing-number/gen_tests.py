@@ -26,7 +26,7 @@ def gen(n, missing=None):
 
 tests = [
     case("s1", False, [3, 0, 1], "n = 3, so values come from 0..3; 2 is absent."),
-    case("s2", False, [1]),
+    case("s2", False, [1], "n = 1, so values come from 0..1; 0 is absent."),
     case("s3", False, [0, 1, 2, 3], "The missing value is n = 4 itself."),
     case("h-single-zero", True, [0]),
     case("h-missing-zero", True, [2, 1, 3, 5, 4]),

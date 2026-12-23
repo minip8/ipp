@@ -37,7 +37,7 @@ for _ in range(200):
 tests = [
     case("s1", False, [4, 9], "Each element is either in or out: 2^2 = 4 subsets."),
     case("s2", False, [-1], "The empty subset always counts."),
-    case("s3", False, [1, 2, 3]),
+    case("s3", False, [1, 2, 3], "Each element is either in or out: 2^3 = 8 subsets."),
     case("h-zero", True, [0]),
     case("h-negatives", True, [-100, 100, -3]),
     case("h-unsorted", True, [5, -2, 9, 0]),

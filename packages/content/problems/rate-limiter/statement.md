@@ -1,7 +1,7 @@
 An API allows each client at most `maxRequests` requests in any window of `windowSeconds` seconds. Implement the check that runs on every incoming request.
 
 - `RateLimiter(maxRequests, windowSeconds)` creates a limiter with no history.
-- `allow(clientId, timestamp)` is called when client `clientId` sends a request at time `timestamp` (in seconds). Let `A` be the number of **previously accepted** requests from the same client whose time `s` satisfies `timestamp - windowSeconds < s <= timestamp`. If `A < maxRequests`, the request is accepted: record it and return `true`. Otherwise return `false`.
+- `allow(clientId, timestamp)` is called when client `clientId` sends a request at time `timestamp` (in seconds). Count the client's **previously accepted** requests in the current window, those with time `s` where `timestamp - windowSeconds < s <= timestamp`. If there are fewer than `maxRequests`, accept this request and return `true`. Otherwise reject it and return `false`.
 
 Details:
 

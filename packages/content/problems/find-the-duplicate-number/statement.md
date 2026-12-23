@@ -8,7 +8,7 @@ You must not modify `nums`, and you should use only O(1) extra space. Aim for be
 
 ```
 nums = [1, 4, 3, 2, 4]       ->   4
-nums = [3, 1, 3, 2, 3]       ->   3     appears three times; 4 and 5 are missing
+nums = [3, 1, 3, 2, 3]       ->   3     appears three times; 4 does not appear at all
 nums = [1, 1]                ->   1
 ```
 

@@ -121,7 +121,7 @@ tests = [
          "Releasing slot 0 bumps its generation to 1, so the reused slot hands out handle 1*3+0 = 3."),
     case("s2", False, 2, [A(5), A(6), R(0), R(1), A(7), A(8), G(4), G(5), SZ],
          "Slots are reused last-released-first: slot 1 (released last) comes back first, as handle 1*2+1 = 3."),
-    case("s3", False, 1, [A(1), R(0), A(2), R(0), G(0), G(1), S(0, 9), R(1), A(3), G(2), SZ]),
+    case("s3", False, 1, [A(1), R(0), A(2), R(0), G(0), G(1), S(0, 9), R(1), A(3), G(2), SZ], "With one slot, each release raises the generation, so the handles are 0, 1 and 2. Older handles stay invalid: get(0) returns -1."),
     case("h-negative-handles", True, 4, [A(1), G(-1), G(-4), S(-3, 5), R(-1), R(-1000000000000), G(0), SZ],
          "Negative handles are invalid; % on a negative number must not index the array."),
     case("h-never-used-slot", True, 5, [A(7), G(1), G(2), S(3, 1), R(4), SZ],

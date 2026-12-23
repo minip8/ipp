@@ -29,9 +29,9 @@ def gen(pairs, lo=-30000, hi=30000, single=None):
     return a
 
 tests = [
-    case("s1", False, [6, 3, 6]),
-    case("s2", False, [5, -2, 9, 9, 5]),
-    case("s3", False, [0]),
+    case("s1", False, [6, 3, 6], "6 appears twice, 3 once."),
+    case("s2", False, [5, -2, 9, 9, 5], "5 and 9 appear twice, -2 once."),
+    case("s3", False, [0], "The only element."),
     case("h-single-negative", True, [-30000]),
     case("h-zero-single", True, [7, 0, 7]),
     case("h-zero-paired", True, [0, 1, 0]),

@@ -58,7 +58,9 @@ The `noexcept` requirements and the required members are checked at compile time
 
 **How the tests work**
 
-A hidden harness has **four slots** (`0`..`3`), each either empty or holding one `String`. It replaces the global `operator new` and `operator delete` so it can see your buffers: it counts the blocks you allocate and free, fills a fresh block with garbage (so a missing `'\0'` shows), notices a write past the end of a block or a block freed twice, and checks after reading a string that `c_str()` points to a live buffer of at least `capacity() + 1` bytes. Each test call performs one C++ operation:
+You write only `String`. Each test is a list of calls such as the ones in the example below. The calls are functions of our test harness, which runs your class and reports what it did. The **expected output** of a call is the value it should return; a call shown without one returns nothing.
+
+The harness has **four slots** (`0`..`3`), each either empty or holding one `String`. It replaces the global `operator new` and `operator delete` so it can see your buffers: it counts the blocks you allocate and free, fills a fresh block with garbage (so a missing `'\0'` shows), notices a write past the end of a block or a block freed twice, and checks after reading a string that `c_str()` points to a live buffer of at least `capacity() + 1` bytes. Each test call performs one C++ operation:
 
 | Test call | What the harness does |
 |---|---|

@@ -29,7 +29,7 @@ for v in [2**31 - 1, 2**31, 2**31 + 1, -2**31, -2**31 - 1, 10**10, 2147483650, 2
 
 tests = [
     case("s1", False, "   -0042xyz", "Spaces skipped, sign read, leading zeros allowed, stops at 'x'."),
-    case("s2", False, "+17 apples"),
+    case("s2", False, "+17 apples", "The sign and digits are read; reading stops at the space."),
     case("s3", False, "words 99", "The first non-space character is not a sign or digit."),
     case("s4", False, "-91283472332", "Clamped to -2^31."),
     case("h-example-5", True, "+-5", "Only one sign character is allowed."),

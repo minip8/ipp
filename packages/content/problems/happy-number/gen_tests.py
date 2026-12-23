@@ -23,7 +23,7 @@ rng = random.Random(202)
 tests = [
     case("s1", False, 7, "7 -> 49 -> 97 -> 130 -> 10 -> 1"),
     case("s2", False, 4, "Enters the cycle 4 -> 16 -> 37 -> 58 -> 89 -> 145 -> 42 -> 20 -> 4."),
-    case("s3", False, 1),
+    case("s3", False, 1, "Already 1."),
 ]
 for i, n in enumerate([2, 10, 19, 100, 116, 145, 1111111, 2147483647, 1000000000, 1999999999, 3, 13]):
     tests.append(case(f"h-fixed-{i}", True, n))

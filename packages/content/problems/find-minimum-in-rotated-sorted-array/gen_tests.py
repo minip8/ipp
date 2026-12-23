@@ -24,8 +24,8 @@ for n in range(1, 12):  # every rotation of small arrays
         assert mod.Solution().findMin(a) == 0
 
 tests = [
-    case("s1", False, [8, 9, 2, 4, 6]),
-    case("s2", False, [5, 1, 3]),
+    case("s1", False, [8, 9, 2, 4, 6], "[2, 4, 6, 8, 9] rotated twice; its smallest value is 2."),
+    case("s2", False, [5, 1, 3], "[1, 3, 5] rotated once; its smallest value is 1."),
     case("s3", False, [10, 20, 30], "Not rotated."),
     case("h-single", True, [-7]),
     case("h-two-rotated", True, [2, 1]),

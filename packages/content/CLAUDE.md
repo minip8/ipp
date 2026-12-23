@@ -10,7 +10,11 @@ After any change run `pnpm --filter @ipp/content check`, then `pnpm db:seed`. Fo
 - `category` is `dsa`, `implementation` or `data-structure`. Every tag must be in a group, or in the
   excluded tags, of `packages/contracts/src/taxonomy.ts`.
 - `harness.<ext>` (server-only) is appended to the candidate's code for judged runs, for problems that
-  accept many answers (`local-minimum`) or drive a C++ type (`vector`); it needs a `starter.<ext>`.
+  pass the candidate a callback (`local-minimum`) or drive a C++ type (`vector`); it needs a
+  `starter.<ext>`. It returns what the candidate's code returned, never a verdict such as `"ok"`:
+  expected and actual are shown to the candidate. If many answers are valid, make each test have one.
+- Give every visible sample an `explanation` of why the expected output is right, without hinting at
+  the approach. `tests.json` is generated: edit `gen_tests.py` and run it.
 - The judge keeps only imports, definitions and top-level assignments of a Python file: build lookup
   tables inside the class, not in a top-level loop.
 - `companies` records where a problem was reported (`reported`, or `similar` for the closest public

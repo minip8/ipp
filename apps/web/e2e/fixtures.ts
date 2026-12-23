@@ -91,6 +91,7 @@ function toDetail(c: ProblemContent): ProblemDetail {
     companies: c.companies,
     statement: c.statement,
     signature: c.signature,
+    hasHarness: Object.keys(c.harness).length > 0,
     limits: c.limits,
     sampleTests: c.tests.filter((t) => !t.hidden),
     hiddenTestCount: c.tests.filter((t) => t.hidden).length + 55,

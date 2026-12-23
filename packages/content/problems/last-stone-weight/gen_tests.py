@@ -38,7 +38,7 @@ for _ in range(1000):
 tests = [
     case("s1", False, [3, 8, 4, 1, 5], "8,5 -> 3; 4,3 -> 1; 3,1 -> 2; 2,1 -> 1."),
     case("s2", False, [6, 6], "Equal stones destroy each other."),
-    case("s3", False, [9]),
+    case("s3", False, [9], "With one stone there is nothing to smash."),
     case("h-all-equal-even", True, [7] * 10),
     case("h-all-equal-odd", True, [7] * 11),
     case("h-pairs", True, [1, 1, 2, 2, 3, 3, 1000, 1000]),

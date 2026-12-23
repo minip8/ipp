@@ -49,8 +49,8 @@ assert greedy_now([4, 1, 6, 2]) == 82 and greedy_now([3, 0, 5, 0, 2]) == 2  # tr
 
 tests = [
     case("s1", False, [4, 1, 6, 2], "Burst 1, then 6, then 2, then 4: 24 + 48 + 8 + 4 = 84."),
-    case("s2", False, [1, 5]),
-    case("s3", False, [7]),
+    case("s2", False, [1, 5], "Burst 1 first (1 * 1 * 5 = 5), then 5 (1 * 5 * 1 = 5). Bursting 5 first gives only 5 + 1 = 6."),
+    case("s3", False, [7], "No neighbours: 1 * 7 * 1 = 7."),
     case("h-zero", True, [0]),
     case("h-zeros-inside", True, [3, 0, 5, 0, 2], "Bursting for the biggest immediate gain earns only 2 here."),
     case("h-all-equal", True, [5, 5, 5, 5, 5, 5]),

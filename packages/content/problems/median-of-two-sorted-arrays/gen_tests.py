@@ -24,10 +24,10 @@ for _ in range(5000):
     if a or b: assert mod.Solution().findMedianSortedArrays(a, b) == brute(a, b)
 
 tests = [
-    case("s1", False, [1, 3], [2]),
+    case("s1", False, [1, 3], [2], "Merged: [1, 2, 3]. The middle element is 2."),
     case("s2", False, [1, 2], [3, 4], "Even total: average of 2 and 3."),
     case("s3", False, [], [7], "One array may be empty."),
-    case("s4", False, [5, 5, 5], [5, 5]),
+    case("s4", False, [5, 5, 5], [5, 5], "All five elements are 5."),
     case("h-first-empty-even", True, [], [1, 2, 3, 4]),
     case("h-second-empty", True, [-3, -1, 10], []),
     case("h-disjoint-a-first", True, [1, 2, 3], [10, 11, 12, 13]),

@@ -49,7 +49,7 @@ for _ in range(500):
     assert solve(w, k) == brute(w, k)
 
 tests = [
-    case("s1", False, ["go", "run", "go", "jump", "run", "go", "fly"], 2),
+    case("s1", False, ["go", "run", "go", "jump", "run", "go", "fly"], 2, "go appears 3 times and run twice; jump and fly appear once."),
     case("s2", False, ["b", "a", "c", "b", "a", "c", "d"], 2,
          "a, b and c tie with 2; alphabetical order keeps a and b."),
     case("h-single", True, ["solo"], 1),

@@ -21,8 +21,8 @@ for _ in range(3000):
     assert mod.Solution().multiply(a, b) == str(int(a) * int(b))
 
 tests = [
-    case("s1", False, "12", "34"),
-    case("s2", False, "999", "999"),
+    case("s1", False, "12", "34", "12 * 34 = 408"),
+    case("s2", False, "999", "999", "999 * 999 = 998001"),
     case("s3", False, "0", "52", "Zero times anything is \"0\", not \"00\"."),
     case("h-zero-right", True, "123456789", "0"),
     case("h-ones", True, "1", "1"),

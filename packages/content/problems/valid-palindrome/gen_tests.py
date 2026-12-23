@@ -42,7 +42,7 @@ def break_one(s):
 tests = [
     case("s1", False, "Step on no pets!", "Cleaned: \"steponnopets\"."),
     case("s2", False, "Top spot? No: pots.", "Cleaned: \"topspotnopots\" - not symmetric."),
-    case("s3", False, "8a,  A8"),
+    case("s3", False, "8a,  A8", "Cleaned: \"8aa8\"."),
     case("s4", False, " .,!", "No letters or digits: counts as a palindrome."),
     case("h-digit-letter", True, "0P", "Digits are not case-folded."),
     case("h-single", True, "Z"),

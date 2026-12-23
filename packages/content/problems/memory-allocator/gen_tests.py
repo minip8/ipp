@@ -72,7 +72,7 @@ tests = [
          "After freeing mID 1 the free runs [4..9] merge into one run of 6 units."),
     case("s2", False, 5, [AL(5, 7), AL(1, 8), FR(7), AL(1, 8), AL(4, 8), FR(8)],
          "mID 8 owns two blocks; freeing it returns their total size."),
-    case("s3", False, 1, [AL(2, 1), AL(1, 1), AL(1, 2), FR(2), FR(1), AL(1, 2)]),
+    case("s3", False, 1, [AL(2, 1), AL(1, 1), AL(1, 2), FR(2), FR(1), AL(1, 2)], "The region has a single unit. A size-2 request never fits, and mID 2 must wait until mID 1 frees the unit."),
     case("h-coalesce-both-sides", True, 9,
          [AL(3, 1), AL(3, 2), AL(3, 3), FR(1), FR(3), AL(4, 4), FR(2), AL(9, 5)],
          "Freeing the middle block must merge with free runs on both sides."),

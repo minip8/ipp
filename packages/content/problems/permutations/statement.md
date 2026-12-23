@@ -1,6 +1,6 @@
 Given an array `nums` of **distinct** integers, return every possible ordering (permutation) of its elements.
 
-Each permutation must appear exactly once. The list of permutations may be in any order, but within each permutation the order of elements is, of course, what makes it that permutation.
+Each permutation must appear exactly once. The permutations may be listed in any order.
 
 **Examples**
 

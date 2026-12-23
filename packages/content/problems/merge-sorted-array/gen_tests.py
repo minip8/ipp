@@ -22,7 +22,7 @@ for _ in range(3000):
     if a or b: case("x", True, a, b)
 
 tests = [
-    case("s1", False, [1, 4, 7], [2, 5, 6]),
+    case("s1", False, [1, 4, 7], [2, 5, 6], "[1, 4, 7] merged with [2, 5, 6]; the three zeros are only placeholders."),
     case("s2", False, [5], [], "Nothing to merge."),
     case("s3", False, [], [-3, 8], "m = 0: the zeros in nums1 are only placeholders."),
     case("h-all-b-smaller", True, [10, 20, 30], [1, 2, 3]),

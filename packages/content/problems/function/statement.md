@@ -51,7 +51,9 @@ The constructor and assignment signatures, the constraint on the converting ones
 
 **How the tests work**
 
-A hidden harness has **six slots** (`0`..`5`), each either empty or holding one `Function<int(int)>`. Most tests store an `Acc`: a functor holding a running `total` whose call operator (non-const) adds its argument to the total and returns the new total. `Acc` is copy and move constructible (not assignable, like a lambda), and the harness records every `Acc` construction, copy, move, call and destruction by address. Each test call performs one C++ operation:
+You write only `Function`. Each test is a list of calls such as the ones in the example below. The calls are functions of our test harness, which runs your class and reports what it did. The **expected output** of a call is the value it should return; a call shown without one returns nothing.
+
+The harness has **six slots** (`0`..`5`), each either empty or holding one `Function<int(int)>`. Most tests store an `Acc`: a functor holding a running `total` whose call operator (non-const) adds its argument to the total and returns the new total. `Acc` is copy and move constructible (not assignable, like a lambda), and the harness records every `Acc` construction, copy, move, call and destruction by address. Each test call performs one C++ operation:
 
 | Test call | What the harness does |
 |---|---|

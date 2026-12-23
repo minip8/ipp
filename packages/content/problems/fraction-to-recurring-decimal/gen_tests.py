@@ -43,10 +43,10 @@ for _ in range(5000):
 
 M, m = 2**31 - 1, -2**31
 tests = [
-    case("s1", False, 1, 4),
+    case("s1", False, 1, 4, "1/4 terminates after two digits."),
     case("s2", False, 4, 2, "An integer: no decimal point."),
     case("s3", False, 1, 6, "The 1 doesn't repeat; the 6 does."),
-    case("s4", False, -22, 7),
+    case("s4", False, -22, 7, "22/7 = 3.142857142857..., so the block 142857 repeats."),
     case("h-example-5", True, 1, 333, "Repeated 0 digits are not the cycle; repeated remainders are."),
     case("h-zero-neg-den", True, 0, -5, "Zero has no sign."),
     case("h-neg-less-than-one", True, -1, 4, "Integer part 0 but still negative."),

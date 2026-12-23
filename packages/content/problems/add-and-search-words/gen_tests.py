@@ -74,7 +74,7 @@ for _ in range(300):
 tests = [
     case("s1", False, [A("bad"), A("dad"), A("mad"), S("pad"), S("bad"), S(".ad"), S("b.."), S("b."), S("..."), S("bad.")],
          "'.' matches exactly one letter, and lengths must be equal."),
-    case("s2", False, [S("a"), S("."), A("a"), S("."), S(".."), A("ab"), S(".."), S(".b"), S("b.")]),
+    case("s2", False, [S("a"), S("."), A("a"), S("."), S(".."), A("ab"), S(".."), S(".b"), S("b.")], "\".\" matches any one-letter word, so it is false only while the dictionary is empty. \"..\" needs a two-letter word, and \"ab\" is the first one. \"b.\" fails because \"ab\" does not start with b."),
     case("h-prefix-not-match", True, [A("abcd"), S("abc"), S("ab.."), S("ab."), S("...d"), S("a.c.."), A("abc"), S("ab.")],
          "A pattern matching only a prefix of a word does not count."),
     case("h-dot-backtrack", True, [A("axyz"), A("bxyq"), A("cxzz"), S(".xyq"), S(".xzz"), S(".x.z"), S("..yq"), S("..zw")],

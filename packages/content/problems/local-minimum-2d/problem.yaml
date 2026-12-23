@@ -9,10 +9,10 @@ signature:
   className: GridMinimumCheck
   kind: function
   methods:
-    - name: check
+    - name: findLocalMinimum
       params:
         - { name: grid, type: { array: { array: int } } }
-      returns: string
+      returns: { array: int }
 limits: { timeMs: 2000, memoryMb: 256 }
 source:
   name: Reported by candidates in Hudson River Trading online assessments (local minimum in 2D; compare LeetCode 1901)

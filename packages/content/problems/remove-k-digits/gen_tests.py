@@ -27,10 +27,10 @@ for _ in range(3000):
     assert mod.Solution().removeKdigits(num, k) == brute(num, k), (num, k)
 
 tests = [
-    case("s1", False, "4352", 1, "Removing the 4 (the first digit larger than its neighbour) is best."),
-    case("s2", False, "10200", 1, "\"0200\" loses its leading zero."),
+    case("s1", False, "4352", 1, "Removing the 4 leaves 352. The other choices leave 452, 432 or 435."),
+    case("s2", False, "10200", 1, "Removing the 1 leaves \"0200\", which is written \"200\"."),
     case("s3", False, "10", 2, "Nothing remains, so the answer is \"0\"."),
-    case("s4", False, "112", 1, "Digits never decrease, so remove from the end."),
+    case("s4", False, "112", 1, "Removing the 2 leaves 11; removing a 1 leaves 12."),
     case("h-zero", True, "0", 1),
     case("h-all-same", True, "7777", 2),
     case("h-increasing", True, "123456789", 3),

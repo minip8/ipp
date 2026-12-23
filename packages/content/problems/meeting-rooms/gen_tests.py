@@ -32,7 +32,7 @@ def disjoint(n, maxgap=50):
 tests = [
     case("s1", False, [[9, 10], [13, 15], [10, 12]], "Back-to-back meetings at time 10 do not overlap."),
     case("s2", False, [[1, 5], [8, 9], [4, 6]], "[1, 5] and [4, 6] overlap between 4 and 5."),
-    case("s3", False, []),
+    case("s3", False, [], "No meetings, so nothing overlaps."),
     case("h-single", True, [[0, 1000000]]),
     case("h-contained", True, [[1, 10], [3, 4]]),
     case("h-same-start", True, [[5, 6], [5, 9]]),

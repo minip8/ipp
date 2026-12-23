@@ -41,7 +41,7 @@ for _ in range(300):
     assert mod.Solution().longestIncreasingPath([r[:] for r in g]) == brute(g)
 
 tests = [
-    case("s1", False, [[7, 8, 9], [6, 1, 2], [5, 4, 3]], "The values spiral inward-out from 1 to 9."),
+    case("s1", False, [[7, 8, 9], [6, 1, 2], [5, 4, 3]], "1, 2, 3, ..., 9 spirals outwards from the centre and uses every cell."),
     case("s2", False, [[3, 4, 5], [3, 2, 6], [2, 2, 1]], "3 -> 4 -> 5 -> 6."),
     case("s3", False, [[5, 5]], "Equal neighbours do not form an increasing step."),
     case("h-single", True, [[0]]),

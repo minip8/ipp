@@ -32,10 +32,10 @@ def rand(n, alpha):
     return "".join(rng.choice(alpha) for _ in range(n))
 
 tests = [
-    case("s1", False, "pwwkew", "\"wke\" - \"pwke\" is a subsequence, not a substring."),
-    case("s2", False, "abba", "When the second 'a' arrives, its previous index is already left of the window."),
-    case("s3", False, "dvdf", "\"vdf\": don't reset the whole window on a repeat."),
-    case("s4", False, ""),
+    case("s1", False, "pwwkew", "\"wke\". (\"pwke\" skips a character, so it is not a substring.)"),
+    case("s2", False, "abba", "\"ab\" and \"ba\" have length 2; every longer substring repeats a or b."),
+    case("s3", False, "dvdf", "\"vdf\"; the whole string repeats d."),
+    case("s4", False, "", "The empty string has no characters."),
     case("h-single", True, "x"),
     case("h-all-same", True, "zzzzzz"),
     case("h-spaces", True, "a b c"),

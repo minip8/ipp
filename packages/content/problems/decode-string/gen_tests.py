@@ -40,7 +40,7 @@ def bounded(depth, width, maxk, limit, min_len=0):
             return s
 
 tests = [
-    case("s1", False, "2[ab]c"),
+    case("s1", False, "2[ab]c", "\"ab\" twice, then \"c\"."),
     case("s2", False, "x3[y2[z]]", "Inner group first: y2[z] = yzz, repeated 3 times after the x."),
     case("s3", False, "10[a]", "Counts can have more than one digit."),
     case("s4", False, "ab2[]c", "An empty body contributes nothing."),

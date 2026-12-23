@@ -29,8 +29,8 @@ for _ in range(500):
 
 tests = [
     case("s1", False, [3, 10, 4, 2, 8], "Rob houses 1 and 4 for 10 + 8 = 18."),
-    case("s2", False, [5, 1, 1, 5], "Houses 0 and 3; neither 'all even' nor 'all odd' indices is optimal."),
-    case("s3", False, [7]),
+    case("s2", False, [5, 1, 1, 5], "Rob houses 0 and 3 for 5 + 5 = 10."),
+    case("s3", False, [7], "Only one house: rob it."),
     case("h-two", True, [4, 9]),
     case("h-zeros", True, [0, 0, 0, 0]),
     case("h-greedy-largest", True, [3, 4, 3], "Taking the largest house (4) loses to 3 + 3."),

@@ -36,7 +36,7 @@ def case(id, hidden, n, explanation=None):
 
 tests = [
     case("s1", False, 4, "Two placements, mirror images of each other; both are listed."),
-    case("s2", False, 1),
+    case("s2", False, 1, "One queen on the only square."),
     case("s3", False, 3, "Impossible on a 3x3 board."),
     case("h-n2", True, 2),
     case("h-n5", True, 5),

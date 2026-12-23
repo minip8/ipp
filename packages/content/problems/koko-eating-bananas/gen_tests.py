@@ -30,7 +30,7 @@ for _ in range(2000):
 tests = [
     case("s1", False, [3, 6, 7, 11], 8, "At k = 4: 1 + 2 + 2 + 3 = 8 hours. At k = 3: 1 + 2 + 3 + 4 = 10."),
     case("s2", False, [30, 11, 23, 4, 20], 5, "One hour per pile: k must be at least the largest pile."),
-    case("s3", False, [30, 11, 23, 4, 20], 6),
+    case("s3", False, [30, 11, 23, 4, 20], 6, "At k = 23: 2 + 1 + 1 + 1 + 1 = 6 hours. At k = 22 the pile of 23 takes a second hour, making 7."),
     case("h-single-pile", True, [1000000000], 2),
     case("h-single-one", True, [1], 1),
     case("h-plenty-of-time", True, [5, 9, 1], 1000000000, "k = 1 is enough."),

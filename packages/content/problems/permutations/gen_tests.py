@@ -29,8 +29,8 @@ for _ in range(200):
     check(nums, mod.Solution().permute(list(nums)))
 
 tests = [
-    case("s1", False, [5, 8]),
-    case("s2", False, [0]),
+    case("s1", False, [5, 8], "Two elements can be ordered in 2 ways."),
+    case("s2", False, [0], "One element has one ordering."),
     case("s3", False, [1, 2, 3], "3! = 6 orderings."),
     case("h-negatives", True, [-10, 10]),
     case("h-four", True, [3, -1, 0, 7]),

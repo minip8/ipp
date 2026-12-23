@@ -32,7 +32,7 @@ for _ in range(500):
     assert solve(a) == sorted(x for r in a for x in r)
 
 tests = [
-    case("s1", False, [[1, 4, 5], [1, 3, 4], [2, 6]]),
+    case("s1", False, [[1, 4, 5], [1, 3, 4], [2, 6]], "All eight elements in sorted order, duplicates included."),
     case("s2", False, [], "No arrays at all."),
     case("s3", False, [[], [-3], []], "Empty arrays contribute nothing."),
     case("h-all-empty", True, [[], [], []]),
