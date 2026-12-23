@@ -1,47 +1,19 @@
 'use client';
-import type { ProblemStatus } from '@ipp/contracts';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { ArrowRightIcon, MousePointerClickIcon, PencilLineIcon } from 'lucide-react';
+import { BookOpenIcon, MousePointerClickIcon } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { useRef, useState } from 'react';
 import { CategoryBadge, DifficultyBadge } from '@/components/domain';
-import { InlineError } from '@/components/states';
-import { PROBLEM_STATUS_LABEL, ProblemStatusIcon } from '@/components/status-icon';
 import { Button } from '@/components/ui/button';
-import { Spinner } from '@/components/ui/spinner';
-import { effectiveLanguage } from '@/features/new/logic';
 import {
   ProblemLibrary,
   ProblemPreview,
   RestrictionBadge,
   useProblemLibrary,
 } from '@/features/new/problem-library';
-import { api } from '@/lib/api';
+import { SolveActions, StatusLine } from '@/features/problem/solve';
 import { useOnScreen } from '@/lib/layout-hooks';
-import { loadStartPrefs } from '@/lib/prefs';
-import { qk } from '@/lib/queries';
-import { interviewsHref, PROBLEM_PARAM } from '@/lib/track';
-import { cn } from '@/lib/utils';
-
-function StatusLine({ status }: { status: ProblemStatus }) {
-  return (
-    <p
-      className={cn(
-        'flex items-center gap-1.5 text-sm',
-        status === 'solved'
-          ? 'text-ok-text'
-          : status === 'attempted'
-            ? 'text-warn-text'
-            : 'text-fg-muted',
-      )}
-      data-testid="problem-card-status"
-    >
-      <ProblemStatusIcon status={status} />
-      {PROBLEM_STATUS_LABEL[status]}
-    </p>
-  );
-}
+import { PROBLEM_PARAM, problemHref } from '@/lib/track';
 
 export function ProblemsView() {
   const params = useSearchParams();
@@ -55,31 +27,6 @@ export function ProblemsView() {
   };
   const current = lib.library.find((p) => p.slug === selected);
   const status = current ? lib.statusFor(current.slug) : null;
-  const router = useRouter();
-  const qc = useQueryClient();
-  // On your own: no interviewer (so no key is needed) and no clock, in the language used last
-  // (the pad can switch it). The interviewer's other settings are stored but never used.
-  const solve = useMutation({
-    mutationFn: (slug: string) => {
-      const prefs = loadStartPrefs();
-      return api.createPad({
-        problemSlug: slug,
-        language: effectiveLanguage(
-          prefs.language,
-          lib.library.find((p) => p.slug === slug),
-        ),
-        durationMin: null,
-        interviewer: { ...prefs.interviewer, enabled: false, voice: false },
-      });
-    },
-    onSuccess: (pad) => {
-      void qc.invalidateQueries({ queryKey: qk.pads });
-      router.push(`/pads/${pad.id}`);
-    },
-  });
-  const { reset } = solve;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: reset when the problem changes
-  useEffect(() => reset(), [selected, reset]);
   const card = useRef<HTMLElement>(null);
   const cardOnScreen = useOnScreen(card);
 
@@ -110,36 +57,19 @@ export function ProblemsView() {
               </div>
               {status && <StatusLine status={status} />}
             </div>
-            <div className="p-4">
+            <div className="space-y-3 p-4">
               <ProblemPreview
                 slug={current.slug}
                 unavailable="The statement could not be loaded."
               />
-            </div>
-            <div className="space-y-2 border-t border-border p-4">
-              <Button
-                variant="primary"
-                size="lg"
-                className="w-full"
-                disabled={solve.isPending || solve.isSuccess}
-                onClick={() => solve.mutate(current.slug)}
-              >
-                {solve.isPending || solve.isSuccess ? <Spinner /> : <PencilLineIcon />}
-                Solve on your own
-              </Button>
-              <p className="text-center text-xs text-fg-muted">
-                No interviewer and no clock: the editor, the tests and the problem.
-              </p>
-              {solve.error && <InlineError error={solve.error} />}
-              <Button asChild size="lg" className="w-full">
-                <Link href={interviewsHref('software', { problem: current.slug })}>
-                  Set up an interview <ArrowRightIcon />
+              <Button asChild size="sm" className="w-full">
+                <Link href={problemHref(current.slug)}>
+                  <BookOpenIcon /> Read the full problem
                 </Link>
               </Button>
-              <p className="text-center text-xs text-fg-muted">
-                On the Interviews tab, with this problem chosen: practise with the AI, or interview
-                someone on it.
-              </p>
+            </div>
+            <div className="border-t border-border p-4">
+              <SolveActions key={current.slug} problem={current} />
             </div>
           </>
         ) : (

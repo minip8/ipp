@@ -59,6 +59,11 @@ for (const width of WIDTHS) {
         await page.waitForTimeout(400);
         await shoot(page, 'new-solved');
       }
+      if (want('problem-page')) {
+        await page.goto('/software/practice/problems/lru-cache');
+        await page.getByTestId('problem-statement').waitFor();
+        await shoot(page, 'problem-page', { fullPage: true });
+      }
       if (want('quiz-history')) {
         await page.goto('/software/practice?view=history');
         await page.getByRole('region', { name: 'Past quizzes' }).waitFor();

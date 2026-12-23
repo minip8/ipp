@@ -7,6 +7,7 @@ import {
   type Track,
 } from '@ipp/contracts';
 import {
+  BookOpenIcon,
   CircleCheckIcon,
   CircleDashedIcon,
   FileTextIcon,
@@ -34,6 +35,7 @@ import {
 import { STAGE_ICON } from '@/features/interview/stage-icon';
 import { RecommendationBadge } from '@/features/report/scorecard';
 import { formatDuration, formatRelative } from '@/lib/format';
+import { problemHref } from '@/lib/track';
 import { cn } from '@/lib/utils';
 import { canOpenReport, padLength, padName, type Row, rowKey } from './logic';
 
@@ -146,6 +148,7 @@ type RowView = {
   key: string;
   name: string;
   href: string;
+  problem: { href: string; label: string } | null;
   report: { href: string; label: string } | null;
   target: DeleteTarget;
   tag: (className?: string) => ReactNode;
@@ -162,6 +165,7 @@ function rowView(row: Row): RowView {
       key: rowKey(row),
       name: i.title,
       href: `/interviews/${i.id}`,
+      problem: null,
       report: { href: `/interviews/${i.id}`, label: `Results of ${i.title}` },
       target: interviewTarget(i),
       tag: (className) => <StageKinds interview={i} className={className} />,
@@ -176,6 +180,9 @@ function rowView(row: Row): RowView {
     key: rowKey(row),
     name: padName(p),
     href: padHref(p),
+    problem: p.problemSlug
+      ? { href: problemHref(p.problemSlug), label: `Read the problem ${padName(p)}` }
+      : null,
     report: canOpenReport(p)
       ? { href: `/pads/${p.id}/report`, label: `Report for ${padName(p)}` }
       : null,
@@ -303,6 +310,13 @@ function HistoryCards({ rows, onDelete }: { rows: Row[]; onDelete: OnDelete }) {
               </p>
             </div>
             <div className="relative z-10 flex shrink-0 items-center gap-1">
+              {v.problem && (
+                <Button asChild variant="ghost" size="icon" className="size-10 [&_svg]:size-[18px]">
+                  <Link href={v.problem.href} aria-label={v.problem.label}>
+                    <BookOpenIcon />
+                  </Link>
+                </Button>
+              )}
               {v.report && (
                 <Button asChild variant="ghost" size="icon" className="size-10 [&_svg]:size-[18px]">
                   <Link href={v.report.href} aria-label={v.report.label}>
@@ -375,6 +389,13 @@ function HistoryTable({
                 <td className="px-4 py-2.5">{v.outcome}</td>
                 <td className="px-4 py-2.5 text-right">
                   <div className="inline-flex items-center gap-1">
+                    {v.problem && (
+                      <Button asChild variant="ghost" size="xs">
+                        <Link href={v.problem.href} aria-label={v.problem.label}>
+                          <BookOpenIcon /> <span className="hidden sm:inline">Problem</span>
+                        </Link>
+                      </Button>
+                    )}
                     {v.report && (
                       <Button asChild variant="ghost" size="xs">
                         <Link href={v.report.href} aria-label={v.report.label}>

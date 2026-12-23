@@ -509,17 +509,29 @@ test.describe('the pad fills the window exactly', () => {
   }
 });
 
-test('a past pad and its report link back to the problem in the library', async ({ page }) => {
-  await setup(page);
-  const href = '/software/practice?view=problems&problem=';
+test('a past problem can be read in full without starting anything', async ({ page }) => {
+  const backend = await setup(page);
+  const href = '/software/practice/problems/lru-cache';
   await page.goto(`/pads/${ENDED_PAD_ID}`);
-  await expect(page.getByTestId('source-link')).toHaveAttribute(
-    'href',
-    new RegExp(`^${href.replace('?', '\\?')}`),
-  );
+  await expect(page.getByTestId('source-link')).toHaveAttribute('href', href);
   await page.goto(`/pads/${ENDED_PAD_ID}/report`);
-  const link = page.getByRole('heading', { level: 1 }).getByRole('link');
-  const title = (await link.textContent()) ?? '';
-  await link.click();
-  await expect(page.getByTestId('selected-problem')).toHaveText(title);
+  await expect(page.getByRole('heading', { level: 1 }).getByRole('link')).toHaveAttribute(
+    'href',
+    href,
+  );
+  await page.goto('/software/interviews?view=history');
+  await page.getByRole('link', { name: 'Read the problem LRU Cache' }).click();
+  await expect(page).toHaveURL(new RegExp(`${href}$`));
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('LRU Cache');
+  await expect(page.getByTestId('problem-statement')).toContainText('Sample 1');
+  expect(backend.requests.some((r) => r.method === 'POST' && r.path === '/api/pads')).toBe(false);
+
+  await page.getByRole('button', { name: 'Solve on your own' }).click();
+  await expect(page).toHaveURL(/\/pads\/[0-9a-f-]{36}$/);
+  const create = backend.requests.find((r) => r.method === 'POST' && r.path === '/api/pads');
+  expect(create?.body).toMatchObject({
+    problemSlug: 'lru-cache',
+    durationMin: null,
+    interviewer: { enabled: false },
+  });
 });

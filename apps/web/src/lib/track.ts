@@ -59,9 +59,15 @@ export function practiceHref(
 
 export const PROBLEM_PARAM = 'problem';
 
-/** A coding problem in the library, opened on its card. */
+/** The problem library, with a problem's card open if one is given. */
+export function libraryHref(slug?: string): string {
+  const q = new URLSearchParams({ view: 'problems' });
+  if (slug) q.set(PROBLEM_PARAM, slug);
+  return withQuery(tabHref('software', 'practice'), q);
+}
+
 export const problemHref = (slug: string) =>
-  `${tabHref('software', 'practice')}?${new URLSearchParams({ view: 'problems', [PROBLEM_PARAM]: slug })}`;
+  `${tabHref('software', 'practice')}/problems/${encodeURIComponent(slug)}`;
 
 export const TOPICS_PARAM = 'topics';
 
