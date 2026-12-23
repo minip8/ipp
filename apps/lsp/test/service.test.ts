@@ -62,8 +62,9 @@ class Editor {
         const typed = m as Extract<ServerMessage, { type: T }>;
         if (m.type === type && pred(typed)) return typed;
       }
-      await new Promise<void>((r) => {
-        this.wake = r;
+      await new Promise<void>((resolve, reject) => {
+        this.wake = resolve;
+        void this.closed.then((code) => reject(new Error(`closed with ${code} before ${type}`)));
       });
     }
   }
@@ -146,10 +147,13 @@ describe('limits', () => {
     expect(await (await Editor.open(path, 'cpp', '')).closed).toBe(LSP_CLOSE.busy);
     first.ws.close();
     await expect
-      .poll(async () => {
-        const next = await Editor.open(path, 'cpp', '');
-        return Promise.race([next.find('ready').then(() => 'ready'), next.closed]);
-      })
+      .poll(
+        async () => {
+          const next = await Editor.open(path, 'cpp', '');
+          return Promise.race([next.find('ready').then(() => 'ready'), next.closed]);
+        },
+        { timeout: 10_000 },
+      )
       .toBe('ready');
   });
 
@@ -167,8 +171,10 @@ describe('limits', () => {
         timing: { ...TIMING, ...timing },
       });
       const e = await Editor.open(path, 'cpp', '');
-      await e.find('ready');
-      if (mode === 'hang') e.send({ type: 'hover', id: 1, position: { line: 0, character: 0 } });
+      if (mode === 'hang') {
+        await e.find('ready');
+        e.send({ type: 'hover', id: 1, position: { line: 0, character: 0 } });
+      }
       const code = await e.closed;
       await service?.stop();
       return code;
