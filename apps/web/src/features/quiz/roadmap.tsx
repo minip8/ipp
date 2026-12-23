@@ -692,7 +692,7 @@ export function QuizRoadmap({ track }: { track: Track }) {
         <Dialog open={selected !== null} onOpenChange={(open) => !open && select(null)}>
           <DialogContent
             className={cn(
-              'max-w-lg overflow-y-auto p-5',
+              'stable-gutter max-w-lg overflow-y-auto p-5',
               'max-sm:top-auto max-sm:bottom-0 max-sm:max-h-[85dvh] max-sm:w-full max-sm:max-w-none max-sm:translate-y-0 max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0 max-sm:pb-[calc(1.25rem_+_env(safe-area-inset-bottom))]',
             )}
           >

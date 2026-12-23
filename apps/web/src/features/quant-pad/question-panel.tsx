@@ -337,7 +337,7 @@ export function QuestionPanel({
         </h2>
         {current && !hosted && <QuestionTimer q={current} className="ml-auto" />}
       </header>
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="stable-gutter min-h-0 flex-1 overflow-y-auto">
         {hosted
           ? !current && <HostedWaiting round={round} />
           : round.phase === 'pending' && <Pending round={round} />}

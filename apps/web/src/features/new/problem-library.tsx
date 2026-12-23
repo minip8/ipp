@@ -375,7 +375,7 @@ export function ProblemLibrary({
       <Tabs value={lib.category} onValueChange={(v) => lib.setCategory(v as CategoryFilter)}>
         <TabsList
           aria-label="Category"
-          className="h-10 overflow-x-auto overflow-y-hidden border-b border-border px-1 sm:px-2"
+          className="h-10 overflow-x-auto overflow-y-hidden [scrollbar-width:none] border-b border-border px-1 sm:px-2"
         >
           {CATEGORY_TABS.map((t) => (
             <TabsTrigger key={t.value} value={t.value} className="shrink-0 after:bottom-0">

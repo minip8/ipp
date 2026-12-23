@@ -426,7 +426,7 @@ export function InterviewBuilder({ track, header }: { track: Track; header?: Rea
         id="interview-setup"
         // Never taller than the window (useFitBelow refines it): the options scroll inside and
         // Start stays in view.
-        className="min-w-0 scroll-mt-20 rounded-lg border border-border bg-surface lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto"
+        className="stable-gutter min-w-0 scroll-mt-20 rounded-lg border border-border bg-surface lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto"
         data-testid="builder-setup"
       >
         {header && <div className="border-b border-border p-4">{header}</div>}

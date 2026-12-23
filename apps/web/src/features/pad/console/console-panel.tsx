@@ -409,7 +409,7 @@ export function ConsolePanel({
       </div>
       <TabsContent
         value="result"
-        className="min-h-0 flex-1 overflow-y-auto focus-visible:outline-none"
+        className="stable-gutter min-h-0 flex-1 overflow-y-auto focus-visible:outline-none"
       >
         {!shown ? (
           <NoRunsYet blank={!problem} />
@@ -426,7 +426,7 @@ export function ConsolePanel({
       {problem && (
         <TabsContent
           value="custom"
-          className="min-h-0 flex-1 overflow-y-auto focus-visible:outline-none"
+          className="stable-gutter min-h-0 flex-1 overflow-y-auto focus-visible:outline-none"
         >
           <CustomTestsTab cs={cs} onRun={onRunCustom} problem={problem} />
         </TabsContent>

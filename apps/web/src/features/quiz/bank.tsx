@@ -518,7 +518,7 @@ export function QuestionBank({ topic }: { topic: string }) {
                 ref={pane}
                 aria-label="Question"
                 className={cn(
-                  'min-w-0 lg:-mx-1 lg:min-h-0 lg:overflow-y-auto lg:px-1',
+                  'stable-gutter min-w-0 lg:-mx-1 lg:min-h-0 lg:overflow-y-auto lg:px-1',
                   view === 'subtopic' && 'hidden lg:block',
                 )}
               >

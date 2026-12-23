@@ -93,10 +93,10 @@ export function AuthForm({ mode }: { mode: 'sign-in' | 'sign-up' }) {
     (error.status === 401 || error.status === 422 || error.status === 400) &&
     field === 'password';
 
-  if (signedIn) return <div className="min-h-dvh bg-bg" />;
+  if (signedIn) return <div className="min-h-dvh bg-bg" data-app-shell />;
 
   return (
-    <div className="flex min-h-dvh flex-col bg-bg">
+    <div className="flex min-h-dvh flex-col bg-bg" data-app-shell>
       <header className="flex h-14 shrink-0 items-center px-4 sm:px-6">
         <Logo />
       </header>

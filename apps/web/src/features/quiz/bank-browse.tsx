@@ -383,7 +383,11 @@ export function SubtopicPanel({
           </EmptyState>
         </div>
       ) : (
-        <div ref={ref} className="min-h-0 space-y-2 lg:overflow-y-auto" data-testid="bank-list">
+        <div
+          ref={ref}
+          className="stable-gutter min-h-0 space-y-2 lg:overflow-y-auto"
+          data-testid="bank-list"
+        >
           <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface">
             {items.map((i) => {
               const q = i.question;

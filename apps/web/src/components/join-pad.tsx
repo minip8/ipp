@@ -192,7 +192,7 @@ function Invite({ token }: { token: string }) {
 
 export function JoinPad({ token }: { token: string }) {
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div className="flex min-h-dvh flex-col" data-app-shell>
       <header className="flex h-14 shrink-0 items-center px-4">
         <Logo />
       </header>

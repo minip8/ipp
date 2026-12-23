@@ -635,7 +635,7 @@ export const ChatPanel = forwardRef<ChatHandle, ChatPanelProps>(function ChatPan
         <div
           ref={scroller}
           onScroll={onScroll}
-          className="h-full overflow-y-auto px-3 py-4"
+          className="stable-gutter h-full overflow-y-auto px-3 py-4"
           aria-live="polite"
           aria-relevant="additions"
         >

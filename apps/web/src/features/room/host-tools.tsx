@@ -295,7 +295,7 @@ export function SecondOpinion() {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-3">
+      <div className="stable-gutter min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-3">
         <OnlyYou>Only you see this. The AI never writes in the chat.</OnlyYou>
         {keyState && keyState !== 'active' ? (
           <AiKeyPrompt

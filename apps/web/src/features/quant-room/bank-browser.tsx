@@ -290,7 +290,10 @@ export function BankBrowser({
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto" aria-busy={loading || undefined}>
+      <div
+        className="stable-gutter min-h-0 flex-1 overflow-y-auto"
+        aria-busy={loading || undefined}
+      >
         {error ? (
           <ErrorState error={error} onRetry={onRetry} compact />
         ) : !view ? (
