@@ -235,7 +235,7 @@ function OpenQuestion({ q, compact }: { q: HostRoundQuestion; compact: boolean }
   const scored = room.draft.score !== null;
   return (
     <div className="flex h-full flex-col" data-testid="open-question" data-index={q.index}>
-      <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto px-4 py-3">
+      <div className="stable-gutter min-h-0 flex-1 space-y-3.5 overflow-y-auto px-4 py-3">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <h3 className="text-sm font-semibold">Question {q.index + 1}</h3>
           <Badge tone="accent">Open</Badge>
@@ -621,13 +621,13 @@ function Lists() {
       </div>
       <TabsContent
         value="queue"
-        className="min-h-0 flex-1 overflow-y-auto focus-visible:outline-none"
+        className="stable-gutter min-h-0 flex-1 overflow-y-auto focus-visible:outline-none"
       >
         <Queue />
       </TabsContent>
       <TabsContent
         value="asked"
-        className="min-h-0 flex-1 overflow-y-auto focus-visible:outline-none"
+        className="stable-gutter min-h-0 flex-1 overflow-y-auto focus-visible:outline-none"
       >
         <Asked />
       </TabsContent>
@@ -712,7 +712,8 @@ export function HostDesk({ compact }: { compact: boolean }) {
           onLayoutChanged={layout.onLayoutChanged}
         >
           <Panel id="now" defaultSize="64%" minSize="200px">
-            <div className="h-full overflow-y-auto">{now}</div>
+            {/* An open question scrolls inside itself, above its fixed verdict bar. */}
+            <div className={cn('h-full', !open && 'stable-gutter overflow-y-auto')}>{now}</div>
           </Panel>
           <ResizeHandle vertical />
           <Panel id="lists" defaultSize="36%" minSize="120px">

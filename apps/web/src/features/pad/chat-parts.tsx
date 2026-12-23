@@ -57,6 +57,8 @@ export function NewMessagesButton({ unseen, onClick }: { unseen: number; onClick
   );
 }
 
+const COMPOSER_MAX_PX = 176;
+
 export function ChatComposer({
   input,
   placeholder,
@@ -78,8 +80,12 @@ export function ChatComposer({
   useLayoutEffect(() => {
     const el = input.current;
     if (!el) return;
+    // Measured without a scrollbar: one at the collapsed height would narrow the text and add a line.
+    el.style.overflowY = 'hidden';
     el.style.height = 'auto';
-    el.style.height = `${Math.min(el.scrollHeight, 180)}px`;
+    const full = el.scrollHeight;
+    el.style.height = `${Math.min(full, COMPOSER_MAX_PX)}px`;
+    if (full > COMPOSER_MAX_PX) el.style.overflowY = 'auto';
   }, [draft]);
   return (
     <form
@@ -107,7 +113,7 @@ export function ChatComposer({
             if (e.key === 'Escape') input.current?.blur();
           }}
           placeholder={placeholder}
-          className="max-h-44 min-h-[22px] flex-1 resize-none bg-transparent py-0.5 text-[13.5px] leading-[22px] outline-none placeholder:text-fg-subtle max-lg:py-1.5 max-lg:text-base max-lg:leading-6"
+          className="min-h-[22px] flex-1 resize-none bg-transparent py-0.5 text-[13.5px] leading-[22px] outline-none placeholder:text-fg-subtle max-lg:py-1.5 max-lg:text-base max-lg:leading-6"
         />
         <Button
           type="submit"

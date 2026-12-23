@@ -105,7 +105,7 @@ export function ChangeProblemDialog({
           <div
             role="radiogroup"
             aria-label="Problem"
-            className="h-72 divide-y divide-border overflow-y-auto rounded-md border border-border max-lg:h-[min(18rem,45dvh)]"
+            className="stable-gutter h-72 divide-y divide-border overflow-y-auto rounded-md border border-border max-lg:h-[min(18rem,45dvh)]"
           >
             {/* biome-ignore lint/a11y/useSemanticElements: rows carry badges, not just a label */}
             <button

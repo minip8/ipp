@@ -276,6 +276,15 @@
   }
 }
 
+/*
+ * For panels that scroll on their own and whose content or height changes while in view: keeps
+ * the scrollbar's space free, so text does not rewrap when the bar comes and goes. No effect
+ * until the element is a scroll container. Do not nest two: each one reserves its own space.
+ */
+@utility stable-gutter {
+  scrollbar-gutter: stable;
+}
+
 @layer utilities {
   .tabular {
     font-variant-numeric: tabular-nums;

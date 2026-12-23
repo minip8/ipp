@@ -156,7 +156,7 @@ export function HostSetup({ header }: { header?: ReactNode }) {
           ref={setupPanel}
           // Never taller than the window (useFitBelow refines the height): the settings scroll
           // inside the panel and Start stays in view.
-          className="min-w-0 scroll-mt-20 rounded-lg border border-border bg-surface lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto"
+          className="stable-gutter min-w-0 scroll-mt-20 rounded-lg border border-border bg-surface lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto"
         >
           {header && <div className="border-b border-border p-4">{header}</div>}
           <div className="border-b border-border p-4">

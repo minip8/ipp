@@ -480,7 +480,7 @@ export function Player({
             </div>
           )}
           <div
-            className="h-[360px] overflow-auto bg-editor sm:h-[460px]"
+            className="stable-gutter h-[360px] overflow-auto bg-editor sm:h-[460px]"
             data-testid="playback-code"
           >
             {code.trim() ? (

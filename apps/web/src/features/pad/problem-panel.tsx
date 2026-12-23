@@ -113,14 +113,14 @@ export function ProblemPanel({
       </TabsList>
       <TabsContent
         value="problem"
-        className="min-h-0 flex-1 overflow-y-auto focus-visible:outline-none"
+        className="stable-gutter min-h-0 flex-1 overflow-y-auto focus-visible:outline-none"
       >
         <ProblemTab onChangeProblem={onChangeProblem} />
       </TabsContent>
       {isHost && (
         <TabsContent
           value="guide"
-          className="min-h-0 flex-1 overflow-y-auto focus-visible:outline-none"
+          className="stable-gutter min-h-0 flex-1 overflow-y-auto focus-visible:outline-none"
         >
           <HostGuide />
         </TabsContent>
