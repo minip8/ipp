@@ -258,6 +258,7 @@ export class MockInterviews {
         difficulty: problem?.difficulty ?? null,
         accepted: false,
         role: 'owner',
+        solo: false,
         quantPath: null,
       });
     } else {

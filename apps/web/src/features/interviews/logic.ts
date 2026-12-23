@@ -63,6 +63,7 @@ function stagePad(interview: Interview, pads: readonly PadSummary[]): PadSummary
     difficulty: null,
     accepted: false,
     role: 'owner',
+    solo: false,
     quantPath: null,
   };
 }

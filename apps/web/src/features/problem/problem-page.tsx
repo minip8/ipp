@@ -11,6 +11,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ApiRequestError, api } from '@/lib/api';
 import { qk, useProblemProgress } from '@/lib/queries';
 import { libraryHref } from '@/lib/track';
+import { Attempts } from './attempts';
 import { SolveActions, StatusLine } from './solve';
 import { ProblemBadges, ProblemStatement } from './statement';
 
@@ -66,6 +67,7 @@ export function ProblemPage({ slug }: { slug: string }) {
                 {status && <StatusLine status={status} />}
                 <SolveActions problem={problem.data} />
               </Card>
+              <Attempts slug={slug} />
             </div>
           </div>
         </>

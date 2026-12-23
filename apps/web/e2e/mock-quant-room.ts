@@ -362,6 +362,7 @@ export class MockQuantRooms {
       difficulty: null,
       accepted: false,
       role: d.role,
+      solo: false,
       quantPath: null,
       interviewId: d.pad.interviewId,
     };

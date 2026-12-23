@@ -381,6 +381,7 @@ export class MockQuantRounds {
       difficulty: null,
       accepted: false,
       role: d.role,
+      solo: false,
       quantPath: this.rounds.get(id)?.state.path ?? null,
       interviewId: d.pad.interviewId,
     };
