@@ -1,5 +1,5 @@
 'use client';
-import { type Language, type Run, YDOC } from '@ipp/contracts';
+import { isLspLanguage, type Language, type Run, YDOC } from '@ipp/contracts';
 import type * as MonacoNS from 'monaco-editor';
 import { useTheme } from 'next-themes';
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils';
 import type { Collab } from '../collab';
 import { MonacoBinding } from './binding';
 import { parseDiagnostics } from './diagnostics';
+import { attachLanguageServer } from './language-server';
 import { loadKeymap, loadMonaco, type Monaco } from './monaco-loader';
 import type { EditorSettings } from './settings';
 
@@ -54,6 +55,9 @@ function defineThemes(monaco: Monaco) {
       'editorWidget.background': '#ffffff',
       'editorWidget.border': '#dfe2e7',
       'editorSuggestWidget.selectedBackground': '#e8efff',
+      'editorSuggestWidget.selectedForeground': '#1f2328',
+      'editorSuggestWidget.selectedIconForeground': '#1f2328',
+      'editorSuggestWidget.focusHighlightForeground': '#2a62d6',
       focusBorder: '#00000000',
     },
   });
@@ -114,6 +118,8 @@ function monoFamily() {
 export const CodeEditor = forwardRef<
   EditorHandle,
   {
+    padId: string;
+    getTicket: () => Promise<string>;
     collab: Collab | null;
     synced: boolean;
     language: Language;
@@ -129,6 +135,8 @@ export const CodeEditor = forwardRef<
   }
 >(function CodeEditor(
   {
+    padId,
+    getTicket,
     collab,
     synced,
     language,
@@ -368,6 +376,23 @@ export const CodeEditor = forwardRef<
       if (bindingRef.current === binding) bindingRef.current = null;
     };
   }, [monaco, editor, collab, synced, language, settings.tabSize]);
+
+  // After the effect above, which creates the model.
+  const { autocomplete, liveErrors } = settings;
+  const assisted = !readOnly && (autocomplete || liveErrors);
+  useEffect(() => {
+    const model = models.current.get(language);
+    if (!monaco || !editor || !model || !synced || !assisted || !isLspLanguage(language)) return;
+    return attachLanguageServer({
+      monaco,
+      editor,
+      model,
+      language,
+      padId,
+      getTicket,
+      showErrors: liveErrors,
+    });
+  }, [monaco, editor, synced, language, assisted, liveErrors, padId, getTicket]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: re-register when the command list changes
   useEffect(() => {

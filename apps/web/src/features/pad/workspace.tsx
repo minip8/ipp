@@ -462,6 +462,8 @@ export function Workspace() {
         <CodeEditor
           ref={editorRef}
           className={cn('absolute inset-0', view !== 'code' && 'invisible')}
+          padId={state.pad.id}
+          getTicket={pad.getTicket}
           collab={collab}
           synced={pad.synced}
           language={lang}

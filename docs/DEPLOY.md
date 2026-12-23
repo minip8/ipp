@@ -1,6 +1,6 @@
 # Deploying interview++
 
-Two hosts: an **app host** (TLS proxy, web, API,
+Two hosts: an **app host** (TLS proxy, web, API, language servers,
 Postgres, Redis) and a **judge host** that runs untrusted code under gVisor and can reach nothing
 but Redis. Files are in `infra/deploy/`.
 

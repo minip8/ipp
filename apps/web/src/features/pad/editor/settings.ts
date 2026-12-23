@@ -9,6 +9,7 @@ export const EditorSettings = z.object({
   keymap: z.enum(['standard', 'vim', 'emacs']).catch('standard'),
   wordWrap: z.boolean().catch(false),
   autocomplete: z.boolean().catch(true),
+  liveErrors: z.boolean().catch(true),
   minimap: z.boolean().catch(false),
   lineNumbers: z.enum(['on', 'relative']).catch('on'),
   ligatures: z.boolean().catch(false),

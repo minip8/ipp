@@ -1,4 +1,4 @@
-# Production stack for the app host: TLS proxy, web, API, Postgres, Redis.
+# Production stack for the app host: TLS proxy, web, API, language servers, Postgres, Redis.
 # The judge does NOT run here; it runs on its own VM and reaches Redis over the private network.
 #
 #   cd infra/deploy && cp env.prod.example .env.prod   # fill it in
@@ -69,12 +69,43 @@ services:
       target: api
     image: ipp-api:prod
     restart: unless-stopped
-    environment: *app-env
+    environment:
+      <<: *app-env
+      LSP_SOCKET: /run/ipp-lsp/lsp.sock
+    volumes: ["lsp_socket:/run/ipp-lsp:ro"]
     networks:
       app: { ipv4_address: 172.28.0.4 }
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
+
+  # clangd and Pyright, reading strangers' code (which they parse, never run). No network, secrets
+  # or writable disk; the API reaches it through the socket alone. Root only to start each language
+  # server as a user of its own; gid 1000 is the API's user, who may open the socket.
+  lsp:
+    build:
+      context: ../..
+      dockerfile: infra/deploy/Dockerfile
+      target: lsp
+    restart: unless-stopped
+    init: true
+    user: "0:1000"
+    network_mode: none
+    environment:
+      LSP_SOCKET: /run/ipp-lsp/lsp.sock
+      LSP_MEMORY_MB: ${LSP_MEMORY_MB:-1700}
+    volumes: ["lsp_socket:/run/ipp-lsp"]
+    read_only: true
+    tmpfs: ["/tmp:size=64m,mode=1777,noexec,nosuid,nodev"]
+    cap_drop: [ALL]
+    cap_add: [SETUID, SETGID, KILL]
+    security_opt: ["no-new-privileges:true"]
+    # The host has 8 GB for everything, and builds the images too: this goes first when it runs out.
+    mem_limit: 2g
+    memswap_limit: 2g
+    oom_score_adj: 800
+    cpus: 1.0
+    pids_limit: 512
 
   # One-off commands (migrations, seeding) in the API image, without the API's fixed address.
   tools:
@@ -131,5 +162,6 @@ networks:
 volumes:
   pgdata:
   redisdata:
+  lsp_socket:
   caddy_data:
   caddy_config:

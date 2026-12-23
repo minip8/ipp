@@ -17,6 +17,7 @@ import { startQuantSweeper } from './quant/sweeper';
 import { RateLimiter } from './ratelimit';
 import { Collab } from './realtime/collab';
 import { EventsGateway } from './realtime/events';
+import { LspGateway } from './realtime/lsp';
 import { createRooms } from './realtime/rooms';
 import { Tickets } from './realtime/tickets';
 import { RunService } from './runs/service';
@@ -37,7 +38,7 @@ export interface Api {
   stop(): Promise<void>;
 }
 
-const PAD_WS = /^\/ws\/pads\/([0-9a-f-]{36})$/;
+const PAD_WS = /^\/ws\/pads\/([0-9a-f-]{36})(\/lsp)?$/;
 
 export async function createApi(opts: ApiOptions): Promise<Api> {
   const { config, log } = opts;
@@ -71,6 +72,7 @@ export async function createApi(opts: ApiOptions): Promise<Api> {
   ctx.runs = new RunService(ctx);
   ctx.ai = new InterviewerHost(ctx, opts.interviewerFactory);
   const events = new EventsGateway(ctx);
+  const lsp = new LspGateway(ctx);
   const app = createHttpApp(ctx);
 
   await ctx.runs.start();
@@ -131,7 +133,7 @@ export async function createApi(opts: ApiOptions): Promise<Api> {
           if (url.pathname === '/collab') return ctx.collab.handleUpgrade(req, socket, head);
           const m = PAD_WS.exec(url.pathname);
           if (m?.[1]) {
-            void events
+            void (m[2] ? lsp : events)
               .handleUpgrade(req, socket, head, m[1], url.searchParams.get('ticket'))
               .catch((err) => {
                 log.error({ err }, 'ws upgrade failed');
@@ -151,6 +153,7 @@ export async function createApi(opts: ApiOptions): Promise<Api> {
         : Promise.resolve();
       await ctx.runs.stop();
       events.stop();
+      lsp.stop();
       await ctx.collab.stop();
       ctx.rooms.closeAll();
       server?.closeIdleConnections();

@@ -59,6 +59,8 @@ const Env = z.object({
   ),
   /** Comma-separated proxy IPs whose X-Forwarded-For is believed. */
   TRUSTED_PROXIES: withDefault(z.string(), '127.0.0.1,::1'),
+  /** Unix socket of apps/lsp. Without it (outside development) pads have no language servers. */
+  LSP_SOCKET: opt(z.string()),
 });
 
 export interface RateLimit {
@@ -91,6 +93,7 @@ export interface Limits {
   historyDeletes: { userBurst: RateLimit };
   trackChanges: { userBurst: RateLimit };
   templateWrites: { userBurst: RateLimit; userDaily: RateLimit };
+  lspSocketsPerUser: number;
   interviewerMessagesPerPad: number;
   quantInterviewerMessagesPerMinute: number;
   collab: {
@@ -145,6 +148,7 @@ export const DEFAULT_LIMITS: Limits = {
     userBurst: { limit: 12, windowSec: 60 },
     userDaily: { limit: 500, windowSec: 86_400 },
   },
+  lspSocketsPerUser: 2,
   interviewerMessagesPerPad: 200,
   quantInterviewerMessagesPerMinute: 8,
   collab: { docBytes: 16 * 1024 * 1024, preAuthBytes: 64 * 1024, authTimeoutMs: 15_000 },
@@ -180,6 +184,7 @@ export interface Config {
   trustProxy: boolean;
   /** Normalised (no ::ffff: prefix) peer addresses allowed to set X-Forwarded-For. */
   trustedProxies: string[];
+  lspSocket: string | null;
   limits: Limits;
   timing: {
     tickMs: number;
@@ -246,6 +251,7 @@ export function loadConfig(overrides: Partial<Config> = {}): Config {
     trustedProxies: e.TRUSTED_PROXIES.split(',')
       .map((s) => normalizeIp(s.trim()))
       .filter(Boolean),
+    lspSocket: e.LSP_SOCKET ?? (e.NODE_ENV === 'development' ? '/tmp/ipp-lsp.sock' : null),
     limits: DEFAULT_LIMITS,
     timing: {
       tickMs: 5000,

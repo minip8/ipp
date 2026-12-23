@@ -1,7 +1,7 @@
 import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { CAPS, ClientEvent, type Language, type ServerEvent } from '@ipp/contracts';
-import { messages, padMembers, pads, timelineEvents } from '@ipp/db';
+import { messages, pads, timelineEvents } from '@ipp/db';
 import { and, eq, isNull } from '@ipp/db/orm';
 import { WebSocket, WebSocketServer } from 'ws';
 import type { Ctx } from '../context';
@@ -10,6 +10,7 @@ import { changeLanguage } from '../pads/service';
 import { roundView } from '../quant/round';
 import { messageView } from '../views';
 import type { RoomClient } from './rooms';
+import { admitMember, startHeartbeat } from './sockets';
 
 const MAX_FRAME_BYTES = 64 * 1024;
 
@@ -18,18 +19,7 @@ export class EventsGateway {
   private heartbeat: NodeJS.Timeout;
 
   constructor(private readonly ctx: Ctx) {
-    this.heartbeat = setInterval(() => {
-      for (const ws of this.wss.clients) {
-        const w = ws as WebSocket & { alive?: boolean };
-        if (w.alive === false) {
-          w.terminate();
-          continue;
-        }
-        w.alive = false;
-        w.ping();
-      }
-    }, 30_000);
-    this.heartbeat.unref();
+    this.heartbeat = startHeartbeat(this.wss);
   }
 
   async handleUpgrade(
@@ -39,18 +29,9 @@ export class EventsGateway {
     padId: string,
     ticket: string | null,
   ) {
-    const reject = (status: number, text: string) => {
-      socket.write(`HTTP/1.1 ${status} ${text}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
-      socket.destroy();
-    };
-    const claims = await this.ctx.tickets.redeem(ticket);
-    if (!claims || claims.padId !== padId) return reject(401, 'Unauthorized');
-    const [member] = await this.ctx.db
-      .select({ role: padMembers.role })
-      .from(padMembers)
-      .where(and(eq(padMembers.padId, padId), eq(padMembers.userId, claims.userId)));
-    if (!member) return reject(403, 'Forbidden');
-    this.wss.handleUpgrade(req, socket, head, (ws) => this.onConnection(ws, padId, claims.userId));
+    const userId = await admitMember(this.ctx, socket, padId, ticket);
+    if (!userId) return;
+    this.wss.handleUpgrade(req, socket, head, (ws) => this.onConnection(ws, padId, userId));
   }
 
   private onConnection(ws: WebSocket, padId: string, userId: string): void {
@@ -62,11 +43,6 @@ export class EventsGateway {
       },
       close: (code, reason) => ws.close(code, reason),
     };
-    const w = ws as WebSocket & { alive?: boolean };
-    w.alive = true;
-    ws.on('pong', () => {
-      w.alive = true;
-    });
     ctx.rooms.join(padId, client);
     ws.on('close', () => {
       ctx.rooms.leave(padId, client);
