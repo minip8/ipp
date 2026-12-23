@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/button';
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@/components/ui/menu';
 import { Tooltip } from '@/components/ui/tooltip';
 import { Avatar } from '@/components/user-menu';
+import { soloDetail, soloHome } from '@/features/problem/logic';
 import { hostOf } from '@/features/room/logic';
 import { formatTimeOfDay } from '@/lib/format';
 import { storage } from '@/lib/storage';
@@ -30,6 +31,11 @@ import { usePad } from './session';
 import { StageChip, useStage } from './stage';
 import { timerView } from './timer';
 import { presenceUser } from './yjs-guards';
+
+function endLabel(state: Parameters<typeof soloDetail>[0], hasNext: boolean | undefined) {
+  if (hasNext) return 'End stage';
+  return soloDetail(state) ? 'Finish' : 'End interview';
+}
 
 export function useNow(intervalMs = 1000) {
   const [now, setNow] = useState(() => Date.now());
@@ -200,16 +206,24 @@ type TopBarProps = {
 /**
  * The way back: the Interviews tab of the pad's own track (a quant pad's is Quant's). A stage's
  * pad goes back to its interview's page; the pad of a one-stage interview to the Interviews tab
- * the user is in (the pad does not say which track its interview was built in).
+ * the user is in (the pad does not say which track its interview was built in). A solo pad goes
+ * back to its problem.
  */
 function Home({ className }: { className?: string }) {
   const { me, state, interview } = usePad();
   const remembered = useTrack();
   const staged = interview && interview.total > 1;
+  const solo = soloDetail(state);
   const href = staged
     ? `/interviews/${interview.id}`
-    : interviewsHref(state.pad.interviewId ? remembered : padTrack(state.pad));
-  const label = staged ? 'Back to the interview' : 'Back to interviews';
+    : solo
+      ? soloHome(state.pad)
+      : interviewsHref(state.pad.interviewId ? remembered : padTrack(state.pad));
+  const label = staged
+    ? 'Back to the interview'
+    : solo
+      ? 'Back to the problem'
+      : 'Back to interviews';
   return me.guest ? (
     <span className={cn('p-1', className)}>
       <LogoMark />
@@ -269,7 +283,7 @@ function CompactTopBar({ onSettings, onShortcuts, onEnd, onShare }: TopBarProps)
             {(canEnd || canReport) && (canShare || onSettings || onShortcuts) && <MenuSeparator />}
             {canEnd && (
               <MenuItem onSelect={onEnd}>
-                <FlagIcon /> {stage?.hasNext ? 'End stage' : 'End interview'}
+                <FlagIcon /> {endLabel(state, stage?.hasNext)}
               </MenuItem>
             )}
             {canReport && (
@@ -362,7 +376,7 @@ export function TopBar(props: TopBarProps) {
             )
           : state.role === 'owner' && (
               <Button size="sm" variant="secondary" className="ml-1" onClick={onEnd}>
-                {stage?.hasNext ? 'End stage' : 'End interview'}
+                {endLabel(state, stage?.hasNext)}
               </Button>
             )}
       </div>

@@ -64,6 +64,14 @@ for (const width of WIDTHS) {
         await page.getByTestId('problem-statement').waitFor();
         await shoot(page, 'problem-page', { fullPage: true });
       }
+      if (want('solo-history')) {
+        await setup(page, (b) => {
+          for (const p of b.summaries) if (p.role === 'owner') p.solo = true;
+        });
+        await page.goto('/software/practice?view=history');
+        await page.getByRole('region', { name: 'Problems on your own' }).waitFor();
+        await shoot(page, 'solo-history', { fullPage: true });
+      }
       if (want('quiz-history')) {
         await page.goto('/software/practice?view=history');
         await page.getByRole('region', { name: 'Past quizzes' }).waitFor();

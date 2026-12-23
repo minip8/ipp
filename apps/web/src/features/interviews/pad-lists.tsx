@@ -46,9 +46,11 @@ const deleteTarget = (p: PadSummary): DeleteTarget => ({
   problemTitle: padName(p),
   status: p.status,
   role: p.role,
+  solo: p.solo,
 });
 
-const padHref = (p: PadSummary) => (canOpenReport(p) ? `/pads/${p.id}/report` : `/pads/${p.id}`);
+const padHref = (p: PadSummary) =>
+  canOpenReport(p) && !p.solo ? `/pads/${p.id}/report` : `/pads/${p.id}`;
 
 const COLUMNS: Record<Track, { name: string; kind: string }> = {
   software: { name: 'Problem', kind: 'Language' },
@@ -279,9 +281,17 @@ export function ActiveRows({ rows, onDelete }: { rows: Row[]; onDelete: OnDelete
   );
 }
 
-function HistoryCards({ rows, onDelete }: { rows: Row[]; onDelete: OnDelete }) {
+function HistoryCards({
+  label,
+  rows,
+  onDelete,
+}: {
+  label: string;
+  rows: Row[];
+  onDelete: OnDelete;
+}) {
   return (
-    <ul className="divide-y divide-border md:hidden" aria-label="Finished interviews">
+    <ul className="divide-y divide-border md:hidden" aria-label={label}>
       {rows.map((row) => {
         const v = rowView(row);
         return (
@@ -418,35 +428,51 @@ function HistoryTable({
   );
 }
 
-const EMPTY: Record<Track, string> = {
-  software: 'Interviews you finish show up here, each with a report.',
-  quant: 'Interviews and quant rooms you finish show up here, each with a report.',
-};
+const HISTORY = {
+  software: {
+    title: 'Finished interviews',
+    empty: 'No finished interviews yet',
+    hint: 'Interviews you finish show up here, each with a report.',
+  },
+  quant: {
+    title: 'Finished interviews',
+    empty: 'No finished interviews yet',
+    hint: 'Interviews and quant rooms you finish show up here, each with a report.',
+  },
+  solo: {
+    title: 'Problems on your own',
+    empty: 'No finished problems yet',
+    hint: 'Problems you solve on your own show up here once you finish them.',
+  },
+} as const;
 
 export function History({
   track,
+  solo = false,
   rows,
   onDelete,
 }: {
   track: Track;
+  solo?: boolean;
   rows: Row[];
   onDelete: OnDelete;
 }) {
+  const copy = HISTORY[solo ? 'solo' : track];
   return (
     <Card aria-labelledby="history-heading">
       <CardHeader>
-        <CardTitle id="history-heading">Finished interviews</CardTitle>
+        <CardTitle id="history-heading">{copy.title}</CardTitle>
         {rows.length > 0 && (
           <span className="text-xs text-fg-subtle tabular">{rows.length} completed</span>
         )}
       </CardHeader>
       {rows.length === 0 ? (
-        <EmptyState icon={HistoryIcon} title="No finished interviews yet">
-          {EMPTY[track]}
+        <EmptyState icon={HistoryIcon} title={copy.empty}>
+          {copy.hint}
         </EmptyState>
       ) : (
         <>
-          <HistoryCards rows={rows} onDelete={onDelete} />
+          <HistoryCards label={copy.title} rows={rows} onDelete={onDelete} />
           <HistoryTable track={track} rows={rows} onDelete={onDelete} />
         </>
       )}

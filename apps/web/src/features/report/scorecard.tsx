@@ -491,16 +491,15 @@ function NoAssessment({ report, pad }: { report: Report; pad: PadDetail }) {
   if (why === 'not_requested') return <RoomAssessmentOffer pad={pad} />;
   if (why === 'interviewer_off')
     return (
-      <Notice icon={<BotOffIcon className="size-4" />} title="No AI assessment for this interview">
-        The AI interviewer was turned off for this interview, so there is no written assessment.{' '}
-        {below}
+      <Notice icon={<BotOffIcon className="size-4" />} title="No AI assessment">
+        The AI interviewer was off, so there is no written assessment. {below}
       </Notice>
     );
   if (why === 'failed')
     return (
       <Notice
         icon={<BotOffIcon className="size-4" />}
-        title="No AI assessment for this interview"
+        title="No AI assessment"
         action={
           owner && (
             <Button

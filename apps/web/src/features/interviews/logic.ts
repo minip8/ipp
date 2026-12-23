@@ -7,7 +7,8 @@
  * rooms are Software, quant rounds and quant rooms Quant). A staged interview belongs to the
  * track it was built in (`interview.track`), whatever its stages are, and is one row: its
  * stages' pads (`interviewId` set) are never listed on their own. A one-stage interview is
- * shown as its pad would be, and opens its pad's report.
+ * shown as its pad would be, and opens its pad's report. Solo pads (`isSolo`) are practice, not
+ * interviews: Practice lists them, with the same rows (`soloRows`).
  */
 import { type Interview, type PadSummary, padTrack, type Track } from '@ipp/contracts';
 
@@ -26,7 +27,7 @@ type TrackPads = { active: PadSummary[]; ended: PadSummary[] };
  * way and finished. A stage's pad is its interview's, never a row of its own.
  */
 export function padsInTrack(pads: readonly PadSummary[], track: Track): TrackPads {
-  const mine = pads.filter((p) => p.interviewId === null && padTrack(p) === track);
+  const mine = pads.filter((p) => p.interviewId === null && !p.solo && padTrack(p) === track);
   return {
     active: mine.filter((p) => p.status === 'active'),
     ended: mine.filter((p) => p.status === 'ended'),
@@ -95,6 +96,12 @@ export function rowsInTrack(
       ...list.map((pad): Row => ({ kind: 'pad', pad })),
     ]);
   return { active: rows('active', own.active), ended: rows('ended', own.ended) };
+}
+
+export function soloRows(pads: readonly PadSummary[]): TrackRows {
+  const rows = (status: PadSummary['status']) =>
+    pads.filter((p) => p.solo && p.status === status).map((pad): Row => ({ kind: 'pad', pad }));
+  return { active: rows('active'), ended: rows('ended') };
 }
 
 const solvedStages = (interview: Interview, pads: readonly PadSummary[]) =>

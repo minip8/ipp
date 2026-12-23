@@ -1,6 +1,6 @@
 import { Interview, PadSummary } from '@ipp/contracts';
 import { describe, expect, it } from 'vitest';
-import { padsInTrack, rowsInTrack } from './logic';
+import { padsInTrack, rowKey, rowsInTrack, soloRows } from './logic';
 
 const pad = (over: Partial<PadSummary> & Pick<PadSummary, 'id'>): PadSummary =>
   PadSummary.parse({
@@ -105,6 +105,23 @@ describe('the pads of a track', () => {
       expect([...active, ...ended].map((p) => p.id)).not.toContain(id(7));
       expect([...active, ...ended].map((p) => p.id)).not.toContain(id(8));
     }
+  });
+});
+
+describe('solo pads', () => {
+  it('are listed by Practice or Interviews, never both and never neither', () => {
+    const pads = [
+      ...PADS,
+      pad({ id: id(20), solo: true, status: 'active', endedAt: null }),
+      pad({ id: id(21), solo: true }),
+    ];
+    const solo = soloRows(pads);
+    expect([...solo.active, ...solo.ended].map(rowKey)).toEqual([`pad:${id(20)}`, `pad:${id(21)}`]);
+    const listed = (['software', 'quant'] as const).flatMap((t) => {
+      const { active, ended } = padsInTrack(pads, t);
+      return [...active, ...ended].map((p) => p.id);
+    });
+    expect(listed.toSorted()).toEqual(PADS.map((p) => p.id).toSorted());
   });
 });
 

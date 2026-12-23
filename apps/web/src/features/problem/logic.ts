@@ -1,4 +1,15 @@
-import type { PadSummary } from '@ipp/contracts';
+import { isSolo, type PadDetail, type PadSummary } from '@ipp/contracts';
+import { libraryHref, problemHref } from '@/lib/track';
+
+export const soloDetail = (d: Pick<PadDetail, 'pad' | 'messages'>) =>
+  isSolo(
+    d.pad,
+    d.messages.some((m) => m.role === 'interviewer'),
+  );
+
+/** Where a solo pad leads back to. */
+export const soloHome = (pad: Pick<PadDetail['pad'], 'problemSlug'>) =>
+  pad.problemSlug ? problemHref(pad.problemSlug) : libraryHref();
 
 /** The caller's pads on a problem, in the order given (the API's: newest first). */
 export const attemptsOn = (pads: readonly PadSummary[], slug: string) =>

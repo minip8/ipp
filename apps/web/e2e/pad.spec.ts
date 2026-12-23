@@ -559,3 +559,25 @@ test('an unfinished solo attempt is resumed instead of starting another', async 
   await expect(page).toHaveURL(new RegExp(`/pads/${ACTIVE_PAD_ID}$`));
   expect(backend.requests.some((r) => r.method === 'POST' && r.path === '/api/pads')).toBe(false);
 });
+
+test('a solo attempt is practice: finished back to its problem, listed under Practice only', async ({
+  page,
+}) => {
+  await setup(page, (b) => {
+    for (const p of b.summaries) if (p.id === ENDED_PAD_ID) p.solo = true;
+  });
+  await page.goto('/software/practice/problems/lru-cache');
+  await page.getByRole('button', { name: 'Solve on your own' }).click();
+  await expect(page).toHaveURL(/\/pads\/[0-9a-f-]{36}$/);
+  await page.getByRole('button', { name: 'Finish' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Finish' }).click();
+  await expect(page).toHaveURL(/\/software\/practice\/problems\/lru-cache$/);
+
+  await page.goto('/software/practice?view=history');
+  await page.getByRole('table').getByRole('link', { name: 'LRU Cache', exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/pads/${ENDED_PAD_ID}$`));
+  await page.goto('/software/interviews?view=history');
+  const table = page.getByRole('table');
+  await expect(table.getByRole('link', { name: 'Merge Intervals', exact: true })).toBeVisible();
+  await expect(table.getByRole('link', { name: 'LRU Cache', exact: true })).toHaveCount(0);
+});

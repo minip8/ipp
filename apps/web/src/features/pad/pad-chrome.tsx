@@ -2,6 +2,7 @@
 import { LockIcon } from 'lucide-react';
 import Link from 'next/link';
 import { Separator } from 'react-resizable-panels';
+import { soloDetail, soloHome } from '@/features/problem/logic';
 import { cn } from '@/lib/utils';
 import { usePad } from './session';
 import { EndInterviewHere, NextStageButton, useStage } from './stage';
@@ -26,6 +27,7 @@ export function EndedBanner() {
   const pad = usePad();
   const stage = useStage();
   if (!pad.readOnly) return null;
+  const solo = soloDetail(pad.state);
   const report = (
     <Link
       href={`/pads/${pad.state.pad.id}/report`}
@@ -70,7 +72,17 @@ export function EndedBanner() {
       role="status"
     >
       <LockIcon className="size-4 text-accent-text" aria-hidden />
-      <span>This interview has ended. The pad is read-only.</span>
+      <span>
+        {solo ? 'This attempt is finished.' : 'This interview has ended.'} The pad is read-only.
+      </span>
+      {solo && (
+        <Link
+          href={soloHome(pad.state.pad)}
+          className="font-medium text-accent-text hover:underline"
+        >
+          Back to the problem
+        </Link>
+      )}
       {(!pad.isRoom || pad.isHost) && report}
     </div>
   );

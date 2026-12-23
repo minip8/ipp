@@ -8,6 +8,7 @@ export type DeleteTarget = {
   problemTitle: string;
   status: 'active' | 'ended';
   role: PadRole;
+  solo?: boolean;
   interview?: { stages: number; started: number };
 };
 
@@ -26,7 +27,7 @@ export function deleteCopy(t: DeleteTarget): DeleteCopy {
       action: 'Remove from history',
       title: `Remove “${t.problemTitle}” from your history?`,
       description:
-        'It is removed from your interviews only. The owner keeps it; you would need their invite link to see it again.',
+        'It is removed from your history only. The owner keeps it; you would need their invite link to see it again.',
       lostHeading: 'What changes for you',
       failed: 'It was not removed from your history.',
       lost: [
@@ -57,6 +58,22 @@ export function deleteCopy(t: DeleteTarget): DeleteCopy {
       done: 'Interview deleted',
     };
   }
+  if (t.solo)
+    return {
+      action: 'Delete attempt',
+      title: `Delete your attempt at “${t.problemTitle}”?`,
+      description: 'This permanently deletes the attempt. It cannot be undone.',
+      lostHeading: 'What is lost',
+      failed: 'The attempt was not deleted.',
+      lost: [
+        ...(active ? ['The session in progress ends.'] : []),
+        'Your code, its playback and your notes.',
+        'Every run and submission, so the problem may no longer count as solved.',
+      ],
+      confirm: 'Delete attempt',
+      pending: 'Deleting…',
+      done: 'Attempt deleted',
+    };
   return {
     action: 'Delete interview',
     title: `Delete “${t.problemTitle}”?`,
