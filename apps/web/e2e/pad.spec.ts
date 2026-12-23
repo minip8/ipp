@@ -535,3 +535,27 @@ test('a past problem can be read in full without starting anything', async ({ pa
     interviewer: { enabled: false },
   });
 });
+
+test('an unfinished solo attempt is resumed instead of starting another', async ({ page }) => {
+  const backend = await setup(page, (b) => {
+    const lru = b.summaries.find((p) => p.id === ENDED_PAD_ID);
+    if (!lru) throw new Error('no LRU Cache pad');
+    b.summaries.unshift({
+      ...lru,
+      id: ACTIVE_PAD_ID,
+      status: 'active',
+      endedAt: null,
+      accepted: false,
+      solo: true,
+    });
+  });
+  await page.goto('/software/practice/problems/lru-cache');
+  const attempts = page.getByTestId('attempts').getByRole('link');
+  await expect(attempts).toHaveCount(2);
+  await expect(attempts.nth(0)).toContainText('On your own');
+  await expect(attempts.nth(1)).toHaveAttribute('href', `/pads/${ENDED_PAD_ID}`);
+  await expect(page.getByRole('button', { name: 'Start fresh' })).toBeEnabled();
+  await page.getByRole('link', { name: 'Resume your attempt' }).click();
+  await expect(page).toHaveURL(new RegExp(`/pads/${ACTIVE_PAD_ID}$`));
+  expect(backend.requests.some((r) => r.method === 'POST' && r.path === '/api/pads')).toBe(false);
+});

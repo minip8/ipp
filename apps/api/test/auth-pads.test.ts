@@ -264,6 +264,31 @@ describe('pads', () => {
   });
 });
 
+describe('solo pads', () => {
+  it('is solo only while no interviewer ever took part', async () => {
+    const c = new Client(h.base, '198.51.100.31');
+    await c.signUp('Solo');
+    const create = async (body: object) =>
+      (await c.post('/api/pads', { problemSlug: 'two-sum', language: 'python', ...body })).json.id;
+    const alone = await create({ interviewer: { enabled: false } });
+    const withAi = await create({});
+    const room = await create({ kind: 'room' });
+    const pausedLate = await create({});
+    await h.api.ctx.db.insert(messages).values({
+      padId: pausedLate,
+      role: 'interviewer',
+      kind: 'chat',
+      intent: null,
+      text: 'Hello',
+      via: 'text',
+    });
+    await c.patch(`/api/pads/${pausedLate}`, { interviewer: { enabled: false } });
+    const list = (await c.get('/api/pads')).json as { id: string; solo: boolean }[];
+    const solo = Object.fromEntries(list.map((p) => [p.id, p.solo]));
+    expect(solo).toEqual({ [alone]: true, [withAi]: false, [room]: false, [pausedLate]: false });
+  });
+});
+
 describe('deleting pads', () => {
   async function rowsFor(padId: string) {
     const { db } = h.api.ctx;

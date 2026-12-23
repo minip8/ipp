@@ -315,6 +315,21 @@ export const PadDetail = z.object({
 });
 export type PadDetail = z.infer<typeof PadDetail>;
 
+/**
+ * Solving a problem alone: a coding pad no interviewer, AI or human, ever took part in. Turning
+ * the AI off part way leaves an interview an interview, hence `interviewerSpoke` (there is a
+ * message of role `interviewer`) next to the setting.
+ */
+export const isSolo = (
+  pad: Pick<Pad, 'kind' | 'format' | 'interviewId' | 'interviewer'>,
+  interviewerSpoke: boolean,
+): boolean =>
+  pad.kind === 'practice' &&
+  pad.format === 'coding' &&
+  pad.interviewId === null &&
+  !pad.interviewer.enabled &&
+  !interviewerSpoke;
+
 export const PadSummary = Pad.pick({
   id: true,
   title: true,
@@ -331,6 +346,8 @@ export const PadSummary = Pad.pick({
   difficulty: Difficulty.nullable(),
   accepted: z.boolean(),
   role: PadRole,
+  /** See `isSolo`. */
+  solo: z.boolean().default(false),
   quantPath: QuantPath.nullable().default(null),
 });
 export type PadSummary = z.infer<typeof PadSummary>;

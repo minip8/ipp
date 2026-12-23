@@ -64,7 +64,7 @@ function RoomBadge({ p }: { p: PadSummary }) {
   );
 }
 
-function PadOutcome({ p }: { p: PadSummary }) {
+export function PadOutcome({ p }: { p: PadSummary }) {
   if (p.format === 'quant' && p.kind === 'room')
     return p.role === 'owner' ? (
       <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-fg-muted">

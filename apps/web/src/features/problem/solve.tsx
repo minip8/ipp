@@ -1,7 +1,7 @@
 'use client';
 import type { ProblemStatus, ProblemSummary } from '@ipp/contracts';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { ArrowRightIcon, PencilLineIcon } from 'lucide-react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ArrowRightIcon, PencilLineIcon, PlayIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { InlineError } from '@/components/states';
@@ -10,10 +10,12 @@ import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { effectiveLanguage } from '@/features/new/logic';
 import { api } from '@/lib/api';
+import { formatRelative } from '@/lib/format';
 import { loadStartPrefs } from '@/lib/prefs';
 import { qk } from '@/lib/queries';
 import { interviewsHref } from '@/lib/track';
 import { cn } from '@/lib/utils';
+import { attemptsOn, resumable } from './logic';
 
 export function StatusLine({ status }: { status: ProblemStatus }) {
   return (
@@ -61,21 +63,33 @@ function useSolve(problem: ProblemSummary) {
 /** Mount with the problem's slug as `key`: an error belongs to the problem it was raised on. */
 export function SolveActions({ problem }: { problem: ProblemSummary }) {
   const solve = useSolve(problem);
+  const pads = useQuery({ queryKey: qk.pads, queryFn: api.pads });
+  const unfinished = resumable(attemptsOn(pads.data ?? [], problem.slug));
   const busy = solve.isPending || solve.isSuccess;
   return (
     <div className="space-y-2">
+      {unfinished && (
+        <Button asChild variant="primary" size="lg" className="w-full">
+          <Link href={`/pads/${unfinished.id}`}>
+            <PlayIcon /> Resume your attempt
+          </Link>
+        </Button>
+      )}
       <Button
-        variant="primary"
+        variant={unfinished ? 'secondary' : 'primary'}
         size="lg"
         className="w-full"
-        disabled={busy}
+        // Until the pads are known, starting could duplicate an attempt left unfinished.
+        disabled={busy || pads.isPending}
         onClick={() => solve.mutate()}
       >
         {busy ? <Spinner /> : <PencilLineIcon />}
-        Solve on your own
+        {unfinished ? 'Start fresh' : 'Solve on your own'}
       </Button>
       <p className="text-center text-xs text-fg-muted">
-        No interviewer and no clock: the editor, the tests and the problem.
+        {unfinished
+          ? `Started ${formatRelative(unfinished.startedAt)}. Starting fresh keeps that attempt.`
+          : 'No interviewer and no clock: the editor, the tests and the problem.'}
       </p>
       {solve.error && <InlineError error={solve.error} />}
       <Button asChild size="lg" className="w-full">

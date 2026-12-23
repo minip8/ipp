@@ -10,6 +10,7 @@ import {
   type HostRoundView,
   type HostView,
   type InviteInfo,
+  isSolo,
   JoinGuestRequest,
   type Language,
   PAD_MEMBERS_MAX,
@@ -343,12 +344,19 @@ export function padRoutes(ctx: Ctx) {
         .from(runs)
         .where(and(eq(runs.padId, pads.id), eq(runs.mode, 'submit'), eq(runs.verdict, 'accepted'))),
     );
+    const interviewerSpoke = exists(
+      db
+        .select({ one: sql`1` })
+        .from(messages)
+        .where(and(eq(messages.padId, pads.id), eq(messages.role, 'interviewer'))),
+    );
     const rows = await db
       .select({
         pad: pads,
         problemTitle: problems.title,
         difficulty: problems.difficulty,
         accepted,
+        interviewerSpoke,
         role: padMembers.role,
         // Only the path: the rest of the round's state is server-only.
         quantPath: sql<QuantPath | null>`${quantRounds.state}->>'path'`,
@@ -360,7 +368,7 @@ export function padRoutes(ctx: Ctx) {
       .orderBy(desc(pads.startedAt))
       .limit(200);
     const out: PadSummary[] = rows.map(
-      ({ pad, problemTitle, difficulty, accepted, role, quantPath }) => ({
+      ({ pad, problemTitle, difficulty, accepted, interviewerSpoke, role, quantPath }) => ({
         id: pad.id,
         title: pad.title,
         kind: pad.kind,
@@ -375,6 +383,7 @@ export function padRoutes(ctx: Ctx) {
         difficulty,
         accepted: Boolean(accepted),
         role,
+        solo: isSolo(pad, Boolean(interviewerSpoke)),
         quantPath: pad.format === 'quant' ? quantPath : null,
       }),
     );
