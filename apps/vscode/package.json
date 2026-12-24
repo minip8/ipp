@@ -117,7 +117,8 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p src/webview",
     "test": "vitest run --testTimeout=30000",
     "try-interviewer": "tsx scripts/try-interviewer.ts",
-    "check-solutions": "tsx scripts/check-solutions.ts"
+    "check-solutions": "tsx scripts/check-solutions.ts",
+    "test-in-vscode": "tsx scripts/test-in-vscode.ts"
   },
   "dependencies": {
     "@agentclientprotocol/claude-agent-acp": "0.119.2",
@@ -133,6 +134,7 @@
     "@types/markdown-it": "^14.1.2",
     "@types/node": "^24.19.2",
     "@types/vscode": "~1.100.0",
+    "@vscode/test-electron": "^4.0.0",
     "esbuild": "^0.28.2",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3",

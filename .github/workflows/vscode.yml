@@ -21,7 +21,7 @@ jobs:
   test:
     name: ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -46,12 +46,13 @@ jobs:
       - run: pnpm --filter interview-plus-plus-vscode bundle
       # One file at a time: they measure time, and these machines are small.
       - run: pnpm --filter interview-plus-plus-vscode exec vitest run --testTimeout=120000 --no-file-parallelism
+      - run: pnpm --filter interview-plus-plus-vscode test-in-vscode
       - name: reference solutions
         if: success() || failure()
         run: |
           cd apps/vscode
           status=0
           for language in python cpp java; do
-            pnpm check-solutions $language ${{ inputs.nth || 10 }} || status=1
+            pnpm check-solutions $language ${{ inputs.nth || 1 }} || status=1
           done
           exit $status
