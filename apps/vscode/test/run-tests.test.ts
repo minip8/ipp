@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { loadProblem } from '@ipp/content';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { copyDrivers } from '../scripts/drivers';
@@ -12,7 +13,17 @@ import { RunCancelled, type RunRequest, runTests } from '../src/runner/run-tests
 const problem = loadProblem('top-k-frequent-words');
 const base = mkdtempSync(join(tmpdir(), 'ipp-test-'));
 const assets = join(base, 'assets');
-const runs = () => readdirSync(join(base, `interviewpp-${process.getuid?.()}`));
+const WINDOWS = process.platform === 'win32';
+const runsDir = join(base, `interviewpp-${process.getuid?.() ?? 0}`);
+const runs = () => readdirSync(runsDir);
+const commandLines = () =>
+  WINDOWS
+    ? execFileSync('powershell', [
+        '-NoProfile',
+        '-Command',
+        'Get-CimInstance Win32_Process | ForEach-Object { $_.CommandLine }',
+      ]).toString()
+    : execFileSync('ps', ['-axww', '-o', 'args']).toString();
 
 beforeAll(() => {
   copyDrivers(assets);
@@ -25,7 +36,7 @@ const run = (source: string, more: Partial<RunRequest> = {}) =>
     language: 'python',
     source,
     tests: problem.tests,
-    python: 'python3',
+    python: '',
     cpp: '',
     javaHome: '',
     assets,
@@ -104,22 +115,21 @@ describe('protecting the machine', () => {
     expect(r.tests[0]?.stdout.length).toBeLessThanOrEqual(64 * 1024);
   });
 
-  it('refuses huge files', async () => {
+  it.skipIf(WINDOWS)('refuses huge files', async () => {
     const r = await run(solve('open("big", "wb").write(b"x" * 10**8)'));
     expect(r.verdict).toBe('runtime_error');
   });
 
-  it('contains a fork bomb', async () => {
+  it.skipIf(WINDOWS)('contains a fork bomb', async () => {
     const r = await run(solve('import os\nwhile True:\n    os.fork()'), {
       overrides: { runMs: 1500 },
     });
     // Whichever guard is first: the process limit, or the memory of all the copies.
     expect(['runtime_error', 'memory_limit']).toContain(r.verdict);
-    const left = execFileSync('ps', ['-eo', 'args']).toString();
-    expect(left).not.toContain(join(assets, 'launcher.py'));
+    expect(commandLines()).not.toContain(join(assets, 'python', 'launcher.py'));
   });
 
-  it('limits how many processes a program has', async () => {
+  it.skipIf(WINDOWS)('limits how many processes a program has', async () => {
     const fork =
       'import os, time\nn = 0\ntry:\n    while n < 200:\n        if os.fork() == 0:\n            time.sleep(60)\n        n += 1\nexcept BlockingIOError:\n    print("refused")';
     const r = await run(solve(fork), { overrides: { runMs: 8000, memoryMb: 1024 } });
@@ -128,10 +138,16 @@ describe('protecting the machine', () => {
 
   it('kills children that left the process group', async () => {
     const marker = `sleep-${process.pid}`;
-    const spawnIt = `import subprocess, sys\nsubprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)", "${marker}"], start_new_session=True)`;
+    const spawnIt = `import subprocess, sys\nsubprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)", "${marker}"], ${WINDOWS ? 'creationflags=0x8' : 'start_new_session=True'})`;
     expect((await run(solve(`${spawnIt}\n${RIGHT}`))).verdict).toBe('accepted');
-    const left = execFileSync('ps', ['-eo', 'args']).toString().split('\n');
-    expect(left.filter((l) => l.includes(marker) && !l.includes('ps -eo'))).toEqual([]);
+    expect(commandLines()).not.toContain(marker);
+  });
+
+  it.runIf(WINDOWS)('limits how many processes a program has, on Windows', async () => {
+    const spawn =
+      'import subprocess, sys\ntry:\n    for _ in range(200):\n        subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])\nexcept OSError:\n    print("refused")';
+    const r = await run(solve(spawn), { overrides: { runMs: 20_000, memoryMb: 1024 } });
+    expect(r.tests[0]?.stdout).toBe('refused\n');
   });
 
   it('does not hand the program the environment', async () => {
@@ -168,11 +184,11 @@ describe('clean-up after a crash', () => {
     const script = join(base, 'host.ts');
     writeFileSync(
       script,
-      `import { runTests } from ${JSON.stringify(join(__dirname, '../src/runner/run-tests.ts'))};
-import { loadProblem } from ${JSON.stringify(join(__dirname, '../../../packages/content/src/index.ts'))};
+      `import { runTests } from ${JSON.stringify(pathToFileURL(join(__dirname, '../src/runner/run-tests.ts')))};
+import { loadProblem } from ${JSON.stringify(pathToFileURL(join(__dirname, '../../../packages/content/src/index.ts')))};
 const problem = loadProblem('top-k-frequent-words');
 setTimeout(() => process.kill(process.pid, 'SIGKILL'), 1500);
-void runTests({ problem, language: 'python', cpp: '', javaHome: '', storage: '', tests: problem.tests, python: 'python3', assets: ${JSON.stringify(assets)},
+void runTests({ problem, language: 'python', cpp: '', javaHome: '', storage: ${JSON.stringify(join(base, 'storage'))}, tests: problem.tests, python: '', assets: ${JSON.stringify(assets)},
   source: ${JSON.stringify(solve('while True: pass'))},
   overrides: { runMs: 60000, tempBase: ${JSON.stringify(base)} } });`,
     );
@@ -187,8 +203,9 @@ void runTests({ problem, language: 'python', cpp: '', javaHome: '', storage: '',
     await new Promise((r) => setTimeout(r, 300));
     const [left] = runs();
     expect(left).toBeDefined();
-    const dir = join(base, `interviewpp-${process.getuid?.()}`, left as string);
+    const dir = join(runsDir, left as string);
     expect(processesOf(dir)).toEqual([]);
+    expect(commandLines()).not.toContain(join(assets, 'python', 'driver.py'));
     expect(sweepRunDirs(base)).toBe(1);
   });
 });

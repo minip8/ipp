@@ -77,7 +77,7 @@ async function main() {
     language: 'python',
     source: code,
     tests: problem.tests,
-    python: 'python3',
+    python: '',
     cpp: '',
     javaHome: '',
     storage: join(root, 'dist'),

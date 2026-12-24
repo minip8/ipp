@@ -4,6 +4,7 @@ The judge's container is replaced by OS limits. They stop accidents (a runaway l
 fork bomb); they are not a sandbox.
 
 usage: launcher.py <driver.py> <limits json>          the Python driver on solution.py
+       launcher.py <driver.py> limited                 the same, already under limits
        launcher.py exec <limits json> <program> ...   any other program
 """
 
@@ -11,10 +12,16 @@ import ast
 import ctypes
 import json
 import os
-import resource
 import runpy
 import signal
 import sys
+import threading
+import types
+
+try:
+    import resource
+except ImportError:  # Windows, where launcher.cs sets the limits
+    resource = None
 
 SOLUTION = "solution.py"
 
@@ -23,6 +30,8 @@ def cap(which, value):
     _, hard = resource.getrlimit(which)
     if hard != resource.RLIM_INFINITY:
         value = min(value, hard)
+    if hard != resource.RLIM_INFINITY and which == resource.RLIMIT_STACK:
+        value -= value % 16384  # macOS wants whole pages
     # Only the soft CPU limit is low: at the hard one the kernel sends SIGKILL, not SIGXCPU.
     resource.setrlimit(which, (value, hard if which == resource.RLIMIT_CPU else value))
 
@@ -56,15 +65,41 @@ def limit_processes(extra):
         cap(resource.RLIMIT_NPROC, low + extra)
 
 
+def end_with(parent):
+    """macOS cannot tie a process to its parent, so a child waits for either to end."""
+    group = os.getpid()
+    if os.fork() != 0:
+        return
+    try:
+        import select
+
+        for fd in range(4):
+            os.close(fd)
+        queue = select.kqueue()
+        queue.control([select.kevent(pid, select.KQ_FILTER_PROC, select.KQ_EV_ADD, select.KQ_NOTE_EXIT)
+                       for pid in (parent, group)], 0)
+        ended = {e.ident for e in queue.control(None, 2)}
+        if parent in ended:
+            os.killpg(group, signal.SIGKILL)
+    except OSError:
+        pass  # one of them is already gone
+    os._exit(0)
+
+
 def apply_limits(limits):
     if sys.platform == "linux":
         # Dies with the extension, even when VS Code itself is killed.
         ctypes.CDLL(None).prctl(1, signal.SIGKILL, 0, 0, 0)
-        if os.getppid() != limits["parentPid"]:
-            os._exit(1)
+    if os.getppid() != limits["parentPid"]:
+        os._exit(1)
+    if sys.platform == "darwin":
+        end_with(limits["parentPid"])
     cap(resource.RLIMIT_STACK, limits["stackBytes"])
     if limits["addressSpaceBytes"] is not None:
-        cap(resource.RLIMIT_AS, limits["addressSpaceBytes"])
+        try:
+            cap(resource.RLIMIT_AS, limits["addressSpaceBytes"])
+        except (ValueError, OSError):
+            pass  # macOS has no such limit; the extension watches the memory
     cap(resource.RLIMIT_FSIZE, limits["fileBytes"])
     cap(resource.RLIMIT_CPU, limits["cpuSeconds"])
     cap(resource.RLIMIT_CORE, 0)
@@ -73,8 +108,8 @@ def apply_limits(limits):
 
 
 def tests_through_a_pipe():
-    """Node gives a socket as descriptor 3. The Java driver opens it by its /proc path, which works for
-    a pipe and not for a socket, so a child copies one into the other."""
+    """Node gives a socket as descriptor 3. The Java driver opens it by its path, which works for a pipe
+    and not for a socket, so a child copies one into the other."""
     source, sink = os.pipe()
     if os.fork() == 0:
         try:
@@ -142,6 +177,31 @@ def without_side_effects(source):
     return b"\n".join(lines).decode("utf-8")
 
 
+def run_driver(driver):
+    with open(SOLUTION, encoding="utf-8") as f:
+        source = f.read()
+    with open(SOLUTION, "w", encoding="utf-8", newline="\n") as f:
+        f.write(without_side_effects(source))
+    runpy.run_path(driver, run_name="__main__")
+
+
+def run_driver_on_windows(driver):
+    tests = os.open(os.environ["IPP_CHANNEL"], os.O_RDONLY | os.O_BINARY)
+    if tests != 3:
+        os.dup2(tests, 3)
+        os.close(tests)
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8", newline="\n")
+    # All the driver asks of it is how much memory was used, which nobody reads.
+    sys.modules["resource"] = types.SimpleNamespace(
+        RUSAGE_SELF=0, getrusage=lambda _: types.SimpleNamespace(ru_maxrss=0))
+    # The main thread has 1 MB of stack.
+    threading.stack_size(256 * 1024 * 1024)
+    thread = threading.Thread(target=run_driver, args=(driver,))
+    thread.start()
+    thread.join()
+
+
 def main():
     if sys.argv[1] == "exec":
         execute(json.loads(sys.argv[2]), sys.argv[3:])
@@ -150,11 +210,10 @@ def main():
         apply_limits(json.loads(raw))
         # The main thread's stack limit is only read at exec.
         os.execv(sys.executable, [sys.executable, "-I", __file__, driver, "limited"])
-    with open(SOLUTION, encoding="utf-8") as f:
-        source = f.read()
-    with open(SOLUTION, "w", encoding="utf-8") as f:
-        f.write(without_side_effects(source))
-    runpy.run_path(driver, run_name="__main__")
+    if resource is None:
+        run_driver_on_windows(driver)
+    else:
+        run_driver(driver)
 
 
 if __name__ == "__main__":

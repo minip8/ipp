@@ -82,10 +82,8 @@ class App implements Host {
 
   register(): void {
     try {
-      if (process.platform === 'linux') {
-        const n = sweepRunDirs();
-        if (n) this.output.info(`Removed ${n} run folder(s) left by a crash.`);
-      }
+      const n = sweepRunDirs();
+      if (n) this.output.info(`Removed ${n} run folder(s) left by a crash.`);
     } catch (err) {
       this.output.warn(`Clean-up failed: ${String(err)}`);
     }
@@ -130,7 +128,7 @@ class App implements Host {
       return value.startsWith('~') ? folderFrom(value, homedir()) : value;
     };
     return {
-      python: path('pythonPath') || 'python3',
+      python: path('pythonPath'),
       cpp: path('cppCompiler'),
       javaHome: path('javaHome'),
     };

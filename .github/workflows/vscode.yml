@@ -1,0 +1,56 @@
+# The VS Code extension on macOS and Windows. Linux is covered by deploy.yml, which does not wait for
+# this: the website does not depend on it.
+name: vscode
+
+on:
+  push:
+    branches: [main]
+    paths: [apps/vscode/**, infra/sandbox/**, packages/interviewer/**, .github/workflows/vscode.yml]
+  pull_request:
+    paths: [apps/vscode/**, infra/sandbox/**, packages/interviewer/**, .github/workflows/vscode.yml]
+  workflow_dispatch:
+    inputs:
+      nth:
+        description: Run every nth reference solution (1 for all)
+        default: '1'
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 25
+      - run: pnpm install --frozen-lockfile
+      # test/agents.test.ts looks at what these really send; it needs no login.
+      - run: npm install -g @anthropic-ai/claude-code @openai/codex
+      - run: pnpm --filter interview-plus-plus-vscode bundle
+      - run: pnpm --filter interview-plus-plus-vscode test
+      - name: reference solutions
+        if: success() || failure()
+        run: |
+          cd apps/vscode
+          status=0
+          for language in python cpp java; do
+            pnpm check-solutions $language ${{ inputs.nth || 10 }} || status=1
+          done
+          exit $status

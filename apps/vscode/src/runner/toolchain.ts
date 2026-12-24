@@ -29,11 +29,16 @@ export interface Tool {
   version: string;
 }
 
-function onPath(name: string): string | null {
-  for (const dir of (process.env.PATH ?? '').split(delimiter)) {
-    const file = join(dir, name);
+const WINDOWS = process.platform === 'win32';
+const exe = (name: string) => (WINDOWS ? `${name}.exe` : name);
+
+function onPath(name: string, more: string[] = []): string | null {
+  for (const dir of [...(process.env.PATH ?? '').split(delimiter), ...more]) {
+    const file = join(dir, exe(name));
     try {
-      if (!isAbsolute(dir) || !statSync(file).isFile()) continue;
+      const st = statSync(file);
+      // Windows puts empty stand-ins on the PATH that open the Store.
+      if (!isAbsolute(dir) || !st.isFile() || (WINDOWS && st.size === 0)) continue;
       accessSync(file, constants.X_OK);
       return file;
     } catch {
@@ -60,48 +65,111 @@ async function tool(path: string, versionFlag: string): Promise<Tool> {
   }
 }
 
+export interface PythonCommand {
+  command: string;
+  args: string[];
+}
+
+export function findPython(setting: string): PythonCommand {
+  if (setting) {
+    const path = isAbsolute(setting) ? setting : onPath(setting);
+    if (path) return { command: path, args: [] };
+    throw new Error(`Python was not found at ${setting}. Check interviewpp.pythonPath.`);
+  }
+  const python = onPath('python3') ?? (WINDOWS ? onPath('python') : null);
+  if (python) return { command: python, args: [] };
+  const py = WINDOWS ? onPath('py') : null;
+  if (py) return { command: py, args: ['-3'] };
+  throw new Error(
+    WINDOWS
+      ? 'Python was not found. Install it from python.org, or set interviewpp.pythonPath.'
+      : 'python3 was not found. It is needed to run tests in every language. Install it, or set interviewpp.pythonPath.',
+  );
+}
+
+const CPP_HELP =
+  {
+    win32:
+      'Install MSYS2 from msys2.org, run "pacman -S mingw-w64-ucrt-x86_64-gcc" in it, or set interviewpp.cppCompiler',
+    darwin: 'Run "xcode-select --install" in a terminal, or set interviewpp.cppCompiler',
+  }[process.platform as string] ??
+  'Install one (on Ubuntu or WSL: sudo apt install g++), or set interviewpp.cppCompiler';
+const MSYS = ['ucrt64', 'mingw64', 'clang64'].map((d) => `C:\\msys64\\${d}\\bin`);
+
 export async function findCpp(setting: string): Promise<Tool> {
-  const path = setting ? (isAbsolute(setting) ? setting : onPath(setting)) : onPath('g++');
+  const more = WINDOWS ? MSYS : [];
+  const path = setting
+    ? isAbsolute(setting)
+      ? setting
+      : onPath(setting, more)
+    : (onPath('g++', more) ?? onPath('clang++', more));
   if (!path)
     throw new Error(
       setting
         ? `The C++ compiler ${setting} was not found. Check interviewpp.cppCompiler.`
-        : 'g++ was not found. Install it (on Ubuntu or WSL: sudo apt install g++) or set interviewpp.cppCompiler.',
+        : `No C++ compiler was found. ${CPP_HELP}.`,
     );
   const found = await tool(path, '--version');
-  // The judge's driver relies on something only GCC accepts.
-  if (/clang/i.test(found.version))
-    throw new Error(
-      `${path} is Clang, which is not supported yet. Set interviewpp.cppCompiler to g++.`,
-    );
-  const major = Number(/\) (\d+)\.\d+/.exec(found.version)?.[1] ?? 0);
+  const major = isClang(found) ? 0 : Number(/\) (\d+)\.\d+/.exec(found.version)?.[1] ?? 0);
   if (major > 0 && major < 11)
     throw new Error(`g++ 11 or later is needed; ${path} is version ${major}.`);
   return found;
 }
 
+/** Apple calls its Clang `g++` too. */
+export const isClang = (tool: Tool) => /clang/i.test(tool.version);
+
 export interface Jdk extends Tool {
   java: string;
 }
 
+/** macOS keeps JDKs off the PATH, and puts a `javac` there that only says so. */
+async function macJavaHome(): Promise<string[]> {
+  if (process.platform !== 'darwin') return [];
+  const found = await run('/usr/libexec/java_home', ['-v', '17+']).catch(() => null);
+  return [
+    ...(found ? [found.stdout.trim()] : []),
+    '/opt/homebrew/opt/openjdk',
+    '/usr/local/opt/openjdk',
+  ];
+}
+
 export async function findJdk(setting: string): Promise<Jdk> {
-  const homes = setting ? [setting] : [process.env.JAVA_HOME ?? ''];
-  let javac = homes.map((h) => h && join(h, 'bin', 'javac')).find((p) => p && existsSync(p));
-  if (!javac && !setting) javac = onPath('javac') ?? undefined;
+  const homes = setting ? [setting] : [process.env.JAVA_HOME ?? '', ...(await macJavaHome())];
+  const compiler = (home: string) => join(home, 'bin', exe('javac'));
+  let javac = homes
+    .filter(Boolean)
+    .map(compiler)
+    .find((p) => existsSync(p));
+  if (!javac && !setting && process.platform !== 'darwin') javac = onPath('javac') ?? undefined;
   if (!javac)
     throw new Error(
       setting
         ? `There is no bin/javac in ${setting}. Check interviewpp.javaHome.`
-        : 'No Java compiler was found. Install a JDK, 17 or later (on Ubuntu or WSL: sudo apt install default-jdk), or set interviewpp.javaHome.',
+        : `No Java compiler was found. Install a JDK, 17 or later (${
+            process.platform === 'linux'
+              ? 'on Ubuntu or WSL: sudo apt install default-jdk'
+              : 'from adoptium.net'
+          }), or set interviewpp.javaHome.`,
     );
   // /usr/bin/javac is a link; `java` beside it may belong to another version.
-  const bin = dirname(realpathSync(javac));
-  const java = [join(bin, 'java'), join(dirname(javac), 'java')].find((p) => existsSync(p));
+  const beside = [dirname(realpathSync(javac)), dirname(javac)].map((d) => join(d, exe('java')));
+  const java = beside.find((p) => existsSync(p));
   if (!java) throw new Error(`There is no java next to ${javac}.`);
   const found = await tool(javac, '-version');
   const major = Number(/javac (\d+)/.exec(found.version)?.[1] ?? 0);
   if (major < 17) throw new Error(`Java 17 or later is needed; ${javac} is ${found.version}.`);
   return { ...found, java };
+}
+
+/** Part of the .NET Framework, which is part of Windows. */
+export function findCsc(): Tool {
+  const root = join(process.env.SystemRoot ?? 'C:\\Windows', 'Microsoft.NET');
+  for (const bits of ['FrameworkArm64', 'Framework64', 'Framework']) {
+    const path = join(root, bits, 'v4.0.30319', 'csc.exe');
+    if (existsSync(path)) return { path, version: 'v4.0.30319' };
+  }
+  throw new Error('Tests cannot run: the .NET Framework, a part of Windows, was not found.');
 }
 
 const building = new Map<string, Promise<string>>();

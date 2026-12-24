@@ -5,6 +5,7 @@
  */
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { homedir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 
 export type AgentId = 'claude' | 'codex';
@@ -79,6 +80,21 @@ const PASSED_ON = [
   'SSL_CERT_FILE',
   'WSL_DISTRO_NAME',
   'WSL_INTEROP',
+  // Windows
+  'USERPROFILE',
+  'USERNAME',
+  'HOMEDRIVE',
+  'HOMEPATH',
+  'APPDATA',
+  'LOCALAPPDATA',
+  'PROGRAMDATA',
+  'ProgramFiles',
+  'SystemRoot',
+  'SystemDrive',
+  'ComSpec',
+  'PATHEXT',
+  'TEMP',
+  'TMP',
 ];
 
 /** Everything that would give Codex a way to act. */
@@ -112,15 +128,42 @@ const CODEX_FEATURES_OFF = [
 const CODEX_BASE_INSTRUCTIONS =
   'You take part in a conversation. Follow the developer message. Answer with text only and never call a tool.\n';
 
+/** What npm puts on the PATH in Windows is a script, which cannot be started like a program. */
+const NPM_PROGRAMS: Record<AgentId, string[]> = {
+  claude: ['@anthropic-ai/claude-code/bin/claude.exe'],
+  codex: ['x64', 'arm64'].flatMap((cpu) => {
+    const vendor = `vendor/${cpu === 'x64' ? 'x86_64' : 'aarch64'}-pc-windows-msvc`;
+    return ['bin', 'codex'].flatMap((d) => [
+      `@openai/codex/node_modules/@openai/codex-win32-${cpu}/${vendor}/${d}/codex.exe`,
+      `@openai/codex-win32-${cpu}/${vendor}/${d}/codex.exe`,
+      `@openai/codex/${vendor}/${d}/codex.exe`,
+    ]);
+  }),
+};
+
 export function findBinary(agent: AgentId, paths: AgentPaths): string | null {
+  const windows = process.platform === 'win32';
+  const { binary } = AGENTS[agent];
+  const names = windows
+    ? [`${binary}.exe`, ...NPM_PROGRAMS[agent].map((p) => join('node_modules', p))]
+    : [binary];
   const configured = paths[agent];
-  if (configured) return existsSync(configured) ? configured : null;
-  const home = process.env.HOME ?? '';
+  if (configured) {
+    if (!/\.(cmd|ps1)$/i.test(configured)) return existsSync(configured) ? configured : null;
+    return names.map((n) => join(dirname(configured), n)).find((f) => existsSync(f)) ?? null;
+  }
   // VS Code started from a desktop menu often lacks the shell's PATH.
-  const dirs = [...(process.env.PATH ?? '').split(delimiter), join(home, '.local/bin')];
+  const more = windows
+    ? [join(process.env.APPDATA ?? homedir(), 'npm')]
+    : ['/opt/homebrew/bin', '/usr/local/bin'];
+  const dirs = [
+    ...(process.env.PATH ?? '').split(delimiter),
+    join(homedir(), '.local', 'bin'),
+    ...more,
+  ];
   for (const dir of dirs) {
-    const file = join(dir, AGENTS[agent].binary);
-    if (dir && existsSync(file)) return file;
+    if (!dir) continue;
+    for (const name of names) if (existsSync(join(dir, name))) return join(dir, name);
   }
   return null;
 }

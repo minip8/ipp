@@ -2,16 +2,38 @@
  * C++: the judge's harness (crates/judge-harness/src/cpp.rs) and driver, with the user's compiler.
  * There is no parser here, so where the judge removes the user's `main`, this only renames it.
  */
-import { copyFileSync } from 'node:fs';
+import { cpSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProblemSignature, Ty } from '@ipp/contracts';
 import { bare, notFound } from './source';
-import { built, type Tool } from './toolchain';
+import { built, isClang, type Tool } from './toolchain';
 
 const USER_MAIN = '__ipp_user_main';
 const HARNESS = '[harness]';
 /** The judge's, except that compilers before C++23 was final know it only as c++2b. */
 const FLAGS = ['-std=c++2b', '-O2', '-D_GLIBCXX_ASSERTIONS', '-pipe'];
+/** Flags that name the driver's folder: `shim` is only searched for headers the system lacks. */
+const flags = (dir: string) => [
+  ...FLAGS,
+  // The same checks in Apple's library.
+  '-D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_FAST',
+  '-idirafter',
+  join(dir, 'shim'),
+];
+/** The stack of the main thread, where the limits of the process do not set it. */
+const stack = (bytes: number): string[] =>
+  ({
+    win32: ['-static', `-Wl,--stack,${bytes}`],
+    darwin: [`-Wl,-stack_size,0x${bytes.toString(16)}`],
+  })[process.platform as string] ?? [];
+export const EXECUTABLE = process.platform === 'win32' ? 'main.exe' : 'main';
+const SOURCES = [
+  'support.h',
+  'support.cpp',
+  'platform.cpp',
+  'shim/bits/stdc++.h',
+  'shim/sys/resource.h',
+];
 
 function cppType(t: Ty): string {
   if (typeof t === 'object') return `std::vector<${cppType('array' in t ? t.array : t.list)}>`;
@@ -74,26 +96,37 @@ export function cppDriver(
   tool: Tool,
   run: (argv: string[], cwd: string) => Promise<void>,
 ): Promise<string> {
-  const sources = ['support.h', 'support.cpp'].map((f) => join(assets, 'cpp', f));
+  const from = join(assets, 'cpp');
+  const sources = SOURCES.map((f) => join(from, f));
   return built(storage, 'cpp', tool, sources, FLAGS, async (dir) => {
-    for (const f of ['support.h', 'support.cpp'])
-      copyFileSync(join(assets, 'cpp', f), join(dir, f));
-    await run([tool.path, ...FLAGS, '-c', 'support.cpp', '-o', 'support.o'], dir);
-    await run([tool.path, ...FLAGS, '-x', 'c++-header', 'support.h', '-o', 'support.h.gch'], dir);
+    cpSync(from, dir, { recursive: true });
+    const cc = [tool.path, ...flags(dir)];
+    await run([...cc, '-c', 'support.cpp', '-o', 'support.o'], dir);
+    await run([...cc, '-c', 'platform.cpp', '-o', 'platform.o'], dir);
+    // Clang and GCC each look for their own name.
+    const header = isClang(tool) ? 'support.h.pch' : 'support.h.gch';
+    await run([...cc, '-x', 'c++-header', 'support.h', '-o', header], dir);
   });
 }
 
-export const cppCompile = (tool: Tool, driver: string, file: string, out: string): string[] => [
+export const cppCompile = (
+  tool: Tool,
+  driver: string,
+  file: string,
+  stackBytes: number,
+): string[] => [
   tool.path,
-  ...FLAGS,
+  ...flags(driver),
   '-fdiagnostics-color=never',
-  '-fmax-errors=20',
+  isClang(tool) ? '-ferror-limit=20' : '-fmax-errors=20',
   '-include',
   join(driver, 'support.h'),
   '-o',
-  out,
+  EXECUTABLE,
   file,
   join(driver, 'support.o'),
+  join(driver, 'platform.o'),
+  ...stack(stackBytes),
 ];
 
 /** Hides the harness and the driver from the messages, as `rewrite_diagnostics` in cpp.rs. */

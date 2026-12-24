@@ -11,7 +11,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { killRun, startTicks } from './processes';
+import { killRun, startMark } from './processes';
 
 const OWNER_FILE = 'owner.json';
 const NEW_DIR_GRACE_MS = 60_000;
@@ -31,14 +31,15 @@ export function createRunDir(base = tmpdir()): string {
   const dir = mkdtempSync(join(root(base), 'run-'));
   writeFileSync(
     join(dir, OWNER_FILE),
-    JSON.stringify({ pid: process.pid, started: startTicks(process.pid) }),
+    JSON.stringify({ pid: process.pid, started: startMark(process.pid) }),
   );
   mkdirSync(join(dir, 'work'));
   return dir;
 }
 
 export function removeRunDir(dir: string): void {
-  rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
+  // Windows keeps the files of a process that just ended for a moment.
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
 }
 
 /** Leaves the runs of other open VS Code windows alone. */
@@ -50,7 +51,7 @@ export function sweepRunDirs(base = tmpdir(), now = Date.now()): number {
     const dir = join(parent, name);
     try {
       const owner = JSON.parse(readFileSync(join(dir, OWNER_FILE), 'utf8'));
-      if (owner.started !== null && startTicks(owner.pid) === owner.started) continue;
+      if (owner.started !== null && startMark(owner.pid) === owner.started) continue;
     } catch {
       // No owner yet: another window may be creating it right now.
       const st = lstatSync(dir, { throwIfNoEntry: false });

@@ -23,7 +23,7 @@ const run = (language: Language, source: string, more: Partial<RunRequest> = {})
     language,
     source,
     tests: problem.tests,
-    python: 'python3',
+    python: '',
     cpp: '',
     javaHome: '',
     assets,
@@ -108,7 +108,7 @@ int main() { Solution s; }
         onStage: (s) => s.startsWith('Compiling') && setTimeout(() => stop.abort(), 200),
       }),
     ).rejects.toThrow(RunCancelled);
-    expect(readdirSync(join(base, `interviewpp-${process.getuid?.()}`))).toEqual([]);
+    expect(readdirSync(join(base, `interviewpp-${process.getuid?.() ?? 0}`))).toEqual([]);
   });
 });
 
