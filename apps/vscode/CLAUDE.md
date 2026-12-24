@@ -17,4 +17,4 @@ Prototype: one bundled Python problem, Linux and WSL only, not connected to the 
 - Never delete or overwrite a solution file.
 
 `pnpm bundle`, then open this folder in VS Code and press F5. `pnpm try-interviewer claude` holds a
-short real interview in the terminal, on your own subscription.
+short real interview in the terminal, on your own subscription. Status and plan: `docs/VSCODE.md`.
