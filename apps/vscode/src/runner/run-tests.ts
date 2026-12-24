@@ -46,8 +46,10 @@ const MAX_OUTPUT_BYTES = MB;
 const MAX_FRAME_BYTES = 8 * MB;
 const MAX_FILE_BYTES = 16 * MB;
 const EXTRA_PROCESSES = 32;
-const START_MS = 10_000;
-const DRIVER_BUILD_MS = 120_000;
+/** A virus scanner looks at every new program first, which can take many seconds. */
+const SLOWER = process.platform === 'win32' ? 3 : 1;
+const START_MS = 10_000 * SLOWER;
+const DRIVER_BUILD_MS = 120_000 * SLOWER;
 /** What a JVM needs besides the heap; limits.ts allows for the same. */
 const JVM_MB = 256;
 const JVM_STACK_MB = 64;
@@ -314,7 +316,7 @@ export async function runTests(req: RunRequest): Promise<JudgeResult> {
       work,
       memoryMb,
       Math.ceil(totalMs / 1000) + 5,
-      base.compileMs,
+      base.compileMs * SLOWER,
     );
     if ('verdict' in ready)
       return ready.verdict === 'compile_error'

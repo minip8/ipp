@@ -49,7 +49,11 @@ afterEach(() => {
   clients = [];
   server.closeAllConnections();
   server.close();
-  rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  try {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  } catch {
+    // Windows: the agent has only just been stopped and still holds its folder
+  }
 });
 
 const sse = (events: { type: string }[]) =>

@@ -65,7 +65,8 @@ def limit_processes(extra):
 
 
 def end_with(parent):
-    """macOS cannot tie a process to its parent, so a child waits for either to end."""
+    """macOS cannot tie a process to its parent, so a child waits for either to end, and then ends
+    what is left: the program, or the helper that feeds it."""
     group = os.getpid()
     if os.fork() != 0:
         return
@@ -77,12 +78,10 @@ def end_with(parent):
         queue = select.kqueue()
         queue.control([select.kevent(pid, select.KQ_FILTER_PROC, select.KQ_EV_ADD, select.KQ_NOTE_EXIT)
                        for pid in (parent, group)], 0)
-        ended = {e.ident for e in queue.control(None, 2)}
-        if parent in ended:
-            os.killpg(group, signal.SIGKILL)
+        queue.control(None, 1)
     except OSError:
         pass  # one of them is already gone
-    os._exit(0)
+    os.killpg(group, signal.SIGKILL)  # this process too
 
 
 def apply_limits(limits):

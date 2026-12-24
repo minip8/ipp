@@ -56,7 +56,7 @@ async function tool(path: string, versionFlag: string): Promise<Tool> {
     const key = `${path}\0${statSync(path).mtimeMs}`;
     const known = versions.get(key);
     if (known) return known;
-    const { stdout, stderr } = await run(path, [versionFlag], { timeout: 20_000 });
+    const { stdout, stderr } = await run(path, [versionFlag], { timeout: 60_000 });
     const found = { path, version: (stdout || stderr).trim() };
     versions.set(key, found);
     return found;
