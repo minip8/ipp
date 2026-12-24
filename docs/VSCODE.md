@@ -6,8 +6,8 @@ and the website's own judge stay as they are. Rules for the code are in `apps/vs
 
 ## Status (2026-12-24)
 
-Works on Linux and WSL, in Python, C++ (g++ 11 or later) and Java (JDK 17 or later): sign in
-through the browser, pick any of the site's problems, practise with the interviewer, and see the runs and solves on the website. Interviews
+Works on Linux, WSL, macOS and Windows, in Python, C++ (g++ 11 or later, or Clang) and Java (JDK 17
+or later): sign in through the browser, pick any of the site's problems, practise with the interviewer, and see the runs and solves on the website. Interviews
 survive a reload. Checked in real VS Code against a local copy of the site. A live ChatGPT interview
 has not been confirmed: it needs its own login ("interview++: Sign in to the interviewer").
 
@@ -27,14 +27,12 @@ How the website side works:
 
 ## Next
 
-1. **Runner:** macOS and Windows. Process handling reads `/proc`, the launcher and the Python driver
-   import `resource`, which Windows lacks, and the C++ driver needs GCC: Clang rejects `support.h`
-   (`Json` holds a pair of itself while incomplete) and Apple's has no `<bits/stdc++.h>`. Changing
-   `support.h` means rebuilding the judge's images by hand.
-2. **Release:** "Save for offline" by topic, "Clear cache",
+1. **Release:** "Save for offline" by topic, "Clear cache",
    Marketplace packaging (the adapters now load from `node_modules`).
 
-Known gaps: when the agent is signed out, the interviewer also posts its generic "connection hiccup"
+Known gaps: nobody has used it by hand on macOS or Windows, where it is tested by CI only, without a
+login; Windows does not limit the size of files a program writes; `pool-allocator` runs on Linux only,
+which its tests assume; when the agent is signed out, the interviewer also posts its generic "connection hiccup"
 line; an interview continued in two windows at once keeps only the last one's changes.
 
 ## Decided
@@ -52,6 +50,9 @@ line; an interview continued in two windows at once keeps only the last one's ch
   self-serve plan usage covers open-source and locally hosted apps; hosted ones use an interest form.
 
 ## Testing in real VS Code
+
+`pnpm test-in-vscode` runs the runner and the agents inside a desktop VS Code; CI does so on macOS and
+Windows. The panel needs a browser:
 
 Microsoft's `server-linux-x64-web` build runs headless under Playwright's Chromium: link
 `apps/vscode` into its `--extensions-dir`, and preset `interviewpp.solutionsFolder` and

@@ -2,7 +2,7 @@
  * A `ModelClient` for the interviewer on top of an agent spoken to over ACP. Each call is its own
  * session: the interviewer already sends the whole conversation every time.
  */
-import { type ChildProcess, spawn } from 'node:child_process';
+import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { Readable, Writable } from 'node:stream';
 import {
   client,
@@ -211,7 +211,10 @@ export class AcpModelClient implements ModelClient {
       cwd: spec.cwd,
       env: spec.env,
       stdio: ['pipe', 'pipe', 'pipe'],
-      detached: true, // its own group, so that the CLI it starts can be stopped with it
+      // Its own group, so that the CLI it starts can be stopped with it. Windows has no groups, and
+      // would open a console.
+      detached: process.platform !== 'win32',
+      windowsHide: true,
     });
     const listeners: Agent['listeners'] = new Map();
     const app = client({ name: 'interview++' })
@@ -258,7 +261,12 @@ export class AcpModelClient implements ModelClient {
     this.spare = null;
     if (!agent?.child.pid) return;
     try {
-      process.kill(-agent.child.pid, 'SIGKILL');
+      if (process.platform === 'win32')
+        execFileSync('taskkill', ['/pid', String(agent.child.pid), '/T', '/F'], {
+          stdio: 'ignore',
+          windowsHide: true,
+        });
+      else process.kill(-agent.child.pid, 'SIGKILL');
     } catch {
       // already gone
     }

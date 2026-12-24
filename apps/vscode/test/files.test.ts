@@ -79,8 +79,8 @@ describe('solution files', () => {
   });
 
   it('expands ~ and refuses a relative folder', () => {
-    expect(folderFrom('~/code', '/home/me')).toBe('/home/me/code');
-    expect(folderFrom('~', '/home/me')).toBe('/home/me');
+    expect(folderFrom('~/code', '/home/me')).toBe(join('/home/me', 'code'));
+    expect(folderFrom('~', '/home/me')).toBe(join('/home/me'));
     expect(() => folderFrom('code', '/home/me')).toThrow();
     expect(() => folderFrom('~other/code', '/home/me')).toThrow();
   });

@@ -1,6 +1,7 @@
 /** Java: the judge's preparation (crates/judge-harness/src/java.rs) and driver, with the user's JDK. */
 import { copyFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
+import { CHANNEL } from './program';
 import { bare, notFound } from './source';
 import { built, type Jdk } from './toolchain';
 
@@ -71,7 +72,12 @@ export function javaDriver(
   });
 }
 
-const JVM = ['-XX:+UseSerialGC', '-XX:-UsePerfData'];
+const JVM = [
+  '-XX:+UseSerialGC',
+  '-XX:-UsePerfData',
+  // Windows has a code page of its own.
+  ...['file', 'stdout', 'stderr'].map((s) => `-D${s}.encoding=UTF-8`),
+];
 
 export const javaCompile = (jdk: Jdk): string[] => [
   jdk.path,
@@ -94,7 +100,8 @@ export const javaRun = (jdk: Jdk, driver: string, heapMb: number, stackMb: numbe
   '-XX:ReservedCodeCacheSize=64m',
   `-Xmx${heapMb}m`,
   '-cp',
-  `${driver}:classes`,
+  `${driver}${delimiter}classes`,
+  `-Dipp.channel=${CHANNEL}`,
   'IppDriver',
   String(stackMb),
 ];

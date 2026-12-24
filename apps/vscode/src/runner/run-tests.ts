@@ -3,12 +3,10 @@
  * interview++ cannot tell the two apart. Verdict rules follow apps/judge/src/runner.rs, except that
  * a run stops at its first crash, timeout or memory failure instead of starting a new process.
  */
-import type { ChildProcess } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { freemem } from 'node:os';
+import { freemem, totalmem } from 'node:os';
 import { join } from 'node:path';
-import type { Duplex } from 'node:stream';
 import { resultsEqual } from '@ipp/content/compare';
 import {
   composeJudgedSource,
@@ -21,21 +19,23 @@ import {
   type TestCase,
   type TestVerdict,
 } from '@ipp/contracts';
-import { cppCompile, cppDiagnostics, cppDriver, cppUnit } from './cpp';
+import { cppCompile, cppDiagnostics, cppDriver, cppUnit, EXECUTABLE } from './cpp';
 import { FrameParser } from './frames';
 import { javaCompile, javaDiagnostics, javaDriver, javaRun, javaUnit } from './java';
-import { killRun } from './processes';
 import {
+  buildLauncher,
   type CompileResult,
   compile,
+  killProgram,
   type Limits,
   type Machine,
+  type Program,
   RunCancelled,
   start,
   watchMemory,
 } from './program';
 import { createRunDir, removeRunDir } from './run-dirs';
-import { findCpp, findJdk } from './toolchain';
+import { built, findCpp, findCsc, findJdk, findPython } from './toolchain';
 
 export { RunCancelled };
 
@@ -46,8 +46,10 @@ const MAX_OUTPUT_BYTES = MB;
 const MAX_FRAME_BYTES = 8 * MB;
 const MAX_FILE_BYTES = 16 * MB;
 const EXTRA_PROCESSES = 32;
-const START_MS = 10_000;
-const DRIVER_BUILD_MS = 120_000;
+/** A virus scanner looks at every new program first, which can take many seconds. */
+const SLOWER = process.platform === 'win32' ? 3 : 1;
+const START_MS = 10_000 * SLOWER;
+const DRIVER_BUILD_MS = 120_000 * SLOWER;
 /** What a JVM needs besides the heap; limits.ts allows for the same. */
 const JVM_MB = 256;
 const JVM_STACK_MB = 64;
@@ -59,8 +61,8 @@ export interface RunRequest {
   language: Language;
   source: string;
   tests: TestCase[];
+  /** The user's tools, or empty to look for them. */
   python: string;
-  /** A compiler, or empty to look for one. */
   cpp: string;
   javaHome: string;
   /** Folder with launcher.py and the drivers. */
@@ -84,7 +86,8 @@ type Event =
 
 /** A Python program that swallows the whole machine is worse than a wrong verdict. */
 function memoryLimitMb(wanted: number, language: Language): number {
-  const free = Math.floor(freemem() / MB / 2);
+  // macOS counts as free only what nothing has ever used.
+  const free = Math.floor((process.platform === 'darwin' ? totalmem() / 2 : freemem()) / MB / 2);
   const least = MIN_MEMORY_MB + (language === 'java' ? JVM_MB : 0);
   return Math.max(least, Math.min(wanted, MAX_MEMORY_MB, free));
 }
@@ -109,6 +112,22 @@ type Ready = {
 };
 type NotReady = { verdict: 'compile_error' | 'invalid_submission'; output: string; ms: number };
 
+async function machine(req: RunRequest): Promise<Machine> {
+  const { assets } = req;
+  if (process.platform !== 'win32')
+    return { python: findPython(req.python), launcher: null, assets };
+  const source = join(assets, 'windows', 'launcher.cs');
+  const csc = findCsc();
+  const dir = await built(req.storage, 'launcher', csc, [source], [], async (to) =>
+    buildLauncher(csc.path, source, to),
+  );
+  return {
+    python: req.language === 'python' ? findPython(req.python) : null,
+    launcher: join(dir, 'launcher.exe'),
+    assets,
+  };
+}
+
 /** Writes the files, compiles them, and says how to run the result. */
 async function prepare(
   req: RunRequest,
@@ -125,6 +144,7 @@ async function prepare(
   const own = req.source.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
   const source = composeJudgedSource(language, own, problem.harness[language]);
   const limits: Limits = {
+    memoryBytes: (memoryMb + 192) * MB,
     // Programs map more than they use; the watchdog holds the real limit.
     addressSpaceBytes: (memoryMb + 192) * MB,
     stackBytes: 64 * MB,
@@ -163,11 +183,16 @@ async function prepare(
     if ('invalid' in made) return invalid(made.invalid);
     const driver = await cppDriver(req.storage, req.assets, tool, make);
     writeFileSync(join(work, 'main.cpp'), made.unit);
-    const compiled = await build(cppCompile(tool, driver, 'main.cpp', 'main'));
-    if (!compiled.ok) return failed(cppDiagnostics(compiled.output), compiled.timeMs);
     // Deep recursion is fine, but endless recursion must reach this before the memory limit.
     const stackBytes = Math.floor(memoryMb * 0.75) * MB;
-    return { argv: [join(work, 'main')], className, limits: { ...limits, stackBytes }, compiled };
+    const compiled = await build(cppCompile(tool, driver, 'main.cpp', stackBytes));
+    if (!compiled.ok) return failed(cppDiagnostics(compiled.output), compiled.timeMs);
+    return {
+      argv: [join(work, EXECUTABLE)],
+      className,
+      limits: { ...limits, stackBytes },
+      compiled,
+    };
   }
 
   const jdk = await findJdk(req.javaHome);
@@ -182,21 +207,44 @@ async function prepare(
   return {
     argv: javaRun(jdk, driver, heapMb, JVM_STACK_MB),
     className: made.binaryName,
-    limits: { ...limits, addressSpaceBytes: null, openFiles: 512, extraProcesses: 128 },
+    limits: {
+      ...limits,
+      memoryBytes: (memoryMb + JVM_UNWIND_MB) * MB,
+      addressSpaceBytes: null,
+      openFiles: 512,
+      extraProcesses: 128,
+    },
     pipe: true,
     compiled,
   };
 }
 
-const SIGNALS: Record<string, string> = {
-  SIGSEGV: 'invalid memory access or stack overflow',
+const CRASH = 'invalid memory access or stack overflow';
+/** Signals, and what Windows ends a process with instead. */
+const ENDINGS: Record<string, string> = {
+  SIGSEGV: CRASH,
+  SIGBUS: CRASH,
+  SIGTRAP: 'aborted: a failed check',
   SIGABRT: 'aborted: a failed assertion, or an exception nothing caught',
   SIGFPE: 'division by zero',
+  3221225477: CRASH,
+  3221225725: 'stack overflow',
+  3221225620: 'division by zero',
+  3221226505: 'aborted: a failed assertion, or an exception nothing caught',
 };
+/** Also ends of a process: of launcher.cs, and of Windows when the job's time is up. */
+const OUT_OF_MEMORY = 0x49500001;
+const OUT_OF_TIME = 1816;
+
+function ending(e: { code: number | null; signal: string | null }): Stop {
+  if (e.code === OUT_OF_MEMORY) return { verdict: 'memory_limit', message: 'ran out of memory' };
+  if (e.signal === 'SIGXCPU' || (process.platform === 'win32' && e.code === OUT_OF_TIME))
+    return { verdict: 'time_limit', message: 'used too much processor time' };
+  const why = ENDINGS[e.signal ?? String(e.code)] ?? e.signal ?? `exit code ${e.code}`;
+  return { verdict: 'runtime_error', message: `the program ended early (${why})` };
+}
 
 export async function runTests(req: RunRequest): Promise<JudgeResult> {
-  if (process.platform !== 'linux')
-    throw new Error('Running tests needs Linux or WSL for now. macOS and Windows come next.');
   if (req.signal?.aborted) throw new RunCancelled();
 
   const base = limitsForTests(req.language, req.problem.limits);
@@ -205,12 +253,12 @@ export async function runTests(req: RunRequest): Promise<JudgeResult> {
   const memoryMb = memoryLimitMb(req.overrides?.memoryMb ?? base.memoryMb, req.language);
   let started = performance.now();
   let compiled: CompileResult | null = null;
-  const machine: Machine = { python: req.python, assets: req.assets };
   const nonce = randomBytes(16).toString('hex');
   const dir = createRunDir(req.overrides?.tempBase);
   const work = join(dir, 'work');
 
-  let child: ChildProcess | undefined;
+  let program: Program | undefined;
+  let closed: Promise<unknown> | undefined;
   let watchdog: NodeJS.Timeout | undefined;
   const onAbort = () => emit({ type: 'cancel' });
   const queue: Event[] = [];
@@ -260,14 +308,15 @@ export async function runTests(req: RunRequest): Promise<JudgeResult> {
   });
 
   try {
+    const m = await machine(req);
     const ready = await prepare(
       req,
-      machine,
+      m,
       dir,
       work,
       memoryMb,
       Math.ceil(totalMs / 1000) + 5,
-      base.compileMs,
+      base.compileMs * SLOWER,
     );
     if ('verdict' in ready)
       return ready.verdict === 'compile_error'
@@ -277,7 +326,12 @@ export async function runTests(req: RunRequest): Promise<JudgeResult> {
     if (req.signal?.aborted) throw new RunCancelled();
     // Compiling has its own limit.
     started = performance.now();
-    child = start(machine, dir, work, ready.limits, ready.argv, { pipe: ready.pipe ?? false });
+    program = start(m, dir, work, ready.limits, ready.argv, { pipe: ready.pipe ?? false });
+    const { child, send } = program;
+    closed = new Promise((resolve) => {
+      child.on('close', resolve);
+      child.on('error', resolve);
+    });
     const group = child.pid;
     child.on('error', (error) => emit({ type: 'error', error }));
     child.on('close', (code, signal) => emit({ type: 'exit', code, signal }));
@@ -309,8 +363,6 @@ export async function runTests(req: RunRequest): Promise<JudgeResult> {
       stderr = keep(stderr, chunk);
       count(chunk.length);
     });
-    const channel = child.stdio[3] as Duplex;
-    channel.on('error', () => {}); // the program exited; `close` says how
 
     watchdog = watchMemory(
       dir,
@@ -325,7 +377,7 @@ export async function runTests(req: RunRequest): Promise<JudgeResult> {
     req.signal?.addEventListener('abort', onAbort, { once: true });
 
     const { signature } = req.problem;
-    channel.write(
+    send(
       `${JSON.stringify({
         nonce,
         className: ready.className,
@@ -342,9 +394,7 @@ export async function runTests(req: RunRequest): Promise<JudgeResult> {
     });
     if (first.type === 'cancel') throw new RunCancelled();
     if (first.type === 'error')
-      throw new Error(
-        `Could not start Python (${req.python}), which runs the tests: ${first.error.message}`,
-      );
+      throw new Error(`Could not start the tests: ${first.error.message}`);
     if (first.type === 'frame' && first.frame.t === 'compile_error')
       return finish('compile_error', [], { compile: String(first.frame.error) });
     if (first.type === 'frame' && first.frame.t === 'init_error')
@@ -370,7 +420,7 @@ export async function runTests(req: RunRequest): Promise<JudgeResult> {
       }
       stdout = '';
       stderr = '';
-      channel.write(`${JSON.stringify({ ctorArgs: test.ctorArgs, calls: test.calls })}\n`);
+      send(`${JSON.stringify({ ctorArgs: test.ctorArgs, calls: test.calls })}\n`);
       // The driver times the calls themselves; the margin is for sending and printing.
       const slow: Stop = { verdict: 'time_limit', message: `time limit exceeded (${runMs} ms)` };
       const e = await next(Math.min(runMs + Math.max(runMs / 2, 500), left), slow);
@@ -408,11 +458,12 @@ export async function runTests(req: RunRequest): Promise<JudgeResult> {
         ms = verdict === 'time_limit' ? runMs : 0;
         halted = true;
       } else {
-        verdict = e.type === 'exit' && e.signal === 'SIGXCPU' ? 'time_limit' : 'runtime_error';
-        message =
+        const how: Stop =
           e.type === 'exit'
-            ? `the program ended early (${e.signal ? (SIGNALS[e.signal] ?? e.signal) : `exit code ${e.code}`})`
-            : 'the program broke the test driver';
+            ? ending(e)
+            : { verdict: 'runtime_error', message: 'the program broke the test driver' };
+        verdict = how.verdict;
+        message = how.message;
         halted = true;
       }
       if (verdict === 'memory_limit' || verdict === 'time_limit') halted = true;
@@ -424,8 +475,10 @@ export async function runTests(req: RunRequest): Promise<JudgeResult> {
   } finally {
     clearInterval(watchdog);
     req.signal?.removeEventListener('abort', onAbort);
-    killRun(dir, child?.pid);
-    removeRunDir(dir);
+    killProgram(dir, program);
+    // Windows does not delete the files of a running program.
+    await Promise.race([closed, new Promise((r) => setTimeout(r, 2000))]);
+    await removeRunDir(dir);
   }
 }
 
@@ -438,7 +491,16 @@ function result(
   stderr: string,
   message: string | null,
 ): JudgeTestResult {
-  return { id: test.id, verdict, timeMs, actual, stdout, stderr, message };
+  const text = (s: string) => s.replaceAll('\r\n', '\n');
+  return {
+    id: test.id,
+    verdict,
+    timeMs,
+    actual,
+    stdout: text(stdout),
+    stderr: text(stderr),
+    message,
+  };
 }
 
 function short(v: unknown): string {

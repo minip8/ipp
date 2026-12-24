@@ -23,7 +23,7 @@ const run = (language: Language, source: string, more: Partial<RunRequest> = {})
     language,
     source,
     tests: problem.tests,
-    python: 'python3',
+    python: '',
     cpp: '',
     javaHome: '',
     assets,
@@ -99,6 +99,12 @@ int main() { Solution s; }
     ).toEqual(['runtime_error', 'runtime_error', 'time_limit', 'memory_limit', 'runtime_error']);
   });
 
+  it('takes a vector<bool> as a result', { timeout: LONG }, async () => {
+    const problem = loadProblem('point-in-triangle');
+    const source = problem.referenceSolutions.cpp as string;
+    expect((await run('cpp', source, { problem, tests: problem.tests })).verdict).toBe('accepted');
+  });
+
   it('can be stopped while it compiles, and leaves nothing', { timeout: LONG }, async () => {
     const stop = new AbortController();
     const slow = solve(RIGHT);
@@ -108,7 +114,7 @@ int main() { Solution s; }
         onStage: (s) => s.startsWith('Compiling') && setTimeout(() => stop.abort(), 200),
       }),
     ).rejects.toThrow(RunCancelled);
-    expect(readdirSync(join(base, `interviewpp-${process.getuid?.()}`))).toEqual([]);
+    expect(readdirSync(join(base, `interviewpp-${process.getuid?.() ?? 0}`))).toEqual([]);
   });
 });
 
@@ -173,16 +179,16 @@ describe.skipIf(!(await has(findJdk(''))))('Java', () => {
   });
 
   it('tells exceptions, endless loops, memory and exits apart', { timeout: LONG }, async () => {
-    const one = async (body: string, overrides = {}) =>
-      (await run('java', solve(body), { overrides })).verdict;
+    const one = async (body: string, runMs = 20_000) => {
+      const r = await run('java', solve(body), { overrides: { runMs } });
+      return `${r.verdict}: ${r.tests[0]?.message}`;
+    };
+    expect(await one('return new int[]{nums[-1]};')).toMatch(/^runtime_error.*OutOfBounds/);
+    expect(await one('while (nums != null) { } return null;', 300)).toMatch(/^time_limit/);
     expect(
-      await Promise.all([
-        one('return new int[]{nums[-1]};'),
-        one('while (nums != null) { } return null;', { runMs: 300 }),
-        one('List<long[]> l = new ArrayList<>(); while (true) l.add(new long[1 << 17]);'),
-        one('System.exit(0); return null;'),
-        one('return twoSum(nums, target);'),
-      ]),
-    ).toEqual(['runtime_error', 'time_limit', 'memory_limit', 'runtime_error', 'runtime_error']);
+      await one('List<long[]> l = new ArrayList<>(); while (true) l.add(new long[1 << 17]);'),
+    ).toMatch(/^memory_limit/);
+    expect(await one('System.exit(0); return null;')).toMatch(/^runtime_error.*exit code 0/);
+    expect(await one('return twoSum(nums, target);')).toMatch(/^runtime_error.*StackOverflow/);
   });
 });

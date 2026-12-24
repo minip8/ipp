@@ -11,7 +11,7 @@ import {
   findBinary,
   launchSpec,
 } from './interviewer/agents';
-import { LANGUAGE } from './languages';
+import { LANGUAGE, runsHere } from './languages';
 import { type Host, Practice, type PracticeStart, VIEW } from './practice';
 import type { BundledProblem } from './problem';
 import { sweepRunDirs } from './runner/run-dirs';
@@ -82,10 +82,8 @@ class App implements Host {
 
   register(): void {
     try {
-      if (process.platform === 'linux') {
-        const n = sweepRunDirs();
-        if (n) this.output.info(`Removed ${n} run folder(s) left by a crash.`);
-      }
+      const n = sweepRunDirs();
+      if (n) this.output.info(`Removed ${n} run folder(s) left by a crash.`);
     } catch (err) {
       this.output.warn(`Clean-up failed: ${String(err)}`);
     }
@@ -130,7 +128,7 @@ class App implements Host {
       return value.startsWith('~') ? folderFrom(value, homedir()) : value;
     };
     return {
-      python: path('pythonPath') || 'python3',
+      python: path('pythonPath'),
       cpp: path('cppCompiler'),
       javaHome: path('javaHome'),
     };
@@ -352,6 +350,12 @@ class App implements Host {
     const problem = await this.pickProblem();
     if (!problem) return;
 
+    if (!runsHere(problem.slug))
+      throw new Error(
+        `The tests of ${problem.title} only work on Linux. Solve it on the website${
+          process.platform === 'win32' ? ' or in WSL' : ''
+        }.`,
+      );
     const language = await this.pickLanguage(problem);
     if (!language) return;
 

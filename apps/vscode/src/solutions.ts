@@ -2,7 +2,7 @@
  * Which file holds the user's solution to a problem. The extension remembers the files it made or was
  * told to use, so a file that merely has the right name is never taken for one.
  */
-import { mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { lstatSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 import type { Language } from '@ipp/contracts';
 import { z } from 'zod';
@@ -58,6 +58,8 @@ export class Solutions {
       const path = LANGUAGE[language].place(folder, slug, nth);
       try {
         mkdirSync(dirname(path), { recursive: true });
+        // Through a dead link `wx` alone would write on Windows.
+        if (lstatSync(path, { throwIfNoEntry: false })) continue;
         writeFileSync(path, code, { flag: 'wx' });
       } catch (err) {
         // The second when a file has the name of the folder Java needs.
