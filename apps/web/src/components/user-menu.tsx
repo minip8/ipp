@@ -1,6 +1,12 @@
 'use client';
 import { useQueryClient } from '@tanstack/react-query';
-import { KeyRoundIcon, LayoutGridIcon, ListChecksIcon, LogOutIcon } from 'lucide-react';
+import {
+  CodeXmlIcon,
+  KeyRoundIcon,
+  LayoutGridIcon,
+  ListChecksIcon,
+  LogOutIcon,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useSyncExternalStore } from 'react';
@@ -122,6 +128,11 @@ export function UserMenu() {
                     : 'Not set'}
               </span>
             )}
+          </Link>
+        </MenuItem>
+        <MenuItem asChild>
+          <Link href="/settings/editors">
+            <CodeXmlIcon /> Editors
           </Link>
         </MenuItem>
         <MenuItem

@@ -92,6 +92,14 @@ export interface Limits {
   minigameRuns: { userBurst: RateLimit; userDaily: RateLimit };
   historyDeletes: { userBurst: RateLimit };
   trackChanges: { userBurst: RateLimit };
+  editorConnect: {
+    ipBurst: RateLimit;
+    ipDaily: RateLimit;
+    ipPoll: RateLimit;
+    userBurst: RateLimit;
+  };
+  editorReads: { userBurst: RateLimit; userDaily: RateLimit };
+  editorRuns: { userBurst: RateLimit; userDaily: RateLimit };
   templateWrites: { userBurst: RateLimit; userDaily: RateLimit };
   lspSocketsPerUser: number;
   interviewerMessagesPerPad: number;
@@ -136,6 +144,20 @@ export const DEFAULT_LIMITS: Limits = {
   problemChange: { userBurst: { limit: 10, windowSec: 60 } },
   historyDeletes: { userBurst: { limit: 30, windowSec: 60 } },
   trackChanges: { userBurst: { limit: 30, windowSec: 60 } },
+  editorConnect: {
+    ipBurst: { limit: 10, windowSec: 60 },
+    ipDaily: { limit: 200, windowSec: 86_400 },
+    ipPoll: { limit: 200, windowSec: 60 },
+    userBurst: { limit: 20, windowSec: 60 },
+  },
+  editorReads: {
+    userBurst: { limit: 120, windowSec: 60 },
+    userDaily: { limit: 3000, windowSec: 86_400 },
+  },
+  editorRuns: {
+    userBurst: { limit: 60, windowSec: 60 },
+    userDaily: { limit: 2000, windowSec: 86_400 },
+  },
   templateWrites: {
     userBurst: { limit: 30, windowSec: 60 },
     userDaily: { limit: 300, windowSec: 86_400 },

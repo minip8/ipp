@@ -5,6 +5,7 @@ import {
   type AnswerFeedback,
   ChangeProblemRequest,
   ClientEvent,
+  type ConnectedEditor,
   CreateAttemptRequest,
   CreatePadRequest,
   CreateRunRequest,
@@ -21,6 +22,7 @@ import {
   JoinGuestRequest,
   LANGUAGE_LABELS,
   type Language,
+  type LocalRunDetail,
   LSP_CLOSE,
   type Message,
   type Pad,
@@ -121,6 +123,11 @@ export class MockBackend {
   quizHistory: QuizAttemptSummary[] = structuredClone(QUIZ_HISTORY);
   deletedAttempts: string[] = [];
   cleared = { quiz: 0, drill: 0 };
+  localRuns: LocalRunDetail[] = [];
+  editors: ConnectedEditor[] = [];
+  /** The one code that can be answered; null once it was. */
+  editorCode: string | null = null;
+  editorDecisions: boolean[] = [];
   problemProgress: ProblemProgress = structuredClone(PROBLEM_PROGRESS);
   quizMode: 'practice' | 'exam' = 'practice';
   quizBank = new MockQuizBank();
@@ -522,7 +529,31 @@ export class MockBackend {
       );
     }
     if (path === '/api/progress/problems' && method === 'GET') return this.problemProgress;
-    let r = m(/^\/api\/problems\/([a-z0-9-]+)$/);
+    let r = m(/^\/api\/problems\/([a-z0-9-]+)\/local-runs$/);
+    if (r) return this.localRuns.filter((x) => x.problemSlug === r?.[1]);
+    r = m(/^\/api\/local-runs\/([0-9a-f-]+)$/);
+    if (r) {
+      const run = this.localRuns.find((x) => x.id === r?.[1]);
+      if (!run) return this.status(404, 'not_found', 'Run not found');
+      if (method === 'GET') return run;
+      this.localRuns = this.localRuns.filter((x) => x !== run);
+      return this.localRuns.filter((x) => x.problemSlug === run.problemSlug);
+    }
+    r = m(/^\/api\/editors(?:\/([0-9a-f-]+))?$/);
+    if (r) {
+      if (method === 'DELETE') this.editors = this.editors.filter((x) => x.id !== r?.[1]);
+      return this.editors;
+    }
+    r = m(/^\/api\/editors\/connect\/([A-Z0-9-]+)$/);
+    if (r) {
+      if (r[1] !== this.editorCode)
+        return this.status(404, 'unknown_code', 'This code has expired or was already used');
+      if (method === 'GET') return { userCode: r[1], label: 'Visual Studio Code (WSL)' };
+      this.editorCode = null;
+      this.editorDecisions.push((body as { approve: boolean }).approve);
+      return { ok: true };
+    }
+    r = m(/^\/api\/problems\/([a-z0-9-]+)$/);
     if (r) {
       const slug = r[1] ?? '';
       const d = PROBLEM_DETAILS[slug];
