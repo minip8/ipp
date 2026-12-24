@@ -6,8 +6,8 @@ and the website's own judge stay as they are. Rules for the code are in `apps/vs
 
 ## Status (2026-12-24)
 
-Works on Linux and WSL, in Python: sign in through the browser, pick any of the site's Python
-problems, practise with the interviewer, and see the runs and solves on the website. Interviews
+Works on Linux and WSL, in Python, C++ (g++ 11 or later) and Java (JDK 17 or later): sign in
+through the browser, pick any of the site's problems, practise with the interviewer, and see the runs and solves on the website. Interviews
 survive a reload. Checked in real VS Code against a local copy of the site. A live ChatGPT interview
 has not been confirmed: it needs its own login ("interview++: Sign in to the interviewer").
 
@@ -16,17 +16,22 @@ How the website side works:
 - **Sign-in** is a device flow: the editor shows a code, the browser page shows the same one, the user
   approves and the editor collects a token. Nothing has to get from the browser back to the editor,
   which is what breaks over SSH and WSL. Users disconnect editors under "Editors" in the account menu.
-- **Problems** are downloaded when opened and kept. All the Python ones are about 35 MB, so the
+- **Problems** are downloaded when opened and kept. All of them are under 40 MB, so the
   planned 200 MB limit waits until there is something to limit.
 - **Runs** go to `local_runs` with their code. The verdict is the user's word: there is no leaderboard.
   The conversation stays on the machine.
+- **C++ and Java** compile with the user's tools. The first run builds the judge's driver, which takes
+  some seconds and, for C++, about 160 MB. Java solutions get a folder each (`two-sum/Main.java`).
+  Unlike the judge, a crash ends the run, and the user's `main` has to compile.
 - A candidate in a live room is refused the room's problem. Like the quiz guard, a deterrent only.
 
 ## Next
 
-1. **Runner:** C++ and Java with the judge's drivers, then macOS and Windows (process handling reads
-   `/proc`, and the Python driver imports `resource`, which Windows lacks).
-2. **Release:** "Save for offline" by topic, "Clear cache", help when a compiler is missing,
+1. **Runner:** macOS and Windows. Process handling reads `/proc`, the launcher and the Python driver
+   import `resource`, which Windows lacks, and the C++ driver needs GCC: Clang rejects `support.h`
+   (`Json` holds a pair of itself while incomplete) and Apple's has no `<bits/stdc++.h>`. Changing
+   `support.h` means rebuilding the judge's images by hand.
+2. **Release:** "Save for offline" by topic, "Clear cache",
    Marketplace packaging (the adapters now load from `node_modules`).
 
 Known gaps: when the agent is signed out, the interviewer also posts its generic "connection hiccup"

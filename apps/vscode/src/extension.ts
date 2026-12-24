@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
-import type { EditorLibrary, Run } from '@ipp/contracts';
+import type { EditorLibrary, Language, Run } from '@ipp/contracts';
 import * as vscode from 'vscode';
 import {
   AGENTS,
@@ -11,6 +11,7 @@ import {
   findBinary,
   launchSpec,
 } from './interviewer/agents';
+import { LANGUAGE } from './languages';
 import { type Host, Practice, type PracticeStart, VIEW } from './practice';
 import type { BundledProblem } from './problem';
 import { sweepRunDirs } from './runner/run-dirs';
@@ -20,8 +21,8 @@ import { SiteError, siteOrigin } from './site/client';
 import { Site, type SyncState } from './site/site';
 import { folderFrom, movedPath, Solutions } from './solutions';
 
-const EXT = 'py';
 const LAST_AGENT = 'lastAgent';
+const LAST_LANGUAGE = 'lastLanguage';
 const SEND_EVERY_MS = 5 * 60_000;
 
 const setting = (name: string) =>
@@ -57,6 +58,7 @@ class App implements Host {
   practice: Practice | null = null;
   readonly output = vscode.window.createOutputChannel('interview++', { log: true });
   readonly extensionUri: vscode.Uri;
+  readonly storage: string;
   readonly sessions: SavedSessions;
   private readonly solutions: Solutions;
   private readonly site: Site;
@@ -66,6 +68,7 @@ class App implements Host {
   constructor(private readonly context: vscode.ExtensionContext) {
     this.extensionUri = context.extensionUri;
     const storage = context.globalStorageUri.fsPath;
+    this.storage = storage;
     mkdirSync(storage, { recursive: true });
     this.sessions = new SavedSessions(join(storage, 'sessions'));
     this.solutions = new Solutions(join(storage, 'solutions'));
@@ -121,8 +124,16 @@ class App implements Host {
 
   // --- Host
 
-  python(): string {
-    return setting('pythonPath') || 'python3';
+  tools() {
+    const path = (name: string) => {
+      const value = setting(name);
+      return value.startsWith('~') ? folderFrom(value, homedir()) : value;
+    };
+    return {
+      python: path('pythonPath') || 'python3',
+      cpp: path('cppCompiler'),
+      javaHome: path('javaHome'),
+    };
   }
 
   private paths(): AgentPaths {
@@ -310,7 +321,13 @@ class App implements Host {
     const restore = withoutGap(saved.state);
     this.practice = new Practice(
       this,
-      { problem: saved.problem, agent: restore.agent, file: restore.file, restore },
+      {
+        problem: saved.problem,
+        language: restore.pad.language,
+        agent: restore.agent,
+        file: restore.file,
+        restore,
+      },
       panel,
     );
   }
@@ -335,11 +352,20 @@ class App implements Host {
     const problem = await this.pickProblem();
     if (!problem) return;
 
-    const { slug, title } = problem;
+    const language = await this.pickLanguage(problem);
+    if (!language) return;
+
+    const { slug } = problem;
+    const title = `${problem.title} in ${LANGUAGE[language].label}`;
     const earlier = this.sessions
       .unfinished()
-      .find((s) => s.pad.problemSlug === slug && this.practice?.id !== s.pad.id);
-    const hasCode = this.solutions.current(slug, EXT) !== null;
+      .find(
+        (s) =>
+          s.pad.problemSlug === slug &&
+          s.pad.language === language &&
+          this.practice?.id !== s.pad.id,
+      );
+    const hasCode = this.solutions.current(slug, language) !== null;
     let how: How = 'keep';
     if (earlier || hasCode) {
       const picked = await choose<How>(
@@ -362,7 +388,7 @@ class App implements Host {
       how = picked;
     }
     if (how === 'continue' && earlier) await this.resume(earlier);
-    else await this.begin(problem, how === 'fresh');
+    else await this.begin(problem, language, how === 'fresh');
   }
 
   private async resume(state: SessionState): Promise<void> {
@@ -370,21 +396,45 @@ class App implements Host {
     if (!saved) throw new Error('That interview could not be read. Start a new one.');
     const { problem } = saved;
     const restore = withoutGap(saved.state);
-    const file = existsSync(restore.file) ? restore.file : await this.solutionFile(problem, false);
-    if (file) await this.open({ problem, agent: restore.agent, file, restore });
+    const file = existsSync(restore.file)
+      ? restore.file
+      : await this.solutionFile(problem, restore.pad.language, false);
+    if (file)
+      await this.open({
+        problem,
+        language: restore.pad.language,
+        agent: restore.agent,
+        file,
+        restore,
+      });
   }
 
   private async startOver(): Promise<void> {
     if (!this.practice) throw new Error('Start a problem first.');
-    await this.begin(this.practice.problem, true);
+    await this.begin(this.practice.problem, this.practice.language, true);
   }
 
-  private async begin(problem: BundledProblem, fresh: boolean): Promise<void> {
+  private async begin(problem: BundledProblem, language: Language, fresh: boolean): Promise<void> {
     const agent = await this.pickAgent();
     if (!agent) return;
     if (!findBinary(agent, this.paths())) throw new Error(AGENTS[agent].install);
-    const file = await this.solutionFile(problem, fresh);
-    if (file) await this.open({ problem, agent, file });
+    const file = await this.solutionFile(problem, language, fresh);
+    if (file) await this.open({ problem, language, agent, file });
+  }
+
+  private async pickLanguage(problem: BundledProblem): Promise<Language | undefined> {
+    if (problem.languages.length === 1) return problem.languages[0];
+    const last = this.context.globalState.get<Language>(LAST_LANGUAGE);
+    const items = problem.languages
+      .map((l) => ({
+        label: LANGUAGE[l].label,
+        description: this.solutions.current(problem.slug, l) ? 'you have code' : '',
+        value: l,
+      }))
+      .sort((a, b) => Number(b.value === last) - Number(a.value === last));
+    const language = await choose(items, { title: problem.title, placeHolder: 'Which language?' });
+    if (language) await this.context.globalState.update(LAST_LANGUAGE, language);
+    return language;
   }
 
   private async pickAgent(): Promise<AgentId | undefined> {
@@ -402,13 +452,17 @@ class App implements Host {
     return agent;
   }
 
-  private async solutionFile(problem: BundledProblem, fresh: boolean): Promise<string | undefined> {
+  private async solutionFile(
+    problem: BundledProblem,
+    language: Language,
+    fresh: boolean,
+  ): Promise<string | undefined> {
     const { slug } = problem;
-    const known = this.solutions.current(slug, EXT);
+    const known = this.solutions.current(slug, language);
     if (known && !fresh) return known;
     const folder = await this.solutionsFolder();
     if (!folder) return undefined;
-    const unknown = fresh ? null : this.solutions.unknownFile(folder, slug, EXT);
+    const unknown = fresh ? null : this.solutions.unknownFile(folder, slug, language);
     if (unknown) {
       const picked = await choose<'use' | 'new'>(
         [
@@ -423,11 +477,11 @@ class App implements Host {
       );
       if (!picked) return undefined;
       if (picked === 'use') {
-        this.solutions.use(slug, EXT, unknown);
+        this.solutions.use(slug, language, unknown);
         return unknown;
       }
     }
-    return this.solutions.create(folder, slug, EXT, starterCode(problem));
+    return this.solutions.create(folder, slug, language, starterCode(problem, language));
   }
 
   private async solutionsFolder(): Promise<string | undefined> {
@@ -463,7 +517,7 @@ class App implements Host {
       [
         {
           label: '$(sign-in) Sign in to interview++',
-          description: 'all Python problems, and your solves saved',
+          description: 'all the problems, and your solves saved',
           value: 'signIn',
         },
         { label: sample.title, description: `${sample.difficulty} · no account`, value: 'sample' },
@@ -499,15 +553,17 @@ class App implements Host {
 function problemItems({ problems, progress }: EditorLibrary): Item<string>[] {
   const status = new Map(progress.map((p) => [p.slug, p.status]));
   const icon = { solved: '$(pass-filled)', attempted: '$(circle-large-outline)', new: '$(blank)' };
-  return problems
-    .filter((p) => p.languages.includes('python'))
-    .map((p) => {
-      const s = status.get(p.slug) ?? 'new';
-      return {
-        label: `${icon[s]} ${p.title}`,
-        description: s === 'new' ? p.difficulty : `${p.difficulty} · ${s}`,
-        detail: p.tags.map((t) => t.replaceAll('-', ' ')).join(', '),
-        value: p.slug,
-      };
-    });
+  return problems.map((p) => {
+    const s = status.get(p.slug) ?? 'new';
+    return {
+      label: `${icon[s]} ${p.title}`,
+      description: [
+        p.difficulty,
+        ...(s === 'new' ? [] : [s]),
+        ...(p.languages.length === 1 ? p.languages.map((l) => `${LANGUAGE[l].label} only`) : []),
+      ].join(' · '),
+      detail: p.tags.map((t) => t.replaceAll('-', ' ')).join(', '),
+      value: p.slug,
+    };
+  });
 }

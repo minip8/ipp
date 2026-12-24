@@ -26,7 +26,7 @@ export type ToPanel =
   | { type: 'discard'; id: string }
   | { type: 'thinking'; active: boolean }
   | { type: 'notice'; text: string; signIn: boolean }
-  | { type: 'running'; done: number; total: number }
+  | { type: 'running'; done: number; total: number; stage: string | null }
   | { type: 'run'; run: Run }
   | { type: 'runFailed'; text: string }
   | { type: 'revealed'; test: HiddenTest }

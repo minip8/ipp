@@ -170,7 +170,7 @@ window.addEventListener('message', (event: MessageEvent<ToPanel>) => {
       break;
     case 'running':
       busy(true);
-      results.replaceChildren(el('p', `Running… ${m.done} of ${m.total}`));
+      results.replaceChildren(el('p', m.stage ?? `Running… ${m.done} of ${m.total}`));
       break;
     case 'run':
       busy(false);

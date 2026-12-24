@@ -1,7 +1,10 @@
 """Runs the judge's Python driver on the user's own machine.
 
 The judge's container is replaced by OS limits. They stop accidents (a runaway loop, a huge list, a
-fork bomb); they are not a sandbox. usage: launcher.py <driver.py> <limits json>
+fork bomb); they are not a sandbox.
+
+usage: launcher.py <driver.py> <limits json>          the Python driver on solution.py
+       launcher.py exec <limits json> <program> ...   any other program
 """
 
 import ast
@@ -14,7 +17,6 @@ import signal
 import sys
 
 SOLUTION = "solution.py"
-STACK_BYTES = 64 * 1024 * 1024
 
 
 def cap(which, value):
@@ -60,13 +62,45 @@ def apply_limits(limits):
         ctypes.CDLL(None).prctl(1, signal.SIGKILL, 0, 0, 0)
         if os.getppid() != limits["parentPid"]:
             os._exit(1)
-    cap(resource.RLIMIT_STACK, STACK_BYTES)
-    cap(resource.RLIMIT_AS, limits["addressSpaceBytes"])
+    cap(resource.RLIMIT_STACK, limits["stackBytes"])
+    if limits["addressSpaceBytes"] is not None:
+        cap(resource.RLIMIT_AS, limits["addressSpaceBytes"])
     cap(resource.RLIMIT_FSIZE, limits["fileBytes"])
     cap(resource.RLIMIT_CPU, limits["cpuSeconds"])
     cap(resource.RLIMIT_CORE, 0)
-    cap(resource.RLIMIT_NOFILE, 128)
+    cap(resource.RLIMIT_NOFILE, limits["openFiles"])
     limit_processes(limits["extraProcesses"])
+
+
+def tests_through_a_pipe():
+    """Node gives a socket as descriptor 3. The Java driver opens it by its /proc path, which works for
+    a pipe and not for a socket, so a child copies one into the other."""
+    source, sink = os.pipe()
+    if os.fork() == 0:
+        try:
+            if sys.platform == "linux":
+                ctypes.CDLL(None).prctl(1, signal.SIGKILL, 0, 0, 0)
+            # Holding on to these would hide that the program has ended.
+            for fd in (0, 1, 2, source):
+                os.close(fd)
+            while chunk := os.read(3, 65536):
+                while chunk:
+                    chunk = chunk[os.write(sink, chunk):]
+        except OSError:
+            pass
+        os._exit(0)
+    os.close(sink)
+    os.dup2(source, 3)
+    os.close(source)
+
+
+def execute(limits, argv):
+    apply_limits(limits)
+    if limits["pipe"]:
+        tests_through_a_pipe()
+    else:
+        os.set_inheritable(3, True)
+    os.execv(argv[0], argv)
 
 
 def is_definition(node):
@@ -109,6 +143,8 @@ def without_side_effects(source):
 
 
 def main():
+    if sys.argv[1] == "exec":
+        execute(json.loads(sys.argv[2]), sys.argv[3:])
     driver, raw = sys.argv[1], sys.argv[2]
     if raw != "limited":
         apply_limits(json.loads(raw))

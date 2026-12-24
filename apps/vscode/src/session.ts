@@ -5,6 +5,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   type JudgeResult,
+  type Language,
   type Message,
   type Pad,
   problemScaffold,
@@ -34,6 +35,7 @@ export type SessionEvent =
 
 export interface SessionOptions {
   problem: BundledProblem;
+  language: Language;
   model: ModelClient;
   provider: 'anthropic' | 'openai';
   readCode: () => string;
@@ -68,7 +70,7 @@ export class PracticeSession {
       kind: 'practice',
       format: 'coding',
       problemSlug: o.problem.slug,
-      language: 'python',
+      language: o.language,
       status: 'active',
       durationMin: null,
       interviewer: { enabled: true, style: 'neutral', proactivity: 'normal', voice: false },
@@ -89,7 +91,7 @@ export class PracticeSession {
         loadContext: async () => ({
           pad: this.pad,
           problem: o.problem,
-          language: 'python',
+          language: this.pad.language,
           code: o.readCode(),
           notes: '',
           transcript: [...this.transcript],
@@ -205,7 +207,7 @@ export class PracticeSession {
 export function toRun(
   result: JudgeResult,
   mode: RunMode,
-  pad: Pick<Pad, 'id'>,
+  pad: Pick<Pad, 'id' | 'language'>,
   problem: Pick<BundledProblem, 'slug' | 'tests'>,
 ): Run {
   const hidden = new Set(problem.tests.filter((t) => t.hidden).map((t) => t.id));
@@ -216,7 +218,7 @@ export function toRun(
     userId: USER,
     problemSlug: problem.slug,
     mode,
-    language: 'python',
+    language: pad.language,
     status: 'finished',
     verdict: result.verdict,
     compile: result.compile,
@@ -234,4 +236,5 @@ export function toRun(
   };
 }
 
-export const starterCode = (problem: BundledProblem) => problemScaffold(problem, 'python');
+export const starterCode = (problem: BundledProblem, language: Language) =>
+  problemScaffold(problem, language);

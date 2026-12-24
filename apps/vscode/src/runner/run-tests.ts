@@ -3,9 +3,9 @@
  * interview++ cannot tell the two apart. Verdict rules follow apps/judge/src/runner.rs, except that
  * a run stops at its first crash, timeout or memory failure instead of starting a new process.
  */
-import { type ChildProcess, spawn } from 'node:child_process';
+import type { ChildProcess } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { freemem } from 'node:os';
 import { join } from 'node:path';
 import type { Duplex } from 'node:stream';
@@ -14,15 +14,30 @@ import {
   composeJudgedSource,
   type JudgeResult,
   type JudgeTestResult,
+  type Language,
   limitsForTests,
   type ProblemContent,
   type RunVerdict,
   type TestCase,
   type TestVerdict,
 } from '@ipp/contracts';
+import { cppCompile, cppDiagnostics, cppDriver, cppUnit } from './cpp';
 import { FrameParser } from './frames';
-import { killRun, processesOf, RUN_DIR_ENV, residentBytes } from './processes';
+import { javaCompile, javaDiagnostics, javaDriver, javaRun, javaUnit } from './java';
+import { killRun } from './processes';
+import {
+  type CompileResult,
+  compile,
+  type Limits,
+  type Machine,
+  RunCancelled,
+  start,
+  watchMemory,
+} from './program';
 import { createRunDir, removeRunDir } from './run-dirs';
+import { findCpp, findJdk } from './toolchain';
+
+export { RunCancelled };
 
 const MB = 1024 * 1024;
 const MAX_MEMORY_MB = 1024;
@@ -32,25 +47,31 @@ const MAX_FRAME_BYTES = 8 * MB;
 const MAX_FILE_BYTES = 16 * MB;
 const EXTRA_PROCESSES = 32;
 const START_MS = 10_000;
-const MEMORY_POLL_MS = 100;
+const DRIVER_BUILD_MS = 120_000;
+/** What a JVM needs besides the heap; limits.ts allows for the same. */
+const JVM_MB = 256;
+const JVM_STACK_MB = 64;
+/** Unwinding a full stack takes the JVM several times its size. The heap has its own limit. */
+const JVM_UNWIND_MB = 256;
 
 export interface RunRequest {
   problem: Pick<ProblemContent, 'signature' | 'limits' | 'harness'>;
+  language: Language;
   source: string;
   tests: TestCase[];
   python: string;
-  /** Folder with launcher.py and driver.py. */
+  /** A compiler, or empty to look for one. */
+  cpp: string;
+  javaHome: string;
+  /** Folder with launcher.py and the drivers. */
   assets: string;
+  /** Where the drivers built for the user's compilers are kept. */
+  storage: string;
   signal?: AbortSignal;
   onProgress?: (done: number, total: number) => void;
+  onStage?: (what: string) => void;
   /** For tests of the runner itself. */
   overrides?: { runMs?: number; totalMs?: number; memoryMb?: number; tempBase?: string };
-}
-
-export class RunCancelled extends Error {
-  constructor() {
-    super('The run was stopped.');
-  }
 }
 
 type Stop = { verdict: TestVerdict; message: string };
@@ -62,9 +83,10 @@ type Event =
   | { type: 'cancel' };
 
 /** A Python program that swallows the whole machine is worse than a wrong verdict. */
-function memoryLimitMb(wanted: number): number {
+function memoryLimitMb(wanted: number, language: Language): number {
   const free = Math.floor(freemem() / MB / 2);
-  return Math.max(MIN_MEMORY_MB, Math.min(wanted, MAX_MEMORY_MB, free));
+  const least = MIN_MEMORY_MB + (language === 'java' ? JVM_MB : 0);
+  return Math.max(least, Math.min(wanted, MAX_MEMORY_MB, free));
 }
 
 const RUN_VERDICT: Record<TestVerdict, RunVerdict | null> = {
@@ -78,16 +100,112 @@ const RUN_VERDICT: Record<TestVerdict, RunVerdict | null> = {
   skipped: 'time_limit',
 };
 
+type Ready = {
+  argv: string[] | null;
+  className: string;
+  limits: Limits;
+  pipe?: boolean;
+  compiled: CompileResult | null;
+};
+type NotReady = { verdict: 'compile_error' | 'invalid_submission'; output: string; ms: number };
+
+/** Writes the files, compiles them, and says how to run the result. */
+async function prepare(
+  req: RunRequest,
+  m: Machine,
+  dir: string,
+  work: string,
+  memoryMb: number,
+  cpuSeconds: number,
+  compileMs: number,
+): Promise<Ready | NotReady> {
+  const { language, signal, problem } = req;
+  const { className } = problem.signature;
+  // Some editors start a file with a byte order mark, which Python refuses mid-stream.
+  const own = req.source.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+  const source = composeJudgedSource(language, own, problem.harness[language]);
+  const limits: Limits = {
+    // Programs map more than they use; the watchdog holds the real limit.
+    addressSpaceBytes: (memoryMb + 192) * MB,
+    stackBytes: 64 * MB,
+    fileBytes: MAX_FILE_BYTES,
+    cpuSeconds,
+    openFiles: 128,
+    extraProcesses: EXTRA_PROCESSES,
+  };
+  if (language === 'python') {
+    writeFileSync(join(work, 'solution.py'), source);
+    return { argv: null, className, limits, compiled: null };
+  }
+
+  const make = async (argv: string[], cwd: string) => {
+    req.onStage?.('Preparing your compiler. This happens once and can take a while…');
+    const r = await compile(m, dir, cwd, argv, { timeoutMs: DRIVER_BUILD_MS, signal });
+    if (!r.ok) {
+      const why = r.output.split('\n').find((l) => /error|longer|more than/i.test(l)) ?? r.output;
+      throw new Error(`Your compiler could not build the test driver: ${why.slice(0, 500)}`);
+    }
+  };
+  const invalid = (output: string): NotReady => ({ verdict: 'invalid_submission', output, ms: 0 });
+  const build = async (argv: string[]) => {
+    req.onStage?.('Compiling…');
+    return compile(m, dir, work, argv, { timeoutMs: compileMs, signal });
+  };
+  const failed = (output: string, ms: number): NotReady => ({
+    verdict: 'compile_error',
+    output,
+    ms,
+  });
+
+  if (language === 'cpp') {
+    const tool = await findCpp(req.cpp);
+    const made = cppUnit(source, problem.signature);
+    if ('invalid' in made) return invalid(made.invalid);
+    const driver = await cppDriver(req.storage, req.assets, tool, make);
+    writeFileSync(join(work, 'main.cpp'), made.unit);
+    const compiled = await build(cppCompile(tool, driver, 'main.cpp', 'main'));
+    if (!compiled.ok) return failed(cppDiagnostics(compiled.output), compiled.timeMs);
+    // As the judge: deep recursion is allowed as much memory as anything else.
+    const stackBytes = Math.min(Math.max(memoryMb, 64), 512) * MB;
+    return { argv: [join(work, 'main')], className, limits: { ...limits, stackBytes }, compiled };
+  }
+
+  const jdk = await findJdk(req.javaHome);
+  const made = javaUnit(source, className);
+  if ('invalid' in made) return invalid(made.invalid);
+  const driver = await javaDriver(req.storage, req.assets, jdk, make);
+  writeFileSync(join(work, 'Main.java'), made.unit);
+  mkdirSync(join(work, 'classes'));
+  const compiled = await build(javaCompile(jdk));
+  if (!compiled.ok) return failed(javaDiagnostics(compiled.output, source), compiled.timeMs);
+  const heapMb = memoryMb - JVM_MB;
+  return {
+    argv: javaRun(jdk, driver, heapMb, JVM_STACK_MB),
+    className: made.binaryName,
+    limits: { ...limits, addressSpaceBytes: null, openFiles: 512, extraProcesses: 128 },
+    pipe: true,
+    compiled,
+  };
+}
+
+const SIGNALS: Record<string, string> = {
+  SIGSEGV: 'invalid memory access or stack overflow',
+  SIGABRT: 'aborted: a failed assertion, or an exception nothing caught',
+  SIGFPE: 'division by zero',
+};
+
 export async function runTests(req: RunRequest): Promise<JudgeResult> {
   if (process.platform !== 'linux')
     throw new Error('Running tests needs Linux or WSL for now. macOS and Windows come next.');
   if (req.signal?.aborted) throw new RunCancelled();
 
-  const base = limitsForTests('python', req.problem.limits);
+  const base = limitsForTests(req.language, req.problem.limits);
   const runMs = req.overrides?.runMs ?? base.runMs;
   const totalMs = req.overrides?.totalMs ?? base.totalMs;
-  const memoryMb = memoryLimitMb(req.overrides?.memoryMb ?? base.memoryMb);
-  const started = performance.now();
+  const memoryMb = memoryLimitMb(req.overrides?.memoryMb ?? base.memoryMb, req.language);
+  let started = performance.now();
+  let compiled: CompileResult | null = null;
+  const machine: Machine = { python: req.python, assets: req.assets };
   const nonce = randomBytes(16).toString('hex');
   const dir = createRunDir(req.overrides?.tempBase);
   const work = join(dir, 'work');
@@ -125,12 +243,15 @@ export async function runTests(req: RunRequest): Promise<JudgeResult> {
   const finish = (
     verdict: RunVerdict,
     tests: JudgeTestResult[],
-    extra: { compile?: string; message?: string } = {},
+    extra: { compile?: string; compileMs?: number; message?: string } = {},
   ): JudgeResult => ({
     v: 1,
     runId: randomUUID(),
     verdict,
-    compile: extra.compile === undefined ? null : { ok: false, output: extra.compile, timeMs: 0 },
+    compile:
+      extra.compile === undefined
+        ? compiled
+        : { ok: false, output: extra.compile, timeMs: extra.compileMs ?? 0 },
     file: null,
     tests,
     message: extra.message ?? null,
@@ -139,46 +260,24 @@ export async function runTests(req: RunRequest): Promise<JudgeResult> {
   });
 
   try {
-    writeFileSync(
-      join(work, 'solution.py'),
-      composeJudgedSource(
-        'python',
-        // Some editors start a file with a byte order mark, which Python refuses mid-stream.
-        req.source.replace(/^\uFEFF/, ''),
-        req.problem.harness.python,
-      ).replace(/\r\n?/g, '\n'),
+    const ready = await prepare(
+      req,
+      machine,
+      dir,
+      work,
+      memoryMb,
+      Math.ceil(totalMs / 1000) + 5,
+      base.compileMs,
     );
-    const limits = {
-      parentPid: process.pid,
-      // Python maps more than it uses; the watchdog holds the real limit.
-      addressSpaceBytes: (memoryMb + 192) * MB,
-      fileBytes: MAX_FILE_BYTES,
-      cpuSeconds: Math.ceil(totalMs / 1000) + 5,
-      extraProcesses: EXTRA_PROCESSES,
-    };
-    child = spawn(
-      req.python,
-      [
-        '-I',
-        join(req.assets, 'launcher.py'),
-        join(req.assets, 'driver.py'),
-        JSON.stringify(limits),
-      ],
-      {
-        cwd: work,
-        // Not the user's environment: it holds their tokens, and HOME should be the temp folder.
-        env: {
-          PATH: process.env.PATH,
-          LANG: 'C.UTF-8',
-          HOME: work,
-          TMPDIR: work,
-          PYTHONDONTWRITEBYTECODE: '1',
-          [RUN_DIR_ENV]: dir,
-        },
-        stdio: ['ignore', 'pipe', 'pipe', 'pipe'],
-        detached: true,
-      },
-    );
+    if ('verdict' in ready)
+      return ready.verdict === 'compile_error'
+        ? finish('compile_error', [], { compile: ready.output, compileMs: ready.ms })
+        : finish('invalid_submission', [], { message: ready.output });
+    compiled = ready.compiled;
+    if (req.signal?.aborted) throw new RunCancelled();
+    // Compiling has its own limit.
+    started = performance.now();
+    child = start(machine, dir, work, ready.limits, ready.argv, { pipe: ready.pipe ?? false });
     const group = child.pid;
     child.on('error', (error) => emit({ type: 'error', error }));
     child.on('close', (code, signal) => emit({ type: 'exit', code, signal }));
@@ -213,21 +312,23 @@ export async function runTests(req: RunRequest): Promise<JudgeResult> {
     const channel = child.stdio[3] as Duplex;
     channel.on('error', () => {}); // the program exited; `close` says how
 
-    if (group !== undefined)
-      watchdog = setInterval(() => {
-        if (residentBytes(processesOf(dir, group)) > memoryMb * MB)
-          emit({
-            type: 'stop',
-            stop: { verdict: 'memory_limit', message: `used more than ${memoryMb} MB` },
-          });
-      }, MEMORY_POLL_MS);
+    watchdog = watchMemory(
+      dir,
+      group,
+      memoryMb + (req.language === 'java' ? JVM_UNWIND_MB : 0),
+      () =>
+        emit({
+          type: 'stop',
+          stop: { verdict: 'memory_limit', message: `used more than ${memoryMb} MB` },
+        }),
+    );
     req.signal?.addEventListener('abort', onAbort, { once: true });
 
     const { signature } = req.problem;
     channel.write(
       `${JSON.stringify({
         nonce,
-        className: signature.className,
+        className: ready.className,
         ctorTypes: signature.ctorParams.map((p) => p.type),
         methodTypes: Object.fromEntries(
           signature.methods.map((m) => [m.name, m.params.map((p) => p.type)]),
@@ -235,24 +336,26 @@ export async function runTests(req: RunRequest): Promise<JudgeResult> {
       })}\n`,
     );
 
-    const ready = await next(START_MS, {
+    const first = await next(START_MS, {
       verdict: 'time_limit',
       message: 'your file did not finish loading',
     });
-    if (ready.type === 'cancel') throw new RunCancelled();
-    if (ready.type === 'error')
-      throw new Error(`Could not start Python (${req.python}): ${ready.error.message}`);
-    if (ready.type === 'frame' && ready.frame.t === 'compile_error')
-      return finish('compile_error', [], { compile: String(ready.frame.error) });
-    if (ready.type === 'frame' && ready.frame.t === 'init_error')
-      return finish('runtime_error', [], { message: String(ready.frame.error) });
-    if (ready.type === 'stop')
-      return finish(RUN_VERDICT[ready.stop.verdict] ?? 'runtime_error', [], {
-        message: ready.stop.message,
+    if (first.type === 'cancel') throw new RunCancelled();
+    if (first.type === 'error')
+      throw new Error(
+        `Could not start Python (${req.python}), which runs the tests: ${first.error.message}`,
+      );
+    if (first.type === 'frame' && first.frame.t === 'compile_error')
+      return finish('compile_error', [], { compile: String(first.frame.error) });
+    if (first.type === 'frame' && first.frame.t === 'init_error')
+      return finish('runtime_error', [], { message: String(first.frame.error) });
+    if (first.type === 'stop')
+      return finish(RUN_VERDICT[first.stop.verdict] ?? 'runtime_error', [], {
+        message: first.stop.message,
       });
-    if (ready.type !== 'frame' || ready.frame.t !== 'ready')
+    if (first.type !== 'frame' || first.frame.t !== 'ready')
       return finish('runtime_error', [], {
-        message: `Python stopped before the tests began.\n${stderr}`.trim(),
+        message: `The program stopped before the tests began.\n${stderr}`.trim(),
       });
 
     const compareOf = new Map(signature.methods.map((m) => [m.name, m.compare]));
@@ -308,7 +411,7 @@ export async function runTests(req: RunRequest): Promise<JudgeResult> {
         verdict = e.type === 'exit' && e.signal === 'SIGXCPU' ? 'time_limit' : 'runtime_error';
         message =
           e.type === 'exit'
-            ? `the program ended early (${e.signal ?? `exit code ${e.code}`})`
+            ? `the program ended early (${e.signal ? (SIGNALS[e.signal] ?? e.signal) : `exit code ${e.code}`})`
             : 'the program broke the test driver';
         halted = true;
       }
@@ -316,8 +419,8 @@ export async function runTests(req: RunRequest): Promise<JudgeResult> {
       results.push(result(test, verdict, ms, actual, stdout, stderr, message));
       req.onProgress?.(i + 1, req.tests.length);
     }
-    const first = results.map((r) => RUN_VERDICT[r.verdict]).find((v) => v !== null);
-    return finish(first ?? 'accepted', results);
+    const worst = results.map((r) => RUN_VERDICT[r.verdict]).find((v) => v !== null);
+    return finish(worst ?? 'accepted', results);
   } finally {
     clearInterval(watchdog);
     req.signal?.removeEventListener('abort', onAbort);

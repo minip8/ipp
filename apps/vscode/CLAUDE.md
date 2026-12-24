@@ -1,7 +1,7 @@
 # apps/vscode
 
 VS Code extension: solo coding practice with the tests and the interviewer on the user's machine.
-Python only, Linux and WSL only. Signed out it has one bundled problem; signed in, the site's.
+Linux and WSL only. Signed out it has one bundled problem; signed in, the site's.
 
 - The interviewer is `packages/interviewer`, unchanged. `src/session.ts` does the API's part in
   memory; `src/interviewer/acp-model.ts` is a `ModelClient` over ACP, one agent session per call.
@@ -13,7 +13,10 @@ Python only, Linux and WSL only. Signed out it has one bundled problem; signed i
 - Never pass an API key from the environment to an agent: it would be billed instead of the plan.
 - The runner limits accidents. It is not a sandbox: programs run with the user's permissions.
 - `python/launcher.py` repeats the top-level rule of `crates/judge-harness/src/python.rs`, and
-  `run-tests.ts` the verdict rules of `apps/judge/src/runner.rs`. The driver is the judge's own file.
+  `run-tests.ts` the verdict rules of `apps/judge/src/runner.rs`. `cpp.ts` and `java.ts` repeat
+  `cpp.rs` and `java.rs` without a parser. The drivers are the judge's own files (`scripts/drivers.ts`).
+- C++ and Java drivers are built with the user's compiler and kept in `toolchain/` in global storage.
+  Tests for a missing compiler are skipped, so check that both ran.
 - Never delete or overwrite a solution file. `src/solutions.ts` remembers which files are solutions; one
   that only has the right name is asked about.
 - `src/site` talks to `/api/ext/*` and imports no `vscode`, so its tests run the real code. The token
