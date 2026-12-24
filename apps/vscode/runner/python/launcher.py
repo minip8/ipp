@@ -48,11 +48,12 @@ def can_fork():
 def limit_processes(extra):
     """RLIMIT_NPROC counts all the user's threads, including ones /proc does not show (other WSL
     distributions, containers). So the count in use is found by trying."""
-    _, hard = resource.getrlimit(resource.RLIMIT_NPROC)
     low, high = 0, 1 << 16
-    if hard != resource.RLIM_INFINITY:
-        high = min(high, hard)
     while low < high:
+        # Read again each time: macOS lowers the hard limit to its own maximum.
+        _, hard = resource.getrlimit(resource.RLIMIT_NPROC)
+        if hard != resource.RLIM_INFINITY:
+            high = min(high, hard)
         middle = (low + high) // 2
         resource.setrlimit(resource.RLIMIT_NPROC, (middle, hard))
         if can_fork():
