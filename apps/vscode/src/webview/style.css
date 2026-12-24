@@ -1,0 +1,122 @@
+body {
+  padding: 0;
+  margin: 0;
+  color: var(--vscode-foreground);
+  font: var(--vscode-font-size) / 1.5 var(--vscode-font-family);
+}
+main {
+  display: grid;
+  grid-template-rows: minmax(6rem, 2fr) auto minmax(10rem, 3fr);
+  height: 100vh;
+}
+section {
+  overflow: auto;
+  padding: 0.75rem 1rem;
+}
+h1 {
+  font-size: 1.3em;
+  margin: 0;
+}
+.difficulty {
+  opacity: 0.75;
+  text-transform: capitalize;
+}
+pre,
+code {
+  font-family: var(--vscode-editor-font-family);
+}
+pre {
+  background: var(--vscode-textCodeBlock-background);
+  padding: 0.5rem;
+  overflow-x: auto;
+  white-space: pre-wrap;
+}
+#tests {
+  border-block: 1px solid var(--vscode-panel-border);
+  max-height: 40vh;
+}
+#chat {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+#log {
+  flex: 1;
+  overflow: auto;
+  padding: 0.75rem 1rem;
+}
+.bar {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+button {
+  background: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+  border: 0;
+  border-radius: 2px;
+  padding: 0.35rem 0.8rem;
+  cursor: pointer;
+}
+button.quiet {
+  background: var(--vscode-button-secondaryBackground);
+  color: var(--vscode-button-secondaryForeground);
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+button:focus-visible,
+textarea:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+}
+.message {
+  margin: 0 0 0.75rem;
+}
+.message p {
+  margin: 0 0 0.4rem;
+}
+.message b {
+  display: block;
+}
+.candidate {
+  border-left: 3px solid var(--vscode-focusBorder);
+  padding-left: 0.6rem;
+}
+.notice,
+.bad {
+  color: var(--vscode-errorForeground);
+}
+.good {
+  color: var(--vscode-testing-iconPassed);
+}
+form {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem;
+  border-top: 1px solid var(--vscode-panel-border);
+}
+textarea {
+  flex: 1;
+  resize: none;
+  font: inherit;
+  color: var(--vscode-input-foreground);
+  background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border, transparent);
+  padding: 0.4rem;
+}
+ul {
+  margin: 0.3rem 0;
+  padding-left: 1.2rem;
+}
+.bar[hidden] {
+  display: none;
+}
+#saved {
+  opacity: 0.85;
+  margin: 0.4rem 0 0;
+}
+#saved:empty {
+  display: none;
+}

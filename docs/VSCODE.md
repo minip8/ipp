@@ -1,0 +1,56 @@
+# VS Code extension: status and plan
+
+Solo coding practice in the user's own editor: tests and interviewer run on their machine, on their
+own Claude or ChatGPT subscription. The website supplies problems and keeps history. Rooms, quant
+and the website's own judge stay as they are. Rules for the code are in `apps/vscode/CLAUDE.md`.
+
+## Status (2026-12-24)
+
+Works on Linux and WSL, in Python: sign in through the browser, pick any of the site's Python
+problems, practise with the interviewer, and see the runs and solves on the website. Interviews
+survive a reload. Checked in real VS Code against a local copy of the site. A live ChatGPT interview
+has not been confirmed: it needs its own login ("interview++: Sign in to the interviewer").
+
+How the website side works:
+
+- **Sign-in** is a device flow: the editor shows a code, the browser page shows the same one, the user
+  approves and the editor collects a token. Nothing has to get from the browser back to the editor,
+  which is what breaks over SSH and WSL. Users disconnect editors under "Editors" in the account menu.
+- **Problems** are downloaded when opened and kept. All the Python ones are about 35 MB, so the
+  planned 200 MB limit waits until there is something to limit.
+- **Runs** go to `local_runs` with their code. The verdict is the user's word: there is no leaderboard.
+  The conversation stays on the machine.
+- A candidate in a live room is refused the room's problem. Like the quiz guard, a deterrent only.
+
+## Next
+
+1. **Runner:** C++ and Java with the judge's drivers, then macOS and Windows (process handling reads
+   `/proc`, and the Python driver imports `resource`, which Windows lacks).
+2. **Release:** "Save for offline" by topic, "Clear cache", help when a compiler is missing,
+   Marketplace packaging (the adapters now load from `node_modules`).
+
+Known gaps: when the agent is signed out, the interviewer also posts its generic "connection hiccup"
+line; an interview continued in two windows at once keeps only the last one's changes.
+
+## Decided
+
+- Hidden tests, harnesses and interviewer notes may reach the user's machine; solutions may not.
+- No Copilot. No language servers for the extension: the user's own VS Code provides them.
+- The agent is the CLI the user installed, run over ACP as Zed does, not a login of our own.
+
+## Before publishing
+
+- Add a licence. The repository is public without one.
+- Ask Anthropic and OpenAI whether subscription use is allowed here. Anthropic's Claude Code legal
+  page does not permit third-party apps to offer Claude.ai login or route requests through plan
+  credentials, and does not settle an extension launching the user's own Claude Code. OpenAI's
+  self-serve plan usage covers open-source and locally hosted apps; hosted ones use an interest form.
+
+## Testing in real VS Code
+
+Microsoft's `server-linux-x64-web` build runs headless under Playwright's Chromium: link
+`apps/vscode` into its `--extensions-dir`, and preset `interviewpp.solutionsFolder` and
+`interviewpp.site` in `data/Machine/settings.json` under `--server-data-dir` (without `site` it talks to
+production). Trust the folder first, or the extension does not load. This build keeps secrets in memory,
+so reloading the page signs out. VS Code retires a closed document only after about three minutes, so a
+test of closing a file has to wait longer than that.

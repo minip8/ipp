@@ -80,83 +80,90 @@ const ProblemLanguages = z
 
 const PerLanguage = z.partialRecord(Language, z.string());
 
-export const ProblemContent = z
-  .object({
-    slug: Slug,
-    title: z.string().max(120),
-    difficulty: Difficulty,
-    category: ProblemCategory,
-    tags: z.array(Slug),
-    companies: ProblemCompanies.default([]),
-    statement: z.string(),
-    /**
-     * The class the tests call. With a `harness` this is the harness's class, which drives the
-     * candidate's own code; the candidate does not write it.
-     */
-    signature: ProblemSignature,
-    limits: ProblemLimits.default({ timeMs: 1000, memoryMb: 256 }),
-    /**
-     * The languages the problem can be solved in; absent = all. A problem that cannot be stated
-     * language-neutrally (a C++ template with move semantics, say) offers only the one it needs.
-     */
-    languages: ProblemLanguages.default([...LANGUAGES]),
-    /** Editor starter code per language, instead of the scaffold generated from the signature. */
-    starterCode: PerLanguage.default({}),
-    /**
-     * Server-only. Test code appended after the candidate's source for judged runs
-     * (`composeJudgedSource`): it defines `signature.className` and exercises the candidate's
-     * code. Self-contained (its own includes, qualified names) and without an entry point.
-     */
-    harness: PerLanguage.default({}),
-    tests: z.array(TestCase).min(1),
-    /**
-     * Server-only. Given to the AI interviewer, never to the browser: intended approaches and
-     * complexity, common wrong turns, a ladder of progressively stronger hints, follow-up questions.
-     */
-    interviewerNotes: z.string(),
-    /**
-     * Server-only. Each must pass every test; verified through the real judge in CI. Required for
-     * every offered language in REQUIRED_SOLUTION_LANGUAGES, optional for the other offered ones,
-     * absent for languages the problem does not offer. With a harness, a reference solution is
-     * the candidate-side code only (the harness is appended as for the candidate).
-     */
-    referenceSolutions: PerLanguage,
-    source: z
-      .object({ name: z.string(), url: z.url().optional(), license: z.string().optional() })
-      .optional(),
-  })
-  .superRefine((p, ctx) => {
-    const offered = new Set<Language>(p.languages);
-    const missing = REQUIRED_SOLUTION_LANGUAGES.filter(
-      (l) => offered.has(l) && p.referenceSolutions[l] === undefined,
-    );
-    if (missing.length)
+const ProblemFields = z.object({
+  slug: Slug,
+  title: z.string().max(120),
+  difficulty: Difficulty,
+  category: ProblemCategory,
+  tags: z.array(Slug),
+  companies: ProblemCompanies.default([]),
+  statement: z.string(),
+  /**
+   * The class the tests call. With a `harness` this is the harness's class, which drives the
+   * candidate's own code; the candidate does not write it.
+   */
+  signature: ProblemSignature,
+  limits: ProblemLimits.default({ timeMs: 1000, memoryMb: 256 }),
+  /**
+   * The languages the problem can be solved in; absent = all. A problem that cannot be stated
+   * language-neutrally (a C++ template with move semantics, say) offers only the one it needs.
+   */
+  languages: ProblemLanguages.default([...LANGUAGES]),
+  /** Editor starter code per language, instead of the scaffold generated from the signature. */
+  starterCode: PerLanguage.default({}),
+  /**
+   * Server-only. Test code appended after the candidate's source for judged runs
+   * (`composeJudgedSource`): it defines `signature.className` and exercises the candidate's
+   * code. Self-contained (its own includes, qualified names) and without an entry point.
+   */
+  harness: PerLanguage.default({}),
+  tests: z.array(TestCase).min(1),
+  /**
+   * Server-only. Given to the AI interviewer, never to the browser: intended approaches and
+   * complexity, common wrong turns, a ladder of progressively stronger hints, follow-up questions.
+   */
+  interviewerNotes: z.string(),
+  /**
+   * Server-only. Each must pass every test; verified through the real judge in CI. Required for
+   * every offered language in REQUIRED_SOLUTION_LANGUAGES, optional for the other offered ones,
+   * absent for languages the problem does not offer. With a harness, a reference solution is
+   * the candidate-side code only (the harness is appended as for the candidate).
+   */
+  referenceSolutions: PerLanguage,
+  source: z
+    .object({ name: z.string(), url: z.url().optional(), license: z.string().optional() })
+    .optional(),
+});
+
+export const ProblemContent = ProblemFields.superRefine((p, ctx) => {
+  const offered = new Set<Language>(p.languages);
+  const missing = REQUIRED_SOLUTION_LANGUAGES.filter(
+    (l) => offered.has(l) && p.referenceSolutions[l] === undefined,
+  );
+  if (missing.length)
+    ctx.addIssue({
+      code: 'custom',
+      path: ['referenceSolutions'],
+      message: `${missing.join(' and ')} reference solution${missing.length > 1 ? 's are' : ' is'} required`,
+    });
+  // The generated scaffold would be the harness class, which the candidate does not write.
+  for (const l of Object.keys(p.harness) as Language[]) {
+    if (p.starterCode[l] === undefined)
       ctx.addIssue({
         code: 'custom',
-        path: ['referenceSolutions'],
-        message: `${missing.join(' and ')} reference solution${missing.length > 1 ? 's are' : ' is'} required`,
+        path: ['starterCode', l],
+        message: `a problem with a ${l} harness needs ${l} starter code`,
       });
-    // The generated scaffold would be the harness class, which the candidate does not write.
-    for (const l of Object.keys(p.harness) as Language[]) {
-      if (p.starterCode[l] === undefined)
+  }
+  for (const field of ['referenceSolutions', 'starterCode', 'harness'] as const) {
+    for (const l of Object.keys(p[field]) as Language[]) {
+      if (!offered.has(l))
         ctx.addIssue({
           code: 'custom',
-          path: ['starterCode', l],
-          message: `a problem with a ${l} harness needs ${l} starter code`,
+          path: [field, l],
+          message: `${l} is not one of the problem's languages (${p.languages.join(', ')})`,
         });
     }
-    for (const field of ['referenceSolutions', 'starterCode', 'harness'] as const) {
-      for (const l of Object.keys(p[field]) as Language[]) {
-        if (!offered.has(l))
-          ctx.addIssue({
-            code: 'custom',
-            path: [field, l],
-            message: `${l} is not one of the problem's languages (${p.languages.join(', ')})`,
-          });
-      }
-    }
-  });
+  }
+});
 export type ProblemContent = z.infer<typeof ProblemContent>;
+
+/**
+ * What the VS Code extension downloads: hidden tests, harness and interviewer notes included,
+ * because it runs them on the user's machine. Never the reference solutions.
+ */
+export const EditorProblem = ProblemFields.omit({ referenceSolutions: true });
+export type EditorProblem = z.infer<typeof EditorProblem>;
 
 export const ProblemSummary = z.object({
   slug: Slug,

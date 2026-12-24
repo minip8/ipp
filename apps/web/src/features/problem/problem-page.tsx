@@ -12,6 +12,7 @@ import { ApiRequestError, api } from '@/lib/api';
 import { qk, useProblemProgress } from '@/lib/queries';
 import { libraryHref } from '@/lib/track';
 import { Attempts } from './attempts';
+import { LocalRuns } from './local-runs';
 import { SolveActions, StatusLine } from './solve';
 import { ProblemBadges, ProblemStatement } from './statement';
 
@@ -68,6 +69,7 @@ export function ProblemPage({ slug }: { slug: string }) {
                 <SolveActions problem={problem.data} />
               </Card>
               <Attempts slug={slug} />
+              <LocalRuns slug={slug} />
             </div>
           </div>
         </>

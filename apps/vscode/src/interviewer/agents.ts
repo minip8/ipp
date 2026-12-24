@@ -1,0 +1,205 @@
+/**
+ * How each agent is started so that it is only a model: no tools, none of the user's own
+ * instructions, no saved history. test/agents.test.ts checks what each really sends; an adapter
+ * update that opens something up fails there.
+ */
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { delimiter, dirname, join } from 'node:path';
+
+export type AgentId = 'claude' | 'codex';
+
+export interface AgentPaths {
+  /** The extension's own folder: the adapters are in its node_modules. */
+  extension: string;
+  /** Private, persistent folder of the extension. */
+  storage: string;
+  /** From settings; empty: search the PATH. */
+  claude?: string;
+  codex?: string;
+}
+
+export interface AgentLaunch {
+  command: string;
+  args: string[];
+  env: Record<string, string>;
+  cwd: string;
+  /** `_meta` and prompt mode of every session. */
+  sessionMeta: (effort: string) => Record<string, unknown>;
+  systemMode: 'override' | 'append';
+}
+
+export interface AgentInfo {
+  label: string;
+  provider: 'anthropic' | 'openai';
+  binary: string;
+  install: string;
+}
+
+export const AGENTS: Record<AgentId, AgentInfo> = {
+  claude: {
+    label: 'Claude',
+    provider: 'anthropic',
+    binary: 'claude',
+    install: 'Install Claude Code first: https://code.claude.com',
+  },
+  codex: {
+    label: 'ChatGPT',
+    provider: 'openai',
+    binary: 'codex',
+    install: 'Install Codex first: https://developers.openai.com/codex',
+  },
+};
+
+/**
+ * No API keys: with one set, the agent would quietly bill it instead of using the subscription.
+ * No CLAUDECODE-style variables either, which change behaviour when VS Code was started from one.
+ */
+const PASSED_ON = [
+  'PATH',
+  'HOME',
+  'USER',
+  'LOGNAME',
+  'SHELL',
+  'LANG',
+  'LC_ALL',
+  'TMPDIR',
+  'XDG_CONFIG_HOME',
+  'XDG_DATA_HOME',
+  'XDG_RUNTIME_DIR',
+  'DBUS_SESSION_BUS_ADDRESS',
+  'CLAUDE_CONFIG_DIR',
+  'HTTPS_PROXY',
+  'HTTP_PROXY',
+  'NO_PROXY',
+  'https_proxy',
+  'http_proxy',
+  'no_proxy',
+  'NODE_EXTRA_CA_CERTS',
+  'SSL_CERT_FILE',
+  'WSL_DISTRO_NAME',
+  'WSL_INTEROP',
+];
+
+/** Everything that would give Codex a way to act. */
+const CODEX_FEATURES_OFF = [
+  'apps',
+  'browser_use',
+  'browser_use_external',
+  'browser_use_full_cdp_access',
+  'code_mode_host',
+  'computer_use',
+  'goals',
+  'hooks',
+  'image_generation',
+  'in_app_browser',
+  'memories',
+  'mentions_v2',
+  'multi_agent',
+  'multi_agent_v2',
+  'plugins',
+  'remote_plugin',
+  'shell_snapshot',
+  'shell_tool',
+  'skill_search',
+  'sleep_tool',
+  'tool_suggest',
+  'unified_exec',
+  'view_image',
+  'workspace_dependencies',
+];
+
+const CODEX_BASE_INSTRUCTIONS =
+  'You take part in a conversation. Follow the developer message. Answer with text only and never call a tool.\n';
+
+export function findBinary(agent: AgentId, paths: AgentPaths): string | null {
+  const configured = paths[agent];
+  if (configured) return existsSync(configured) ? configured : null;
+  const home = process.env.HOME ?? '';
+  // VS Code started from a desktop menu often lacks the shell's PATH.
+  const dirs = [...(process.env.PATH ?? '').split(delimiter), join(home, '.local/bin')];
+  for (const dir of dirs) {
+    const file = join(dir, AGENTS[agent].binary);
+    if (dir && existsSync(file)) return file;
+  }
+  return null;
+}
+
+export function agentEnv(agent: AgentId, paths: AgentPaths): Record<string, string> {
+  const env: Record<string, string> = {};
+  for (const name of PASSED_ON) {
+    const value = process.env[name];
+    if (value) env[name] = value;
+  }
+  // Its own home keeps out the user's AGENTS.md, MCP servers and history, at the price of one login.
+  if (agent === 'codex') env.CODEX_HOME = join(paths.storage, 'codex');
+  return env;
+}
+
+function adapterEntry(pkg: string, extension: string): string {
+  const resolve = createRequire(join(extension, 'package.json')).resolve;
+  return join(dirname(resolve(`${pkg}/package.json`)), 'dist', 'index.js');
+}
+
+export function launchSpec(agent: AgentId, paths: AgentPaths): AgentLaunch {
+  const binary = findBinary(agent, paths);
+  if (!binary) throw new Error(AGENTS[agent].install);
+  const cwd = join(paths.storage, 'empty');
+  mkdirSync(cwd, { recursive: true, mode: 0o700 });
+  const env: Record<string, string> = {
+    ...agentEnv(agent, paths),
+    // VS Code's own runtime is Electron outside of remote windows.
+    ELECTRON_RUN_AS_NODE: '1',
+  };
+
+  if (agent === 'claude')
+    return {
+      command: process.execPath,
+      args: [adapterEntry('@agentclientprotocol/claude-agent-acp', paths.extension)],
+      env: { ...env, CLAUDE_CODE_EXECUTABLE: binary },
+      cwd,
+      systemMode: 'override',
+      sessionMeta: (effort) => ({
+        claudeCode: {
+          options: {
+            tools: [],
+            settingSources: [],
+            strictMcpConfig: true,
+            persistSession: false,
+            promptSuggestions: false,
+            // Without a title every session spends an extra request on naming itself.
+            title: 'interview++',
+            effort,
+          },
+        },
+      }),
+    };
+
+  const home = env.CODEX_HOME as string;
+  mkdirSync(home, { recursive: true, mode: 0o700 });
+  const instructions = join(paths.storage, 'codex-instructions.md');
+  writeFileSync(instructions, CODEX_BASE_INSTRUCTIONS);
+  return {
+    command: process.execPath,
+    args: [adapterEntry('@agentclientprotocol/codex-acp', paths.extension)],
+    env: {
+      ...env,
+      CODEX_PATH: binary,
+      INITIAL_AGENT_MODE: 'read-only',
+      CODEX_CONFIG: JSON.stringify({
+        model_instructions_file: instructions,
+        web_search: 'disabled',
+        project_doc_max_bytes: 0,
+        include_permissions_instructions: false,
+        include_apps_instructions: false,
+        include_environment_context: false,
+        skills: { include_instructions: false },
+        agents: { enabled: false },
+        features: Object.fromEntries(CODEX_FEATURES_OFF.map((f) => [f, false])),
+      }),
+    },
+    cwd,
+    systemMode: 'append',
+    sessionMeta: () => ({ codex: { ephemeral: true } }),
+  };
+}

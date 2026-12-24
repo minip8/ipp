@@ -39,6 +39,7 @@ __pycache__/
 
 # Editors and OS
 .vscode/
+!apps/vscode/.vscode/
 .idea/
 *.swp
 .DS_Store

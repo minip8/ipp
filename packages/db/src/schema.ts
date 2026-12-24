@@ -29,6 +29,7 @@ import type {
   QuizTrack,
   Report,
   ReportAssessment,
+  RunVerdict,
   TestCase,
   TimelineEvent,
   Track,
@@ -375,6 +376,48 @@ export const runs = pgTable(
     index('runs_user_idx').on(t.userId, t.createdAt),
     index('runs_pending_idx').on(t.deadlineAt).where(sql`status <> 'finished'`),
   ],
+);
+
+/** Runs on the user's own machine, sent by the VS Code extension. Not `runs`: they have no pad. */
+export const localRuns = pgTable(
+  'local_runs',
+  {
+    /** Chosen by the editor, so it is unique only within a user. */
+    id: uuid('id').notNull(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    problemSlug: text('problem_slug').notNull(),
+    mode: text('mode').$type<'samples' | 'submit'>().notNull(),
+    language: text('language').$type<Language>().notNull(),
+    source: text('source').notNull(),
+    verdict: text('verdict').$type<RunVerdict>().notNull(),
+    passed: integer('passed').notNull(),
+    total: integer('total').notNull(),
+    timeMs: real('time_ms').notNull(),
+    ranAt: tsz('ran_at').notNull(),
+    receivedAt: tsz('received_at').notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.id] }),
+    index('local_runs_problem_idx').on(t.userId, t.problemSlug, t.ranAt),
+  ],
+);
+
+export const editorTokens = pgTable(
+  'editor_tokens',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    /** SHA-256. The token itself is only ever in the editor. */
+    tokenHash: text('token_hash').notNull().unique(),
+    label: text('label').notNull(),
+    createdAt: tsz('created_at').notNull().defaultNow(),
+    lastUsedAt: tsz('last_used_at').notNull().defaultNow(),
+  },
+  (t) => [index('editor_tokens_user_idx').on(t.userId)],
 );
 
 export const reports = pgTable('reports', {

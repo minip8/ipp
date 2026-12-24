@@ -11,6 +11,7 @@ import type { Ctx } from '../context';
 import { aiKeyRoutes } from '../routes/ai-key';
 import { aiUsageRoutes } from '../routes/ai-usage';
 import { drillRoutes } from '../routes/drill';
+import { editorRoutes } from '../routes/editors';
 import { interviewTemplateRoutes } from '../routes/interview-templates';
 import { interviewRoutes } from '../routes/interviews';
 import { minigameRoutes } from '../routes/minigames';
@@ -181,9 +182,10 @@ export function createHttpApp(ctx: Ctx): Hono<Env> {
   const tooLarge = (c: C) =>
     c.json(new HttpError(413, 'too_large', 'Request body too large').toBody(), 413);
   app.use('/api/pads/:id/runs', bodyLimit({ maxSize: 512 * 1024, onError: tooLarge }));
+  app.use('/api/ext/runs', bodyLimit({ maxSize: 512 * 1024, onError: tooLarge }));
   app.use('/api/ai-key', bodyLimit({ maxSize: 2 * 1024, onError: tooLarge }));
   app.use('/api/*', async (c, next) => {
-    if (/^\/api\/pads\/[^/]+\/runs$/.test(c.req.path)) return next();
+    if (/^\/api\/(pads\/[^/]+|ext)\/runs$/.test(c.req.path)) return next();
     return bodyLimit({ maxSize: 64 * 1024, onError: tooLarge })(c, next);
   });
 
@@ -241,6 +243,7 @@ export function createHttpApp(ctx: Ctx): Hono<Env> {
   app.route('/api', runRoutes(ctx));
   app.route('/api', quizRoutes(ctx));
   app.route('/api', drillRoutes(ctx));
+  app.route('/api', editorRoutes(ctx));
   app.route('/api', minigameRoutes(ctx));
   app.route('/api', interviewRoutes(ctx));
   app.route('/api', interviewTemplateRoutes(ctx));

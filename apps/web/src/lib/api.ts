@@ -7,6 +7,7 @@ import {
   AnswerFeedback,
   ApiError,
   ClearQuizHistoryResponse,
+  ConnectedEditor,
   type CreateAttemptRequest,
   type CreateInterviewRequest,
   type CreatePadRequest,
@@ -19,6 +20,7 @@ import {
   type DiscussionReplyRequest,
   DiscussionReplyResponse,
   DrillHistory,
+  EditorConnectInfo,
   HostBankPage,
   type HostBankQuery,
   HostRoundView,
@@ -28,6 +30,8 @@ import {
   InterviewStart,
   InterviewTemplate,
   InviteInfo,
+  LocalRun,
+  LocalRunDetail,
   type Minigame,
   MinigameHistory,
   MinigameOverview,
@@ -196,6 +200,21 @@ export const api = {
     request(`/problems${qs(f)}`, z.array(ProblemSummary)),
   problem: (slug: string) => request(`/problems/${encodeURIComponent(slug)}`, ProblemDetail),
   problemProgress: () => request('/progress/problems', ProblemProgress),
+  localRuns: (slug: string) =>
+    request(`/problems/${encodeURIComponent(slug)}/local-runs`, z.array(LocalRun)),
+  localRun: (id: string) => request(`/local-runs/${id}`, LocalRunDetail),
+  deleteLocalRun: (id: string) =>
+    request(`/local-runs/${id}`, z.array(LocalRun), { method: 'DELETE' }),
+  editors: () => request('/editors', z.array(ConnectedEditor)),
+  disconnectEditor: (id: string) =>
+    request(`/editors/${id}`, z.array(ConnectedEditor), { method: 'DELETE' }),
+  editorConnect: (code: string) =>
+    request(`/editors/connect/${encodeURIComponent(code)}`, EditorConnectInfo),
+  decideEditorConnect: (code: string, approve: boolean) =>
+    request(`/editors/connect/${encodeURIComponent(code)}`, z.object({ ok: z.literal(true) }), {
+      method: 'POST',
+      body: { approve },
+    }),
   createPad: (body: z.input<typeof CreatePadRequest>) =>
     request('/pads', Pad, { method: 'POST', body }),
   createQuantPad: (body: z.input<typeof CreateQuantPadRequest>) =>

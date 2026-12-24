@@ -24,6 +24,8 @@ working in it. `docs/ARCHITECTURE.md` holds the cross-cutting design and securit
 - Send server-only data to the browser: hidden tests, interviewer notes, reference solutions,
   harnesses, quiz answers before a response is recorded, quiz `hints` and `followUps` ever.
   Only a room's host may see notes and solutions, through the `host` routes.
+  Exception: the VS Code extension (`apps/vscode`) ships hidden tests, harnesses and interviewer
+  notes, because it runs them locally. Never reference solutions.
 - Return, log or put in an error a user's API key, or fall back to a provider key from the
   environment. Every model call runs on the key of the user it serves.
 - Name a trading firm's test in a game, or a firm's own problem title in content.

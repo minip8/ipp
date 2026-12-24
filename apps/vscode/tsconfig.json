@@ -1,0 +1,6 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "types": ["node", "vscode"] },
+  "include": ["src", "test", "scripts"],
+  "exclude": ["src/webview/main.ts"]
+}
