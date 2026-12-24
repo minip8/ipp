@@ -1,7 +1,13 @@
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
-import type { EditorLibrary, Language, Run } from '@ipp/contracts';
+import {
+  type EditorLibrary,
+  groupTags,
+  type Language,
+  type Run,
+  TOPIC_GROUPS,
+} from '@ipp/contracts';
 import * as vscode from 'vscode';
 import {
   AGENTS,
@@ -15,6 +21,7 @@ import { LANGUAGE, runsHere } from './languages';
 import { type Host, Practice, type PracticeStart, VIEW } from './practice';
 import type { BundledProblem } from './problem';
 import { sweepRunDirs } from './runner/run-dirs';
+import { removeToolchain } from './runner/toolchain';
 import { SavedSessions, type SessionState, withoutGap } from './saved-sessions';
 import { starterCode } from './session';
 import { SiteError, siteOrigin } from './site/client';
@@ -109,6 +116,9 @@ class App implements Host {
       }),
       command('interviewpp.signIn', () => this.signInSite()),
       command('interviewpp.signOut', () => this.signOutSite()),
+      command('interviewpp.saveOffline', () => this.saveOffline()),
+      command('interviewpp.clearCache', () => this.clearCache()),
+      command('interviewpp.removeData', () => this.oneAtATime(() => this.removeData())),
       vscode.window.registerWebviewPanelSerializer(VIEW, {
         deserializeWebviewPanel: async (panel, state) => this.revive(panel, state),
       }),
@@ -278,6 +288,110 @@ class App implements Host {
       return;
     }
     void vscode.window.showInformationMessage('interview++: signed out.');
+  }
+
+  // --- What is kept on this machine
+
+  private async saveOffline(): Promise<void> {
+    if (!(await this.site.account())?.token) await this.signInSite();
+    if (!(await this.site.account())?.token) return;
+    const { problems, stale } = await this.site.library();
+    if (stale) throw new Error(stale);
+    const topics = TOPIC_GROUPS.map((g) => {
+      const tags = groupTags(g);
+      const slugs = problems.filter((p) => p.tags.some((t) => tags.includes(t))).map((p) => p.slug);
+      return { label: g.label, slugs };
+    }).filter((t) => t.slugs.length > 0);
+    const items = [{ label: 'Everything', slugs: problems.map((p) => p.slug) }, ...topics].map(
+      (t) => ({ ...t, description: `${t.slugs.length} problems` }),
+    );
+    const picked = await vscode.window.showQuickPick(items, {
+      title: 'Save problems for offline use',
+      placeHolder: 'Everything takes about 40 MB',
+      canPickMany: true,
+    });
+    if (!picked?.length) return;
+    const slugs = [...new Set(picked.flatMap((t) => t.slugs))];
+    const { saved, failed } = await vscode.window.withProgress(
+      {
+        location: vscode.ProgressLocation.Notification,
+        title: 'interview++: saving problems',
+        cancellable: true,
+      },
+      (progress, token) => {
+        const stop = new AbortController();
+        token.onCancellationRequested(() => stop.abort());
+        let done = 0;
+        return this.site.saveOffline(
+          slugs,
+          (what) => {
+            const saved = what === 'saved' ? 1 : 0;
+            done += saved;
+            progress.report({
+              message: `${done} of ${slugs.length}${saved ? '' : '. The website asked to wait a moment'}`,
+              increment: (saved * 100) / slugs.length,
+            });
+          },
+          stop.signal,
+        );
+      },
+    );
+    void vscode.window.showInformationMessage(
+      `interview++: ${saved} of ${slugs.length} problems saved for offline use.${
+        failed ? ` The website refused ${failed}.` : ''
+      }`,
+    );
+  }
+
+  private clearCache(): void {
+    if (this.practice?.busy) throw new Error('Wait for the tests to finish first.');
+    this.site.clearCache();
+    removeToolchain(this.storage);
+    void vscode.window.showInformationMessage(
+      'interview++: cache cleared. Your solutions, interviews and unsaved runs are kept.',
+    );
+  }
+
+  private async removeData(): Promise<void> {
+    if (await this.site.account()) await this.site.send();
+    const waiting = await this.site.waiting();
+    const remove = 'Remove';
+    const picked = await vscode.window.showWarningMessage(
+      'Sign out and remove everything interview++ keeps on this machine?',
+      {
+        modal: true,
+        detail: [
+          ...(waiting
+            ? [
+                `${waiting === 1 ? '1 run is' : `${waiting} runs are`} not saved to your account yet and will be lost.`,
+              ]
+            : []),
+          'This removes downloaded problems, saved interviews and the ChatGPT sign-in made here.',
+          'Your solution files stay where they are.',
+        ].join('\n\n'),
+      },
+      remove,
+    );
+    if (picked !== remove) return;
+    this.practice?.dispose();
+    let told = true;
+    await this.site.signOut().catch(() => {
+      told = false;
+    });
+    await this.context.globalState.update(LAST_AGENT, undefined);
+    await this.context.globalState.update(LAST_LANGUAGE, undefined);
+    for (const name of readdirSync(this.storage))
+      rmSync(join(this.storage, name), {
+        recursive: true,
+        force: true,
+        maxRetries: 10,
+        retryDelay: 100,
+      });
+    void vscode.window.showInformationMessage(
+      told
+        ? 'interview++: signed out, and local data removed.'
+        : 'interview++: local data removed, but the website could not be told. You can disconnect this editor there, under Editors.',
+    );
   }
 
   // --- Starting

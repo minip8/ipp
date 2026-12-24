@@ -1,15 +1,16 @@
 {
   "name": "interview-plus-plus-vscode",
   "displayName": "interview++",
-  "description": "Practise coding interviews in your own editor, with an AI interviewer on your own subscription.",
-  "version": "0.0.1",
+  "description": "Practise coding interviews in your own editor: tests run on your machine, and an AI interviewer on your own Claude or ChatGPT subscription.",
+  "version": "0.1.0",
   "publisher": "interview-plus-plus",
   "private": true,
   "engines": {
     "vscode": "^1.100.0"
   },
   "categories": [
-    "Education"
+    "Education",
+    "AI"
   ],
   "main": "./dist/extension.js",
   "extensionKind": [
@@ -61,6 +62,21 @@
       {
         "command": "interviewpp.signInAgent",
         "title": "Sign in to the interviewer",
+        "category": "interview++"
+      },
+      {
+        "command": "interviewpp.saveOffline",
+        "title": "Save problems for offline use",
+        "category": "interview++"
+      },
+      {
+        "command": "interviewpp.clearCache",
+        "title": "Clear cache",
+        "category": "interview++"
+      },
+      {
+        "command": "interviewpp.removeData",
+        "title": "Sign out and remove local data",
         "category": "interview++"
       }
     ],
@@ -118,7 +134,8 @@
     "test": "vitest run --testTimeout=30000",
     "try-interviewer": "tsx scripts/try-interviewer.ts",
     "check-solutions": "tsx scripts/check-solutions.ts",
-    "test-in-vscode": "tsx scripts/test-in-vscode.ts"
+    "test-in-vscode": "tsx scripts/test-in-vscode.ts",
+    "package": "tsx scripts/bundle.ts --release && vsce package --no-dependencies --out interview-plus-plus.vsix"
   },
   "dependencies": {
     "@agentclientprotocol/claude-agent-acp": "0.119.2",
@@ -135,9 +152,35 @@
     "@types/node": "^24.19.2",
     "@types/vscode": "~1.100.0",
     "@vscode/test-electron": "^4.0.0",
+    "@vscode/vsce": "^4.1.1",
     "esbuild": "^0.28.2",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3",
     "vitest": "^3.2.7"
-  }
+  },
+  "license": "MIT",
+  "icon": "icon.png",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/minip8/ipp.git",
+    "directory": "apps/vscode"
+  },
+  "homepage": "https://ipp.minip8.com",
+  "bugs": {
+    "url": "https://github.com/minip8/ipp/issues"
+  },
+  "keywords": [
+    "interview",
+    "leetcode",
+    "coding interview",
+    "practice",
+    "algorithms"
+  ],
+  "files": [
+    "dist",
+    "icon.png",
+    "LICENSE",
+    "README.md",
+    "CHANGELOG.md"
+  ]
 }

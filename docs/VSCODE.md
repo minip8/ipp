@@ -16,8 +16,8 @@ How the website side works:
 - **Sign-in** is a device flow: the editor shows a code, the browser page shows the same one, the user
   approves and the editor collects a token. Nothing has to get from the browser back to the editor,
   which is what breaks over SSH and WSL. Users disconnect editors under "Editors" in the account menu.
-- **Problems** are downloaded when opened and kept. All of them are under 40 MB, so the
-  planned 200 MB limit waits until there is something to limit.
+- **Problems** are downloaded when opened, or by topic for offline use, and kept. All of them are under
+  40 MB, so the planned 200 MB limit waits until there is something to limit.
 - **Runs** go to `local_runs` with their code. The verdict is the user's word: there is no leaderboard.
   The conversation stays on the machine.
 - **C++ and Java** compile with the user's tools. The first run builds the judge's driver, which takes
@@ -27,8 +27,9 @@ How the website side works:
 
 ## Next
 
-1. **Release:** "Save for offline" by topic, "Clear cache",
-   Marketplace packaging (the adapters now load from `node_modules`).
+Publishing, once the points under "Before publishing" are settled: create the publisher
+`interview-plus-plus` on the Marketplace, then `pnpm run package` and upload the file. It is 1.6 MB and
+is tested as installed, on macOS and Windows too.
 
 Known gaps: nobody has used it by hand on macOS or Windows, where it is tested by CI only, without a
 login; Windows does not limit the size of files a program writes; `pool-allocator` runs on Linux only,
@@ -43,16 +44,19 @@ line; an interview continued in two windows at once keeps only the last one's ch
 
 ## Before publishing
 
-- Add a licence. The repository is public without one.
 - Ask Anthropic and OpenAI whether subscription use is allowed here. Anthropic's Claude Code legal
   page does not permit third-party apps to offer Claude.ai login or route requests through plan
   credentials, and does not settle an extension launching the user's own Claude Code. OpenAI's
   self-serve plan usage covers open-source and locally hosted apps; hosted ones use an interest form.
+- Ask Anthropic whether the package may contain its Agent SDK, which the Claude adapter
+  (`@agentclientprotocol/claude-agent-acp`) is built on. The SDK is "all rights reserved", not open
+  source. If not, the adapter has to be fetched from npm on the user's machine.
+- Hold one full interview by hand on macOS and on Windows, and one with ChatGPT.
 
 ## Testing in real VS Code
 
-`pnpm test-in-vscode` runs the runner and the agents inside a desktop VS Code; CI does so on macOS and
-Windows. The panel needs a browser:
+`pnpm run package && pnpm test-in-vscode` installs the package and runs the runner and the agents
+inside a desktop VS Code; CI does so on macOS and Windows. The panel needs a browser:
 
 Microsoft's `server-linux-x64-web` build runs headless under Playwright's Chromium: link
 `apps/vscode` into its `--extensions-dir`, and preset `interviewpp.solutionsFolder` and

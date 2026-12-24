@@ -151,7 +151,8 @@ export const DEFAULT_LIMITS: Limits = {
     userBurst: { limit: 20, windowSec: 60 },
   },
   editorReads: {
-    userBurst: { limit: 120, windowSec: 60 },
+    // Room for the whole library at once: editors save it for offline use.
+    userBurst: { limit: 400, windowSec: 60 },
     userDaily: { limit: 3000, windowSec: 86_400 },
   },
   editorRuns: {

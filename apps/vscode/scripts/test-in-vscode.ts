@@ -1,8 +1,14 @@
-import { mkdtempSync } from 'node:fs';
+/** Installs the package (`pnpm run package`) in a desktop VS Code and runs test/in-vscode there. */
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { loadProblem } from '@ipp/content';
-import { runTests } from '@vscode/test-electron';
+import {
+  downloadAndUnzipVSCode,
+  resolveCliArgsFromVSCodeExecutablePath,
+  runTests,
+} from '@vscode/test-electron';
 import { build } from 'esbuild';
 
 async function main() {
@@ -20,10 +26,34 @@ async function main() {
     external: ['vscode'],
     define: { PROBLEM: JSON.stringify(loadProblem('top-k-frequent-words')) },
   });
+  const vscode = await downloadAndUnzipVSCode();
+  const folders = ['--user-data-dir', join(temp, 'data'), '--extensions-dir', join(temp, 'ext')];
+  const [cli, ...args] = resolveCliArgsFromVSCodeExecutablePath(vscode, {
+    reuseMachineInstall: true,
+  });
+  const installed = spawnSync(
+    cli as string,
+    [...args, ...folders, '--install-extension', join(root, 'interview-plus-plus.vsix')],
+    // On Windows it is a script.
+    {
+      stdio: 'inherit',
+      shell: process.platform === 'win32',
+      env: { ...process.env, DONT_PROMPT_WSL_INSTALL: '1' },
+    },
+  );
+  if (installed.status !== 0) throw new Error('The package could not be installed.');
+  // Tests have to belong to an extension under development, so there is an empty one.
+  const empty = join(temp, 'empty');
+  mkdirSync(empty);
+  writeFileSync(
+    join(empty, 'package.json'),
+    JSON.stringify({ name: 'empty', publisher: 'x', version: '0.0.1', engines: { vscode: '*' } }),
+  );
   await runTests({
-    extensionDevelopmentPath: root,
+    vscodeExecutablePath: vscode,
+    extensionDevelopmentPath: empty,
     extensionTestsPath: suite,
-    launchArgs: ['--disable-extensions', '--user-data-dir', join(temp, 'data')],
+    launchArgs: folders,
   });
 }
 main().catch((err) => {
