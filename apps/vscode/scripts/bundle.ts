@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { loadProblem } from '@ipp/content';
 import { build } from 'esbuild';
 import { withoutSolutions } from '../src/problem';
+import { copyDrivers } from './drivers';
 
 const PROBLEM = 'top-k-frequent-words';
 const root = join(__dirname, '..');
@@ -10,7 +11,7 @@ const dist = join(root, 'dist');
 
 async function main() {
   rmSync(dist, { recursive: true, force: true });
-  mkdirSync(join(dist, 'python'), { recursive: true });
+  mkdirSync(dist);
   await Promise.all([
     build({
       entryPoints: [join(root, 'src/extension.ts')],
@@ -32,8 +33,7 @@ async function main() {
     }),
   ]);
   copyFileSync(join(root, 'src/webview/style.css'), join(dist, 'webview.css'));
-  copyFileSync(join(root, 'python/launcher.py'), join(dist, 'python/launcher.py'));
-  copyFileSync(join(root, '../../infra/sandbox/python/driver.py'), join(dist, 'python/driver.py'));
+  copyDrivers(join(dist, 'drivers'));
   writeFileSync(join(dist, 'problem.json'), JSON.stringify(withoutSolutions(loadProblem(PROBLEM))));
 }
 

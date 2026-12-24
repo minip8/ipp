@@ -31,37 +31,50 @@ describe('solution files', () => {
     mkdirSync(folder);
     const theirs = join(folder, 'two-sum.py');
     writeFileSync(theirs, 'theirs');
-    expect(solutions.current('two-sum', 'py')).toBeNull();
-    expect(solutions.unknownFile(folder, 'two-sum', 'py')).toBe(theirs);
-    const first = solutions.create(folder, 'two-sum', 'py', 'one');
-    const second = solutions.create(folder, 'two-sum', 'py', 'two');
+    expect(solutions.current('two-sum', 'python')).toBeNull();
+    expect(solutions.unknownFile(folder, 'two-sum', 'python')).toBe(theirs);
+    const first = solutions.create(folder, 'two-sum', 'python', 'one');
+    const second = solutions.create(folder, 'two-sum', 'python', 'two');
     expect(new Set([theirs, first, second]).size).toBe(3);
     expect([theirs, first, second].map((f) => readFileSync(f, 'utf8'))).toEqual([
       'theirs',
       'one',
       'two',
     ]);
-    expect(solutions.current('two-sum', 'py')).toBe(second);
+    expect(solutions.current('two-sum', 'python')).toBe(second);
   });
 
   it('steps around folders and dead links with the name', () => {
     const { solutions, folder } = make();
     mkdirSync(join(folder, 'a.py'), { recursive: true });
     symlinkSync(join(dir, 'nowhere'), join(folder, 'b.py'));
-    expect(solutions.unknownFile(folder, 'a', 'py')).toBeNull();
-    expect(solutions.create(folder, 'a', 'py', '')).toBe(join(folder, 'a.2.py'));
-    expect(solutions.create(folder, 'b', 'py', '')).toBe(join(folder, 'b.2.py'));
+    expect(solutions.unknownFile(folder, 'a', 'python')).toBeNull();
+    expect(solutions.create(folder, 'a', 'python', '')).toBe(join(folder, 'a.2.py'));
+    expect(solutions.create(folder, 'b', 'python', '')).toBe(join(folder, 'b.2.py'));
+  });
+
+  it('gives each Java solution a folder, even when a file has its name', () => {
+    const { solutions, folder } = make();
+    mkdirSync(folder);
+    writeFileSync(join(folder, 'two-sum'), 'theirs');
+    const first = solutions.create(folder, 'two-sum', 'java', 'one');
+    const second = solutions.create(folder, 'two-sum', 'java', 'two');
+    expect([first, second]).toEqual([
+      join(folder, 'two-sum.2', 'Main.java'),
+      join(folder, 'two-sum.3', 'Main.java'),
+    ]);
+    expect(solutions.current('two-sum', 'python')).toBeNull();
   });
 
   it('follows a moved file or folder, and forgets a deleted one', () => {
     const { solutions, folder } = make();
-    solutions.create(folder, 'two-sum', 'py', 'x');
+    solutions.create(folder, 'two-sum', 'python', 'x');
     const moved = join(dir, 'elsewhere');
     renameSync(folder, moved);
     solutions.moved(folder, moved);
-    expect(solutions.current('two-sum', 'py')).toBe(join(moved, 'two-sum.py'));
+    expect(solutions.current('two-sum', 'python')).toBe(join(moved, 'two-sum.py'));
     rmSync(moved, { recursive: true });
-    expect(solutions.current('two-sum', 'py')).toBeNull();
+    expect(solutions.current('two-sum', 'python')).toBeNull();
     expect(movedPath('/a/bc/x.py', '/a/b', '/z')).toBeNull();
   });
 
@@ -82,6 +95,7 @@ describe('a saved interview', () => {
   const open = (restore?: SessionState) =>
     new PracticeSession({
       problem,
+      language: 'cpp',
       model: silent,
       provider: 'anthropic',
       readCode: () => '',

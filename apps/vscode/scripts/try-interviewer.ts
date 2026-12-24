@@ -16,7 +16,7 @@ const agent = (process.argv[2] ?? 'claude') as AgentId;
 const root = join(__dirname, '..');
 const storage = process.env.IPP_STORAGE ?? join(homedir(), '.cache/interviewpp-try');
 const problem = withoutSolutions(loadProblem('top-k-frequent-words'));
-let code = starterCode(problem);
+let code = starterCode(problem, 'python');
 const inner = new AcpModelClient(AGENTS[agent].label, () =>
   launchSpec(agent, { extension: root, storage }),
 );
@@ -41,6 +41,7 @@ const model: ModelClient = {
 let heard = () => {};
 const session = new PracticeSession({
   problem,
+  language: 'python',
   model,
   provider: AGENTS[agent].provider,
   readCode: () => code,
@@ -73,10 +74,14 @@ async function main() {
   session.codeChanged();
   const result = await runTests({
     problem,
+    language: 'python',
     source: code,
     tests: problem.tests,
     python: 'python3',
-    assets: process.env.IPP_ASSETS ?? join(root, 'dist/python'),
+    cpp: '',
+    javaHome: '',
+    storage: join(root, 'dist'),
+    assets: process.env.IPP_ASSETS ?? join(root, 'dist/drivers'),
   });
   console.log(`-- submitted: ${result.verdict}\n`);
   session.runFinished(result, 'submit');

@@ -1,17 +1,10 @@
 import { execFileSync } from 'node:child_process';
-import {
-  copyFileSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { loadProblem } from '@ipp/content';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { copyDrivers } from '../scripts/drivers';
 import { processesOf } from '../src/runner/processes';
 import { createRunDir, sweepRunDirs } from '../src/runner/run-dirs';
 import { RunCancelled, type RunRequest, runTests } from '../src/runner/run-tests';
@@ -22,22 +15,21 @@ const assets = join(base, 'assets');
 const runs = () => readdirSync(join(base, `interviewpp-${process.getuid?.()}`));
 
 beforeAll(() => {
-  mkdirSync(assets);
-  copyFileSync(join(__dirname, '../python/launcher.py'), join(assets, 'launcher.py'));
-  copyFileSync(
-    join(__dirname, '../../../infra/sandbox/python/driver.py'),
-    join(assets, 'driver.py'),
-  );
+  copyDrivers(assets);
 });
 afterAll(() => rmSync(base, { recursive: true, force: true }));
 
 const run = (source: string, more: Partial<RunRequest> = {}) =>
   runTests({
     problem,
+    language: 'python',
     source,
     tests: problem.tests,
     python: 'python3',
+    cpp: '',
+    javaHome: '',
     assets,
+    storage: join(base, 'storage'),
     ...more,
     overrides: { tempBase: base, ...more.overrides },
   });
@@ -180,7 +172,7 @@ describe('clean-up after a crash', () => {
 import { loadProblem } from ${JSON.stringify(join(__dirname, '../../../packages/content/src/index.ts'))};
 const problem = loadProblem('top-k-frequent-words');
 setTimeout(() => process.kill(process.pid, 'SIGKILL'), 1500);
-void runTests({ problem, tests: problem.tests, python: 'python3', assets: ${JSON.stringify(assets)},
+void runTests({ problem, language: 'python', cpp: '', javaHome: '', storage: '', tests: problem.tests, python: 'python3', assets: ${JSON.stringify(assets)},
   source: ${JSON.stringify(solve('while True: pass'))},
   overrides: { runMs: 60000, tempBase: ${JSON.stringify(base)} } });`,
     );

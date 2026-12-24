@@ -2,7 +2,7 @@
 import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { JudgeResult, Run } from '@ipp/contracts';
+import type { JudgeResult, Language, Run } from '@ipp/contracts';
 import MarkdownIt from 'markdown-it';
 import * as vscode from 'vscode';
 import { AcpModelClient } from './interviewer/acp-model';
@@ -23,7 +23,10 @@ export interface Host {
   extensionUri: vscode.Uri;
   output: vscode.LogOutputChannel;
   sessions: SavedSessions;
-  python(): string;
+  /** The user's own tools, as set. Empty: look for one. */
+  tools(): { python: string; cpp: string; javaHome: string };
+  /** For what is worth keeping between runs. */
+  storage: string;
   launch(agent: AgentId): AgentLaunch;
   signInAgent(agent: AgentId): void;
   signInSite(): Promise<void>;
@@ -34,6 +37,7 @@ export interface Host {
 
 export interface PracticeStart {
   problem: BundledProblem;
+  language: Language;
   agent: AgentId;
   file: string;
   restore?: SessionState;
@@ -41,6 +45,7 @@ export interface PracticeStart {
 
 export class Practice {
   readonly problem: BundledProblem;
+  readonly language: Language;
   readonly agent: AgentId;
   private file: string;
   private readonly panel: vscode.WebviewPanel;
@@ -48,7 +53,7 @@ export class Practice {
   private readonly subscriptions: vscode.Disposable[] = [];
   private readonly session: PracticeSession;
   private running: AbortController | null = null;
-  private progress = { done: 0, total: 0 };
+  private progress = { done: 0, total: 0, stage: null as string | null };
   private finishing = false;
   private lastRun: JudgeResult | null = null;
   private lastCode = '';
@@ -57,10 +62,11 @@ export class Practice {
 
   constructor(
     private readonly host: Host,
-    { problem, agent, file, restore }: PracticeStart,
+    { problem, language, agent, file, restore }: PracticeStart,
     revived?: vscode.WebviewPanel,
   ) {
     this.problem = problem;
+    this.language = language;
     this.agent = agent;
     this.file = file;
     const dist = vscode.Uri.joinPath(host.extensionUri, 'dist');
@@ -230,6 +236,7 @@ export class Practice {
   private open(restore: SessionState | undefined): PracticeSession {
     return new PracticeSession({
       problem: this.problem,
+      language: this.language,
       model: this.model,
       provider: AGENTS[this.agent].provider,
       ...(restore ? { restore } : {}),
@@ -269,9 +276,9 @@ export class Practice {
     if (this.running) return;
     const tests = this.problem.tests.filter((t) => mode === 'submit' || !t.hidden);
     this.running = new AbortController();
-    const onProgress = (done: number, total: number) => {
-      this.progress = { done, total };
-      this.post({ type: 'running', done, total });
+    const onProgress = (done: number, total: number, stage: string | null = null) => {
+      this.progress = { done, total, stage };
+      this.post({ type: 'running', ...this.progress });
     };
     onProgress(0, tests.length);
     let run: Run;
@@ -281,12 +288,15 @@ export class Practice {
       source = this.readCode();
       const result = await runTests({
         problem: this.problem,
+        language: this.language,
         source,
         tests,
-        python: this.host.python(),
-        assets: join(this.host.extensionUri.fsPath, 'dist', 'python'),
+        ...this.host.tools(),
+        assets: join(this.host.extensionUri.fsPath, 'dist', 'drivers'),
+        storage: this.host.storage,
         signal: this.running.signal,
         onProgress,
+        onStage: (stage) => onProgress(0, tests.length, stage),
       });
       this.lastRun = result;
       run = this.session.runFinished(result, mode);
