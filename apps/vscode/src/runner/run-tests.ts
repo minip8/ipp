@@ -45,7 +45,8 @@ const MIN_MEMORY_MB = 128;
 const MAX_OUTPUT_BYTES = MB;
 const MAX_FRAME_BYTES = 8 * MB;
 const MAX_FILE_BYTES = 16 * MB;
-const EXTRA_PROCESSES = 32;
+/** Shared with whatever else the user starts meanwhile: the system counts per user, not per program. */
+const EXTRA_PROCESSES = 128;
 /** A virus scanner looks at every new program first, which can take many seconds. */
 const SLOWER = process.platform === 'win32' ? 3 : 1;
 const START_MS = 10_000 * SLOWER;
