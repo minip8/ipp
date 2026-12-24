@@ -165,8 +165,8 @@ async function prepare(
     writeFileSync(join(work, 'main.cpp'), made.unit);
     const compiled = await build(cppCompile(tool, driver, 'main.cpp', 'main'));
     if (!compiled.ok) return failed(cppDiagnostics(compiled.output), compiled.timeMs);
-    // As the judge: deep recursion is allowed as much memory as anything else.
-    const stackBytes = Math.min(Math.max(memoryMb, 64), 512) * MB;
+    // Deep recursion is fine, but endless recursion must reach this before the memory limit.
+    const stackBytes = Math.floor(memoryMb * 0.75) * MB;
     return { argv: [join(work, 'main')], className, limits: { ...limits, stackBytes }, compiled };
   }
 
