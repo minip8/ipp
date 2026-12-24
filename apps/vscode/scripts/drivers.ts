@@ -22,6 +22,15 @@ const PATCHES: Record<string, [find: string, replace: string][]> = {
     ~Json();
 `,
     ],
+    // The elements of Apple's vector<bool> are not `bool`.
+    [
+      '        out += v ? "true" : "false";\n',
+      `        out += v ? "true" : "false";
+    } else if constexpr (std::is_same_v<U, std::vector<bool>::const_reference> ||
+                         std::is_same_v<U, std::vector<bool>::reference>) {
+        out += static_cast<bool>(v) ? "true" : "false";
+`,
+    ],
     [
       '/// Input from the judge that does not fit',
       `inline Json::Json() = default;

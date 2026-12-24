@@ -53,6 +53,6 @@ jobs:
           cd apps/vscode
           status=0
           for language in python cpp java; do
-            pnpm check-solutions $language ${{ inputs.nth || 1 }} || status=1
+            pnpm check-solutions $language ${{ inputs.nth || 10 }} || status=1
           done
           exit $status

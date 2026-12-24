@@ -99,6 +99,12 @@ int main() { Solution s; }
     ).toEqual(['runtime_error', 'runtime_error', 'time_limit', 'memory_limit', 'runtime_error']);
   });
 
+  it('takes a vector<bool> as a result', { timeout: LONG }, async () => {
+    const problem = loadProblem('point-in-triangle');
+    const source = problem.referenceSolutions.cpp as string;
+    expect((await run('cpp', source, { problem, tests: problem.tests })).verdict).toBe('accepted');
+  });
+
   it('can be stopped while it compiles, and leaves nothing', { timeout: LONG }, async () => {
     const stop = new AbortController();
     const slow = solve(RIGHT);

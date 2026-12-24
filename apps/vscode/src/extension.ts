@@ -11,7 +11,7 @@ import {
   findBinary,
   launchSpec,
 } from './interviewer/agents';
-import { LANGUAGE } from './languages';
+import { LANGUAGE, runsHere } from './languages';
 import { type Host, Practice, type PracticeStart, VIEW } from './practice';
 import type { BundledProblem } from './problem';
 import { sweepRunDirs } from './runner/run-dirs';
@@ -350,6 +350,12 @@ class App implements Host {
     const problem = await this.pickProblem();
     if (!problem) return;
 
+    if (!runsHere(problem.slug))
+      throw new Error(
+        `The tests of ${problem.title} only work on Linux. Solve it on the website${
+          process.platform === 'win32' ? ' or in WSL' : ''
+        }.`,
+      );
     const language = await this.pickLanguage(problem);
     if (!language) return;
 

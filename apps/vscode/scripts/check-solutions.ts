@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { listProblemSlugs, loadProblem } from '@ipp/content';
 import { Language } from '@ipp/contracts';
+import { runsHere } from '../src/languages';
 import { runTests } from '../src/runner/run-tests';
 import { copyDrivers } from './drivers';
 
@@ -18,7 +19,7 @@ async function main() {
   copyDrivers(join(base, 'drivers'));
   const problems = listProblemSlugs()
     .map((slug) => loadProblem(slug))
-    .filter((p) => p.referenceSolutions[language] !== undefined)
+    .filter((p) => p.referenceSolutions[language] !== undefined && runsHere(p.slug))
     .filter((_, i) => i % nth === 0);
   let passed = 0;
   const failed: string[] = [];
