@@ -30,8 +30,6 @@ def cap(which, value):
     _, hard = resource.getrlimit(which)
     if hard != resource.RLIM_INFINITY:
         value = min(value, hard)
-    if hard != resource.RLIM_INFINITY and which == resource.RLIMIT_STACK:
-        value -= value % 16384  # macOS wants whole pages
     # Only the soft CPU limit is low: at the hard one the kernel sends SIGKILL, not SIGXCPU.
     resource.setrlimit(which, (value, hard if which == resource.RLIMIT_CPU else value))
 
@@ -94,12 +92,11 @@ def apply_limits(limits):
         os._exit(1)
     if sys.platform == "darwin":
         end_with(limits["parentPid"])
-    cap(resource.RLIMIT_STACK, limits["stackBytes"])
-    if limits["addressSpaceBytes"] is not None:
-        try:
+    # macOS refuses both. There, programs bring their own stack and the extension watches the memory.
+    if sys.platform != "darwin":
+        cap(resource.RLIMIT_STACK, limits["stackBytes"])
+        if limits["addressSpaceBytes"] is not None:
             cap(resource.RLIMIT_AS, limits["addressSpaceBytes"])
-        except (ValueError, OSError):
-            pass  # macOS has no such limit; the extension watches the memory
     cap(resource.RLIMIT_FSIZE, limits["fileBytes"])
     cap(resource.RLIMIT_CPU, limits["cpuSeconds"])
     cap(resource.RLIMIT_CORE, 0)
@@ -185,6 +182,14 @@ def run_driver(driver):
     runpy.run_path(driver, run_name="__main__")
 
 
+def run_with_stack(driver):
+    """Where the main thread's stack is small and cannot be made larger."""
+    threading.stack_size(240 * 1024 * 1024)  # Windows allows just under 256
+    thread = threading.Thread(target=run_driver, args=(driver,))
+    thread.start()
+    thread.join()
+
+
 def run_driver_on_windows(driver):
     tests = os.open(os.environ["IPP_CHANNEL"], os.O_RDONLY | os.O_BINARY)
     if tests != 3:
@@ -195,11 +200,7 @@ def run_driver_on_windows(driver):
     # All the driver asks of it is how much memory was used, which nobody reads.
     sys.modules["resource"] = types.SimpleNamespace(
         RUSAGE_SELF=0, getrusage=lambda _: types.SimpleNamespace(ru_maxrss=0))
-    # The main thread has 1 MB of stack. Python allows just under 256.
-    threading.stack_size(240 * 1024 * 1024)
-    thread = threading.Thread(target=run_driver, args=(driver,))
-    thread.start()
-    thread.join()
+    run_with_stack(driver)
 
 
 def main():
@@ -212,6 +213,8 @@ def main():
         os.execv(sys.executable, [sys.executable, "-I", __file__, driver, "limited"])
     if resource is None:
         run_driver_on_windows(driver)
+    elif sys.platform == "darwin":
+        run_with_stack(driver)
     else:
         run_driver(driver)
 

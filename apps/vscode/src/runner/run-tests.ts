@@ -142,7 +142,7 @@ async function prepare(
   const own = req.source.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
   const source = composeJudgedSource(language, own, problem.harness[language]);
   const limits: Limits = {
-    memoryBytes: (memoryMb + 32) * MB,
+    memoryBytes: (memoryMb + 192) * MB,
     // Programs map more than they use; the watchdog holds the real limit.
     addressSpaceBytes: (memoryMb + 192) * MB,
     stackBytes: 64 * MB,

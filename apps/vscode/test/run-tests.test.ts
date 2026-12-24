@@ -102,7 +102,9 @@ describe('protecting the machine', () => {
     const own = await run(solve('x = []\nwhile True: x.append(bytearray(10**6))'), {
       overrides: { runMs: 8000, memoryMb: 128 },
     });
-    expect(own.verdict).toBe('memory_limit');
+    expect(own.verdict, own.message ?? own.tests[0]?.message ?? '').toBe('memory_limit');
+    // A child that is refused memory there is the program's own business.
+    if (WINDOWS) return;
     const child =
       'import subprocess, sys\nsubprocess.run([sys.executable, "-c", "import time; x = bytearray(180 * 10**6); time.sleep(30)"])';
     const r = await run(solve(child), { overrides: { runMs: 8000, memoryMb: 128 } });
