@@ -116,8 +116,17 @@ describe('protecting the machine', () => {
     const r = await run(solve('import os\nwhile True:\n    os.fork()'), {
       overrides: { runMs: 1500 },
     });
-    expect(r.tests[0]?.message).toContain('BlockingIOError');
-    expect(processesOf('none').length).toBe(0);
+    // Whichever guard is first: the process limit, or the memory of all the copies.
+    expect(['runtime_error', 'memory_limit']).toContain(r.verdict);
+    const left = execFileSync('ps', ['-eo', 'args']).toString();
+    expect(left).not.toContain(join(assets, 'launcher.py'));
+  });
+
+  it('limits how many processes a program has', async () => {
+    const fork =
+      'import os, time\nn = 0\ntry:\n    while n < 200:\n        if os.fork() == 0:\n            time.sleep(60)\n        n += 1\nexcept BlockingIOError:\n    print("refused")';
+    const r = await run(solve(fork), { overrides: { runMs: 8000, memoryMb: 1024 } });
+    expect(r.tests[0]?.stdout).toBe('refused\n');
   });
 
   it('kills children that left the process group', async () => {
