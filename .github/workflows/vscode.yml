@@ -1,5 +1,4 @@
-# The VS Code extension on macOS and Windows. Linux is covered by deploy.yml, which does not wait for
-# this: the website does not depend on it.
+# The VS Code extension on Linux, macOS and Windows. Website deploys do not wait for this.
 name: vscode
 
 on:
@@ -25,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest]
+        os: [ubuntu-latest, macos-latest, windows-latest]
     defaults:
       run:
         shell: bash
@@ -46,7 +45,7 @@ jobs:
       - run: pnpm --filter interview-plus-plus-vscode run package
       # One file at a time: they measure time, and these machines are small.
       - run: pnpm --filter interview-plus-plus-vscode exec vitest run --testTimeout=120000 --no-file-parallelism
-      - run: pnpm --filter interview-plus-plus-vscode test-in-vscode
+      - run: ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} pnpm --filter interview-plus-plus-vscode test-in-vscode
       - name: reference solutions
         if: success() || failure()
         run: |

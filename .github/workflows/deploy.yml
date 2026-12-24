@@ -57,7 +57,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm lint
-      - run: pnpm test
+      # The extension has its own workflow (vscode.yml): the website does not depend on it.
+      - run: pnpm test --filter=!interview-plus-plus-vscode
 
   deploy:
     name: deploy the app VM

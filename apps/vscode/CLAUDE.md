@@ -18,7 +18,8 @@ Signed out it has one bundled problem; signed in, the site's.
 - C++ and Java drivers are built with the user's compiler and kept in `toolchain/` in global storage.
   Tests for a missing compiler are skipped, so check that both ran. What the drivers need outside the
   judge's containers is patched into the copies there, never into `infra/sandbox`.
-- `.github/workflows/vscode.yml` is how macOS and Windows are tested, inside VS Code too. Limits come
+- `.github/workflows/vscode.yml` tests on Linux, macOS and Windows, inside VS Code too;
+  `deploy.yml` leaves these tests out. Limits come
   from `launcher.py` on Linux and macOS (which has no memory limit: the extension watches) and from a
   job in `launcher.cs` on Windows.
 - Never delete or overwrite a solution file. `src/solutions.ts` remembers which files are solutions; one
