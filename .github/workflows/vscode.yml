@@ -12,7 +12,7 @@ on:
     inputs:
       nth:
         description: Run every nth reference solution (1 for all)
-        default: '1'
+        default: "1"
 
 permissions:
   contents: read
