@@ -1,10 +1,10 @@
-import type { ProblemContent } from '@ipp/contracts';
+import type { EditorProblem, ProblemContent } from '@ipp/contracts';
 
-/** A problem as shipped with the extension: everything but the reference solutions. */
+/** A problem as the interviewer and the runner take it, without the reference solutions. */
 export type BundledProblem = Omit<ProblemContent, 'referenceSolutions'> & {
   referenceSolutions: Record<string, never>;
 };
 
-export function withoutSolutions(problem: ProblemContent): BundledProblem {
+export function withoutSolutions(problem: ProblemContent | EditorProblem): BundledProblem {
   return { ...problem, referenceSolutions: {} };
 }

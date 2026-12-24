@@ -1,7 +1,7 @@
 # apps/vscode
 
 VS Code extension: solo coding practice with the tests and the interviewer on the user's machine.
-Prototype: one bundled Python problem, Linux and WSL only, not connected to the website.
+Python only, Linux and WSL only. Signed out it has one bundled problem; signed in, the site's.
 
 - The interviewer is `packages/interviewer`, unchanged. `src/session.ts` does the API's part in
   memory; `src/interviewer/acp-model.ts` is a `ModelClient` over ACP, one agent session per call.
@@ -14,7 +14,11 @@ Prototype: one bundled Python problem, Linux and WSL only, not connected to the 
 - The runner limits accidents. It is not a sandbox: programs run with the user's permissions.
 - `python/launcher.py` repeats the top-level rule of `crates/judge-harness/src/python.rs`, and
   `run-tests.ts` the verdict rules of `apps/judge/src/runner.rs`. The driver is the judge's own file.
-- Never delete or overwrite a solution file.
+- Never delete or overwrite a solution file. `src/solutions.ts` remembers which files are solutions; one
+  that only has the right name is asked about.
+- `src/site` talks to `/api/ext/*` and imports no `vscode`, so its tests run the real code. The token
+  goes only to the site it was made for. Runs wait in an outbox per account until the site has them.
+- State on disk is shared by every open window: write with `writeJson`, and re-read instead of caching.
 
 `pnpm bundle`, then open this folder in VS Code and press F5. `pnpm try-interviewer claude` holds a
 short real interview in the terminal, on your own subscription. Status and plan: `docs/VSCODE.md`.

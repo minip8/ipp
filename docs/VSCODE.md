@@ -6,32 +6,31 @@ and the website's own judge stay as they are. Rules for the code are in `apps/vs
 
 ## Status (2026-12-24)
 
-Step 1, the prototype, is done on branch `vscode-extension` (draft PR #45, not merged; merging
-deploys the website). One bundled Python problem, Linux and WSL, no website connection. The owner has
-used it with Claude and it works. A live ChatGPT interview has not been confirmed: it needs its own
-login ("interview++: Sign in to the interviewer").
+Works on Linux and WSL, in Python: sign in through the browser, pick any of the site's Python
+problems, practise with the interviewer, and see the runs and solves on the website. Interviews
+survive a reload. Checked in real VS Code against a local copy of the site. A live ChatGPT interview
+has not been confirmed: it needs its own login ("interview++: Sign in to the interviewer").
+
+How the website side works:
+
+- **Sign-in** is a device flow: the editor shows a code, the browser page shows the same one, the user
+  approves and the editor collects a token. Nothing has to get from the browser back to the editor,
+  which is what breaks over SSH and WSL. Users disconnect editors under "Editors" in the account menu.
+- **Problems** are downloaded when opened and kept. All the Python ones are about 35 MB, so the
+  planned 200 MB limit waits until there is something to limit.
+- **Runs** go to `local_runs` with their code. The verdict is the user's word: there is no leaderboard.
+  The conversation stays on the machine.
+- A candidate in a live room is refused the room's problem. Like the quiz guard, a deterrent only.
 
 ## Next
 
-The order of 2 and 3 is open. Swapping them was suggested, since syncing brings every Python problem
-at once; the owner has not chosen.
-
-2. **Runner:** C++ and Java with the judge's drivers, then macOS and Windows (process handling reads
+1. **Runner:** C++ and Java with the judge's drivers, then macOS and Windows (process handling reads
    `/proc`, and the Python driver imports `resource`, which Windows lacks).
-3. **Website:** contracts first.
-   - Browser sign-in giving a revocable token, limited to problems and practice history, kept in VS
-     Code's secret storage.
-   - Problem downloads without reference solutions. Cache capped at 200 MB, oldest removed first.
-   - After a run, send code, language, verdict and time. An accepted run marks the problem solved.
-     Offline results queue, each with its own id so a retry never counts twice. The server stores
-     them as "ran locally" and trusts the verdict: there is no leaderboard, so faking is accepted.
-   - Chat stays local unless the user opts in.
-4. **Release:** "Save for offline" by topic, "Clear cache", "Sign out and remove local data" (warns
-   about unsynced solves), help when a compiler is missing, Marketplace packaging (the adapters now
-   load from `node_modules`).
+2. **Release:** "Save for offline" by topic, "Clear cache", help when a compiler is missing,
+   Marketplace packaging (the adapters now load from `node_modules`).
 
-Known gaps: conversations are lost on reload; when signed out, the interviewer also posts its generic
-"connection hiccup" line.
+Known gaps: when the agent is signed out, the interviewer also posts its generic "connection hiccup"
+line; an interview continued in two windows at once keeps only the last one's changes.
 
 ## Decided
 
@@ -50,6 +49,8 @@ Known gaps: conversations are lost on reload; when signed out, the interviewer a
 ## Testing in real VS Code
 
 Microsoft's `server-linux-x64-web` build runs headless under Playwright's Chromium: link
-`apps/vscode` into its `--extensions-dir`, and preset `interviewpp.solutionsFolder` in
-`data/Machine/settings.json`. VS Code retires a closed document only after about three minutes, so a
+`apps/vscode` into its `--extensions-dir`, and preset `interviewpp.solutionsFolder` and
+`interviewpp.site` in `data/Machine/settings.json` under `--server-data-dir` (without `site` it talks to
+production). Trust the folder first, or the extension does not load. This build keeps secrets in memory,
+so reloading the page signs out. VS Code retires a closed document only after about three minutes, so a
 test of closing a file has to wait longer than that.

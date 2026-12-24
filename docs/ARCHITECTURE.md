@@ -98,6 +98,19 @@ The mental math drill and the assessment games are generated and marked in the b
 checks that a result is self-consistent and possible, and computes the score itself. There is no
 leaderboard, so a run is otherwise the user's word.
 
+## VS Code extension
+
+It runs tests and the interviewer on the user's machine (`docs/VSCODE.md`), and holds a token of its own.
+
+- The token opens `/api/ext/*` and nothing else; those routes read no cookie. Only its hash is stored,
+  it dies after 90 unused days, and its owner can revoke it.
+- An account approves an editor by comparing a short code. The short code cannot collect the token; the
+  long one never leaves the editor. Both last 10 minutes and work once.
+- It downloads hidden tests, harnesses and interviewer notes, so any account can read those. Reference
+  solutions are removed by the contract (`EditorProblem`).
+- Runs it reports are the user's word, like the results marked in the browser; ids are unique per user, so a resend or
+  someone else's id changes nothing.
+
 ## Security controls
 
 - Sessions are httpOnly, SameSite=Lax, Secure in production; state-changing requests check Origin.

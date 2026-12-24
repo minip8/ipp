@@ -1,6 +1,9 @@
 import type { FromPanel, HiddenTest, ToPanel } from '../messages';
 
-declare function acquireVsCodeApi(): { postMessage(m: FromPanel): void };
+declare function acquireVsCodeApi(): {
+  postMessage(m: FromPanel): void;
+  setState(state: { session: string }): void;
+};
 const vscode = acquireVsCodeApi();
 const send = (m: FromPanel) => vscode.postMessage(m);
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -23,6 +26,8 @@ const results = $('results');
 const thinking = $('thinking');
 const input = $<HTMLTextAreaElement>('input');
 const bubbles = new Map<string, HTMLElement>();
+const saved = $('saved');
+const finish = $<HTMLButtonElement>('finish');
 let agent = 'Interviewer';
 
 function follow(change: () => void): void {
@@ -86,8 +91,11 @@ function showRevealed(t: HiddenTest): void {
 
 function showFeedback(a: Extract<ToPanel, { type: 'feedback' }>['assessment']): void {
   const box = el('div', '', 'message');
-  if (!a) box.append(el('p', 'The feedback could not be written.', 'notice'));
-  else {
+  finish.disabled = a !== null;
+  if (!a) {
+    box.append(el('p', 'The feedback could not be written. You can try again.', 'notice'));
+    finish.textContent = 'Get feedback';
+  } else {
     box.append(el('b', `Feedback: ${words(a.recommendation)}`), el('p', a.summary));
     const scores = el('ul');
     for (const s of a.scores)
@@ -118,6 +126,15 @@ window.addEventListener('message', (event: MessageEvent<ToPanel>) => {
   switch (m.type) {
     case 'init':
       agent = m.agent;
+      vscode.setState({ session: m.session });
+      log.replaceChildren();
+      results.replaceChildren();
+      bubbles.clear();
+      thinking.hidden = true;
+      busy(false);
+      input.disabled = m.ended;
+      finish.disabled = false;
+      finish.textContent = m.ended ? 'Get feedback' : 'Finish and get feedback';
       $('title').textContent = m.title;
       $('difficulty').textContent = m.difficulty;
       $('statement').innerHTML = m.statementHtml;
@@ -166,10 +183,18 @@ window.addEventListener('message', (event: MessageEvent<ToPanel>) => {
     case 'revealed':
       showRevealed(m.test);
       break;
+    case 'saved':
+      saved.replaceChildren(m.text);
+      if (m.signIn)
+        saved.append(
+          ' ',
+          button('Sign in', () => send({ type: 'signInSite' })),
+        );
+      break;
     case 'finishing':
       thinking.textContent = 'Writing your feedback. This can take a minute or two…';
       thinking.hidden = false;
-      $<HTMLButtonElement>('finish').disabled = true;
+      finish.disabled = true;
       input.disabled = true;
       break;
     case 'feedback':
@@ -181,7 +206,7 @@ window.addEventListener('message', (event: MessageEvent<ToPanel>) => {
 $('samples').onclick = () => send({ type: 'run', mode: 'samples' });
 $('submit').onclick = () => send({ type: 'run', mode: 'submit' });
 $('stop').onclick = () => send({ type: 'stop' });
-$('finish').onclick = () => send({ type: 'finish' });
+finish.onclick = () => send({ type: 'finish' });
 const say = () => {
   const text = input.value.trim();
   if (!text) return;

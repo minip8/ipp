@@ -113,3 +113,10 @@ ul {
 .bar[hidden] {
   display: none;
 }
+#saved {
+  opacity: 0.85;
+  margin: 0.4rem 0 0;
+}
+#saved:empty {
+  display: none;
+}

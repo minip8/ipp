@@ -16,7 +16,8 @@
     "workspace"
   ],
   "activationEvents": [
-    "onStartupFinished"
+    "onStartupFinished",
+    "onWebviewPanel:interviewpp"
   ],
   "capabilities": {
     "untrustedWorkspaces": {
@@ -33,8 +34,28 @@
         "category": "interview++"
       },
       {
+        "command": "interviewpp.chooseProblem",
+        "title": "Choose another problem",
+        "category": "interview++"
+      },
+      {
+        "command": "interviewpp.startOver",
+        "title": "Start this problem over in a new file",
+        "category": "interview++"
+      },
+      {
         "command": "interviewpp.stopEverything",
         "title": "Stop everything",
+        "category": "interview++"
+      },
+      {
+        "command": "interviewpp.signIn",
+        "title": "Sign in to the website",
+        "category": "interview++"
+      },
+      {
+        "command": "interviewpp.signOut",
+        "title": "Sign out of the website",
         "category": "interview++"
       },
       {
@@ -69,6 +90,12 @@
           "default": "",
           "scope": "machine",
           "description": "Path to Codex. Empty: look for `codex` on the PATH."
+        },
+        "interviewpp.site": {
+          "type": "string",
+          "default": "https://ipp.minip8.com",
+          "scope": "machine",
+          "description": "The interview++ website your account is on."
         }
       }
     }

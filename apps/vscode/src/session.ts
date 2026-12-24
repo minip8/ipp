@@ -19,6 +19,7 @@ import {
   type NewMessage,
 } from '@ipp/interviewer';
 import type { BundledProblem } from './problem';
+import type { SessionState } from './saved-sessions';
 
 const TICK_MS = 5000;
 const RECENT_RUNS = 10;
@@ -36,20 +37,31 @@ export interface SessionOptions {
   model: ModelClient;
   provider: 'anthropic' | 'openai';
   readCode: () => string;
+  /** An earlier session to carry on with. */
+  restore?: Pick<SessionState, 'pad' | 'transcript' | 'runs' | 'notes' | 'assessment'>;
+  /** Something worth saving changed. */
+  onChange?: () => void;
   onEvent: (e: SessionEvent) => void;
   log?: (line: string) => void;
 }
 
 export class PracticeSession {
   readonly pad: Pad;
-  readonly transcript: Message[] = [];
-  private readonly runs: Run[] = [];
-  private readonly notes: string[] = [];
+  readonly transcript: Message[];
+  /** Newest first. */
+  readonly runs: Run[];
+  readonly notes: string[];
+  assessment: ReportAssessment | null;
   private readonly interviewer: InterviewerRuntime;
-  private readonly tick: NodeJS.Timeout;
+  private tick: NodeJS.Timeout | undefined;
 
   constructor(private readonly o: SessionOptions) {
-    this.pad = {
+    const from = o.restore;
+    this.transcript = [...(from?.transcript ?? [])];
+    this.runs = [...(from?.runs ?? [])];
+    this.notes = [...(from?.notes ?? [])];
+    this.assessment = from?.assessment ?? null;
+    this.pad = from?.pad ?? {
       id: randomUUID(),
       ownerId: USER,
       title: o.problem.title,
@@ -88,6 +100,7 @@ export class PracticeSession {
         saveMessage: async (_, m) => this.add('interviewer', m),
         appendPrivateNote: async (_, note) => {
           this.notes.push(note);
+          o.onChange?.();
         },
         emit: (_, e) => {
           if (e.type === 'message.delta')
@@ -107,8 +120,14 @@ export class PracticeSession {
         },
       },
     );
-    this.interviewer.handle(this.pad.id, { type: 'session_started' });
+    if (this.ended) return;
+    if (this.transcript.length === 0)
+      this.interviewer.handle(this.pad.id, { type: 'session_started' });
     this.tick = setInterval(() => this.interviewer.handle(this.pad.id, { type: 'tick' }), TICK_MS);
+  }
+
+  get ended(): boolean {
+    return this.pad.status === 'ended';
   }
 
   private add(role: Message['role'], m: Omit<NewMessage, 'intent'> & Partial<NewMessage>): Message {
@@ -124,11 +143,13 @@ export class PracticeSession {
       createdAt: new Date().toISOString(),
     };
     this.transcript.push(message);
+    this.o.onChange?.();
     this.o.onEvent({ type: 'message', message });
     return message;
   }
 
   say(text: string): void {
+    if (this.ended) return;
     this.add('candidate', { kind: 'chat', text });
     this.interviewer.handle(this.pad.id, {
       type: 'candidate_message',
@@ -150,6 +171,8 @@ export class PracticeSession {
     const run = toRun(result, mode, this.pad, this.o.problem);
     this.runs.unshift(run);
     this.runs.length = Math.min(this.runs.length, RECENT_RUNS);
+    this.o.onChange?.();
+    if (this.ended) return run;
     this.interviewer.handle(this.pad.id, {
       type: 'run_finished',
       run,
@@ -158,12 +181,17 @@ export class PracticeSession {
     return run;
   }
 
-  /** Ends the interview and asks for the written feedback. */
+  /** Ends the interview and asks for the written feedback. Again, if it could not be written. */
   async finish(): Promise<ReportAssessment | null> {
-    this.dispose();
-    this.pad.status = 'ended';
-    this.pad.endedAt = new Date().toISOString();
-    return this.interviewer.generateAssessment(this.pad.id);
+    if (!this.ended) {
+      this.dispose();
+      this.pad.status = 'ended';
+      this.pad.endedAt = new Date().toISOString();
+      this.o.onChange?.();
+    }
+    this.assessment ??= await this.interviewer.generateAssessment(this.pad.id);
+    this.o.onChange?.();
+    return this.assessment;
   }
 
   dispose(): void {

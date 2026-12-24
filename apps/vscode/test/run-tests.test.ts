@@ -57,6 +57,11 @@ describe('verdicts', () => {
     expect(r.verdict).toBe('accepted');
   });
 
+  it('accepts a file that starts with a byte order mark', async () => {
+    const r = await run(`\uFEFF${problem.referenceSolutions.python}`);
+    expect(r.verdict).toBe('accepted');
+  });
+
   it('keeps going after a wrong answer', async () => {
     const r = await run(solve('return words[:k]'));
     expect(r.verdict).toBe('wrong_answer');

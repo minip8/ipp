@@ -141,7 +141,12 @@ export async function runTests(req: RunRequest): Promise<JudgeResult> {
   try {
     writeFileSync(
       join(work, 'solution.py'),
-      composeJudgedSource('python', req.source, req.problem.harness.python).replace(/\r\n?/g, '\n'),
+      composeJudgedSource(
+        'python',
+        // Some editors start a file with a byte order mark, which Python refuses mid-stream.
+        req.source.replace(/^\uFEFF/, ''),
+        req.problem.harness.python,
+      ).replace(/\r\n?/g, '\n'),
     );
     const limits = {
       parentPid: process.pid,

@@ -5,6 +5,7 @@ export interface HiddenTest {
   id: string;
   input: string;
   expected: string;
+  /** Null when it has not run since the panel was restored, or never got an answer. */
   got: string | null;
 }
 
@@ -16,6 +17,9 @@ export type ToPanel =
       /** Rendered with HTML in the source disabled. */
       statementHtml: string;
       agent: string;
+      /** Kept by the webview, so VS Code can bring the panel back after a reload. */
+      session: string;
+      ended: boolean;
     }
   | { type: 'message'; message: Pick<Message, 'id' | 'role' | 'text'>; html: string }
   | { type: 'delta'; id: string; delta: string }
@@ -26,6 +30,7 @@ export type ToPanel =
   | { type: 'run'; run: Run }
   | { type: 'runFailed'; text: string }
   | { type: 'revealed'; test: HiddenTest }
+  | { type: 'saved'; text: string; signIn: boolean }
   | { type: 'finishing' }
   | { type: 'feedback'; assessment: ReportAssessment | null };
 
@@ -36,4 +41,5 @@ export type FromPanel =
   | { type: 'stop' }
   | { type: 'reveal'; id: string }
   | { type: 'signIn' }
+  | { type: 'signInSite' }
   | { type: 'finish' };
