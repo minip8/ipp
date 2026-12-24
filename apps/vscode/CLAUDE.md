@@ -29,7 +29,7 @@ Signed out it has one bundled problem; signed in, the site's.
 - State on disk is shared by every open window: write with `writeJson`, and re-read instead of caching.
 
 - `pnpm run package` makes the file for the Marketplace, with nothing from `node_modules` outside
-  `dist`. Do not publish it, or hand it out, before the points in `docs/VSCODE.md` are settled.
+  `dist`.
 
 `pnpm bundle`, then open this folder in VS Code and press F5. `pnpm try-interviewer claude` holds a
 short real interview in the terminal, on your own subscription. Status and plan: `docs/VSCODE.md`.

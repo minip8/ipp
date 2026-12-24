@@ -27,8 +27,8 @@ How the website side works:
 
 ## Next
 
-Publishing, once the points under "Before publishing" are settled: create the publisher
-`interview-plus-plus` on the Marketplace, then `pnpm run package` and upload the file. It is 1.6 MB and
+Publishing: create the publisher `interview-plus-plus` on the Marketplace, then `pnpm run package` and
+upload the file, or `vsce publish --packagePath interview-plus-plus.vsix` with a token. It is 1.6 MB and
 is tested as installed, on macOS and Windows too.
 
 Known gaps: nobody has used it by hand on macOS or Windows, where it is tested by CI only, without a
@@ -42,14 +42,12 @@ line; an interview continued in two windows at once keeps only the last one's ch
 - No Copilot. No language servers for the extension: the user's own VS Code provides them.
 - The package contains Anthropic's Agent SDK, which the Claude adapter is built on. It is not open source;
   the owner confirmed on 2026-12-24 that it may be included.
+- It runs on people's own Claude and ChatGPT subscriptions; the owner confirmed on 2026-12-24 that both
+  may ship.
 - The agent is the CLI the user installed, run over ACP as Zed does, not a login of our own.
 
 ## Before publishing
 
-- Ask Anthropic and OpenAI whether subscription use is allowed here. Anthropic's Claude Code legal
-  page does not permit third-party apps to offer Claude.ai login or route requests through plan
-  credentials, and does not settle an extension launching the user's own Claude Code. OpenAI's
-  self-serve plan usage covers open-source and locally hosted apps; hosted ones use an interest form.
 - Hold one full interview by hand on macOS and on Windows, and one with ChatGPT.
 
 ## Testing in real VS Code
