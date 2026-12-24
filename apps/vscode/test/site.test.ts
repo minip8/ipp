@@ -176,6 +176,24 @@ describe('problems', () => {
     await expect(window().problem('two-sum')).rejects.toThrow('in_interview');
   });
 
+  it('are saved for offline use, waiting when the site says so', async () => {
+    signedIn('ann');
+    let asked = 0;
+    answer = (path) => {
+      if (path === '/problems/gone') return no(404, 'not_found');
+      if (++asked === 2) return [429, { error: { code: 'busy', message: 'x', retryAfter: 0.05 } }];
+      return [200, { version: 'v1', problem }];
+    };
+    const site = window();
+    const slugs = ['two-sum', 'gone', 'three-sum', 'four-sum'];
+    const done = await site.saveOffline(slugs, () => {}, new AbortController().signal);
+    expect(done).toEqual({ saved: 3, failed: 1 });
+    answer = () => no(503, 'down');
+    await site.problem('four-sum');
+    site.clearCache();
+    await expect(site.problem('four-sum')).rejects.toThrow();
+  });
+
   it('are forgotten on signing out, and unsent runs are not', async () => {
     signedIn('ann');
     answer = (path) =>

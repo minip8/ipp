@@ -100,6 +100,10 @@ export class Practice {
     return this.session.ended;
   }
 
+  get busy(): boolean {
+    return this.running !== null;
+  }
+
   get id(): string {
     return this.session.pad.id;
   }

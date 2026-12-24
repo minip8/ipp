@@ -8,7 +8,8 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ModelRequest } from '@ipp/interviewer';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { bundleAgents } from '../scripts/agents';
 import { AcpModelClient } from '../src/interviewer/acp-model';
 import {
   type AgentId,
@@ -18,7 +19,9 @@ import {
   launchSpec,
 } from '../src/interviewer/agents';
 
-const extension = join(__dirname, '..');
+const extension = mkdtempSync(join(tmpdir(), 'ipp-extension-'));
+beforeAll(() => bundleAgents(join(extension, 'dist', 'agents')).then(() => {}));
+afterAll(() => rmSync(extension, { recursive: true, force: true }));
 let dir: string;
 let server: Server;
 let url: string;

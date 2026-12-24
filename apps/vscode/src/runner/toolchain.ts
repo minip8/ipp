@@ -172,6 +172,11 @@ export function findCsc(): Tool {
   throw new Error('Tests cannot run: the .NET Framework, a part of Windows, was not found.');
 }
 
+/** They are built again when next needed. */
+export function removeToolchain(storage: string): void {
+  rmSync(join(storage, 'toolchain'), { recursive: true, force: true });
+}
+
 const building = new Map<string, Promise<string>>();
 
 /**

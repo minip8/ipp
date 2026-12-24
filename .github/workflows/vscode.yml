@@ -43,7 +43,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # test/agents.test.ts looks at what these really send; it needs no login.
       - run: npm install -g @anthropic-ai/claude-code @openai/codex
-      - run: pnpm --filter interview-plus-plus-vscode bundle
+      - run: pnpm --filter interview-plus-plus-vscode run package
       # One file at a time: they measure time, and these machines are small.
       - run: pnpm --filter interview-plus-plus-vscode exec vitest run --testTimeout=120000 --no-file-parallelism
       - run: pnpm --filter interview-plus-plus-vscode test-in-vscode

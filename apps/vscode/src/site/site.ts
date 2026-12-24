@@ -1,6 +1,6 @@
 /** The user's account on the website, as this machine sees it. No `vscode` here: tests run it. */
 import { createHash } from 'node:crypto';
-import { rmSync } from 'node:fs';
+import { existsSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import {
@@ -172,7 +172,8 @@ export class Site {
     }
   }
 
-  async problem(slug: string): Promise<BundledProblem> {
+  /** `fresh`: a saved copy is no answer when the site cannot be asked. */
+  async problem(slug: string, fresh = false): Promise<BundledProblem> {
     const account = await this.account();
     if (!account) throw new SiteError('unauthorized', 'You are signed out of interview++.');
     const file = join(this.dir(account.site), 'problems', `${slug}.json`);
@@ -195,9 +196,49 @@ export class Site {
       throw new SiteError('refused', 'The website did not send the problem.');
     } catch (err) {
       // Being interviewed on it is the one refusal a copy must not get around.
-      if (!cached || (err instanceof SiteError && err.code === 'in_interview')) throw err;
+      if (!cached || fresh || (err instanceof SiteError && err.code === 'in_interview')) throw err;
       this.o.log(`Using the saved copy of ${slug}: ${(err as Error).message}`);
       return withoutSolutions(cached.problem);
+    }
+  }
+
+  /** Resolves to how many could not be saved. Waits when the site asks for it. */
+  async saveOffline(
+    slugs: string[],
+    onProgress: (what: 'saved' | 'waiting') => void,
+    signal: AbortSignal,
+  ): Promise<{ saved: number; failed: number }> {
+    const queue = [...slugs];
+    let saved = 0;
+    let failed = 0;
+    const worker = async () => {
+      for (let slug = queue.shift(); slug && !signal.aborted; slug = queue.shift()) {
+        try {
+          await this.problem(slug, true);
+          saved++;
+          onProgress('saved');
+        } catch (err) {
+          if (!(err instanceof SiteError)) throw err;
+          if (err.kind === 'busy') {
+            queue.push(slug);
+            onProgress('waiting');
+            await sleep(err.retryAfterMs, undefined, { signal }).catch(() => {});
+          } else if (err.kind === 'refused') failed++;
+          else throw err;
+        }
+      }
+    };
+    await Promise.all([worker(), worker(), worker()]);
+    return { saved, failed };
+  }
+
+  /** The downloaded problems. The list goes with them, so nothing is offered that is not there. */
+  clearCache(): void {
+    const root = join(this.o.storage, 'site');
+    if (!existsSync(root)) return;
+    for (const site of readdirSync(root)) {
+      rmSync(join(root, site, 'problems'), { recursive: true, force: true });
+      rmSync(join(root, site, 'library.json'), { force: true });
     }
   }
 

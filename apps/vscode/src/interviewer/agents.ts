@@ -4,14 +4,13 @@
  * update that opens something up fails there.
  */
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 
 export type AgentId = 'claude' | 'codex';
 
 export interface AgentPaths {
-  /** The extension's own folder: the adapters are in its node_modules. */
+  /** The extension's own folder. */
   extension: string;
   /** Private, persistent folder of the extension. */
   storage: string;
@@ -179,10 +178,9 @@ export function agentEnv(agent: AgentId, paths: AgentPaths): Record<string, stri
   return env;
 }
 
-function adapterEntry(pkg: string, extension: string): string {
-  const resolve = createRequire(join(extension, 'package.json')).resolve;
-  return join(dirname(resolve(`${pkg}/package.json`)), 'dist', 'index.js');
-}
+/** Made by scripts/agents.ts. */
+const adapter = (agent: AgentId, extension: string) =>
+  join(extension, 'dist', 'agents', `${agent}.mjs`);
 
 export function launchSpec(agent: AgentId, paths: AgentPaths): AgentLaunch {
   const binary = findBinary(agent, paths);
@@ -198,7 +196,7 @@ export function launchSpec(agent: AgentId, paths: AgentPaths): AgentLaunch {
   if (agent === 'claude')
     return {
       command: process.execPath,
-      args: [adapterEntry('@agentclientprotocol/claude-agent-acp', paths.extension)],
+      args: [adapter('claude', paths.extension)],
       env: { ...env, CLAUDE_CODE_EXECUTABLE: binary },
       cwd,
       systemMode: 'override',
@@ -224,7 +222,7 @@ export function launchSpec(agent: AgentId, paths: AgentPaths): AgentLaunch {
   writeFileSync(instructions, CODEX_BASE_INSTRUCTIONS);
   return {
     command: process.execPath,
-    args: [adapterEntry('@agentclientprotocol/codex-acp', paths.extension)],
+    args: [adapter('codex', paths.extension)],
     env: {
       ...env,
       CODEX_PATH: binary,
