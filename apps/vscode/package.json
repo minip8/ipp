@@ -3,7 +3,7 @@
   "displayName": "interview++",
   "description": "Practise coding interviews in your own editor: tests run on your machine, and an AI interviewer on your own Claude or ChatGPT subscription.",
   "version": "0.1.0",
-  "publisher": "interview-plus-plus",
+  "publisher": "minip8",
   "private": true,
   "engines": {
     "vscode": "^1.100.0"

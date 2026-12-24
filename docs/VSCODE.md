@@ -27,7 +27,7 @@ How the website side works:
 
 ## Next
 
-Publishing: create the publisher `interview-plus-plus` on the Marketplace, then `pnpm run package` and
+Publishing: create the publisher `minip8` on the Marketplace, then `pnpm run package` and
 upload the file, or `vsce publish --packagePath interview-plus-plus.vsix` with a token. It is 1.6 MB and
 is tested as installed, on macOS and Windows too.
 

@@ -17,9 +17,7 @@ import { starterCode } from '../../src/session';
 declare const PROBLEM: any;
 
 export async function run(): Promise<void> {
-  const extension = vscode.extensions.getExtension(
-    'interview-plus-plus.interview-plus-plus-vscode',
-  );
+  const extension = vscode.extensions.getExtension('minip8.interview-plus-plus-vscode');
   assert(extension);
   await extension.activate();
   const commands = await vscode.commands.getCommands(true);
