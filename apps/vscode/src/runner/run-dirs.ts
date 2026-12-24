@@ -11,6 +11,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { killRun, startMark } from './processes';
 
 const OWNER_FILE = 'owner.json';
@@ -37,9 +38,19 @@ export function createRunDir(base = tmpdir()): string {
   return dir;
 }
 
-export function removeRunDir(dir: string): void {
-  // Windows keeps the files of a process that just ended for a moment.
-  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
+/**
+ * Windows holds on to the files of a process for a moment after it ends. What cannot be removed is left
+ * for the next start: it must not cost the user the result of the run.
+ */
+export async function removeRunDir(dir: string): Promise<void> {
+  for (let left = 30; left > 0; left--) {
+    try {
+      rmSync(dir, { recursive: true, force: true });
+      return;
+    } catch {
+      await sleep(100);
+    }
+  }
 }
 
 /** Leaves the runs of other open VS Code windows alone. */
@@ -58,8 +69,12 @@ export function sweepRunDirs(base = tmpdir(), now = Date.now()): number {
       if (!st || now - st.mtimeMs < NEW_DIR_GRACE_MS) continue;
     }
     killRun(dir);
-    removeRunDir(dir);
-    removed++;
+    try {
+      rmSync(dir, { recursive: true, force: true });
+      removed++;
+    } catch {
+      // still in use; next time
+    }
   }
   return removed;
 }

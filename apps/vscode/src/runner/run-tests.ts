@@ -476,7 +476,7 @@ export async function runTests(req: RunRequest): Promise<JudgeResult> {
     killProgram(dir, program);
     // Windows does not delete the files of a running program.
     await Promise.race([closed, new Promise((r) => setTimeout(r, 2000))]);
-    removeRunDir(dir);
+    await removeRunDir(dir);
   }
 }
 

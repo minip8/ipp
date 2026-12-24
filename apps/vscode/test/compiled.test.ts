@@ -173,16 +173,16 @@ describe.skipIf(!(await has(findJdk(''))))('Java', () => {
   });
 
   it('tells exceptions, endless loops, memory and exits apart', { timeout: LONG }, async () => {
-    const one = async (body: string, overrides = {}) =>
-      (await run('java', solve(body), { overrides })).verdict;
+    const one = async (body: string, runMs = 20_000) => {
+      const r = await run('java', solve(body), { overrides: { runMs } });
+      return `${r.verdict}: ${r.tests[0]?.message}`;
+    };
+    expect(await one('return new int[]{nums[-1]};')).toMatch(/^runtime_error.*OutOfBounds/);
+    expect(await one('while (nums != null) { } return null;', 300)).toMatch(/^time_limit/);
     expect(
-      await Promise.all([
-        one('return new int[]{nums[-1]};'),
-        one('while (nums != null) { } return null;', { runMs: 300 }),
-        one('List<long[]> l = new ArrayList<>(); while (true) l.add(new long[1 << 17]);'),
-        one('System.exit(0); return null;'),
-        one('return twoSum(nums, target);'),
-      ]),
-    ).toEqual(['runtime_error', 'time_limit', 'memory_limit', 'runtime_error', 'runtime_error']);
+      await one('List<long[]> l = new ArrayList<>(); while (true) l.add(new long[1 << 17]);'),
+    ).toMatch(/^memory_limit/);
+    expect(await one('System.exit(0); return null;')).toMatch(/^runtime_error.*exit code 0/);
+    expect(await one('return twoSum(nums, target);')).toMatch(/^runtime_error.*StackOverflow/);
   });
 });
