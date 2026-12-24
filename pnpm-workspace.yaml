@@ -3,6 +3,8 @@ packages:
   - "packages/*"
 allowBuilds:
   esbuild: true
+  # For signing packages, which the Marketplace does itself.
+  "@vscode/vsce-sign": false
 minimumReleaseAgeExclude:
   - "@tanstack/query-core@5.108.4"
   - "@tanstack/react-query@5.108.4"
