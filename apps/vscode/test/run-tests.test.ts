@@ -132,10 +132,12 @@ describe('protecting the machine', () => {
   });
 
   it.skipIf(WINDOWS)('limits how many processes a program has', async () => {
+    // Children that ended and were not waited for: they count, but hold no memory. Living ones pass
+    // the memory limit too, which then may come first.
     const fork =
-      'import os, time\nn = 0\ntry:\n    while n < 200:\n        if os.fork() == 0:\n            time.sleep(60)\n        n += 1\nexcept BlockingIOError:\n    print("refused")';
+      'import os\ntry:\n    for _ in range(200):\n        if os.fork() == 0:\n            os._exit(0)\nexcept BlockingIOError:\n    print("refused")';
     const r = await run(solve(fork), { overrides: { runMs: 8000, memoryMb: 1024 } });
-    expect(r.tests[0]?.stdout).toBe('refused\n');
+    expect(r.tests[0]?.stdout, `${r.verdict} ${r.message ?? ''}`).toBe('refused\n');
   });
 
   it('kills children that left the process group', async () => {
