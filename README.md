@@ -8,6 +8,7 @@ interviewer that speaks up on its own, quant question banks, fundamentals quizze
 | `apps/web` | Next.js frontend |
 | `apps/api` | Hono API, auth, WebSockets, collaborative editor server, hosts the interviewer |
 | `apps/lsp` | Language servers (clangd, Pyright) for the pads |
+| `apps/vscode` | VS Code extension: solo practice run on the user's machine (prototype) |
 | `apps/judge`, `crates/*` | Rust judge: class extraction, driver, sandboxed execution |
 | `infra/sandbox` | One Docker image per language |
 | `packages/contracts` | Shared Zod schemas and cross-language fixtures |

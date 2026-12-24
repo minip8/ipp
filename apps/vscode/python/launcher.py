@@ -1,0 +1,125 @@
+"""Runs the judge's Python driver on the user's own machine.
+
+The judge's container is replaced by OS limits. They stop accidents (a runaway loop, a huge list, a
+fork bomb); they are not a sandbox. usage: launcher.py <driver.py> <limits json>
+"""
+
+import ast
+import ctypes
+import json
+import os
+import resource
+import runpy
+import signal
+import sys
+
+SOLUTION = "solution.py"
+STACK_BYTES = 64 * 1024 * 1024
+
+
+def cap(which, value):
+    _, hard = resource.getrlimit(which)
+    if hard != resource.RLIM_INFINITY:
+        value = min(value, hard)
+    # Only the soft CPU limit is low: at the hard one the kernel sends SIGKILL, not SIGXCPU.
+    resource.setrlimit(which, (value, hard if which == resource.RLIMIT_CPU else value))
+
+
+def can_fork():
+    try:
+        pid = os.fork()
+    except BlockingIOError:
+        return False
+    if pid == 0:
+        os._exit(0)
+    os.waitpid(pid, 0)
+    return True
+
+
+def limit_processes(extra):
+    """RLIMIT_NPROC counts all the user's threads, including ones /proc does not show (other WSL
+    distributions, containers). So the count in use is found by trying."""
+    _, hard = resource.getrlimit(resource.RLIMIT_NPROC)
+    low, high = 0, 1 << 16
+    if hard != resource.RLIM_INFINITY:
+        high = min(high, hard)
+    while low < high:
+        middle = (low + high) // 2
+        resource.setrlimit(resource.RLIMIT_NPROC, (middle, hard))
+        if can_fork():
+            high = middle
+        else:
+            low = middle + 1
+    if low > 0:  # 0: root, whom the limit does not bind
+        cap(resource.RLIMIT_NPROC, low + extra)
+
+
+def apply_limits(limits):
+    if sys.platform == "linux":
+        # Dies with the extension, even when VS Code itself is killed.
+        ctypes.CDLL(None).prctl(1, signal.SIGKILL, 0, 0, 0)
+        if os.getppid() != limits["parentPid"]:
+            os._exit(1)
+    cap(resource.RLIMIT_STACK, STACK_BYTES)
+    cap(resource.RLIMIT_AS, limits["addressSpaceBytes"])
+    cap(resource.RLIMIT_FSIZE, limits["fileBytes"])
+    cap(resource.RLIMIT_CPU, limits["cpuSeconds"])
+    cap(resource.RLIMIT_CORE, 0)
+    cap(resource.RLIMIT_NOFILE, 128)
+    limit_processes(limits["extraProcesses"])
+
+
+def is_definition(node):
+    """The same rule as crates/judge-harness/src/python.rs: keep what only defines things."""
+    if isinstance(node, (ast.Import, ast.ImportFrom, ast.ClassDef, ast.FunctionDef,
+                         ast.AsyncFunctionDef, ast.Assign, ast.AnnAssign, ast.AugAssign, ast.Pass)):
+        return True
+    if type(node).__name__ == "TypeAlias":
+        return True
+    if isinstance(node, ast.Expr):
+        v = node.value
+        if isinstance(v, ast.Constant) and isinstance(v.value, str):
+            return True
+        return isinstance(v, ast.Call) and ast.unparse(v.func).endswith("setrecursionlimit")
+    if isinstance(node, ast.Try):
+        inner = node.body + node.orelse + node.finalbody
+        for handler in node.handlers:
+            inner = inner + handler.body
+        return all(is_definition(n) for n in inner)
+    return False
+
+
+def without_side_effects(source):
+    """Blanks top-level statements that do something, keeping every line number."""
+    try:
+        tree = ast.parse(source)
+    except (SyntaxError, ValueError):
+        return source  # the driver reports it, with the right line
+    lines = source.encode("utf-8").split(b"\n")
+    for node in tree.body:
+        if is_definition(node):
+            continue
+        for i in range(node.lineno - 1, node.end_lineno):
+            start = node.col_offset if i == node.lineno - 1 else 0
+            end = node.end_col_offset if i == node.end_lineno - 1 else len(lines[i])
+            # "0" and not only spaces: `print(1); x = 2` must stay valid.
+            filler = b"0" if i == node.lineno - 1 else b""
+            lines[i] = lines[i][:start] + filler.ljust(end - start) + lines[i][end:]
+    return b"\n".join(lines).decode("utf-8")
+
+
+def main():
+    driver, raw = sys.argv[1], sys.argv[2]
+    if raw != "limited":
+        apply_limits(json.loads(raw))
+        # The main thread's stack limit is only read at exec.
+        os.execv(sys.executable, [sys.executable, "-I", __file__, driver, "limited"])
+    with open(SOLUTION, encoding="utf-8") as f:
+        source = f.read()
+    with open(SOLUTION, "w", encoding="utf-8") as f:
+        f.write(without_side_effects(source))
+    runpy.run_path(driver, run_name="__main__")
+
+
+if __name__ == "__main__":
+    main()

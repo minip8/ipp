@@ -1,0 +1,101 @@
+{
+  "name": "interview-plus-plus-vscode",
+  "displayName": "interview++",
+  "description": "Practise coding interviews in your own editor, with an AI interviewer on your own subscription.",
+  "version": "0.0.1",
+  "publisher": "interview-plus-plus",
+  "private": true,
+  "engines": {
+    "vscode": "^1.100.0"
+  },
+  "categories": [
+    "Education"
+  ],
+  "main": "./dist/extension.js",
+  "extensionKind": [
+    "workspace"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "interview++ runs the code you write."
+    },
+    "virtualWorkspaces": false
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "interviewpp.start",
+        "title": "Start practice",
+        "category": "interview++"
+      },
+      {
+        "command": "interviewpp.stopEverything",
+        "title": "Stop everything",
+        "category": "interview++"
+      },
+      {
+        "command": "interviewpp.signInAgent",
+        "title": "Sign in to the interviewer",
+        "category": "interview++"
+      }
+    ],
+    "configuration": {
+      "title": "interview++",
+      "properties": {
+        "interviewpp.solutionsFolder": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "Where your solutions are saved. They are never deleted automatically."
+        },
+        "interviewpp.pythonPath": {
+          "type": "string",
+          "default": "python3",
+          "scope": "machine",
+          "description": "The Python used to run tests."
+        },
+        "interviewpp.claudePath": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "Path to Claude Code. Empty: look for `claude` on the PATH."
+        },
+        "interviewpp.codexPath": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "Path to Codex. Empty: look for `codex` on the PATH."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "bundle": "tsx scripts/bundle.ts",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p src/webview",
+    "test": "vitest run --testTimeout=30000",
+    "try-interviewer": "tsx scripts/try-interviewer.ts"
+  },
+  "dependencies": {
+    "@agentclientprotocol/claude-agent-acp": "0.119.2",
+    "@agentclientprotocol/codex-acp": "2.17.0",
+    "@agentclientprotocol/sdk": "~2.15.0",
+    "@ipp/contracts": "workspace:*",
+    "@ipp/interviewer": "workspace:*",
+    "markdown-it": "^14.1.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@ipp/content": "workspace:*",
+    "@types/markdown-it": "^14.1.2",
+    "@types/node": "^24.19.2",
+    "@types/vscode": "~1.100.0",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.7"
+  }
+}
