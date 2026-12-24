@@ -195,8 +195,8 @@ def run_driver_on_windows(driver):
     # All the driver asks of it is how much memory was used, which nobody reads.
     sys.modules["resource"] = types.SimpleNamespace(
         RUSAGE_SELF=0, getrusage=lambda _: types.SimpleNamespace(ru_maxrss=0))
-    # The main thread has 1 MB of stack.
-    threading.stack_size(256 * 1024 * 1024)
+    # The main thread has 1 MB of stack. Python allows just under 256.
+    threading.stack_size(240 * 1024 * 1024)
     thread = threading.Thread(target=run_driver, args=(driver,))
     thread.start()
     thread.join()

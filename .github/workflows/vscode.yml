@@ -44,7 +44,20 @@ jobs:
       # test/agents.test.ts looks at what these really send; it needs no login.
       - run: npm install -g @anthropic-ai/claude-code @openai/codex
       - run: pnpm --filter interview-plus-plus-vscode bundle
-      - run: pnpm --filter interview-plus-plus-vscode test
+      - if: runner.os == 'macOS'
+        run: |
+          sw_vers; which python3; python3 --version
+          python3 - <<'P'
+          import resource as r
+          for n, v in (("STACK", 64 << 20), ("AS", 1 << 30), ("FSIZE", 16 << 20), ("CPU", 65), ("CORE", 0), ("NOFILE", 128), ("NPROC", 500)):
+              k = getattr(r, "RLIMIT_" + n); s, h = r.getrlimit(k)
+              for what in ((min(v, h) if h != r.RLIM_INFINITY else v, h), (min(v, h) if h != r.RLIM_INFINITY else v,) * 2):
+                  try: r.setrlimit(k, what); res = "ok"
+                  except Exception as e: res = repr(e)
+                  print("LIMIT", n, s, h, what, res)
+          P
+      - if: success() || failure()
+        run: pnpm --filter interview-plus-plus-vscode test
       - name: reference solutions
         if: success() || failure()
         run: |
