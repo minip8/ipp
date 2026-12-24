@@ -33,7 +33,7 @@ export function ConnectedEditors() {
           <ErrorState error={editors.error} onRetry={() => editors.refetch()} compact />
         ) : editors.data.length === 0 ? (
           <EmptyState icon={CodeXmlIcon} title="No editor is connected">
-            In VS Code, run “interview++: Sign in to the website”.
+            In your editor, run “interview++: Sign in to the website”.
           </EmptyState>
         ) : (
           <ul className="divide-y divide-border">

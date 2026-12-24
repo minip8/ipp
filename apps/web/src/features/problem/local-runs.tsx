@@ -74,7 +74,7 @@ export function LocalRuns({ slug }: { slug: string }) {
   return (
     <Card aria-labelledby="local-runs-heading" data-testid="local-runs">
       <CardHeader>
-        <CardTitle id="local-runs-heading">In VS Code</CardTitle>
+        <CardTitle id="local-runs-heading">In your editor</CardTitle>
       </CardHeader>
       <ul className="max-h-80 divide-y divide-border overflow-y-auto">
         {runs.data.map((r) => (

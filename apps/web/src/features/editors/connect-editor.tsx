@@ -34,8 +34,8 @@ export function ConnectEditor({ code }: { code: string }) {
   if (code === '' || isGone(info.error) || isGone(decide.error))
     body = (
       <EmptyState icon={CodeXmlIcon} title="This link no longer works">
-        It has expired or was already used. In VS Code, run “interview++: Sign in to the website”
-        again.
+        It has expired or was already used. In your editor, run “interview++: Sign in to the
+        website” again.
       </EmptyState>
     );
   else if (info.isError) body = <ErrorState error={info.error} onRetry={() => info.refetch()} />;
@@ -50,7 +50,7 @@ export function ConnectEditor({ code }: { code: string }) {
           </Button>
         }
       >
-        Go back to VS Code. You can close this page.
+        Go back to your editor. You can close this page.
       </EmptyState>
     ) : (
       <EmptyState icon={CodeXmlIcon} title="Not connected">

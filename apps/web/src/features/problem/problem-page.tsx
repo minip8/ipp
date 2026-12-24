@@ -13,6 +13,7 @@ import { qk, useProblemProgress } from '@/lib/queries';
 import { libraryHref } from '@/lib/track';
 import { Attempts } from './attempts';
 import { LocalRuns } from './local-runs';
+import { OpenInEditor } from './open-in-editor';
 import { SolveActions, StatusLine } from './solve';
 import { ProblemBadges, ProblemStatement } from './statement';
 
@@ -68,6 +69,7 @@ export function ProblemPage({ slug }: { slug: string }) {
                 {status && <StatusLine status={status} />}
                 <SolveActions problem={problem.data} />
               </Card>
+              <OpenInEditor slug={problem.data.slug} />
               <Attempts slug={slug} />
               <LocalRuns slug={slug} />
             </div>
