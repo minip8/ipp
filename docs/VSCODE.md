@@ -40,6 +40,8 @@ line; an interview continued in two windows at once keeps only the last one's ch
 
 - Hidden tests, harnesses and interviewer notes may reach the user's machine; solutions may not.
 - No Copilot. No language servers for the extension: the user's own VS Code provides them.
+- The package contains Anthropic's Agent SDK, which the Claude adapter is built on. It is not open source;
+  the owner confirmed on 2026-12-24 that it may be included.
 - The agent is the CLI the user installed, run over ACP as Zed does, not a login of our own.
 
 ## Before publishing
@@ -48,9 +50,6 @@ line; an interview continued in two windows at once keeps only the last one's ch
   page does not permit third-party apps to offer Claude.ai login or route requests through plan
   credentials, and does not settle an extension launching the user's own Claude Code. OpenAI's
   self-serve plan usage covers open-source and locally hosted apps; hosted ones use an interest form.
-- Ask Anthropic whether the package may contain its Agent SDK, which the Claude adapter
-  (`@agentclientprotocol/claude-agent-acp`) is built on. The SDK is "all rights reserved", not open
-  source. If not, the adapter has to be fetched from npm on the user's machine.
 - Hold one full interview by hand on macOS and on Windows, and one with ChatGPT.
 
 ## Testing in real VS Code
