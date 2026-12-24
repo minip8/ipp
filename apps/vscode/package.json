@@ -2,7 +2,7 @@
   "name": "interview-plus-plus-vscode",
   "displayName": "interview++",
   "description": "Practise coding interviews in your own editor: tests run on your machine, and an AI interviewer on your own Claude or ChatGPT subscription.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "minip8",
   "private": true,
   "engines": {
@@ -18,6 +18,7 @@
   ],
   "activationEvents": [
     "onStartupFinished",
+    "onUri",
     "onWebviewPanel:interviewpp"
   ],
   "capabilities": {

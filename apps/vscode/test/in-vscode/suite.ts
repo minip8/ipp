@@ -5,7 +5,8 @@
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import * as vscode from 'vscode';
 import { AcpModelClient, SignInRequired } from '../../src/interviewer/acp-model';
 import { findBinary, launchSpec } from '../../src/interviewer/agents';
@@ -44,6 +45,10 @@ export async function run(): Promise<void> {
   }
 
   const paths = { extension: extension.extensionPath, storage };
+  if (findBinary('claude', paths)) {
+    await opensLink(storage);
+    console.log('in VS Code: a link opens its problem');
+  }
   for (const agent of ['claude', 'codex'] as const) {
     if (!findBinary(agent, paths)) {
       console.log(`in VS Code: ${agent} is not installed`);
@@ -74,4 +79,23 @@ export async function run(): Promise<void> {
     assert(err instanceof SignInRequired, `${agent}: ${err?.message}\n${log.join('\n')}`);
     console.log(`in VS Code: ${agent} starts`);
   }
+}
+
+/** Signed out, a link to the problem that comes with the extension needs no account. */
+async function opensLink(storage: string): Promise<void> {
+  // The interview this starts must not run on the login of whoever runs the test.
+  Object.assign(process.env, { HOME: storage, USERPROFILE: storage, CLAUDE_CONFIG_DIR: storage });
+  const opened = () =>
+    vscode.window.visibleTextEditors.some((e) =>
+      basename(e.document.fileName).startsWith(PROBLEM.slug),
+    );
+  const link = `${vscode.env.uriScheme}://minip8.interview-plus-plus-vscode/problem/${PROBLEM.slug}`;
+  await vscode.commands.executeCommand('vscode.open', vscode.Uri.parse(link));
+  // Takes the first language and the first interviewer, whenever each list appears.
+  for (let i = 0; i < 60 && !opened(); i++) {
+    await sleep(500);
+    await vscode.commands.executeCommand('workbench.action.acceptSelectedQuickOpenItem');
+  }
+  assert(opened(), 'the link opened no solution');
+  await vscode.commands.executeCommand('interviewpp.stopEverything');
 }

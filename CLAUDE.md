@@ -6,7 +6,9 @@ working in it. `docs/ARCHITECTURE.md` holds the cross-cutting design and securit
 
 ## Rules
 
-- You may commit, push, open pull requests and merge them without asking.
+- You may commit, push, open pull requests and merge them without asking. The owner confirmed on
+  2026-12-24 that this includes merging to `main`, which deploys. Wait for the checks to pass, and keep to
+  any order the pull request gives (such as "not before the extension is released").
 - **Pushing to `main` deploys to production** (checks, then build, migrate, seed, restart). Use a
   branch and pull request for anything not ready to go live.
 - The judge host is not deployed by CI. Changes under `crates/`, `apps/judge` or `infra/sandbox`
