@@ -18,6 +18,7 @@ import {
   launchSpec,
 } from './interviewer/agents';
 import { LANGUAGE, runsHere } from './languages';
+import { problemInLink } from './link';
 import { type Host, Practice, type PracticeStart, VIEW } from './practice';
 import type { BundledProblem } from './problem';
 import { sweepRunDirs } from './runner/run-dirs';
@@ -94,15 +95,16 @@ class App implements Host {
     } catch (err) {
       this.output.warn(`Clean-up failed: ${String(err)}`);
     }
+    const guarded = async (run: () => unknown) => {
+      try {
+        await run();
+      } catch (err) {
+        this.output.error(err as Error);
+        void vscode.window.showErrorMessage(`interview++: ${(err as Error).message}`);
+      }
+    };
     const command = (id: string, run: () => unknown) =>
-      vscode.commands.registerCommand(id, async () => {
-        try {
-          await run();
-        } catch (err) {
-          this.output.error(err as Error);
-          void vscode.window.showErrorMessage(`interview++: ${(err as Error).message}`);
-        }
-      });
+      vscode.commands.registerCommand(id, () => guarded(run));
     const timer = setInterval(() => void this.send(), SEND_EVERY_MS);
     this.context.subscriptions.push(
       this.output,
@@ -119,6 +121,9 @@ class App implements Host {
       command('interviewpp.saveOffline', () => this.saveOffline()),
       command('interviewpp.clearCache', () => this.clearCache()),
       command('interviewpp.removeData', () => this.oneAtATime(() => this.removeData())),
+      vscode.window.registerUriHandler({
+        handleUri: (uri) => guarded(() => this.openLink(uri.path)),
+      }),
       vscode.window.registerWebviewPanelSerializer(VIEW, {
         deserializeWebviewPanel: async (panel, state) => this.revive(panel, state),
       }),
@@ -462,14 +467,67 @@ class App implements Host {
 
   private async chooseProblem(): Promise<void> {
     const problem = await this.pickProblem();
-    if (!problem) return;
+    if (problem) await this.practise(problem);
+  }
 
+  /** Any website can open a link, so nothing here signs in, replaces or starts without a choice. */
+  private async openLink(path: string): Promise<void> {
+    const slug = problemInLink(path);
+    if (!slug) throw new Error('This link does not lead to a problem.');
+    if (this.starting || this.signingIn)
+      throw new Error('Finish what you are choosing first, then open the link again.');
+    await this.oneAtATime(async () => {
+      if (this.practice && !this.practice.ended && this.practice.problem.slug === slug) {
+        await this.practice.reveal();
+        return;
+      }
+      const problem = await this.linkedProblem(slug);
+      if (problem) await this.practise(problem, true);
+    });
+  }
+
+  private async linkedProblem(slug: string): Promise<BundledProblem | undefined> {
+    const account = await this.site.account();
+    if (account?.token) {
+      try {
+        return await this.loadProblem(slug);
+      } catch (err) {
+        if (!(err instanceof SiteError && err.kind === 'unauthorized')) throw err;
+      }
+    }
+    const sample = this.bundled();
+    if (!account && sample.slug === slug) return sample;
+    const signIn = 'Sign in';
+    const picked = await vscode.window.showInformationMessage(
+      'Sign in to interview++ to open this problem?',
+      { modal: true, detail: slug },
+      signIn,
+    );
+    if (picked !== signIn) return undefined;
+    await this.signInSite();
+    return (await this.site.account())?.token ? this.loadProblem(slug) : undefined;
+  }
+
+  private async mayLeave(next: BundledProblem): Promise<boolean> {
+    if (!this.practice || this.practice.ended) return true;
+    const leave = 'Leave it';
+    const { title } = this.practice.problem;
+    const picked = await vscode.window.showWarningMessage(
+      `Leave your interview on ${title} to open ${next.title}?`,
+      { modal: true, detail: `It is saved. Choose ${title} again to continue it.` },
+      leave,
+    );
+    return picked === leave;
+  }
+
+  private async practise(problem: BundledProblem, askToLeave = false): Promise<void> {
     if (!runsHere(problem.slug))
       throw new Error(
         `The tests of ${problem.title} only work on Linux. Solve it on the website${
           process.platform === 'win32' ? ' or in WSL' : ''
         }.`,
       );
+    if (askToLeave && !(await this.mayLeave(problem))) return;
     const language = await this.pickLanguage(problem);
     if (!language) return;
 
@@ -649,9 +707,8 @@ class App implements Host {
   }
 
   private async pickFromLibrary(): Promise<BundledProblem | undefined> {
-    const window = { location: vscode.ProgressLocation.Window };
     const library = await vscode.window.withProgress(
-      { ...window, title: 'interview++: loading problems' },
+      { location: vscode.ProgressLocation.Window, title: 'interview++: loading problems' },
       () => this.site.library(),
     );
     const slug = await choose(problemItems(library), {
@@ -660,10 +717,15 @@ class App implements Host {
         : 'Choose a problem',
       placeHolder: 'Search by name, difficulty or topic',
     });
-    if (!slug) return undefined;
-    return vscode.window.withProgress(
-      { ...window, title: 'interview++: loading the problem' },
-      () => this.site.problem(slug),
+    return slug ? this.loadProblem(slug) : undefined;
+  }
+
+  private loadProblem(slug: string): Promise<BundledProblem> {
+    return Promise.resolve(
+      vscode.window.withProgress(
+        { location: vscode.ProgressLocation.Window, title: 'interview++: loading the problem' },
+        () => this.site.problem(slug),
+      ),
     );
   }
 }

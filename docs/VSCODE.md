@@ -23,15 +23,22 @@ How the website side works:
 - **C++ and Java** compile with the user's tools. The first run builds the judge's driver, which takes
   some seconds and, for C++, about 160 MB. Java solutions get a folder each (`two-sum/Main.java`).
   Unlike the judge, a crash ends the run, and the user's `main` has to compile.
+- **Links** (`<scheme>://minip8.interview-plus-plus-vscode/problem/<slug>`, from 0.1.1) go through the same
+  choices as the list. Any website can open one, so signing in and leaving an open interview are asked first.
 - A candidate in a live room is refused the room's problem. Like the quiz guard, a deterrent only.
 
 ## Next
 
-Publishing: create the publisher `minip8` on the Marketplace, then `pnpm run package` and
-upload the file, or `vsce publish --packagePath interview-plus-plus.vsix` with a token. It is 1.6 MB and
-is tested as installed, on macOS and Windows too.
+Publishing: `pnpm run package`, then upload the file to the Marketplace, or
+`vsce publish --packagePath interview-plus-plus.vsix` with a token. It is 1.6 MB and is tested as
+installed, on macOS and Windows too. Google's Antigravity IDE installs from
+[Open VSX](https://open-vsx.org) instead, where the extension is not yet: sign the publisher agreement
+there, then `npx ovsx create-namespace minip8` and `npx ovsx publish interview-plus-plus.vsix`, with a token.
 
-Known gaps: nobody has used it by hand on macOS or Windows, where it is tested by CI only, without a
+Release 0.1.1 before the website's "Open in VS Code" button: 0.1.0 ignores its links.
+
+Known gaps: links are tested in VS Code on the desktop only, not in WSL or over SSH, nor in Antigravity or
+Cursor; nobody has used it by hand on macOS or Windows, where it is tested by CI only, without a
 login; Windows does not limit the size of files a program writes; `pool-allocator` runs on Linux only,
 which its tests assume; when the agent is signed out, the interviewer also posts its generic "connection hiccup"
 line; an interview continued in two windows at once keeps only the last one's changes.
@@ -44,6 +51,10 @@ line; an interview continued in two windows at once keeps only the last one's ch
   the owner confirmed on 2026-12-24 that it may be included.
 - It runs on people's own Claude and ChatGPT subscriptions; the owner confirmed on 2026-12-24 that both
   may ship.
+- Antigravity is not an interviewer. `agy acp` exists since 1.5.0, but Google's
+  [terms](https://antigravity.google/terms), read on 2026-12-24, allow a UI over ACP and forbid use "as a
+  raw model proxy for an external agent loop", which is how the interviewer uses an agent. The penalty is
+  suspension of the user's Antigravity access.
 - The agent is the CLI the user installed, run over ACP as Zed does, not a login of our own.
 
 ## Before publishing

@@ -42,6 +42,16 @@ async function main() {
     },
   );
   if (installed.status !== 0) throw new Error('The package could not be installed.');
+  // Otherwise VS Code asks whether the extension may open a link, which nobody here can answer.
+  const user = join(temp, 'data', 'User');
+  mkdirSync(user, { recursive: true });
+  writeFileSync(
+    join(user, 'settings.json'),
+    JSON.stringify({
+      'extensions.confirmedUriHandlerExtensionIds': ['minip8.interview-plus-plus-vscode'],
+      'interviewpp.solutionsFolder': join(temp, 'solutions'),
+    }),
+  );
   // Tests have to belong to an extension under development, so there is an empty one.
   const empty = join(temp, 'empty');
   mkdirSync(empty);
