@@ -121,7 +121,7 @@ async function solutionsFolder(): Promise<string | undefined> {
 
 async function start(context: vscode.ExtensionContext): Promise<void> {
   if (practice) {
-    practice.reveal();
+    await practice.reveal();
     return;
   }
   const agent = await pickAgent();
@@ -136,9 +136,9 @@ async function start(context: vscode.ExtensionContext): Promise<void> {
   const file = join(folder, `${problem.slug}.py`);
   // `wx`: an earlier solution is opened as it was left, never replaced.
   if (!existsSync(file)) writeFileSync(file, starterCode(problem), { flag: 'wx' });
-  const document = await vscode.workspace.openTextDocument(file);
-  await vscode.window.showTextDocument(document, vscode.ViewColumn.One);
-  practice = new Practice(context, agent, problem, document);
+  const solution = vscode.Uri.file(file);
+  await vscode.window.showTextDocument(solution, { viewColumn: vscode.ViewColumn.One });
+  practice = new Practice(context, agent, problem, solution);
 }
 
 class Practice {
@@ -154,7 +154,7 @@ class Practice {
     private readonly context: vscode.ExtensionContext,
     private readonly agent: AgentId,
     private readonly problem: BundledProblem,
-    private readonly document: vscode.TextDocument,
+    private readonly solution: vscode.Uri,
   ) {
     const dist = vscode.Uri.joinPath(context.extensionUri, 'dist');
     this.panel = vscode.window.createWebviewPanel(
@@ -177,8 +177,26 @@ class Practice {
     this.panel.webview.html = page(this.panel.webview, dist);
   }
 
-  reveal(): void {
-    this.panel.reveal();
+  async reveal(): Promise<void> {
+    this.panel.reveal(undefined, true);
+    // With the solution closed, the panel has moved to the first column: do not cover it.
+    const alone = this.panel.viewColumn === vscode.ViewColumn.One;
+    await vscode.window.showTextDocument(this.solution, {
+      viewColumn: alone ? vscode.ViewColumn.Beside : vscode.ViewColumn.One,
+    });
+  }
+
+  /** Looked up each time: closing the tab ends a document, and reopening makes another. */
+  private document(): vscode.TextDocument | undefined {
+    const uri = this.solution.toString();
+    return vscode.workspace.textDocuments.find((d) => d.uri.toString() === uri);
+  }
+
+  private readCode(): string {
+    const open = this.document();
+    if (open) return open.getText();
+    if (existsSync(this.solution.fsPath)) return readFileSync(this.solution.fsPath, 'utf8');
+    throw new Error(`Your solution file is gone: ${this.solution.fsPath}`);
   }
 
   private post(m: ToPanel): void {
@@ -228,7 +246,7 @@ class Practice {
       problem: this.problem,
       model: this.model,
       provider: AGENTS[this.agent].provider,
-      readCode: () => this.document.getText(),
+      readCode: () => this.readCode(),
       log: (line) => output.debug(line),
       onEvent: (e) => {
         if (e.type === 'message') {
@@ -246,7 +264,7 @@ class Practice {
   }
 
   private edited(e: vscode.TextDocumentChangeEvent): void {
-    if (e.document !== this.document || e.contentChanges.length === 0) return;
+    if (e.document !== this.document() || e.contentChanges.length === 0) return;
     this.session?.codeChanged();
     if (e.reason !== undefined) return; // undo and redo bring back text, they do not paste it
     const added = Math.max(...e.contentChanges.map((c) => c.text.length - c.rangeLength));
@@ -259,10 +277,10 @@ class Practice {
     this.running = new AbortController();
     this.post({ type: 'running', done: 0, total: tests.length });
     try {
-      await this.document.save();
+      await this.document()?.save();
       const result = await runTests({
         problem: this.problem,
-        source: this.document.getText(),
+        source: this.readCode(),
         tests,
         python: setting('pythonPath') || 'python3',
         assets: join(this.context.extensionPath, 'dist', 'python'),
