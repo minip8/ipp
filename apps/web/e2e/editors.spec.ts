@@ -77,3 +77,20 @@ test('runs from the editor on the problem page: open the code, delete one', asyn
   await page.getByRole('dialog').getByRole('button', { name: 'Delete run' }).click();
   await expect(card).toHaveCount(0);
 });
+
+test('the problem page opens the problem in an editor', async ({ page }) => {
+  await setup(page);
+  await page.goto('/software/practice/problems/two-sum');
+  const card = page.getByTestId('open-in-editor');
+  const path = '://minip8.interview-plus-plus-vscode/problem/two-sum';
+  await expect(card.getByRole('link', { name: 'Open in VS Code' })).toHaveAttribute(
+    'href',
+    `vscode${path}`,
+  );
+  await card.getByRole('button', { name: 'Open in another editor' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Antigravity IDE' })).toHaveAttribute(
+    'href',
+    `antigravity-ide${path}`,
+  );
+  await shoot(page, 'open-in-editor');
+});
