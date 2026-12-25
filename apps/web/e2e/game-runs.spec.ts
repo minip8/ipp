@@ -156,7 +156,7 @@ test('leaving a run with answers asks first, by a link, a menu or Back', async (
   await header.getByRole('link', { name: 'Interviews' }).click();
   await stay();
   await page.getByRole('button', { name: 'Account menu' }).click();
-  await page.getByRole('menuitem', { name: 'Practice' }).click();
+  await page.getByRole('menuitem', { name: 'Editors' }).click();
   await expect(page.getByRole('menu')).toHaveCount(0);
   await stay();
   await page.goBack();
