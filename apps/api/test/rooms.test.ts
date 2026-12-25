@@ -299,7 +299,7 @@ describe('who may be in the room', () => {
     await expect(
       EventSocket.open(`${h.wsBase}/ws/pads/${pad.id}?ticket=${unused}`),
     ).rejects.toThrow();
-    await expect(openDoc(c, pad.id, () => unusedForDoc)).rejects.toThrow('forbidden');
+    await expect(openDoc(c, pad.id, async () => unusedForDoc)).rejects.toThrow('forbidden');
     expect((await c.post('/api/pads/join', { shareToken: pad.shareToken })).status).toBe(404);
     expect((await guest(pad.shareToken, 'Casey')).res.status).toBe(404);
     expect((await c.get(`/api/pads/invite/${pad.shareToken}`)).status).toBe(404);
