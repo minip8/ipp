@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { AiKeyState, AiModelChoice, InterviewerModel } from './ai';
+import { AiKeyState, AiModelChoice, InterviewerModel, InterviewerPause } from './ai';
 import { Id, IsoDate, Language, Slug } from './common';
 import { InterviewStage } from './interview-stage';
 import { Difficulty, ProblemDetail } from './problem';
@@ -375,6 +375,7 @@ export const PadDetail = z.object({
   /** The pad owner's key state; collaborators see this, never anything about the key itself. */
   interviewerKey: AiKeyState,
   interviewerModel: InterviewerModel.nullable().default(null),
+  interviewerPaused: InterviewerPause.nullable().default(null),
   round: QuantRoundView.nullable().default(null),
   interview: PadInterview.nullable().default(null),
   feedback: PadFeedback.nullable().default(null),

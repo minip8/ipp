@@ -195,8 +195,19 @@ describe('budget, errors, configuration', () => {
     await h.say('anyone there?');
     await h.advance(300);
     expect(h.model.calls.length).toBe(calls);
-    const notices = h.saved.filter((m) => m.text.includes('daily message limit reached'));
-    expect(notices).toHaveLength(1);
+    const notices = () => h.saved.filter((m) => m.text.includes('daily message limit reached'));
+    expect(notices()).toHaveLength(1);
+    const thinking = () => h.events.filter((e) => e.type === 'interviewer.thinking').length;
+    const before = thinking();
+    await h.say('still nobody?');
+    expect(thinking()).toBe(before);
+
+    ok = true;
+    await h.say('and now?');
+    expect(h.model.calls.length).toBeGreaterThan(calls);
+    ok = false;
+    await h.say('and now?');
+    expect(notices()).toHaveLength(2);
   });
 
   it('interviewer disabled in pad settings: no model calls at all', async () => {

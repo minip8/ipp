@@ -1,5 +1,5 @@
 'use client';
-import type { Message } from '@ipp/contracts';
+import type { InterviewerPause, Message } from '@ipp/contracts';
 import {
   AlertCircleIcon,
   BotOffIcon,
@@ -10,6 +10,7 @@ import {
   MicIcon,
   MicOffIcon,
   MoreHorizontalIcon,
+  PauseCircleIcon,
   RotateCwIcon,
   SparklesIcon,
   SquareIcon,
@@ -20,6 +21,7 @@ import {
   createContext,
   forwardRef,
   useContext,
+  useEffect,
   useImperativeHandle,
   useMemo,
   useRef,
@@ -51,6 +53,7 @@ import { AiKeyPrompt } from '@/features/ai-key/ai-key-prompt';
 import { providerLabel, rejectedTitle } from '@/features/ai-key/logic';
 import { ModelPicker } from '@/features/ai-key/model-picker';
 import { ManageKeyDialog } from '@/features/ai-key/saved-key-line';
+import { DailyLimitSection } from '@/features/ai-usage/daily-limit';
 import { formatTimeOfDay, humanize } from '@/lib/format';
 import { useAiKey } from '@/lib/queries';
 import { cn } from '@/lib/utils';
@@ -438,6 +441,72 @@ function KeyNeeded() {
   );
 }
 
+/** The state's pause, until its time is up: the day turns without the server saying so. */
+function useInterviewerPause(): InterviewerPause | null {
+  const { interviewerPaused: paused } = usePad().state;
+  const [over, setOver] = useState<InterviewerPause | null>(null);
+  useEffect(() => {
+    if (!paused?.resetsAt) return;
+    const t = setTimeout(
+      () => setOver(paused),
+      Math.max(0, Date.parse(paused.resetsAt) - Date.now()),
+    );
+    return () => clearTimeout(t);
+  }, [paused]);
+  return paused === over ? null : paused;
+}
+
+/** Shown while the interviewer is silent because a limit was reached. */
+function PausedNotice({ resetsAt }: InterviewerPause) {
+  const { state } = usePad();
+  const [open, setOpen] = useState(false);
+  const owner = state.role === 'owner';
+  const meanwhile =
+    state.pad.format === 'quant'
+      ? 'You can still use the scratchpad and chat.'
+      : 'You can still code, run tests and chat.';
+  return (
+    <div
+      className="m-3 flex items-start gap-2 rounded-md border border-warn/40 bg-warn-soft/60 px-3 py-2 text-xs"
+      role="status"
+      data-testid="interviewer-paused"
+    >
+      <PauseCircleIcon className="mt-px size-4 shrink-0 text-warn-text" aria-hidden />
+      <div className="min-w-0 flex-1">
+        <p className="font-medium text-fg">
+          {resetsAt
+            ? `Paused: daily AI limit reached, resets at ${formatTimeOfDay(resetsAt)}`
+            : 'The interviewer has sent all the messages it can in this interview'}
+        </p>
+        <p className="mt-0.5 text-fg-muted">
+          {resetsAt && !owner && 'The limit is the pad owner’s. '}
+          {meanwhile}
+        </p>
+        {resetsAt && owner && (
+          <Button size="xs" className="mt-2 max-lg:h-9" onClick={() => setOpen(true)}>
+            Change the limit
+          </Button>
+        )}
+      </div>
+      {owner && (
+        <Dialog open={open} onOpenChange={setOpen}>
+          <DialogContent className="max-w-2xl" onKeyDown={(e) => e.stopPropagation()}>
+            <DialogHeader>
+              <DialogTitle>Your daily AI limit</DialogTitle>
+              <DialogDescription>
+                Once there is room under it, the interviewer picks up from here.
+              </DialogDescription>
+            </DialogHeader>
+            <DialogBody className="pb-5">
+              <DailyLimitSection />
+            </DialogBody>
+          </DialogContent>
+        </Dialog>
+      )}
+    </div>
+  );
+}
+
 const asWritten = (text: string) => text;
 
 type ChatPanelProps = {
@@ -476,6 +545,8 @@ export const ChatPanel = forwardRef<ChatHandle, ChatPanelProps>(function ChatPan
   );
   const enabled = state.pad.interviewer.enabled;
   const available = state.interviewerAvailable && enabled;
+  const pause = useInterviewerPause();
+  const paused = available && !readOnly ? pause : null;
   const voiceOn = available && state.pad.interviewer.voice && !readOnly;
 
   const voice = useVoice({
@@ -506,14 +577,19 @@ export const ChatPanel = forwardRef<ChatHandle, ChatPanelProps>(function ChatPan
         {available ? (
           <span className="flex items-center gap-1.5 text-xs text-fg-subtle">
             <span
-              className={cn('size-1.5 rounded-full', socketStatus === 'open' ? 'bg-ok' : 'bg-warn')}
+              className={cn(
+                'size-1.5 rounded-full',
+                socketStatus === 'open' && !paused ? 'bg-ok' : 'bg-warn',
+              )}
               aria-hidden
             />
-            {state.thinking
-              ? 'thinking'
-              : socketStatus === 'open'
-                ? humanize(state.pad.interviewer.style)
-                : 'connecting'}
+            {paused
+              ? 'paused'
+              : state.thinking
+                ? 'thinking'
+                : socketStatus === 'open'
+                  ? humanize(state.pad.interviewer.style)
+                  : 'connecting'}
           </span>
         ) : (
           <span className="text-xs text-fg-subtle">
@@ -629,6 +705,8 @@ export const ChatPanel = forwardRef<ChatHandle, ChatPanelProps>(function ChatPan
         </div>
       ) : !state.interviewerAvailable && !readOnly ? (
         <KeyNeeded />
+      ) : paused ? (
+        <PausedNotice {...paused} />
       ) : null}
 
       <div className="relative min-h-0 flex-1">
@@ -679,7 +757,13 @@ export const ChatPanel = forwardRef<ChatHandle, ChatPanelProps>(function ChatPan
       {!readOnly && (
         <ChatComposer
           input={input}
-          placeholder={available ? placeholder : 'Message collaborators…'}
+          placeholder={
+            paused
+              ? 'The interviewer is paused…'
+              : available
+                ? placeholder
+                : 'Message collaborators…'
+          }
           onSend={(text) => {
             sendChat(text);
             toBottom();

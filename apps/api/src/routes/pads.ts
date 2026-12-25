@@ -443,7 +443,7 @@ export function padRoutes(ctx: Ctx) {
       : [];
     if (pad.problemSlug && !row) throw notFound('Problem');
     const roomCandidate = pad.kind === 'room' && role !== 'owner';
-    const [problem, members, msgs, runRows, key, round, interview] = await Promise.all([
+    const [problem, members, msgs, runRows, key, round, interview, paused] = await Promise.all([
       publicProblem(ctx, row ?? null),
       padMembersOf(ctx, pad.id),
       db.select().from(messages).where(eq(messages.padId, pad.id)).orderBy(asc(messages.createdAt)),
@@ -455,6 +455,7 @@ export function padRoutes(ctx: Ctx) {
         ? roundView(ctx, pad.id, { bankIds: pad.status === 'ended' && !roomCandidate })
         : null,
       padInterviewOf(ctx, pad, user.id),
+      pad.status === 'active' ? ctx.ai.pauseOf(pad) : null,
     ]);
     const detail: PadDetail = {
       pad: padView(pad, user.id),
@@ -466,6 +467,7 @@ export function padRoutes(ctx: Ctx) {
       interviewerAvailable: key.key === 'active',
       interviewerKey: key.key,
       interviewerModel: key.model,
+      interviewerPaused: paused,
       round,
       interview,
       feedback: pad.status === 'ended' ? pad.feedback : null,

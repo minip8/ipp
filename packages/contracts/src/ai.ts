@@ -313,6 +313,14 @@ export const AiLimitKind = z.enum(['cost', 'tokens', 'messages']);
 export type AiLimitKind = z.infer<typeof AiLimitKind>;
 
 /**
+ * The interviewer is over a limit and stays silent. Collaborators see this too, so it never says
+ * which limit or how much was used. `resetsAt` is null when it is the pad's own message limit,
+ * which does not come back.
+ */
+export const InterviewerPause = z.object({ resetsAt: IsoDate.nullable() });
+export type InterviewerPause = z.infer<typeof InterviewerPause>;
+
+/**
  * What the pad shows (to collaborators too) when a daily cap stops the interviewer: which cap, in
  * plain words, and where to change it; never an amount spent or a cap's value.
  */

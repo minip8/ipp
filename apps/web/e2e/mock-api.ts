@@ -447,6 +447,11 @@ export class MockBackend {
     this.push({ type: 'interviewer.status', key: next.state });
   }
 
+  pauseInterviewer(paused: PadDetail['interviewerPaused']) {
+    for (const [id, d] of this.pads) this.pads.set(id, { ...d, interviewerPaused: paused });
+    this.push({ type: 'interviewer.status', key: this.aiKey.state, paused });
+  }
+
   private status(status: number, code: string, message: string, retryAfter?: number) {
     return new Response(
       JSON.stringify({ error: { code, message, ...(retryAfter ? { retryAfter } : {}) } }),
@@ -609,6 +614,7 @@ export class MockBackend {
       }
     }
     const usage = this.aiUsage.handle(method, path, body, this.aiKey, !!this.me.guest);
+    if (path === '/api/ai-limits' && !(usage instanceof Response)) this.pauseInterviewer(null);
     if (usage !== undefined) return usage;
     if (path === '/api/ai-key/models' && method === 'GET') {
       this.modelListCalls++;

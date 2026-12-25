@@ -35,6 +35,7 @@ export type PadState = {
   interviewerKey: PadDetail['interviewerKey'];
   interviewerAvailable: boolean;
   interviewerModel: PadDetail['interviewerModel'];
+  interviewerPaused: PadDetail['interviewerPaused'];
   messages: Message[];
   pending: PendingMessage[];
   streaming: Record<string, { text: string; startedAt: string }>;
@@ -109,6 +110,7 @@ export function initPadState(detail: PadDetail, me: string): PadState {
     interviewerKey: detail.interviewerKey,
     interviewerAvailable: detail.interviewerAvailable,
     interviewerModel: detail.interviewerModel ?? null,
+    interviewerPaused: detail.interviewerPaused,
     messages: sortMessages(detail.messages),
     order: sortMessages(detail.messages).map((m) => `m:${m.id}`),
     pending: [],
@@ -151,6 +153,7 @@ function catchUp(state: PadState, detail: PadDetail): PadState {
     interviewerKey: detail.interviewerKey,
     interviewerAvailable: detail.interviewerAvailable,
     interviewerModel: detail.interviewerModel ?? null,
+    interviewerPaused: detail.interviewerPaused,
     round: detail.round ? newerRound(state.round, detail.round) : state.round,
     feedback: detail.feedback,
     since: null,
@@ -400,7 +403,8 @@ function applyEvent(state: PadState, ev: ServerEvent): PadState {
         interviewerAvailable: ev.key === 'active',
         interviewerModel:
           ev.model !== undefined ? ev.model : ev.key === 'active' ? state.interviewerModel : null,
-        thinking: ev.key === 'active' ? state.thinking : false,
+        interviewerPaused: ev.paused !== undefined ? ev.paused : state.interviewerPaused,
+        thinking: ev.key === 'active' && !ev.paused ? state.thinking : false,
       };
     case 'error': {
       let pending = state.pending;
