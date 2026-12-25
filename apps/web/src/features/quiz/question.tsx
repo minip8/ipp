@@ -90,7 +90,7 @@ export function QuestionCode({ q }: { q: PublicQuizQuestion }) {
   );
 }
 
-function ChoiceList({
+export function ChoiceList({
   q,
   draft,
   setDraft,
@@ -99,7 +99,7 @@ function ChoiceList({
 }: {
   q: PublicQuizQuestion;
   draft: Extract<Draft, { type: 'single' | 'multiple' }>;
-  setDraft: (d: Draft) => void;
+  setDraft?: (d: Draft) => void;
   feedback: AnswerFeedback | undefined;
   locked: boolean;
 }) {
@@ -108,7 +108,7 @@ function ChoiceList({
   const chosen = (id: string) =>
     draft.type === 'single' ? draft.choice === id : draft.choices.includes(id);
   const toggle = (id: string) => {
-    if (locked) return;
+    if (locked || !setDraft) return;
     if (draft.type === 'single') setDraft({ type: 'single', choice: id });
     else
       setDraft({
@@ -170,23 +170,23 @@ function ChoiceList({
                 state === 'dim' && 'border-border text-fg-subtle',
               )}
             >
-              {state === 'right' || state === 'missed' ? (
-                <CheckIcon className="size-3.5" strokeWidth={3} />
-              ) : state === 'wrong' ? (
-                <XIcon className="size-3.5" strokeWidth={3} />
-              ) : (
-                choiceLetter(i)
-              )}
+              {/* Always the letter: explanations name the choices by it. */}
+              {choiceLetter(i)}
             </span>
             <span className="min-w-0 flex-1">
               <MathMarkdown className="text-base [&_p]:m-0">{c.text}</MathMarkdown>
               {(state === 'right' || state === 'missed' || state === 'wrong') && (
                 <span
                   className={cn(
-                    'mt-1 block text-xs font-medium',
+                    'mt-1 flex items-center gap-1 text-xs font-medium',
                     state === 'wrong' ? 'text-bad-text' : 'text-ok-text',
                   )}
                 >
+                  {state === 'wrong' ? (
+                    <XIcon className="size-3.5" strokeWidth={3} aria-hidden />
+                  ) : (
+                    <CheckIcon className="size-3.5" strokeWidth={3} aria-hidden />
+                  )}
                   {state === 'right'
                     ? 'Your answer · correct'
                     : state === 'missed'
