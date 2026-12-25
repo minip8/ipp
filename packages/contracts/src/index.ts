@@ -1,5 +1,6 @@
 export * from './account';
 export * from './ai';
+export * from './assessment';
 export * from './common';
 export * from './company';
 export * from './drill';
