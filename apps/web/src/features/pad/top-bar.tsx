@@ -68,7 +68,7 @@ function Timer() {
   useEffect(() => {
     const news = clockNews(before.current, left);
     before.current = left;
-    if (news) toast.message(news);
+    if (news) toast.message(news, { position: 'top-center', duration: 10_000 });
   }, [left]);
   const label = ended ? 'Ended' : clock.label;
   const toggle = () => {

@@ -24,12 +24,12 @@ export function InviteBanner() {
   };
   return (
     <div
-      className="flex shrink-0 items-center gap-3 border-b border-border bg-accent-soft/50 px-4 py-1.5 text-sm max-lg:gap-2 max-lg:px-3"
+      className="flex shrink-0 items-center gap-3 border-b border-border bg-accent-soft/50 px-4 py-1.5 text-sm max-lg:gap-2 max-lg:px-3 max-sm:flex-wrap"
       role="status"
       data-testid="invite-banner"
     >
       <UserPlusIcon className="size-4 shrink-0 text-accent-text" aria-hidden />
-      <span className="min-w-0 flex-1">
+      <span className="min-w-0 flex-1 max-sm:basis-64">
         Nobody has joined yet{state.pad.clockWaiting && ': the clock starts when they do'}.
         <span className="max-sm:hidden">
           {' '}

@@ -70,7 +70,10 @@ test('a room without a time limit shows the time elapsed instead of a countdown'
   const create = backend.requests.find((r) => r.method === 'POST' && r.path === '/api/pads');
   expect(create?.body).toMatchObject({ kind: 'room', problemSlug: 'lru-cache', durationMin: null });
   const timer = page.getByTestId('timer');
-  await expect(timer).toHaveAccessibleName(/^Time elapsed: 0:0\d$/);
+  await expect(timer).toHaveAccessibleName(/^Clock: 0:00, starts when your candidate joins/);
+  await timer.click();
+  await page.getByRole('menuitem', { name: 'Start the clock now' }).click();
+  await expect(timer).toHaveAccessibleName(/^Time elapsed: 0:0\d/);
   await timer.hover();
   await expect(page.getByRole('tooltip')).toContainText('No time limit, started');
   await page.goto('/software/interviews?mode=host');

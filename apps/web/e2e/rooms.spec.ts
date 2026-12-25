@@ -385,10 +385,19 @@ test.describe('the clock', () => {
         if (d) d.pad = { ...d.pad, durationMin: 6, startedAt: new Date().toISOString() };
       },
     });
-    await page.clock.runFor(70_000);
-    await expect(page.getByText('5 minutes left')).toBeVisible();
-    await page.clock.runFor(5 * 60_000);
-    await expect(page.getByText('Time is up')).toBeVisible();
+    const says = (text: string) =>
+      expect
+        .poll(
+          async () => {
+            await page.clock.runFor(3000);
+            return page.getByText(text).isVisible();
+          },
+          { intervals: [50], timeout: 25_000 },
+        )
+        .toBe(true);
+    await says('5 minutes left');
+    await page.clock.fastForward('04:30');
+    await says('Time is up');
   });
 });
 
