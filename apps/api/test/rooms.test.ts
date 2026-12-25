@@ -235,6 +235,27 @@ describe('joining by the invite link', () => {
       InviteInfo.parse((await late.c.get(`/api/pads/invite/${second.pad.shareToken}`)).json).status,
     ).toBe('ended');
   });
+
+  it('a member of an ended room gets back in through the invite link', async () => {
+    const { host, pad } = await room();
+    const { c, res } = await guest(pad.shareToken, 'Casey');
+    expect(res.status).toBe(200);
+    await host.post(`/api/pads/${pad.id}/end`);
+
+    const invite = async (client: Client) =>
+      InviteInfo.parse((await client.get(`/api/pads/invite/${pad.shareToken}`)).json);
+    expect(await invite(c)).toMatchObject({
+      status: 'ended',
+      role: 'collaborator',
+      padId: pad.id,
+    });
+    expect(await invite(host)).toMatchObject({ status: 'ended', role: 'owner', padId: pad.id });
+    const stranger = new Client(h.base, nextIp());
+    expect(await invite(stranger)).toMatchObject({ status: 'ended', role: null, padId: null });
+    expect((await c.post('/api/pads/join', { shareToken: pad.shareToken })).json).toEqual({
+      padId: pad.id,
+    });
+  });
 });
 
 describe('in the room', () => {

@@ -132,6 +132,10 @@ export const InviteInfo = z.object({
   title: z.string(),
   hostName: z.string(),
   status: z.enum(['active', 'ended']),
+  /** The visitor's role in this room when they have a session and are already in it; else null. */
+  role: PadRole.nullable().default(null),
+  /** Only with a `role`: lets a member open the pad even after the room has ended. */
+  padId: Id.nullable().default(null),
 });
 export type InviteInfo = z.infer<typeof InviteInfo>;
 

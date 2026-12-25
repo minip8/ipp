@@ -400,12 +400,22 @@ export function padRoutes(ctx: Ctx) {
       .innerJoin(users, eq(users.id, pads.ownerId))
       .where(eq(pads.shareToken, token));
     if (!row) throw notFound('Invite');
+    // A member may still open an ended room's pad, so say who they are and where it is.
+    const current = c.get('user');
+    const [membership] = current
+      ? await db
+          .select({ role: padMembers.role })
+          .from(padMembers)
+          .where(and(eq(padMembers.padId, row.pad.id), eq(padMembers.userId, current.id)))
+      : [];
     const info: InviteInfo = {
       kind: row.pad.kind,
       format: row.pad.format,
       title: row.pad.title,
       hostName: row.hostName,
       status: row.pad.status,
+      role: membership?.role ?? null,
+      padId: membership ? row.pad.id : null,
     };
     return c.json(info);
   });

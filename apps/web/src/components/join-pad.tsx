@@ -77,14 +77,37 @@ function JoinRoom({ token, invite, me }: { token: string; invite: InviteInfo; me
     invite.status === 'ended' ||
     (join.error instanceof ApiRequestError && join.error.code === 'pad_ended');
 
-  if (ended)
+  if (ended) {
+    const padId = invite.padId;
     return (
       <Shell title="This interview has ended">
-        <p className="mt-2 text-sm text-fg-muted">
-          {invite.hostName} has closed the room, so the link no longer lets anyone in.
-        </p>
+        {padId ? (
+          <>
+            <p className="mt-2 text-sm text-fg-muted">
+              You took part, so your pad is still open to read.
+            </p>
+            <div className="mt-6 flex flex-col gap-2">
+              <Button asChild variant="primary" size="lg" className="w-full">
+                <Link href={`/pads/${padId}`}>
+                  Open your pad
+                  <ArrowRightIcon />
+                </Link>
+              </Button>
+              {invite.role === 'owner' && (
+                <Button asChild variant="ghost" className="w-full">
+                  <Link href={`/pads/${padId}/report`}>See the report</Link>
+                </Button>
+              )}
+            </div>
+          </>
+        ) : (
+          <p className="mt-2 text-sm text-fg-muted">
+            {invite.hostName} has closed the room, so the link no longer lets anyone in.
+          </p>
+        )}
       </Shell>
     );
+  }
   const valid = Boolean(account) || cleanGuestName(name).length > 0;
   return (
     <Shell title={`${invite.hostName} invited you to an interview`}>
