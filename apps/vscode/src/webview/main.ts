@@ -104,7 +104,9 @@ function showRun(run: RunView): void {
         ? 'A hidden test did not pass. Choose it to see what it was:'
         : `${run.hidden.length} hidden tests did not pass. Choose one to see what it was:`;
     const chips = run.hidden.map(({ nth, verdict }) => {
-      const chip = button(`${nth}: ${verdict}`, () => send({ type: 'reveal', nth }));
+      // There can be dozens, so only what is unusual about one is spelt out.
+      const label = verdict === 'wrong answer' ? `${nth}` : `${nth}: ${verdict}`;
+      const chip = button(label, () => send({ type: 'reveal', nth }));
       chip.id = `hidden-${nth}`;
       chip.ariaLabel = `Hidden test ${nth}: ${verdict}`;
       chip.ariaPressed = 'false';
@@ -126,7 +128,10 @@ function showRun(run: RunView): void {
 }
 
 function showRevealed(nth: number, test: TestView): void {
-  $('revealed')?.replaceChildren(showTest(test));
+  const shown = $('revealed');
+  if (!shown) return;
+  shown.replaceChildren(showTest(test));
+  shown.scrollIntoView({ block: 'nearest' });
   for (const chip of results.querySelectorAll('[id^=hidden-]'))
     chip.ariaPressed = String(chip.id === `hidden-${nth}`);
 }
