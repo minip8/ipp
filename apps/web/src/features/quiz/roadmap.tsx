@@ -69,25 +69,48 @@ function useWide() {
   );
 }
 
+/** Marks a history entry made by opening an area over its closed map, so that closing can go Back. */
+const OPENED = 'roadmapAreaOpened';
+
 function useRoadmapParams() {
   const params = useSearchParams();
-  const set = useCallback((patch: Record<string, string | null>) => {
-    const q = new URLSearchParams(window.location.search);
-    for (const [k, v] of Object.entries(patch)) {
-      if (v === null) q.delete(k);
-      else q.set(k, v);
-    }
-    const search = q.toString();
-    window.history.replaceState(
-      null,
-      '',
-      `${window.location.pathname}${search ? `?${search}` : ''}${window.location.hash}`,
-    );
-  }, []);
+  const topic = params.get(ROADMAP_TOPIC_PARAM);
+  const node = params.get(ROADMAP_NODE_PARAM);
+  // Back takes a moment to arrive; a second close in the meantime must not go back twice.
+  const closing = useRef(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: any move ends the wait
+  useEffect(() => {
+    closing.current = false;
+  }, [topic, node]);
+  const write = useCallback(
+    (patch: Record<string, string | null>, how: 'push' | 'replace', opened: boolean) => {
+      const q = new URLSearchParams(window.location.search);
+      for (const [k, v] of Object.entries(patch)) {
+        if (v === null) q.delete(k);
+        else q.set(k, v);
+      }
+      const search = q.toString();
+      const url = `${window.location.pathname}${search ? `?${search}` : ''}${window.location.hash}`;
+      const state = opened ? { [OPENED]: true } : null;
+      if (how === 'push') window.history.pushState(state, '', url);
+      else window.history.replaceState(state, '', url);
+    },
+    [],
+  );
+  const opened = () => Boolean(window.history.state?.[OPENED]);
   return {
-    topic: params.get(ROADMAP_TOPIC_PARAM),
-    node: params.get(ROADMAP_NODE_PARAM),
-    set,
+    topic,
+    node,
+    openTopic: (slug: string, area: string | null = null) =>
+      write({ [ROADMAP_TOPIC_PARAM]: slug, [ROADMAP_NODE_PARAM]: area }, 'push', false),
+    openArea: (id: string) =>
+      write({ [ROADMAP_NODE_PARAM]: id }, node ? 'replace' : 'push', node ? opened() : true),
+    closeArea: () => {
+      if (closing.current) return;
+      if (!opened()) return write({ [ROADMAP_NODE_PARAM]: null }, 'replace', false);
+      closing.current = true;
+      window.history.back();
+    },
   };
 }
 
@@ -623,10 +646,6 @@ export function QuizRoadmap({ track }: { track: Track }) {
     return nodes.map((n) => n.id).sort((a, b) => of(a) - of(b));
   }, [topic]);
 
-  const select = (id: string | null) => params.set({ [ROADMAP_NODE_PARAM]: id });
-  const chooseTopic = (next: string) =>
-    params.set({ [ROADMAP_TOPIC_PARAM]: next, [ROADMAP_NODE_PARAM]: null });
-
   if (roadmap.isPending || elsewhere) return <RoadmapSkeleton />;
   if (hasNothingToShow(roadmap))
     return (
@@ -652,8 +671,8 @@ export function QuizRoadmap({ track }: { track: Track }) {
       topic={topic}
       node={selected}
       statuses={statuses}
-      onSelect={select}
-      onSelectIn={(t, id) => params.set({ [ROADMAP_TOPIC_PARAM]: t, [ROADMAP_NODE_PARAM]: id })}
+      onSelect={params.openArea}
+      onSelectIn={params.openTopic}
       headingAs={wide ? 'h2' : 'dialog'}
     />
   ) : null;
@@ -662,7 +681,7 @@ export function QuizRoadmap({ track }: { track: Track }) {
     <div className="space-y-5">
       {/* Its own box: the switcher's negative margins must not cancel the spacing. */}
       <div>
-        <TopicSwitcher topics={topics} value={topic.slug} onChange={chooseTopic} />
+        <TopicSwitcher topics={topics} value={topic.slug} onChange={params.openTopic} />
       </div>
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <section
@@ -693,7 +712,7 @@ export function QuizRoadmap({ track }: { track: Track }) {
                 nodes={topic.nodes}
                 statuses={statuses}
                 selected={selected?.id ?? null}
-                onSelect={(id) => select(id === selected?.id ? null : id)}
+                onSelect={(id) => (id === selected?.id ? params.closeArea() : params.openArea(id))}
               />
             </div>
           )}
@@ -704,13 +723,18 @@ export function QuizRoadmap({ track }: { track: Track }) {
             className="min-w-0 rounded-lg border border-border bg-surface p-4 lg:sticky lg:top-20"
           >
             {details ?? (
-              <TopicOverview topic={topic} statuses={statuses} order={order} onSelect={select} />
+              <TopicOverview
+                topic={topic}
+                statuses={statuses}
+                order={order}
+                onSelect={params.openArea}
+              />
             )}
           </aside>
         )}
       </div>
       {!wide && (
-        <Dialog open={selected !== null} onOpenChange={(open) => !open && select(null)}>
+        <Dialog open={selected !== null} onOpenChange={(open) => !open && params.closeArea()}>
           <DialogContent
             className={cn(
               'stable-gutter max-w-lg overflow-y-auto p-5',
