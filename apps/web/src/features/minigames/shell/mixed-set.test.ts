@@ -32,4 +32,16 @@ describe('mixedSet', () => {
     expect(modes['arithmetic-sprint']).toBe('typed-50');
     expect(modes['digit-span']).toBe('forward');
   });
+
+  it('does not fill the sitting with one long test, unless it was chosen', () => {
+    const others = MINIGAMES.filter(
+      (g) => MINIGAME_SPECS[g].group === MINIGAME_SPECS.sequences.group,
+    );
+    const overview = played(Object.fromEntries(others.map((g) => [g, g === 'sequences' ? 1 : 2])));
+    const modeOf = (stored: unknown) =>
+      mixedSet(overview, stored).find((g) => g.game === 'sequences')?.mode ?? '';
+    const { maxElapsedMs } = MINIGAME_SPECS.sequences;
+    expect(maxElapsedMs(modeOf(null))).toBeLessThan(maxElapsedMs('standard'));
+    expect(modeOf({ sequences: 'standard' })).toBe('standard');
+  });
 });
