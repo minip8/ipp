@@ -96,6 +96,9 @@ export function usePad(): PadSession {
   return v;
 }
 
+/** How long a chat message may go without its echo. */
+const ECHO_MS = 10_000;
+
 const isFatalTicketError = (e: unknown) =>
   e instanceof ApiRequestError && [401, 403, 404].includes(e.status);
 
@@ -199,6 +202,7 @@ export function PadSessionProvider({
       user: { name: me.name, color: colorFor(me.id), userId: me.id },
       onStatus: setCollabStatus,
       onSynced: setSynced,
+      isRefused: isFatalTicketError,
     });
     setCollab(c);
     return () => {
@@ -208,13 +212,77 @@ export function PadSessionProvider({
     };
   }, [padId, getTicket, me.id, me.name]);
 
+  const echoTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>()).current;
+  const awaitEcho = useCallback(
+    (localId: string) => {
+      const sentAt = Date.now();
+      clearTimeout(echoTimers.get(localId));
+      echoTimers.set(
+        localId,
+        setTimeout(() => {
+          echoTimers.delete(localId);
+          const p = stateRef.current.pending.find((x) => x.localId === localId);
+          if (p?.status !== 'sending') return;
+          // On a dead link the catch-up after the reconnect knows whether it arrived.
+          socketRef.current?.dropIfSilentSince(sentAt);
+          if (socketRef.current?.currentStatus === 'open')
+            dispatch({ type: 'pending.status', localId, status: 'failed' });
+        }, ECHO_MS),
+      );
+    },
+    [echoTimers],
+  );
+  useEffect(
+    () => () => {
+      for (const t of echoTimers.values()) clearTimeout(t);
+    },
+    [echoTimers],
+  );
+
+  // What happened before the socket opened (while it was down, or between loading the page and the
+  // first connection) was sent to nobody here, so the pad is fetched again each time it opens.
+  const wasOpen = useRef(false);
+  const collabRef = useRef<Collab | null>(null);
+  collabRef.current = collab;
   useEffect(() => {
     if (socketStatus !== 'open') return;
     for (const p of stateRef.current.pending)
-      if (p.status === 'queued')
+      if (p.status === 'queued') {
         dispatch({ type: 'pending.status', localId: p.localId, status: 'sending' });
-    if (stateRef.current.thinking) dispatch({ type: 'thinking.reset' });
-  }, [socketStatus]);
+        awaitEcho(p.localId);
+      }
+    const again = wasOpen.current;
+    wasOpen.current = true;
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const catchUp = async (attempt: number) => {
+      try {
+        const fresh = await api.pad(padId);
+        if (stopped) return;
+        const endedMeanwhile =
+          again && stateRef.current.pad.status === 'active' && fresh.pad.status === 'ended';
+        dispatch({ type: 'catchup.done', detail: fresh });
+        if (again) void qc.invalidateQueries({ queryKey: qk.hostView(padId), exact: true });
+        if (endedMeanwhile)
+          toast.message('This session ended while you were disconnected', {
+            description: collabRef.current?.isDirty()
+              ? 'What you typed since was not saved.'
+              : undefined,
+          });
+      } catch (e) {
+        if (stopped) return;
+        if (isPadGone(e)) return void qc.invalidateQueries({ queryKey: qk.pad(padId) });
+        timer = setTimeout(() => void catchUp(attempt + 1), Math.min(15_000, 1000 * 2 ** attempt));
+      }
+    };
+    dispatch({ type: 'catchup.start' });
+    void catchUp(0);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+      dispatch({ type: 'socket.dropped' });
+    };
+  }, [socketStatus, padId, qc, awaitEcho]);
 
   const lastErr = useRef<number>(0);
   useEffect(() => {
@@ -276,54 +344,53 @@ export function PadSessionProvider({
     [padId, source, runInputs],
   );
 
-  const sendChat = useCallback((text: string, via: 'text' | 'voice' = 'text') => {
-    const trimmed = text.trim();
-    if (!trimmed) return;
-    const localId = `local-${++localSeq.current}`;
-    const sent = socketRef.current?.send({ type: 'chat.send', text: trimmed, via }) ?? false;
-    dispatch({
-      type: 'pending.add',
-      message: {
+  const sendChat = useCallback(
+    (text: string, via: 'text' | 'voice' = 'text') => {
+      const trimmed = text.trim();
+      if (!trimmed) return;
+      const localId = `local-${++localSeq.current}`;
+      const sent = socketRef.current?.send({ type: 'chat.send', text: trimmed, via }) ?? false;
+      dispatch({
+        type: 'pending.add',
+        message: {
+          localId,
+          text: trimmed,
+          via,
+          createdAt: new Date().toISOString(),
+          status: sent === true ? 'sending' : sent === 'queued' ? 'queued' : 'failed',
+        },
+      });
+      if (sent === true) awaitEcho(localId);
+    },
+    [awaitEcho],
+  );
+
+  const retryPending = useCallback(
+    (localId: string) => {
+      const p = stateRef.current.pending.find((x) => x.localId === localId);
+      if (!p) return;
+      const sent =
+        socketRef.current?.send({ type: 'chat.send', text: p.text, via: p.via }) ?? false;
+      dispatch({
+        type: 'pending.status',
         localId,
-        text: trimmed,
-        via,
-        createdAt: new Date().toISOString(),
         status: sent === true ? 'sending' : sent === 'queued' ? 'queued' : 'failed',
-      },
-    });
-  }, []);
-
-  useEffect(() => {
-    const sending = state.pending.filter((p) => p.status === 'sending');
-    if (sending.length === 0 || socketStatus !== 'open') return;
-    const t = setTimeout(() => {
-      for (const p of sending)
-        dispatch({ type: 'pending.status', localId: p.localId, status: 'sent' });
-    }, 2500);
-    return () => clearTimeout(t);
-  }, [state.pending, socketStatus]);
-
-  const retryPending = useCallback((localId: string) => {
-    const p = stateRef.current.pending.find((x) => x.localId === localId);
-    if (!p) return;
-    const sent = socketRef.current?.send({ type: 'chat.send', text: p.text, via: p.via }) ?? false;
-    dispatch({
-      type: 'pending.status',
-      localId,
-      status: sent === true ? 'sending' : sent === 'queued' ? 'queued' : 'failed',
-    });
-  }, []);
+      });
+      if (sent === true) awaitEcho(localId);
+    },
+    [awaitEcho],
+  );
 
   const setLanguage = useCallback(
     async (lang: Language) => {
       const prev = stateRef.current.pad;
       if (prev.language === lang) return;
-      dispatch({ type: 'pad.set', pad: { ...prev, language: lang } });
+      dispatch({ type: 'pad.patch', patch: { language: lang } });
       try {
         const pad = await api.updatePad(padId, { language: lang });
         dispatch({ type: 'pad.set', pad });
       } catch (e) {
-        dispatch({ type: 'pad.set', pad: prev });
+        dispatch({ type: 'pad.patch', patch: { language: prev.language } });
         toast.error('Could not switch language', { description: errorMessage(e) });
       }
     },
@@ -350,14 +417,14 @@ export function PadSessionProvider({
     async (patch: Partial<InterviewerSettings>) => {
       const prev = stateRef.current.pad;
       dispatch({
-        type: 'pad.set',
-        pad: { ...prev, interviewer: { ...prev.interviewer, ...patch } },
+        type: 'pad.patch',
+        patch: { interviewer: { ...prev.interviewer, ...patch } },
       });
       try {
         const pad = await api.updatePad(padId, { interviewer: patch });
         dispatch({ type: 'pad.set', pad });
       } catch (e) {
-        dispatch({ type: 'pad.set', pad: prev });
+        dispatch({ type: 'pad.patch', patch: { interviewer: prev.interviewer } });
         toast.error('Could not update the interviewer', { description: errorMessage(e) });
       }
     },
@@ -401,8 +468,8 @@ export function PadSessionProvider({
 
   const reconnect = useCallback(() => {
     socketRef.current?.retryNow();
-    collab?.provider.connect();
-  }, [collab]);
+    if (collabStatus !== 'connected') collab?.reopen();
+  }, [collab, collabStatus]);
 
   const readOnly = state.pad.status === 'ended';
   useEffect(() => {

@@ -79,9 +79,12 @@ function PadLoader({ id }: { id: string }) {
     queryKey: qk.pad(id),
     queryFn: () => api.pad(id),
     staleTime: Number.POSITIVE_INFINITY,
+    // The session starts from this answer once and then follows events, which never reach the
+    // cache: a copy from an earlier visit is out of date.
+    refetchOnMount: 'always',
     refetchOnWindowFocus: false,
   });
-  if (q.isPending || !me.data) return <PadSkeleton />;
+  if (!q.isFetchedAfterMount || q.isPending || !me.data) return <PadSkeleton />;
   if (hasNothingToShow(q)) {
     const notFound =
       q.error instanceof ApiRequestError && (q.error.status === 404 || q.error.status === 403);

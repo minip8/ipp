@@ -176,7 +176,7 @@ export function CandidateBubble({
             ? 'rounded-br-sm bg-accent-soft text-fg'
             : 'rounded-bl-sm border border-border bg-surface-2',
           status === 'failed' && 'border border-bad/40 bg-bad-soft/60',
-          (status === 'sending' || status === 'queued') && 'opacity-70',
+          status && status !== 'failed' && 'opacity-70',
         )}
       >
         {who && <p className="mb-0.5 text-2xs font-medium text-fg-muted">{who}</p>}
@@ -200,7 +200,7 @@ export function CandidateBubble({
           <>
             <ClockIcon className="size-3" aria-hidden /> Sends when you are back online
           </>
-        ) : status === 'sending' ? (
+        ) : status ? (
           'Sending…'
         ) : (
           meta

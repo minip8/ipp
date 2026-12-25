@@ -114,6 +114,10 @@ export class MockBackend {
   replyText =
     'Good instinct. A hash map from value to index gives you O(n) time. What would you store as the key, and when would you check for the complement?';
   sockets: WebSocketRoute[] = [];
+  /** Chat reaches the server and is lost there: no echo, nothing stored. */
+  deaf = false;
+  /** The events socket cannot be opened. */
+  failSockets = false;
   languageServer: ((ws: WebSocketRoute) => void) | null = null;
   received: ClientEvent[] = [];
   requests: { method: string; path: string; body: unknown }[] = [];
@@ -189,8 +193,16 @@ export class MockBackend {
     this.failures.push({ match, status, body, times });
   }
 
+  /** What the API would answer about a pad from now on, whether or not anyone hears of it live. */
+  store(message: Message) {
+    const d = this.pads.get(message.padId);
+    if (d && !d.messages.some((m) => m.id === message.id))
+      this.pads.set(message.padId, { ...d, messages: [...d.messages, message] });
+  }
+
   push(event: ServerEvent) {
     const e = ServerEvent.parse(event);
+    if (e.type === 'message.created') this.store(e.message);
     for (const ws of this.sockets) ws.send(JSON.stringify(e));
   }
 
@@ -254,6 +266,7 @@ export class MockBackend {
     });
 
     await page.routeWebSocket(/\/ws\/pads\/[0-9a-f-]+\?/, (ws) => {
+      if (this.failSockets) return void ws.close({ code: 1011 });
       this.sockets.push(ws);
       const socketPad = /\/ws\/pads\/([0-9a-f-]{36})/.exec(ws.url())?.[1] ?? '';
       this.quant.connected(ws, socketPad);
@@ -266,6 +279,7 @@ export class MockBackend {
         }
         const ev = parsed.data;
         this.received.push(ev);
+        if (this.deaf && ev.type === 'chat.send') return;
         if (ev.type === 'ping') ws.send(JSON.stringify({ type: 'pong' }));
         const quantPad = this.pads.get(socketPad)?.pad.format === 'quant';
         const quantRoom = quantPad && this.pads.get(socketPad)?.pad.kind === 'room';
@@ -309,6 +323,16 @@ export class MockBackend {
             });
             return;
           }
+          this.push({
+            type: 'message.created',
+            message: makeMessage({
+              padId,
+              role: 'candidate',
+              userId: this.me.id,
+              text: ev.text,
+              createdAt: new Date().toISOString(),
+            }),
+          });
           if (d && this.detail(d).interviewerKey === 'active')
             void this.streamReply(this.replyText);
         }

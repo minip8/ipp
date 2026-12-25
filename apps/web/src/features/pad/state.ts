@@ -22,7 +22,8 @@ export type PendingMessage = {
   text: string;
   via: 'text' | 'voice';
   createdAt: string;
-  status: 'sending' | 'sent' | 'queued' | 'failed';
+  /** `unconfirmed`: sent, but the socket dropped before the echo. The next catch-up decides. */
+  status: 'sending' | 'unconfirmed' | 'queued' | 'failed';
 };
 
 export type PadState = {
@@ -52,7 +53,22 @@ export type PadState = {
    * view with a higher version, so an older `round.updated` arriving late never wins.
    */
   round: QuantRoundView | null;
+  /**
+   * While the pad is being fetched again: the changes made meanwhile that replace a value instead
+   * of adding to a list. The answer may be older than they are, so they are applied again over it.
+   */
+  since: SettingAction[] | null;
 };
+
+type SettingAction =
+  | { type: 'pad.set'; pad: Pad }
+  | { type: 'pad.patch'; patch: Partial<Pad> }
+  | { type: 'event'; event: SettingEvent };
+
+type SettingEvent = Extract<
+  ServerEvent,
+  { type: 'pad.updated' | 'pad.problem' | 'member.joined' | 'interviewer.status' }
+>;
 
 type PadAction =
   | { type: 'event'; event: ServerEvent }
@@ -61,7 +77,10 @@ type PadAction =
   | { type: 'pending.remove'; localId: string }
   | { type: 'run.upsert'; run: Run }
   | { type: 'pad.set'; pad: Pad }
-  | { type: 'thinking.reset' };
+  | { type: 'pad.patch'; patch: Partial<Pad> }
+  | { type: 'socket.dropped' }
+  | { type: 'catchup.start' }
+  | { type: 'catchup.done'; detail: PadDetail };
 
 const OUTPUT_CAP = 64 * 1024;
 
@@ -90,7 +109,66 @@ export function initPadState(detail: PadDetail, me: string): PadState {
     progress: {},
     serverError: null,
     round: detail.round ?? null,
+    since: null,
   };
+}
+
+const SETTING_EVENTS = new Set<ServerEvent['type']>([
+  'pad.updated',
+  'pad.problem',
+  'member.joined',
+  'interviewer.status',
+]);
+
+const isSetting = (a: PadAction): a is SettingAction =>
+  a.type === 'pad.set' ||
+  a.type === 'pad.patch' ||
+  (a.type === 'event' && SETTING_EVENTS.has(a.event.type));
+
+/**
+ * Brings the state up to `detail`, fetched after the socket opened again. Lists are merged by id,
+ * so what arrived live in the meantime stays; the rest is the answer's, then `since` on top.
+ */
+function catchUp(state: PadState, detail: PadDetail): PadState {
+  let next: PadState = {
+    ...state,
+    pad: detail.pad,
+    role: detail.role,
+    problem: detail.problem,
+    members: detail.members,
+    interviewerKey: detail.interviewerKey,
+    interviewerAvailable: detail.interviewerAvailable,
+    interviewerModel: detail.interviewerModel ?? null,
+    round: detail.round ? newerRound(state.round, detail.round) : state.round,
+    since: null,
+  };
+  for (const a of state.since ?? []) next = padReducer(next, a);
+  // A pad never becomes active again, but a change made just before it ended still says it is.
+  if (detail.pad.status === 'ended')
+    next = { ...next, pad: { ...next.pad, status: 'ended', endedAt: detail.pad.endedAt } };
+  for (const run of detail.runs) next = padReducer(next, { type: 'run.upsert', run });
+  const known = new Set(state.messages.map((m) => m.id));
+  for (const m of sortMessages(detail.messages)) if (!known.has(m.id)) next = addMissed(next, m);
+  return {
+    ...next,
+    pending: next.pending.map((p) => (p.status === 'unconfirmed' ? { ...p, status: 'failed' } : p)),
+  };
+}
+
+/** A message that arrived while the socket was down goes where it would have been. */
+function addMissed(state: PadState, m: Message): PadState {
+  const key = `m:${m.id}`;
+  const next = applyEvent(state, { type: 'message.created', message: m });
+  // It took the slot of its streamed text, or of our own unconfirmed copy.
+  if (next.order.length === state.order.length) return next;
+  const order = next.order.filter((k) => k !== key);
+  const at = new Map(state.messages.map((x) => [`m:${x.id}`, x.createdAt]));
+  let i = order.findIndex((k) => (at.get(k) ?? '') > m.createdAt);
+  if (i === -1) {
+    i = order.length;
+    while (i > 0 && order[i - 1]?.startsWith('p:')) i--;
+  }
+  return { ...next, order: [...order.slice(0, i), key, ...order.slice(i)] };
 }
 
 function newerRound(current: QuantRoundView | null, next: QuantRoundView): QuantRoundView | null {
@@ -136,6 +214,7 @@ function applyProgress(prev: RunProgress | undefined, ev: JudgeProgress['event']
 }
 
 export function padReducer(state: PadState, action: PadAction): PadState {
+  if (state.since && isSetting(action)) state = { ...state, since: [...state.since, action] };
   switch (action.type) {
     case 'pending.add':
       return {
@@ -177,8 +256,25 @@ export function padReducer(state: PadState, action: PadAction): PadState {
         pad: action.pad,
         interviewerModel: modelFor(action.pad, state.interviewerModel),
       };
-    case 'thinking.reset':
-      return { ...state, thinking: false };
+    case 'pad.patch': {
+      const pad = { ...state.pad, ...action.patch };
+      return { ...state, pad, interviewerModel: modelFor(pad, state.interviewerModel) };
+    }
+    case 'socket.dropped':
+      // A reply cut off mid-way has a hole in it: its final text comes with the catch-up.
+      return {
+        ...state,
+        thinking: false,
+        streaming: {},
+        order: state.order.filter((k) => !k.startsWith('s:')),
+        pending: state.pending.map((p) =>
+          p.status === 'sending' ? { ...p, status: 'unconfirmed' } : p,
+        ),
+      };
+    case 'catchup.start':
+      return { ...state, since: [] };
+    case 'catchup.done':
+      return catchUp(state, action.detail);
     case 'event':
       return applyEvent(state, action.event);
   }
@@ -202,7 +298,6 @@ function applyEvent(state: PadState, ev: ServerEvent): PadState {
     }
     case 'message.delta': {
       if (state.messages.some((m) => m.id === ev.messageId)) return state;
-      state = markSent(state);
       const prev = state.streaming[ev.messageId];
       return {
         ...state,
@@ -258,7 +353,7 @@ function applyEvent(state: PadState, ev: ServerEvent): PadState {
       };
     }
     case 'interviewer.thinking':
-      return { ...markSent(state), thinking: ev.active };
+      return { ...state, thinking: ev.active };
     case 'pad.updated':
       return {
         ...state,
@@ -287,9 +382,7 @@ function applyEvent(state: PadState, ev: ServerEvent): PadState {
     case 'error': {
       let pending = state.pending;
       if (['too_long', 'rate_limited', 'pad_ended'].includes(ev.code)) {
-        const last = [...pending]
-          .reverse()
-          .find((p) => p.status === 'sending' || p.status === 'sent');
+        const last = [...pending].reverse().find((p) => p.status === 'sending');
         if (last) pending = pending.map((p) => (p === last ? { ...p, status: 'failed' } : p));
       }
       return {
@@ -305,14 +398,6 @@ function applyEvent(state: PadState, ev: ServerEvent): PadState {
       return round === state.round ? state : { ...state, round };
     }
   }
-}
-
-function markSent(state: PadState): PadState {
-  if (!state.pending.some((p) => p.status === 'sending')) return state;
-  return {
-    ...state,
-    pending: state.pending.map((p) => (p.status === 'sending' ? { ...p, status: 'sent' } : p)),
-  };
 }
 
 export type ChatItem =
