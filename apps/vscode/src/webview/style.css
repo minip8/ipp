@@ -56,8 +56,12 @@ pre code {
   max-height: 60vh;
 }
 #results {
+  margin-top: 0.5rem;
   min-height: 0;
   overflow: auto;
+}
+#results:empty {
+  display: none;
 }
 .verdict {
   display: flex;
@@ -130,6 +134,7 @@ button.quiet:hover:enabled {
 }
 button[aria-pressed="true"] {
   border-color: var(--vscode-focusBorder);
+  box-shadow: inset 0 0 0 1px var(--vscode-focusBorder);
 }
 #finish {
   margin-left: auto;

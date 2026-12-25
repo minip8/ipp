@@ -314,7 +314,7 @@ export class Practice {
             : runs.length < RECENT_RUNS
               ? 'You have not submitted yet.'
               : '',
-          `You have worked for ${min === 1 ? '1 minute' : `${min} minutes`}. The conversation cannot be continued afterwards.`,
+          `You have worked for ${min < 1 ? 'less than a minute' : min === 1 ? '1 minute' : `${min} minutes`}. The conversation cannot be continued afterwards.`,
         ]
           .filter(Boolean)
           .join('\n\n'),
