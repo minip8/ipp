@@ -249,9 +249,12 @@ export function QuizResults({ attempt }: { attempt: QuizAttempt }) {
     attempt.score ??
     (rows.length ? rows.reduce((s, r) => s + (r.f?.score ?? 0), 0) / rows.length : 0);
   const missed = rows.filter((r) => r.outcome !== 'correct' && r.q.type !== 'short');
-  const duration = attempt.finishedAt
+  const wallSec = attempt.finishedAt
     ? (Date.parse(attempt.finishedAt) - Date.parse(attempt.startedAt)) / 1000
     : null;
+  // A quiz can be left and resumed: past a few minutes a question, this counts time away.
+  const duration =
+    wallSec !== null && wallSec <= 5 * 60 * (attempt.questions.length + 1) ? wallSec : null;
 
   const byTopic = useMemo(() => {
     const m = new Map<string, { total: number; score: number; correct: number }>();
