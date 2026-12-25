@@ -8,6 +8,7 @@ import {
   ListChecksIcon,
   MessagesSquareIcon,
   PlayIcon,
+  TimerIcon,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -31,6 +32,7 @@ import { api } from '@/lib/api';
 import { formatPercent, plural } from '@/lib/format';
 import { useOnScreen } from '@/lib/layout-hooks';
 import { hasNothingToShow, isOpening, qk } from '@/lib/queries';
+import { useSearchText } from '@/lib/search-text';
 import { storage } from '@/lib/storage';
 import {
   interviewsHref,
@@ -49,14 +51,20 @@ import {
   MODE_LABEL,
   matchingCount,
   modeHint,
+  PACE_OPTIONS,
   parseSetup,
   QUIZ_COUNTS,
   type QuizSetup,
   SETUP_MODES,
+  setupMinutes,
+  setupRequest,
   setupStorageKey,
   setupSummary,
+  TIMED_PRESET,
 } from './logic';
 import { ProblemsView } from './problems-view';
+import { isSearch, QuestionSearchBox, QuestionSearchResults } from './question-search';
+import { ReviewQueue } from './review-queue';
 import { useStartAttempt } from './start';
 import { TopicProgress } from './topic-progress';
 import { WeakestAreas } from './weakest-areas';
@@ -158,6 +166,7 @@ function SetupPanel({
   const chosen = topics.filter((t) => selected.includes(t.slug));
   const matching = matchingCount(chosen, difficulty);
   const interview = interviewTopics(chosen);
+  const minutes = setupMinutes(matching, setup);
 
   return (
     <section aria-labelledby="setup-heading" className="rounded-lg border border-border bg-surface">
@@ -175,6 +184,21 @@ function SetupPanel({
           />
           <p className="text-xs text-fg-muted">{modeHint(mode)}</p>
         </div>
+        {mode === 'exam' && (
+          <div className="space-y-1.5">
+            <Label>Time limit</Label>
+            <Segmented
+              aria-label="Time limit"
+              className={cn('flex w-full', TOUCH_SEGMENTS)}
+              value={setup.pace}
+              onValueChange={(pace) => update({ pace })}
+              options={PACE_OPTIONS}
+            />
+            <p className="text-xs text-fg-muted">
+              For each question. At zero the exam ends, and it cannot be paused.
+            </p>
+          </div>
+        )}
         <div className="space-y-1.5">
           <Label>Difficulty</Label>
           <Segmented
@@ -217,15 +241,7 @@ function SetupPanel({
             size="lg"
             className="w-full"
             disabled={matching === 0 || isOpening(start) || wait > 0}
-            onClick={() =>
-              start.mutate({
-                topics: selected,
-                mode,
-                difficulty: difficulty === 'any' ? undefined : difficulty,
-                count: Number(count),
-                focusWeak,
-              })
-            }
+            onClick={() => start.mutate(setupRequest(setup))}
           >
             {isOpening(start) ? <Spinner /> : <PlayIcon />}
             {wait > 0 ? `Try again in ${wait}s` : 'Start quiz'}
@@ -233,7 +249,7 @@ function SetupPanel({
           <p className="mt-2 text-center text-xs text-fg-muted" data-testid="setup-summary">
             {selected.length === 0
               ? 'Select one or more topics first.'
-              : `${chosen.map((t) => t.title).join(', ')} · ${setupSummary(matching, setup)}`}
+              : `${chosen.map((t) => t.title).join(', ')} · ${setupSummary(matching, setup)}${minutes ? ` · ${minutes} min` : ''}`}
           </p>
         </div>
       </div>
@@ -249,6 +265,36 @@ function SetupPanel({
     </section>
   );
 }
+
+/** A set in the format of an assessment, ready to start. */
+function TimedPreset() {
+  const start = useStartAttempt();
+  const wait = useRetryCountdown(start.error);
+  const { count, minutesPerQuestion } = TIMED_PRESET;
+  return (
+    <Card aria-labelledby="timed-preset-heading" className="p-4" data-testid="timed-preset">
+      <h2 id="timed-preset-heading" className="text-sm font-semibold">
+        Timed probability set
+      </h2>
+      <p className="mt-0.5 text-sm text-fg-muted">
+        {count} numeric questions in {count * minutesPerQuestion} minutes, with the answers at the
+        end.
+      </p>
+      <Button
+        className="mt-3 w-full max-sm:h-10"
+        disabled={isOpening(start) || wait > 0}
+        onClick={() => start.mutate(TIMED_PRESET)}
+      >
+        {isOpening(start) ? <Spinner /> : <TimerIcon />}
+        {wait > 0 ? `Try again in ${wait}s` : 'Start the clock'}
+      </Button>
+      <InlineError error={start.error} className="mt-3" />
+    </Card>
+  );
+}
+
+/** Not `q`: the address of the other Practice views is the same page's. */
+const SEARCH_PARAM = 'search';
 
 export function QuizHub({ track }: { track: Track }) {
   const views: readonly [PracticeView, ...PracticeView[]] = PRACTICE_VIEWS[track];
@@ -305,6 +351,8 @@ export function QuizHub({ track }: { track: Track }) {
       onToggle={() => toggle(t.slug)}
     />
   );
+  const search = useSearchText(SEARCH_PARAM);
+  const searching = isSearch(search.settled);
   const setupColumn = useRef<HTMLDivElement>(null);
   const setupOnScreen = useOnScreen(setupColumn);
   const showBar = view === 'start' && selected.length > 0 && !setupOnScreen;
@@ -348,9 +396,17 @@ export function QuizHub({ track }: { track: Track }) {
         <PageTabPanel value="start" keepMounted className="mt-5">
           <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
             <div className="min-w-0 space-y-3">
-              <ContinueQuiz track={track} topics={mine} />
-              <WeakestAreas track={track} />
-              <h2 className="sr-only">Topics</h2>
+              {mine.length > 0 && (
+                <QuestionSearchBox value={search.text} onChange={search.setText} />
+              )}
+              {!searching && (
+                <>
+                  <ContinueQuiz track={track} topics={mine} />
+                  <ReviewQueue track={track} topics={mine} />
+                  <WeakestAreas track={track} />
+                  <h2 className="sr-only">Topics</h2>
+                </>
+              )}
               {topics.isPending || elsewhere ? (
                 <TopicGridSkeleton />
               ) : hasNothingToShow(topics) ? (
@@ -363,6 +419,12 @@ export function QuizHub({ track }: { track: Track }) {
                     The question bank has not been loaded on this server.
                   </EmptyState>
                 </Card>
+              ) : searching ? (
+                <QuestionSearchResults
+                  track={track}
+                  q={search.settled}
+                  onClear={() => search.setText('')}
+                />
               ) : (
                 <div className="grid gap-3 sm:grid-cols-2" data-testid="topic-grid">
                   {mine.map(card)}
@@ -377,6 +439,8 @@ export function QuizHub({ track }: { track: Track }) {
                   topics.isPending && <Skeleton className="h-96 w-full rounded-lg" />
                 )}
               </div>
+              {TIMED_PRESET.topics.every((slug) => mine.some((t) => t.slug === slug)) &&
+                track === 'quant' && <TimedPreset />}
             </div>
           </div>
         </PageTabPanel>

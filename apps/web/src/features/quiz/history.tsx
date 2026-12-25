@@ -33,6 +33,7 @@ import { formatPercent, formatRelative, humanize, plural } from '@/lib/format';
 import { hasNothingToShow, qk } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 import { MODE_LABEL } from './logic';
+import { quizHref } from './origin';
 
 type HistoryFilter = Pick<QuizHistoryQuery, 'topic' | 'status'>;
 
@@ -71,6 +72,7 @@ export function ContinueQuiz({ track, topics }: { track: Track; topics: QuizTopi
         </p>
         <p className="mt-0.5 text-sm text-fg-muted">
           {progressOf(a)} · started {formatRelative(a.startedAt)}
+          {a.timeLimitSec !== null && ' · the clock is running'}
         </p>
       </div>
       <Button asChild variant="primary" size="sm" className="max-sm:h-10 max-sm:w-full">
@@ -181,7 +183,7 @@ export function QuizHistory({ track, topics }: { track: Track; topics: QuizTopic
             return (
               <li key={a.id} className="flex items-center transition-colors hover:bg-surface-2">
                 <Link
-                  href={`/quiz/${a.id}`}
+                  href={quizHref(a.id, { from: 'history' })}
                   className="flex min-w-0 flex-1 items-center gap-4 py-3 pl-4 pr-2 focus-visible:outline-offset-[-2px]"
                 >
                   <span className="min-w-0 flex-1">

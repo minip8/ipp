@@ -1,6 +1,14 @@
 import type { AnswerFeedback, PublicQuizQuestion } from '@ipp/contracts';
 import { describe, expect, it } from 'vitest';
-import { isUnsendable, numericProblem, resumeIndex, toResponse } from './logic';
+import {
+  isUnsendable,
+  numericProblem,
+  parseSetup,
+  resumeIndex,
+  setupMinutes,
+  setupRequest,
+  toResponse,
+} from './logic';
 
 const single: PublicQuizQuestion = {
   id: 'q-single',
@@ -69,5 +77,22 @@ describe('numeric answers', () => {
       expect(isUnsendable({ type: 'numeric', value })).toBe(true);
     }
     expect(isUnsendable({ type: 'short', text: 'abc' })).toBe(false);
+  });
+});
+
+describe('a time limit', () => {
+  it('goes with an exam only, and fits the questions there are', () => {
+    const setup = {
+      ...parseSetup({ topics: ['os'], mode: 'exam', count: '20' }),
+      pace: '2' as const,
+    };
+    expect(setupRequest(setup)).toMatchObject({ mode: 'exam', minutesPerQuestion: 2 });
+    expect(setupMinutes(100, setup)).toBe(40);
+    expect(setupMinutes(7, setup)).toBe(14);
+    const practice = { ...setup, mode: 'practice' as const };
+    expect(setupRequest(practice).minutesPerQuestion).toBeUndefined();
+    expect(setupMinutes(100, practice)).toBeNull();
+    // Remembered before there were limits.
+    expect(parseSetup({ mode: 'exam' }).pace).toBe('none');
   });
 });

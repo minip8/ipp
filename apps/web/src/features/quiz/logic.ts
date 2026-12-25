@@ -1,6 +1,9 @@
 import {
   type AnswerFeedback,
+  EXAM_PACES,
+  type ExamPace,
   type Language,
+  type NewAttemptRequest,
   NUMERIC_INPUT_MAX,
   type OutputAnswer,
   type PublicQuizQuestion,
@@ -428,12 +431,34 @@ export const QUIZ_COUNTS = ['5', '10', '20', '30'] as const;
 
 export const PRACTICE_ROUND = 10;
 
+const PACES = ['none', '1', '2', '3'] as const satisfies readonly ('none' | `${ExamPace}`)[];
+
+export const PACE_OPTIONS = PACES.map((p) => ({
+  value: p,
+  label: p === 'none' ? 'None' : `${p} min`,
+}));
+
+const paceOf = (p: (typeof PACES)[number]): ExamPace | undefined =>
+  EXAM_PACES.find((n) => String(n) === p);
+
+/** The format of many first-round assessments. */
+export const TIMED_PRESET = {
+  topics: ['probability'],
+  type: 'numeric',
+  mode: 'exam',
+  count: 15,
+  minutesPerQuestion: 3,
+  focusWeak: true,
+} as const satisfies NewAttemptRequest;
+
 export interface QuizSetup {
   topics: string[];
   mode: SetupMode;
   difficulty: 'any' | 'easy' | 'medium' | 'hard';
   count: (typeof QUIZ_COUNTS)[number];
   focusWeak: boolean;
+  /** Minutes a question. Only an exam has it, but it is remembered in practice too. */
+  pace: (typeof PACES)[number];
 }
 
 const DEFAULT_SETUP: QuizSetup = {
@@ -442,6 +467,7 @@ const DEFAULT_SETUP: QuizSetup = {
   difficulty: 'any',
   count: '10',
   focusWeak: true,
+  pace: 'none',
 };
 
 /** One remembered setup per track, so one track's topics never carry into the other. */
@@ -460,7 +486,23 @@ export function parseSetup(raw: unknown): QuizSetup {
     difficulty: pick(r.difficulty, ['any', 'easy', 'medium', 'hard'], DEFAULT_SETUP.difficulty),
     count: pick(r.count, QUIZ_COUNTS, DEFAULT_SETUP.count),
     focusWeak: typeof r.focusWeak === 'boolean' ? r.focusWeak : DEFAULT_SETUP.focusWeak,
+    pace: pick(r.pace, PACES, DEFAULT_SETUP.pace),
   };
+}
+
+export const setupRequest = (s: QuizSetup): NewAttemptRequest => ({
+  topics: s.topics,
+  mode: s.mode,
+  difficulty: s.difficulty === 'any' ? undefined : s.difficulty,
+  count: Number(s.count),
+  focusWeak: s.focusWeak,
+  minutesPerQuestion: s.mode === 'exam' ? paceOf(s.pace) : undefined,
+});
+
+/** The whole time an exam with this setup allows, or null without a limit. */
+export function setupMinutes(matching: number, s: QuizSetup): number | null {
+  const pace = setupRequest(s).minutesPerQuestion;
+  return pace ? pace * Math.min(matching, Number(s.count)) : null;
 }
 
 export const quizQuestionCount = (t: { questionCount: number; shortCount: number }) =>
