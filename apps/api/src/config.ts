@@ -24,6 +24,9 @@ const Env = z.object({
   GITHUB_CLIENT_SECRET: opt(z.string()),
   GOOGLE_CLIENT_ID: opt(z.string()),
   GOOGLE_CLIENT_SECRET: opt(z.string()),
+  MAIL_API_KEY: opt(z.string()),
+  MAIL_FROM: opt(z.string()),
+  MAIL_API_URL: withDefault(z.url({ protocol: /^https?$/ }), 'https://api.resend.com/emails'),
   /**
    * Secret the users' AI provider API keys are encrypted under (HKDF-derived AES-256-GCM key).
    * Optional: without it the key is derived from BETTER_AUTH_SECRET. Rotating whichever secret
@@ -72,6 +75,11 @@ export interface Limits {
   runs: { userBurst: RateLimit; userDaily: RateLimit; ipBurst: RateLimit; ipDaily: RateLimit };
   chat: { userBurst: RateLimit; userDaily: RateLimit };
   auth: { ipBurst: RateLimit; ipDaily: RateLimit };
+  /** Per address asked for, whether or not it has an account: the answer must not differ. */
+  passwordResets: { emailBurst: RateLimit; emailDaily: RateLimit };
+  /** Tries at the password by someone who holds a session. */
+  passwordChecks: { userBurst: RateLimit; userDaily: RateLimit };
+  nameChanges: { userBurst: RateLimit };
   quizAnswers: { userBurst: RateLimit };
   wsTickets: { userBurst: RateLimit };
   padCreate: { userBurst: RateLimit; userDaily: RateLimit };
@@ -120,6 +128,16 @@ export const DEFAULT_LIMITS: Limits = {
   },
   chat: { userBurst: { limit: 20, windowSec: 60 }, userDaily: { limit: 600, windowSec: 86_400 } },
   auth: { ipBurst: { limit: 20, windowSec: 60 }, ipDaily: { limit: 300, windowSec: 86_400 } },
+  // A link works for an hour, so whoever is refused here has one in their inbox that still does.
+  passwordResets: {
+    emailBurst: { limit: 3, windowSec: 3600 },
+    emailDaily: { limit: 10, windowSec: 86_400 },
+  },
+  passwordChecks: {
+    userBurst: { limit: 5, windowSec: 300 },
+    userDaily: { limit: 30, windowSec: 86_400 },
+  },
+  nameChanges: { userBurst: { limit: 20, windowSec: 600 } },
   quizAnswers: { userBurst: { limit: 40, windowSec: 60 } },
   wsTickets: { userBurst: { limit: 60, windowSec: 60 } },
   padCreate: {
@@ -188,6 +206,7 @@ export interface Config {
   authSecret: string;
   github: { clientId: string; clientSecret: string } | null;
   google: { clientId: string; clientSecret: string } | null;
+  mail: { apiUrl: string; apiKey: string; from: string } | null;
   /**
    * Input keying material for encrypting users' API keys: AI_KEY_ENCRYPTION_SECRET, else
    * BETTER_AUTH_SECRET. Never log this. (There is deliberately no operator provider key.)
@@ -258,6 +277,10 @@ export function loadConfig(overrides: Partial<Config> = {}): Config {
     google:
       e.GOOGLE_CLIENT_ID && e.GOOGLE_CLIENT_SECRET
         ? { clientId: e.GOOGLE_CLIENT_ID, clientSecret: e.GOOGLE_CLIENT_SECRET }
+        : null,
+    mail:
+      e.MAIL_API_KEY && e.MAIL_FROM
+        ? { apiUrl: e.MAIL_API_URL, apiKey: e.MAIL_API_KEY, from: e.MAIL_FROM }
         : null,
     aiKeySecret: '',
     aiKeyTtlHours: e.AI_KEY_TTL_HOURS,

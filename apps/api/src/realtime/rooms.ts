@@ -12,13 +12,14 @@ export interface Rooms {
   broadcast(padId: string, event: ServerEvent, toUserId?: string): void;
   count(padId: string): number;
   close(padId: string, code: number, reason: string, userId?: string): void;
+  closeUser(userId: string, code: number, reason: string): void;
   pads(): string[];
   closeAll(): void;
 }
 
 export function createRooms(): Rooms {
   const rooms = new Map<string, Set<RoomClient>>();
-  return {
+  const api: Rooms = {
     join(padId, client) {
       let set = rooms.get(padId);
       if (!set) {
@@ -55,10 +56,14 @@ export function createRooms(): Rooms {
         } catch {}
       }
     },
+    closeUser(userId, code, reason) {
+      for (const padId of [...rooms.keys()]) api.close(padId, code, reason, userId);
+    },
     pads: () => [...rooms.keys()],
     closeAll() {
       for (const set of rooms.values()) for (const c of set) c.close(1001, 'server shutting down');
       rooms.clear();
     },
   };
+  return api;
 }

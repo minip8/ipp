@@ -36,6 +36,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { AiKeyDialog } from '@/features/ai-key/ai-key-dialog';
 import { AiKeyPrompt } from '@/features/ai-key/ai-key-prompt';
 import { rejectedTitle } from '@/features/ai-key/logic';
+import { WithoutKey } from '@/features/ai-key/without-key';
 import { ConfirmDeleteDialog } from '@/features/delete-history/confirm-delete-dialog';
 import { planTotal } from '@/features/interview/logic';
 import { STAGE_ICON } from '@/features/interview/stage-icon';
@@ -449,6 +450,7 @@ export function InterviewBuilder({ track, header }: { track: Track; header?: Rea
                   ? rejectedTitle(aiKey.data?.provider)
                   : 'The interview runs on your own AI API key'
               }
+              footer={keyState !== 'rejected' && <WithoutKey track={track} />}
             >
               {keyState === 'rejected'
                 ? 'Save a working key to start an interview.'

@@ -9,6 +9,7 @@ import {
   CreateAttemptRequest,
   CreatePadRequest,
   CreateRunRequest,
+  DeleteAccountRequest,
   DiscussionReplyRequest,
   type DiscussionTurn,
   DRILL_HISTORY_LIMIT,
@@ -41,6 +42,7 @@ import {
   type Run,
   ServerEvent,
   SetTrackRequest,
+  type SignInMethod,
   SubmitAnswerRequest,
   type Track,
   topicInTrack,
@@ -102,6 +104,8 @@ export class MockBackend {
   reviews: (string | undefined)[] = [];
   githubAuth = true;
   googleAuth = true;
+  passwordReset = true;
+  signInMethods: SignInMethod[] = ['password'];
   aiKey: AiKeyStatus = aiKeyStatus('active');
   savedKeys: string[] = [];
   savedProviders: (AiProvider | undefined)[] = [];
@@ -442,6 +446,15 @@ export class MockBackend {
       this.signedIn = true;
       return { token: 'tok', user: USER };
     }
+    if (path === '/api/auth/request-password-reset' && method === 'POST') return { ok: true };
+    if (path === '/api/auth/reset-password' && method === 'POST') {
+      if ((body as { token: string }).token !== 'good-token')
+        return new Response(JSON.stringify({ code: 'INVALID_TOKEN', message: 'Invalid token' }), {
+          status: 400,
+        });
+      this.signedIn = false;
+      return { status: true };
+    }
     if (path === '/api/auth/sign-out') {
       this.signedIn = false;
       return { success: true };
@@ -450,6 +463,7 @@ export class MockBackend {
       return {
         githubAuth: this.githubAuth,
         googleAuth: this.googleAuth,
+        passwordReset: this.passwordReset,
         ai: { requiresUserKey: true, model: 'claude-opus-5-5', keyTtlHours: 24 },
       };
     let inv = m(/^\/api\/pads\/invite\/([^/]+)$/);
@@ -482,6 +496,27 @@ export class MockBackend {
     if (!this.signedIn) return this.status(401, 'unauthorized', 'Sign in to continue.');
     if (path === '/api/me')
       return { user: { ...this.me, track: this.me.guest ? null : this.track } };
+    if (path === '/api/account') return { methods: this.signInMethods };
+    if (path === '/api/account/name' && method === 'PUT') {
+      this.me = { ...this.me, name: (body as { name: string }).name };
+      return { name: this.me.name };
+    }
+    if (path === '/api/account/delete' && method === 'POST') {
+      const req = DeleteAccountRequest.parse(body);
+      if (this.signInMethods.includes('password') && req.password !== 'correct-horse')
+        return this.status(403, 'wrong_password', 'That is not your password.');
+      this.signedIn = false;
+      return { ok: true };
+    }
+    if (path === '/api/auth/revoke-other-sessions') return { status: true };
+    if (path === '/api/auth/change-password') {
+      if ((body as { currentPassword: string }).currentPassword !== 'correct-horse')
+        return new Response(
+          JSON.stringify({ code: 'INVALID_PASSWORD', message: 'Invalid password' }),
+          { status: 400 },
+        );
+      return { token: 'tok', user: USER };
+    }
     if (path === '/api/me/track' && method === 'PUT') {
       if (this.me.guest)
         return this.status(403, 'account_required', 'Sign in with an account to do this');

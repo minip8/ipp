@@ -13,6 +13,9 @@ export const PROVIDER_ORDER: AiProvider[] = ['anthropic', 'openai', 'gemini', 'o
 export const providerLabel = (p: AiProvider | null | undefined) =>
   p ? AI_PROVIDERS[p].label : 'your AI provider';
 
+export const expiredText = (p: AiProvider, ttlHours: number) =>
+  `Your ${providerLabel(p)} key is no longer saved: a key is deleted after ${ttlHours === 24 ? 'a day' : `${ttlHours} hours`} without use. Paste it again.`;
+
 export const consoleUrl = (p: AiProvider) => AI_PROVIDERS[p].consoleKeysUrl;
 
 export function normalizeKey(raw: string): string {

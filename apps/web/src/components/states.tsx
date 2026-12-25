@@ -139,7 +139,16 @@ export function ErrorState({
   );
 }
 
-export function InlineError({ error, className }: { error: unknown; className?: string }) {
+export function InlineError({
+  error,
+  className,
+  children,
+}: {
+  error: unknown;
+  className?: string;
+  /** What to do about it, after the message. */
+  children?: React.ReactNode;
+}) {
   if (!error) return null;
   if (isQuantInterviewGuard(error))
     return (
@@ -166,7 +175,10 @@ export function InlineError({ error, className }: { error: unknown; className?: 
       )}
     >
       <AlertTriangleIcon className="mt-0.5 size-4 shrink-0" />
-      <span>{errorMessage(error)}</span>
+      <span>
+        {errorMessage(error)}
+        {children && <> {children}</>}
+      </span>
     </p>
   );
 }

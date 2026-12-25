@@ -5,6 +5,7 @@ import { createDb } from '@ipp/db';
 import { createPriceBook, type PriceBook } from '@ipp/interviewer';
 import { Redis } from 'ioredis';
 import type { Logger } from 'pino';
+import { afterPasswordReset } from './account/sessions';
 import { AiKeyStore } from './ai/keys';
 import { createAuth } from './auth';
 import type { Config } from './config';
@@ -47,13 +48,13 @@ export async function createApi(opts: ApiOptions): Promise<Api> {
   const redis = new Redis(config.redisUrl, { maxRetriesPerRequest: 3 });
   redis.on('error', (err) => log.warn({ err }, 'redis error'));
 
-  const ctx = {
+  const ctx: Ctx = {
     config,
     log,
     db: dbh.db,
     sql: dbh.sql,
     redis,
-    auth: createAuth(config, dbh.db, log),
+    auth: createAuth(config, dbh.db, log, (userId) => afterPasswordReset(ctx, userId)),
     limiter: new RateLimiter(redis, config.redisPrefix),
     rooms: createRooms(),
     tickets: new Tickets(redis, config.redisPrefix),
@@ -73,7 +74,7 @@ export async function createApi(opts: ApiOptions): Promise<Api> {
   ctx.runs = new RunService(ctx);
   ctx.ai = new InterviewerHost(ctx, opts.interviewerFactory);
   const events = new EventsGateway(ctx);
-  const lsp = new LspGateway(ctx);
+  ctx.lsp = new LspGateway(ctx);
   const app = createHttpApp(ctx);
 
   await ctx.runs.start();
@@ -135,7 +136,7 @@ export async function createApi(opts: ApiOptions): Promise<Api> {
           if (url.pathname === '/collab') return ctx.collab.handleUpgrade(req, socket, head);
           const m = PAD_WS.exec(url.pathname);
           if (m?.[1]) {
-            void (m[2] ? lsp : events)
+            void (m[2] ? ctx.lsp : events)
               .handleUpgrade(req, socket, head, m[1], url.searchParams.get('ticket'))
               .catch((err) => {
                 log.error({ err }, 'ws upgrade failed');
@@ -155,7 +156,7 @@ export async function createApi(opts: ApiOptions): Promise<Api> {
         : Promise.resolve();
       await ctx.runs.stop();
       events.stop();
-      lsp.stop();
+      ctx.lsp.stop();
       await ctx.collab.stop();
       ctx.rooms.closeAll();
       server?.closeIdleConnections();

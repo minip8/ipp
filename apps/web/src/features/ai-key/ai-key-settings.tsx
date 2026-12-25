@@ -8,10 +8,12 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { DailyLimitSection } from '@/features/ai-usage/daily-limit';
 import { loadStartPrefs, saveStartPrefs } from '@/lib/prefs';
 import { hasNothingToShow, useAiKey } from '@/lib/queries';
+import { useTrack } from '@/lib/track-hooks';
 import { KeyFacts } from './ai-key-dialog';
 import { AiKeyForm, ConsoleLink } from './ai-key-form';
 import { PROVIDER_ORDER, providerLabel } from './logic';
 import { ModelPicker } from './model-picker';
+import { WithoutKey } from './without-key';
 
 function NewInterviewModel() {
   const [prefs, setPrefs] = useState<ReturnType<typeof loadStartPrefs> | null>(null);
@@ -41,10 +43,11 @@ const USES = [
 
 export function AiKeySettings() {
   const status = useAiKey();
+  const track = useTrack();
   return (
-    <div className="mx-auto max-w-2xl px-4 py-8 sm:px-6">
-      <h1 className="text-xl font-semibold tracking-tight">AI key</h1>
-      <p className="mt-1 text-sm text-fg-muted">
+    <div>
+      <h2 className="sr-only">AI key</h2>
+      <p className="text-sm text-fg-muted">
         interview++ runs its AI features on your own API key from Anthropic, OpenAI, Google Gemini
         or OpenRouter, and never pays for model usage itself. Everything else (the editor, running
         code, quizzes) works without one.
@@ -83,6 +86,11 @@ export function AiKeySettings() {
             ))}
             .
           </p>
+          {status.data && status.data.state !== 'active' && (
+            <div className="text-sm text-fg-muted">
+              <WithoutKey track={track} />
+            </div>
+          )}
         </div>
       </Card>
 

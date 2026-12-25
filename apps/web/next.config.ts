@@ -29,6 +29,15 @@ const config: NextConfig = {
     return [
       { source: '/software', destination: '/software/interviews', permanent: false },
       { source: '/quant', destination: '/quant/interviews', permanent: false },
+      {
+        source: '/software/practice/problems',
+        destination: '/software/practice?view=problems',
+        permanent: false,
+      },
+      { source: '/interviews', destination: '/dashboard', permanent: false },
+      { source: '/pads', destination: '/dashboard', permanent: false },
+      { source: '/settings', destination: '/settings/account', permanent: false },
+      { source: '/login', destination: '/sign-in', permanent: false },
       { source: '/quant/drill', destination: '/quant/practice/drill', permanent: false },
     ];
   },

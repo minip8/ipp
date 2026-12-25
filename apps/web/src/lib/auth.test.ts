@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { safeNext } from './auth';
+import { safeNext, withNext } from './auth';
 
 describe('safeNext', () => {
   it('keeps same-origin paths', () => {
@@ -25,5 +25,15 @@ describe('safeNext', () => {
       const out = safeNext(v);
       expect(new URL(out, 'https://app.example').origin).toBe('https://app.example');
     }
+  });
+});
+
+describe('withNext', () => {
+  it('carries only a destination on this site', () => {
+    expect(withNext('/sign-in', '/connect?code=A&b=c')).toBe(
+      '/sign-in?next=%2Fconnect%3Fcode%3DA%26b%3Dc',
+    );
+    expect(withNext('/sign-in', '//evil.example')).toBe('/sign-in?next=%2Fdashboard');
+    expect(withNext('/sign-in', null)).toBe('/sign-in');
   });
 });

@@ -8,8 +8,10 @@ import type { z } from 'zod';
 import type { SessionUser } from '../auth';
 import { normalizeIp } from '../config';
 import type { Ctx } from '../context';
+import { accountRoutes } from '../routes/account';
 import { aiKeyRoutes } from '../routes/ai-key';
 import { aiUsageRoutes } from '../routes/ai-usage';
+import { authRoutes } from '../routes/auth';
 import { drillRoutes } from '../routes/drill';
 import { editorRoutes } from '../routes/editors';
 import { interviewTemplateRoutes } from '../routes/interview-templates';
@@ -19,7 +21,7 @@ import { miscRoutes } from '../routes/misc';
 import { padRoutes } from '../routes/pads';
 import { quizRoutes } from '../routes/quiz';
 import { runRoutes } from '../routes/runs';
-import { forbidden, HttpError, rateLimited, unauthorized, validationError } from './errors';
+import { forbidden, HttpError, unauthorized, validationError } from './errors';
 
 export type Env = {
   Bindings: { incoming?: IncomingMessage };
@@ -189,37 +191,8 @@ export function createHttpApp(ctx: Ctx): Hono<Env> {
     return bodyLimit({ maxSize: 64 * 1024, onError: tooLarge })(c, next);
   });
 
-  // Better Auth. Credential endpoints are rate limited per IP.
-  app.on(['GET', 'POST'], '/api/auth/*', async (c) => {
-    // Guest users are created only by joining a room (POST /api/pads/join-guest), never here.
-    if (/^\/api\/auth\/(sign-in\/anonymous|delete-anonymous-user)\/?$/.test(c.req.path))
-      return c.json(new HttpError(404, 'not_found', 'Not found').toBody(), 404);
-    if (c.req.method === 'POST') {
-      const l = ctx.config.limits.auth;
-      const ip = c.get('ip');
-      const wait = await ctx.limiter.hit([
-        { key: `auth:ip:${ip}:burst`, ...l.ipBurst },
-        { key: `auth:ip:${ip}:day`, ...l.ipDaily },
-      ]);
-      if (wait > 0) throw rateLimited(wait);
-    }
-    if (c.req.method === 'POST' && c.req.path === '/api/auth/sign-out') {
-      const session = await ctx.auth.api
-        .getSession({ headers: c.req.raw.headers })
-        .catch(() => null);
-      const res = await ctx.auth.handler(c.req.raw);
-      if (res.ok && session?.user) {
-        const userId = session.user.id;
-        try {
-          if (await ctx.aiKeys.delete(userId)) await ctx.ai.keyChanged(userId);
-        } catch (err) {
-          log.warn({ err: String(err), userId }, 'removing AI key on sign-out failed');
-        }
-      }
-      return res;
-    }
-    return ctx.auth.handler(c.req.raw);
-  });
+  // Before the session is read: these answer for themselves.
+  app.route('/api', authRoutes(ctx));
 
   app.use('/api/*', async (c, next) => {
     const session = await ctx.auth.api.getSession({ headers: c.req.raw.headers });
@@ -237,6 +210,7 @@ export function createHttpApp(ctx: Ctx): Hono<Env> {
   });
 
   app.route('/api', miscRoutes(ctx));
+  app.route('/api', accountRoutes(ctx));
   app.route('/api', aiKeyRoutes(ctx));
   app.route('/api', aiUsageRoutes(ctx));
   app.route('/api', padRoutes(ctx));

@@ -8,11 +8,13 @@ import {
   type AiProvider,
   SaveAiKeyRequest,
 } from '@ipp/contracts';
+import { user as users } from '@ipp/db';
+import { eq } from '@ipp/db/orm';
 import { fallbackModels } from '@ipp/interviewer';
 import { Hono } from 'hono';
 import type { Ctx } from '../context';
 import { type Env, parseBody, requireAccount } from '../http/app';
-import { conflict, HttpError, rateLimited, unavailable } from '../http/errors';
+import { conflict, HttpError, rateLimited, unauthorized, unavailable } from '../http/errors';
 import { defaultModel } from '../interviewer/wiring';
 
 function rejectedMessage(provider: AiProvider, problem: AiKeyProblem, model: string): string {
@@ -89,6 +91,12 @@ export function aiKeyRoutes(ctx: Ctx) {
       );
     }
     await ctx.aiKeys.save(user.id, provider, apiKey);
+    // The account may have been deleted while the provider was asked.
+    const [still] = await ctx.db.select({ id: users.id }).from(users).where(eq(users.id, user.id));
+    if (!still) {
+      await ctx.aiKeys.delete(user.id);
+      throw unauthorized();
+    }
     ctx.log.info({ userId: user.id, provider }, 'AI key saved');
     await ctx.ai
       .keyChanged(user.id)

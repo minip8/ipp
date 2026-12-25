@@ -31,6 +31,21 @@ test('refusing an editor', async ({ page }) => {
   expect(b.editorDecisions).toEqual([false]);
 });
 
+test('the wrong account: sign out, and come back to the same code', async ({ page }) => {
+  const b = await setup(page, (b) => {
+    b.editorCode = CODE;
+  });
+  await page.goto(`/connect?code=${CODE}`);
+  await page.getByRole('button', { name: 'Use another account' }).click();
+  await expect(page).toHaveURL(`/sign-in?next=${encodeURIComponent(`/connect?code=${CODE}`)}`);
+  expect(b.signedIn).toBe(false);
+  await page.getByLabel('Email').fill('grace@example.com');
+  await page.getByLabel('Password').fill('correct-horse');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByTestId('connect-code')).toHaveText(CODE);
+  expect(b.editorDecisions).toEqual([]);
+});
+
 test('disconnecting an editor', async ({ page }) => {
   await setup(page, (b) => {
     const at = new Date().toISOString();

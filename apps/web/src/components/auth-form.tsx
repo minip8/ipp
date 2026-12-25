@@ -1,15 +1,32 @@
 'use client';
+import { cleanName, PASSWORD_MIN } from '@ipp/contracts';
 import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { type FormEvent, useEffect, useState } from 'react';
+import {
+  type FormEvent,
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { ApiRequestError } from '@/lib/api';
-import { auth, safeNext, socialErrorMessage } from '@/lib/auth';
-import { qk, useConfig, useMe } from '@/lib/queries';
-import { Logo } from './logo';
+import {
+  auth,
+  authErrorField,
+  isExistingAccount,
+  safeNext,
+  socialErrorMessage,
+  typedEmail,
+  withNext,
+} from '@/lib/auth';
+import { hasNothingToShow, qk, useConfig, useMe } from '@/lib/queries';
+import { AuthShell } from './auth-shell';
 import { InlineError, useRetryCountdown } from './states';
 import { Button } from './ui/button';
 import { FieldHint, Input, Label } from './ui/input';
+import { Skeleton } from './ui/skeleton';
 import { Spinner } from './ui/spinner';
 
 function GitHubIcon() {
@@ -43,42 +60,85 @@ function GoogleIcon() {
   );
 }
 
+const LINK = 'font-medium text-accent-text hover:underline';
+
+type Provider = 'google' | 'github';
+const PROVIDERS: { id: Provider; label: string; icon: () => ReactNode }[] = [
+  { id: 'google', label: 'Google', icon: GoogleIcon },
+  { id: 'github', label: 'GitHub', icon: GitHubIcon },
+];
+
 export function AuthForm({ mode }: { mode: 'sign-in' | 'sign-up' }) {
   const router = useRouter();
   const search = useSearchParams();
-  const next = safeNext(search.get('next'));
+  const rawNext = search.get('next');
+  const next = safeNext(rawNext);
   const qc = useQueryClient();
   const config = useConfig();
   const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(typedEmail.get);
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
+  const [leaving, setLeaving] = useState<Provider | null>(null);
   const socialError = socialErrorMessage(search.get('error'));
   const [error, setError] = useState<unknown>(socialError ? new Error(socialError) : null);
   const wait = useRetryCountdown(error);
   const isSignUp = mode === 'sign-up';
-  const hasSocial = Boolean(config.data?.githubAuth || config.data?.googleAuth);
+  const social = PROVIDERS.filter((p) =>
+    p.id === 'google' ? config.data?.googleAuth : config.data?.githubAuth,
+  );
+  const noConfig = hasNothingToShow(config);
   const me = useMe();
   const signedIn = Boolean(me.data && !me.data.guest);
   useEffect(() => {
     if (signedIn) router.replace(next);
   }, [signedIn, next, router]);
 
-  async function social(provider: 'github' | 'google') {
+  // What was typed, or filled in by a password manager, before React took over the server's HTML:
+  // it is in the fields but not in the state, and the next render would empty them.
+  const form = useRef<HTMLFormElement>(null);
+  useLayoutEffect(() => {
+    const typed = (field: string) => {
+      const input = form.current?.elements.namedItem(field);
+      return input instanceof HTMLInputElement ? input.value : '';
+    };
+    setName((v) => v || typed('name'));
+    setEmail((v) => v || typed('email'));
+    setPassword((v) => v || typed('password'));
+  }, []);
+
+  // Back from the provider's page, the browser may show this one as it was left.
+  useEffect(() => {
+    const shown = (e: PageTransitionEvent) => {
+      if (e.persisted) setLeaving(null);
+    };
+    window.addEventListener('pageshow', shown);
+    return () => window.removeEventListener('pageshow', shown);
+  }, []);
+
+  async function onSocial(provider: Provider) {
+    setLeaving(provider);
+    setError(null);
     try {
-      await auth.social(provider, next);
+      await auth.social(provider, next, withNext(isSignUp ? '/sign-up' : '/sign-in', rawNext));
     } catch (err) {
       setError(err);
+      setLeaving(null);
     }
   }
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
+    if (isSignUp && !cleanName(name)) {
+      setError(new ApiRequestError(400, 'INVALID_NAME', 'Enter your name.'));
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
-      if (isSignUp) await auth.signUp(name.trim(), email.trim(), password);
+      if (isSignUp) await auth.signUp(cleanName(name), email.trim(), password);
       else await auth.signIn(email.trim(), password);
+      typedEmail.set('');
       qc.removeQueries({ queryKey: qk.me });
       await qc.invalidateQueries();
       router.replace(next);
@@ -88,134 +148,176 @@ export function AuthForm({ mode }: { mode: 'sign-in' | 'sign-up' }) {
     }
   }
 
-  const fieldError = (field: 'email' | 'password') =>
-    error instanceof ApiRequestError &&
-    (error.status === 401 || error.status === 422 || error.status === 400) &&
-    field === 'password';
+  const wrong = authErrorField(error);
+  const exists = isExistingAccount(error);
+  const refused = !isSignUp && error instanceof ApiRequestError && error.status === 401;
+  const keepEmail = () => typedEmail.set(email.trim());
 
   if (signedIn) return <div className="min-h-dvh bg-bg" data-app-shell />;
 
   return (
-    <div className="flex min-h-dvh flex-col bg-bg" data-app-shell>
-      <header className="flex h-14 shrink-0 items-center px-4 sm:px-6">
-        <Logo />
-      </header>
-      <main className="flex flex-1 items-start justify-center px-4 pt-[4vh] pb-16 sm:pt-[8vh]">
-        <div className="w-full max-w-[380px]">
-          <h1 className="text-xl font-semibold tracking-tight">
-            {isSignUp ? 'Create your account' : 'Welcome back'}
-          </h1>
-
-          {hasSocial && (
-            <>
-              <div className="mt-6 space-y-2.5">
-                {config.data?.googleAuth && (
-                  <Button size="lg" className="w-full" onClick={() => social('google')}>
-                    <GoogleIcon /> Continue with Google
-                  </Button>
-                )}
-                {config.data?.githubAuth && (
-                  <Button size="lg" className="w-full" onClick={() => social('github')}>
-                    <GitHubIcon /> Continue with GitHub
-                  </Button>
-                )}
+    <AuthShell title={isSignUp ? 'Create your account' : 'Welcome back'}>
+      {(config.isPending || noConfig || social.length > 0) && (
+        <>
+          <div className="mt-6 space-y-2.5">
+            {config.isPending ? (
+              // As tall as the two buttons, so that the form below does not move when they come.
+              <div className="space-y-2.5" role="status" aria-busy="true" aria-label="Loading">
+                <Skeleton className="h-10" />
+                <Skeleton className="h-10" />
               </div>
-              <div className="my-5 flex items-center gap-3 text-2xs font-medium tracking-wider text-fg-subtle uppercase">
-                <span className="h-px flex-1 bg-border" /> or with email{' '}
-                <span className="h-px flex-1 bg-border" />
-              </div>
-            </>
-          )}
-
-          <form
-            onSubmit={onSubmit}
-            className={hasSocial ? 'space-y-4' : 'mt-6 space-y-4'}
-            noValidate={false}
-          >
-            {isSignUp && (
-              <div className="space-y-1.5">
-                <Label htmlFor="name">Name</Label>
-                <Input
-                  id="name"
-                  name="name"
-                  autoComplete="name"
-                  autoCapitalize="words"
-                  enterKeyHint="next"
-                  required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  maxLength={80}
-                />
-              </div>
+            ) : noConfig ? (
+              <p role="alert" className="text-sm text-fg-muted">
+                Could not check whether you can sign in with Google or GitHub.{' '}
+                <button type="button" className={LINK} onClick={() => config.refetch()}>
+                  Try again
+                </button>
+              </p>
+            ) : (
+              social.map(({ id, label, icon: Icon }) => (
+                <Button
+                  key={id}
+                  size="lg"
+                  className="w-full"
+                  disabled={busy || leaving !== null}
+                  onClick={() => onSocial(id)}
+                >
+                  {leaving === id ? <Spinner /> : <Icon />} Continue with {label}
+                </Button>
+              ))
             )}
-            <div className="space-y-1.5">
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                name="email"
-                type="email"
-                inputMode="email"
-                autoComplete={isSignUp ? 'email' : 'username'}
-                autoCapitalize="none"
-                autoCorrect="off"
-                spellCheck={false}
-                enterKeyHint="next"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                aria-invalid={fieldError('email') || undefined}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="password">Password</Label>
-              <Input
-                id="password"
-                name="password"
-                type="password"
-                autoComplete={isSignUp ? 'new-password' : 'current-password'}
-                autoCapitalize="none"
-                autoCorrect="off"
-                spellCheck={false}
-                enterKeyHint={isSignUp ? 'done' : 'go'}
-                required
-                minLength={isSignUp ? 8 : undefined}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                aria-invalid={fieldError('password') || undefined}
-                aria-describedby={isSignUp ? 'password-hint' : undefined}
-              />
-              {isSignUp && <FieldHint id="password-hint">At least 8 characters.</FieldHint>}
-            </div>
-            <InlineError error={error} />
-            <Button
-              type="submit"
-              variant="primary"
-              size="lg"
-              className="w-full"
-              disabled={busy || wait > 0}
-            >
-              {busy && <Spinner />}
-              {wait > 0 ? `Try again in ${wait}s` : isSignUp ? 'Create account' : 'Sign in'}
-            </Button>
-          </form>
+          </div>
+          <div className="my-5 flex items-center gap-3 text-2xs font-medium tracking-wider text-fg-subtle uppercase">
+            <span className="h-px flex-1 bg-border" /> or with email{' '}
+            <span className="h-px flex-1 bg-border" />
+          </div>
+        </>
+      )}
 
-          {!isSignUp && next.startsWith('/pads/') && (
-            <p className="mt-6 text-sm text-fg-muted">
-              Joined with an invite link? Open that link again instead: you do not need an account.
-            </p>
-          )}
-
-          <p className="mt-6 text-sm text-fg-muted">
-            {isSignUp ? 'Already have an account? ' : 'New here? '}
-            <Link
-              className="font-medium text-accent-text hover:underline"
-              href={`${isSignUp ? '/sign-in' : '/sign-up'}${search.get('next') ? `?next=${encodeURIComponent(next)}` : ''}`}
-            >
-              {isSignUp ? 'Sign in' : 'Create an account'}
-            </Link>
-          </p>
+      <form
+        ref={form}
+        onSubmit={onSubmit}
+        className={config.isSuccess && social.length === 0 ? 'mt-6 space-y-4' : 'space-y-4'}
+        noValidate={false}
+      >
+        {isSignUp && (
+          <div className="space-y-1.5">
+            <Label htmlFor="name">Name</Label>
+            <Input
+              id="name"
+              name="name"
+              autoComplete="name"
+              autoCapitalize="words"
+              enterKeyHint="next"
+              required
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              maxLength={80}
+              aria-invalid={wrong === 'name' || undefined}
+            />
+          </div>
+        )}
+        <div className="space-y-1.5">
+          <Label htmlFor="email">Email</Label>
+          <Input
+            id="email"
+            name="email"
+            type="email"
+            inputMode="email"
+            autoComplete={isSignUp ? 'email' : 'username'}
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            enterKeyHint="next"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            aria-invalid={wrong === 'email' || undefined}
+          />
         </div>
-      </main>
-    </div>
+        <div className="space-y-1.5">
+          <div className="flex items-baseline justify-between gap-3">
+            <Label htmlFor="password">Password</Label>
+            {!isSignUp && config.data?.passwordReset && (
+              <Link
+                href={withNext('/forgot-password', rawNext)}
+                onClick={keepEmail}
+                className={`text-xs ${LINK}`}
+              >
+                Forgot password?
+              </Link>
+            )}
+          </div>
+          <Input
+            id="password"
+            name="password"
+            type="password"
+            autoComplete={isSignUp ? 'new-password' : 'current-password'}
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            enterKeyHint={isSignUp ? 'done' : 'go'}
+            required
+            minLength={isSignUp ? PASSWORD_MIN : undefined}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            aria-invalid={wrong === 'password' || undefined}
+            aria-describedby={isSignUp ? 'password-hint' : undefined}
+          />
+          {isSignUp && (
+            <FieldHint id="password-hint">At least {PASSWORD_MIN} characters.</FieldHint>
+          )}
+        </div>
+        <InlineError
+          error={
+            exists
+              ? new Error('You already have an account with this email.')
+              : refused
+                ? new Error('Invalid email or password.')
+                : error
+          }
+        >
+          {exists ? (
+            <Link
+              href={withNext('/sign-in', rawNext)}
+              onClick={keepEmail}
+              className="font-medium underline underline-offset-2"
+            >
+              Sign in
+            </Link>
+          ) : refused && social.length > 0 ? (
+            // Always the same, so that it does not tell whether there is such an account.
+            `If you signed up with ${social.map((p) => p.label).join(' or ')}, use that button above.`
+          ) : null}
+        </InlineError>
+        <Button
+          type="submit"
+          variant="primary"
+          size="lg"
+          className="w-full"
+          disabled={busy || leaving !== null || wait > 0}
+        >
+          {busy && <Spinner />}
+          {wait > 0 ? `Try again in ${wait}s` : isSignUp ? 'Create account' : 'Sign in'}
+        </Button>
+      </form>
+
+      {!isSignUp && next.startsWith('/pads/') && (
+        <p className="mt-6 text-sm text-fg-muted">
+          Joined with an invite link? Open that link again instead: you do not need an account.
+        </p>
+      )}
+
+      <p className="mt-6 text-sm text-fg-muted">
+        {isSignUp ? 'Already have an account? ' : 'New here? '}
+        <Link
+          className={LINK}
+          href={withNext(isSignUp ? '/sign-in' : '/sign-up', rawNext)}
+          onClick={keepEmail}
+        >
+          {isSignUp ? 'Sign in' : 'Create an account'}
+        </Link>
+      </p>
+    </AuthShell>
   );
 }

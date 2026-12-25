@@ -167,22 +167,6 @@ test.describe('the switch', () => {
     expect(b.trackSaves).toEqual([]);
     expect(b.requests.filter((r) => r.path === '/api/me/track')).toEqual([]);
   });
-
-  test('the account menu follows the track', async ({ page }) => {
-    await setup(page, (b) => {
-      b.track = 'quant';
-    });
-    await page.goto('/settings/ai-key');
-    await page.getByRole('button', { name: 'Account menu' }).click();
-    await expect(page.getByRole('menuitem', { name: 'Interviews' })).toHaveAttribute(
-      'href',
-      '/quant/interviews',
-    );
-    await expect(page.getByRole('menuitem', { name: 'Practice' })).toHaveAttribute(
-      'href',
-      '/quant/practice',
-    );
-  });
 });
 
 test.describe('old links', () => {

@@ -30,6 +30,9 @@ x-app-env: &app-env
   GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
   GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
   GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+  MAIL_API_KEY: ${MAIL_API_KEY:-}
+  MAIL_FROM: ${MAIL_FROM:-}
+  MAIL_API_URL: ${MAIL_API_URL:-}
   # Caddy and the web container, by their fixed addresses below. Caddy replaces any
   # client-supplied X-Forwarded-For, so the value the API sees is the real client address.
   TRUSTED_PROXIES: 172.28.0.2,172.28.0.3
