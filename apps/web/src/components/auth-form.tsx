@@ -3,7 +3,14 @@ import { cleanName, PASSWORD_MIN } from '@ipp/contracts';
 import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { type FormEvent, type ReactNode, useEffect, useState } from 'react';
+import {
+  type FormEvent,
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { ApiRequestError } from '@/lib/api';
 import {
   auth,
@@ -86,6 +93,19 @@ export function AuthForm({ mode }: { mode: 'sign-in' | 'sign-up' }) {
   useEffect(() => {
     if (signedIn) router.replace(next);
   }, [signedIn, next, router]);
+
+  // What was typed, or filled in by a password manager, before React took over the server's HTML:
+  // it is in the fields but not in the state, and the next render would empty them.
+  const form = useRef<HTMLFormElement>(null);
+  useLayoutEffect(() => {
+    const typed = (field: string) => {
+      const input = form.current?.elements.namedItem(field);
+      return input instanceof HTMLInputElement ? input.value : '';
+    };
+    setName((v) => v || typed('name'));
+    setEmail((v) => v || typed('email'));
+    setPassword((v) => v || typed('password'));
+  }, []);
 
   // Back from the provider's page, the browser may show this one as it was left.
   useEffect(() => {
@@ -175,6 +195,7 @@ export function AuthForm({ mode }: { mode: 'sign-in' | 'sign-up' }) {
       )}
 
       <form
+        ref={form}
         onSubmit={onSubmit}
         className={config.isSuccess && social.length === 0 ? 'mt-6 space-y-4' : 'space-y-4'}
         noValidate={false}
