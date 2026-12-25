@@ -1,17 +1,25 @@
 'use client';
-import { padTrack } from '@ipp/contracts';
+import { type Pad, padTrack } from '@ipp/contracts';
 import {
   ClockIcon,
+  EyeIcon,
+  EyeOffIcon,
   FileBarChartIcon,
   FlagIcon,
+  HourglassIcon,
   KeyboardIcon,
   MoreVerticalIcon,
+  PencilIcon,
+  PlayIcon,
+  PlusIcon,
+  RotateCcwIcon,
   Settings2Icon,
   UserPlusIcon,
   WifiOffIcon,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { toast } from 'sonner';
 import { DifficultyBadge, RoundBadge } from '@/components/domain';
 import { LogoMark } from '@/components/logo';
 import { Button } from '@/components/ui/button';
@@ -19,6 +27,7 @@ import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@/compo
 import { Tooltip } from '@/components/ui/tooltip';
 import { soloDetail, soloHome } from '@/features/problem/logic';
 import { hostOf } from '@/features/room/logic';
+import { RenameRoomDialog } from '@/features/room/rename-dialog';
 import { formatTimeOfDay } from '@/lib/format';
 import { useSessionEnded } from '@/lib/session';
 import { storage } from '@/lib/storage';
@@ -29,7 +38,7 @@ import { SharePopover } from './dialogs';
 import { People } from './people';
 import { usePad, useSaveState } from './session';
 import { StageChip, useStage } from './stage';
-import { timerView } from './timer';
+import { clockNews, timerView } from './timer';
 
 function endLabel(state: Parameters<typeof soloDetail>[0], hasNext: boolean | undefined) {
   if (hasNext) return 'End stage';
@@ -46,14 +55,21 @@ export function useNow(intervalMs = 1000) {
 }
 
 function Timer() {
-  const { state } = usePad();
+  const { state, isHost, changeClock } = usePad();
   const now = useNow();
   const [hidden, setHidden] = useState(false);
   useEffect(() => setHidden(storage.get('ipp:timer-hidden', false)), []);
   const { pad } = state;
   const ended = pad.status === 'ended';
   const clock = timerView(pad, now);
-  const { over, warn } = clock;
+  const { over, warn, left } = clock;
+  const waiting = !ended && Boolean(pad.clockWaiting);
+  const before = useRef<number | null>(null);
+  useEffect(() => {
+    const news = clockNews(before.current, left);
+    before.current = left;
+    if (news) toast.message(news);
+  }, [left]);
   const label = ended ? 'Ended' : clock.label;
   const toggle = () => {
     setHidden((h) => {
@@ -61,33 +77,62 @@ function Timer() {
       return !h;
     });
   };
-  return (
-    <Tooltip
-      label={`${pad.durationMin === null ? 'No time limit' : `${pad.durationMin} min interview`}, started ${formatTimeOfDay(pad.startedAt)}. Click to ${hidden ? 'show' : 'hide'} the timer.`}
+  const controls = isHost && !ended;
+  const about = `${pad.durationMin === null ? 'No time limit' : `${pad.durationMin} min interview`}, ${
+    waiting ? 'starts when your candidate joins' : `started ${formatTimeOfDay(pad.startedAt)}`
+  }.`;
+  const spoken = waiting
+    ? `Clock: ${label}, starts when your candidate joins`
+    : `Time ${clock.elapsed ? 'elapsed' : over ? 'over' : 'left'}: ${label}`;
+  const button = (
+    <button
+      type="button"
+      onClick={controls ? undefined : toggle}
+      data-testid="timer"
+      aria-label={controls ? `${spoken}. Change the clock` : hidden ? 'Show timer' : spoken}
+      className={cn(
+        'inline-flex h-7 items-center gap-1.5 rounded-md px-2 font-mono text-sm tabular transition-colors hover:bg-surface-3 max-lg:h-9',
+        over ? 'bg-bad-soft text-bad-text' : warn ? 'bg-warn-soft text-warn-text' : 'text-fg-muted',
+      )}
     >
-      <button
-        type="button"
-        onClick={toggle}
-        data-testid="timer"
-        aria-label={
-          hidden
-            ? 'Show timer'
-            : `Time ${clock.elapsed ? 'elapsed' : over ? 'over' : 'left'}: ${label}`
-        }
-        className={cn(
-          'inline-flex h-7 items-center gap-1.5 rounded-md px-2 font-mono text-sm tabular transition-colors hover:bg-surface-3 max-lg:h-9',
-          over
-            ? 'bg-bad-soft text-bad-text'
-            : warn
-              ? 'bg-warn-soft text-warn-text'
-              : 'text-fg-muted',
-        )}
-      >
+      {waiting ? (
+        <HourglassIcon className="size-3.5" aria-hidden />
+      ) : (
         <ClockIcon className="size-3.5" aria-hidden />
-        {!hidden && <span>{label}</span>}
-        {!hidden && over && !ended && <span className="font-sans text-2xs font-medium">over</span>}
-      </button>
-    </Tooltip>
+      )}
+      {!hidden && <span className={cn(waiting && 'opacity-60')}>{label}</span>}
+      {!hidden && over && !ended && <span className="font-sans text-2xs font-medium">over</span>}
+    </button>
+  );
+  if (!controls)
+    return (
+      <Tooltip label={`${about} Click to ${hidden ? 'show' : 'hide'} the timer.`}>{button}</Tooltip>
+    );
+  return (
+    <Menu>
+      <Tooltip label={about}>
+        <MenuTrigger asChild>{button}</MenuTrigger>
+      </Tooltip>
+      <MenuContent align="end" className="w-56">
+        {pad.durationMin !== null &&
+          ([5, 15] as const).map((minutes) => (
+            <MenuItem
+              key={minutes}
+              onSelect={() => void changeClock({ action: 'extend', minutes })}
+            >
+              <PlusIcon /> {minutes} more minutes
+            </MenuItem>
+          ))}
+        <MenuItem onSelect={() => void changeClock({ action: 'restart' })}>
+          {waiting ? <PlayIcon /> : <RotateCcwIcon />}{' '}
+          {waiting ? 'Start the clock now' : 'Restart the clock'}
+        </MenuItem>
+        <MenuSeparator />
+        <MenuItem onSelect={toggle}>
+          {hidden ? <EyeIcon /> : <EyeOffIcon />} {hidden ? 'Show the time' : 'Hide the time'}
+        </MenuItem>
+      </MenuContent>
+    </Menu>
   );
 }
 
@@ -205,8 +250,12 @@ function Home({ className }: { className?: string }) {
   );
 }
 
+const heading = ({ pad, problem }: { pad: Pad; problem: { title: string } | null }) =>
+  pad.titled ? pad.title : (problem?.title ?? pad.title);
+
 function CompactTopBar({ onSettings, onShortcuts, onEnd, onShare }: TopBarProps) {
-  const { state, readOnly, isRoom, isHost } = usePad();
+  const { state, readOnly, isRoom, isHost, rename } = usePad();
+  const [renaming, setRenaming] = useState(false);
   const stage = useStage();
   const canShare = !readOnly && Boolean(state.pad.shareToken) && Boolean(onShare);
   const canEnd = !readOnly && state.role === 'owner';
@@ -214,9 +263,7 @@ function CompactTopBar({ onSettings, onShortcuts, onEnd, onShare }: TopBarProps)
   return (
     <header className="flex h-12 shrink-0 items-center gap-1.5 border-b border-border bg-surface pr-1 pl-2">
       <Home className="flex size-9 shrink-0 items-center justify-center" />
-      <h1 className="min-w-0 flex-1 truncate text-sm font-semibold">
-        {state.problem?.title ?? state.pad.title}
-      </h1>
+      <h1 className="min-w-0 flex-1 truncate text-sm font-semibold">{heading(state)}</h1>
       <StageChip compact />
       <div className="flex shrink-0 items-center gap-0.5">
         <Connection />
@@ -234,6 +281,11 @@ function CompactTopBar({ onSettings, onShortcuts, onEnd, onShare }: TopBarProps)
                 <UserPlusIcon /> {isRoom ? 'Invite your candidate' : 'Invite'}
               </MenuItem>
             )}
+            {isHost && (
+              <MenuItem onSelect={() => setRenaming(true)}>
+                <PencilIcon /> Name the room
+              </MenuItem>
+            )}
             {onSettings && (
               <MenuItem onSelect={onSettings}>
                 <Settings2Icon /> Editor settings
@@ -244,7 +296,9 @@ function CompactTopBar({ onSettings, onShortcuts, onEnd, onShare }: TopBarProps)
                 <KeyboardIcon /> Keyboard shortcuts
               </MenuItem>
             )}
-            {(canEnd || canReport) && (canShare || onSettings || onShortcuts) && <MenuSeparator />}
+            {(canEnd || canReport) && (canShare || isHost || onSettings || onShortcuts) && (
+              <MenuSeparator />
+            )}
             {canEnd && (
               <MenuItem onSelect={onEnd}>
                 <FlagIcon /> {endLabel(state, stage?.hasNext)}
@@ -260,13 +314,22 @@ function CompactTopBar({ onSettings, onShortcuts, onEnd, onShare }: TopBarProps)
           </MenuContent>
         </Menu>
       </div>
+      {isHost && (
+        <RenameRoomDialog
+          open={renaming}
+          onOpenChange={setRenaming}
+          pad={state.pad}
+          save={rename}
+        />
+      )}
     </header>
   );
 }
 
 export function TopBar(props: TopBarProps) {
   const { onSettings, onShortcuts, onEnd, compact } = props;
-  const { state, readOnly, isRoom, isHost } = usePad();
+  const { state, readOnly, isRoom, isHost, rename } = usePad();
+  const [renaming, setRenaming] = useState(false);
   const stage = useStage();
   const host = hostOf(state.members);
   if (compact) return <CompactTopBar {...props} />;
@@ -275,9 +338,27 @@ export function TopBar(props: TopBarProps) {
       <Home />
       <span className="h-4 w-px bg-border" aria-hidden />
       <div className="flex min-w-0 items-center gap-2">
-        <h1 className="truncate text-sm font-semibold">
-          {state.problem?.title ?? state.pad.title}
-        </h1>
+        <h1 className="truncate text-sm font-semibold">{heading(state)}</h1>
+        {isHost && (
+          <>
+            <Tooltip label="Name the room">
+              <Button
+                size="icon-xs"
+                variant="ghost"
+                aria-label="Name the room"
+                onClick={() => setRenaming(true)}
+              >
+                <PencilIcon />
+              </Button>
+            </Tooltip>
+            <RenameRoomDialog
+              open={renaming}
+              onOpenChange={setRenaming}
+              pad={state.pad}
+              save={rename}
+            />
+          </>
+        )}
         <StageChip />
         {state.problem && <DifficultyBadge difficulty={state.problem.difficulty} />}
         {state.round && <RoundBadge round={state.round} />}

@@ -43,6 +43,7 @@ import {
   MinigameOverview,
   Pad,
   PadDetail,
+  PadFeedback,
   PadProblem,
   PadSummary,
   Playback,
@@ -67,8 +68,10 @@ import {
   RecordMinigameRunResponse,
   Report,
   RoomAccess,
+  type RoomClockRequest,
   Run,
   type SaveInterviewTemplateRequest,
+  type SendFeedbackRequest,
   type SetAiLimitsRequest,
   SetNameResponse,
   type SetTrackRequest,
@@ -276,6 +279,13 @@ export const api = {
   removeMember: (id: string, userId: string) =>
     request(`/pads/${id}/host/members/${encodeURIComponent(userId)}`, RoomAccess, {
       method: 'DELETE',
+    }),
+  changeClock: (id: string, body: RoomClockRequest) =>
+    request(`/pads/${id}/host/clock`, Pad, { method: 'POST', body }),
+  sendFeedback: (id: string, text: string) =>
+    request(`/pads/${id}/host/feedback`, PadFeedback, {
+      method: 'PUT',
+      body: { text } satisfies SendFeedbackRequest,
     }),
   replaceInvite: (id: string) => request(`/pads/${id}/host/invite`, RoomAccess, { method: 'POST' }),
   reviewSolution: (id: string, question?: string) =>

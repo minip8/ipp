@@ -18,7 +18,18 @@ export function authorName(m: Pick<Message, 'role' | 'userId'>, members: PadMemb
   return m.role === 'interviewer' ? 'Interviewer' : 'Candidate';
 }
 
-function nameList(names: string[]): string {
+export const ROOM_NAME_MAX = 120;
+
+/** The line that tells rooms on the same problem apart: the room's own name, and who was in it. */
+export function roomNote(
+  room: { title: string; titled?: boolean; problemTitle: string | null },
+  people: string[],
+): string {
+  const name = room.titled && room.problemTitle !== null ? room.title : null;
+  return [name, people.length ? `with ${nameList(people)}` : null].filter(Boolean).join(' · ');
+}
+
+export function nameList(names: string[]): string {
   if (names.length <= 1) return names[0] ?? '';
   if (names.length === 2) return `${names[0]} and ${names[1]}`;
   if (names.length === 3) return `${names[0]}, ${names[1]} and ${names[2]}`;

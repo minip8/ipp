@@ -7,9 +7,10 @@ import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'rea
 import { CategoryBadge, DifficultyBadge, LANG_LABEL } from '@/components/domain';
 import { InlineError } from '@/components/states';
 import { Button } from '@/components/ui/button';
-import { Label } from '@/components/ui/input';
+import { FieldHint, Input, Label } from '@/components/ui/input';
 import { Segmented } from '@/components/ui/segmented';
 import { Spinner } from '@/components/ui/spinner';
+import { ROOM_NAME_MAX } from '@/features/room/logic';
 import { api } from '@/lib/api';
 import { useFitBelow, useOnScreen } from '@/lib/layout-hooks';
 import { loadStartPrefs, type StartPrefs, saveStartPrefs } from '@/lib/prefs';
@@ -56,7 +57,8 @@ export function HostSetup({ header }: { header?: ReactNode }) {
   const [rolled, setRolled] = useState(false);
   const [blankChosen, setBlankChosen] = useState(false);
   const [prefs, setPrefs] = useState<StartPrefs>(() => loadStartPrefs());
-  const ids = { lang: useId(), dur: useId() };
+  const [name, setName] = useState('');
+  const ids = { lang: useId(), dur: useId(), name: useId() };
 
   const current = library.find((p) => p.slug === selected);
   const pool = useMemo(() => randomPool(filtered, prefs.language), [filtered, prefs.language]);
@@ -107,6 +109,7 @@ export function HostSetup({ header }: { header?: ReactNode }) {
         ...(current ? { problemSlug: current.slug } : { blank: true }),
         language,
         durationMin: prefs.durationMin,
+        ...(name.trim() ? { title: name.trim() } : {}),
       });
     },
     onSuccess: (pad) => {
@@ -266,6 +269,17 @@ export function HostSetup({ header }: { header?: ReactNode }) {
                   { value: NO_LIMIT, label: 'No limit' },
                 ]}
               />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor={ids.name}>Room name (optional)</Label>
+              <Input
+                id={ids.name}
+                value={name}
+                maxLength={ROOM_NAME_MAX}
+                onChange={(e) => setName(e.target.value)}
+              />
+              <FieldHint>Whoever joins sees it.</FieldHint>
             </div>
 
             <div className="rounded-md border border-border bg-surface-2 px-3 py-2.5">

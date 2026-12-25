@@ -30,7 +30,7 @@ export function InviteBanner() {
     >
       <UserPlusIcon className="size-4 shrink-0 text-accent-text" aria-hidden />
       <span className="min-w-0 flex-1">
-        Nobody has joined yet.
+        Nobody has joined yet{state.pad.clockWaiting && ': the clock starts when they do'}.
         <span className="max-sm:hidden">
           {' '}
           Send your candidate the invite link: they only need to type their name.

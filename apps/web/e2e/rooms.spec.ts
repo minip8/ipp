@@ -351,6 +351,59 @@ test.describe('the host in the room', () => {
   });
 });
 
+test.describe('the clock', () => {
+  test('waits for the candidate, and the host can give more time', async ({ page }) => {
+    const backend = await openAsHost(page, {
+      alone: true,
+      configure: (b) => {
+        const d = makeRoomDetail({
+          pad: { durationMin: 45, startedAt: iso(-600), clockWaiting: true },
+        });
+        b.pads.set(ROOM_PAD_ID, d);
+      },
+    });
+    const timer = page.getByTestId('timer');
+    await expect(timer).toHaveText('45:00');
+    await page.waitForTimeout(1500);
+    await expect(timer).toHaveText('45:00');
+    const d = backend.pads.get(ROOM_PAD_ID);
+    if (!d) throw new Error('no room');
+    d.pad = { ...d.pad, clockWaiting: false, startedAt: new Date().toISOString() };
+    backend.push({ type: 'pad.updated', pad: { ...d.pad, shareToken: null } });
+    await expect(timer).toHaveText(/^44:5\d$/);
+    await timer.click();
+    await page.getByRole('menuitem', { name: '15 more minutes' }).click();
+    await expect(timer).toHaveText(/^59:\d\d$/);
+    await expect(page.getByRole('button', { name: 'Copy invite link' })).toBeVisible();
+  });
+
+  test('says when time is nearly up and when it is', async ({ page }) => {
+    await page.clock.install();
+    await openAsHost(page, {
+      configure: (b) => {
+        const d = b.pads.get(ROOM_PAD_ID);
+        if (d) d.pad = { ...d.pad, durationMin: 6, startedAt: new Date().toISOString() };
+      },
+    });
+    await page.clock.runFor(70_000);
+    await expect(page.getByText('5 minutes left')).toBeVisible();
+    await page.clock.runFor(5 * 60_000);
+    await expect(page.getByText('Time is up')).toBeVisible();
+  });
+});
+
+test('a room can be named, and named again from its report', async ({ page }) => {
+  const backend = await openAsHost(page);
+  await page.getByRole('button', { name: 'Name the room' }).click();
+  await page.getByLabel('Room name').fill('Casey, round 2');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Casey, round 2');
+  const d = backend.pads.get(ROOM_PAD_ID);
+  if (d) d.pad = { ...d.pad, status: 'ended', endedAt: iso(0) };
+  await page.goto(`/pads/${ROOM_PAD_ID}/report`);
+  await expect(page.getByTestId('room-note')).toHaveText('Casey, round 2 · with Casey Jones');
+});
+
 test.describe('private notes', () => {
   const openNotes = async (page: Page) => {
     await page.getByRole('tab', { name: 'My notes' }).click();
@@ -520,6 +573,38 @@ test.describe('after the interview', () => {
     await expect(page.getByRole('heading', { name: 'Assessment' })).toBeVisible({
       timeout: 10_000,
     });
+  });
+
+  test('the host sends feedback, and only then the candidate can read it', async ({ page }) => {
+    const members = [HOST_MEMBER, GUEST_MEMBER];
+    const backend = await setup(page, (b) => {
+      b.pads.set(ROOM_PAD_ID, makeRoomDetail({ pad: ended, members }));
+    });
+    await page.goto(`/pads/${ROOM_PAD_ID}/report`);
+    const box = page.getByRole('textbox', { name: 'Feedback for Casey Jones' });
+    await expect(box).toHaveValue('');
+    const send = page.getByRole('button', { name: 'Send', exact: true });
+    await expect(send).toBeDisabled();
+    await box.fill('Clear thinking.');
+    await page.reload();
+    await expect(box).toHaveValue('Clear thinking.');
+    await send.click();
+    await expect(page.getByRole('button', { name: 'Send again' })).toBeDisabled();
+    const feedback = backend.pads.get(ROOM_PAD_ID)?.feedback;
+    expect(feedback?.text).toBe('Clear thinking.');
+
+    backend.me = { ...GUEST_MEMBER, id: GUEST_MEMBER.userId, email: 'x@guest.invalid' };
+    candidateRoom(backend, { pad: ended, members });
+    await page.goto(`/pads/${ROOM_PAD_ID}`);
+    await expect(
+      page.getByRole('link', { name: 'Create an account to keep this code' }),
+    ).toHaveAttribute('href', `/sign-up?next=${encodeURIComponent(`/pads/${ROOM_PAD_ID}`)}`);
+    const read = page.getByRole('button', { name: 'Read your feedback' });
+    await expect(page.getByRole('status', { name: 'Connected' })).toBeVisible();
+    await expect(read).toHaveCount(0);
+    if (feedback) backend.push({ type: 'pad.feedback', feedback });
+    await read.click();
+    await expect(page.getByRole('dialog')).toContainText('Clear thinking.');
   });
 
   test('the candidate keeps the read-only pad but not the report', async ({ page }) => {

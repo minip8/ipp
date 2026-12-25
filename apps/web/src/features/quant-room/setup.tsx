@@ -27,9 +27,10 @@ import { useRouter } from 'next/navigation';
 import { type ReactNode, useCallback, useId, useMemo, useState } from 'react';
 import { InlineError } from '@/components/states';
 import { Button } from '@/components/ui/button';
-import { Label } from '@/components/ui/input';
+import { FieldHint, Input, Label } from '@/components/ui/input';
 import { Segmented } from '@/components/ui/segmented';
 import { Spinner } from '@/components/ui/spinner';
+import { ROOM_NAME_MAX } from '@/features/room/logic';
 import { api } from '@/lib/api';
 import { plural } from '@/lib/format';
 import { isOpening, qk } from '@/lib/queries';
@@ -153,7 +154,8 @@ export function QuantRoomSetup({
 }) {
   const router = useRouter();
   const qc = useQueryClient();
-  const ids = { dur: useId() };
+  const ids = { dur: useId(), name: useId() };
+  const [name, setName] = useState('');
   const bank = usePublicBank();
   const [query, setQuery] = useState<BankQuery>(() =>
     track ? { ...NO_BANK_FILTERS, track } : NO_BANK_FILTERS,
@@ -191,6 +193,7 @@ export function QuantRoomSetup({
         format: 'quant',
         durationMin,
         ...(queued.length ? { queue: queued } : {}),
+        ...(name.trim() ? { title: name.trim() } : {}),
       }),
     onSuccess: (pad) => {
       void qc.invalidateQueries({ queryKey: qk.pads });
@@ -309,6 +312,16 @@ export function QuantRoomSetup({
                 { value: NO_LIMIT, label: 'No limit' },
               ]}
             />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor={ids.name}>Candidate or title (optional)</Label>
+            <Input
+              id={ids.name}
+              value={name}
+              maxLength={ROOM_NAME_MAX}
+              onChange={(e) => setName(e.target.value)}
+            />
+            <FieldHint>Whoever joins sees it.</FieldHint>
           </div>
           <div className="rounded-md border border-border bg-surface-2 px-3 py-2.5">
             <p className="flex items-center gap-2 text-sm font-medium">

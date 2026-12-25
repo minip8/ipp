@@ -39,6 +39,7 @@ import {
 } from '@/features/interview/logic';
 import { STAGE_ICON } from '@/features/interview/stage-icon';
 import { RecommendationBadge } from '@/features/report/scorecard';
+import { roomNote } from '@/features/room/logic';
 import { formatDateTime, formatDuration, formatRelative } from '@/lib/format';
 import { problemHref } from '@/lib/track';
 import { cn } from '@/lib/utils';
@@ -65,6 +66,15 @@ function RoomBadge({ p }: { p: PadSummary }) {
       <UsersIcon /> {p.role === 'owner' ? 'Hosting' : 'Candidate'}
     </Badge>
   );
+}
+
+function RoomNote({ p }: { p: PadSummary }) {
+  const note = roomNote(p, p.people ?? []);
+  return note ? (
+    <span className="max-w-64 truncate text-sm text-fg-muted" data-testid="room-note">
+      {note}
+    </span>
+  ) : null;
 }
 
 export function PadOutcome({ p }: { p: PadSummary }) {
@@ -250,6 +260,7 @@ function rowView(row: HistoryRow): RowView {
       <>
         {p.difficulty && <DifficultyBadge difficulty={p.difficulty} />}
         <RoomBadge p={p} />
+        <RoomNote p={p} />
       </>
     ),
     startedAt: p.startedAt,

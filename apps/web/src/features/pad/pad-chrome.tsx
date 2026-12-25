@@ -1,8 +1,12 @@
 'use client';
+import { padTrack } from '@ipp/contracts';
 import { LockIcon } from 'lucide-react';
 import Link from 'next/link';
 import { Separator } from 'react-resizable-panels';
 import { soloDetail, soloHome } from '@/features/problem/logic';
+import { ReadFeedback } from '@/features/room/feedback';
+import { hostOf } from '@/features/room/logic';
+import { interviewsHref } from '@/lib/track';
 import { cn } from '@/lib/utils';
 import { usePad } from './session';
 import { EndInterviewHere, NextStageButton, useStage } from './stage';
@@ -20,6 +24,37 @@ export function ResizeHandle({ vertical }: { vertical?: boolean }) {
         aria-hidden
       />
     </Separator>
+  );
+}
+
+/** What someone who was interviewed can do next. The report is the host's. */
+function CandidateNext() {
+  const { state, me } = usePad();
+  const link = 'font-medium text-accent-text hover:underline';
+  const next = `?next=${encodeURIComponent(`/pads/${state.pad.id}`)}`;
+  return (
+    <>
+      {state.feedback && (
+        <ReadFeedback
+          feedback={state.feedback}
+          from={hostOf(state.members)?.name ?? 'your interviewer'}
+        />
+      )}
+      {me.guest ? (
+        <>
+          <Link href={`/sign-up${next}`} className={link}>
+            Create an account to keep this {state.pad.format === 'quant' ? 'interview' : 'code'}
+          </Link>
+          <Link href={`/sign-in${next}`} className={link}>
+            Sign in
+          </Link>
+        </>
+      ) : (
+        <Link href={interviewsHref(padTrack(state.pad))} className={link}>
+          Back to interviews
+        </Link>
+      )}
+    </>
   );
 }
 
@@ -68,7 +103,7 @@ export function EndedBanner() {
     );
   return (
     <div
-      className="flex shrink-0 items-center gap-3 border-b border-border bg-accent-soft/50 px-4 py-1.5 text-sm max-lg:flex-wrap max-lg:gap-x-2 max-lg:gap-y-0.5 max-lg:px-3"
+      className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border bg-accent-soft/50 px-4 py-1.5 text-sm max-lg:px-3"
       role="status"
     >
       <LockIcon className="size-4 text-accent-text" aria-hidden />
@@ -83,7 +118,7 @@ export function EndedBanner() {
           Back to the problem
         </Link>
       )}
-      {(!pad.isRoom || pad.isHost) && report}
+      {!pad.isRoom || pad.isHost ? report : <CandidateNext />}
     </div>
   );
 }
