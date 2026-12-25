@@ -1,10 +1,14 @@
 import { z } from 'zod';
 import { defineMinigame, MINIGAME_GRACE_MS } from './spec';
 
+/** The public one-minute test. It is not in the spec's `modes`, so no run of it can be recorded. */
+export const ARITHMETIC_SPRINT_TRIAL = 'trial-10';
+
 const ARITHMETIC_SPRINT_MODES = {
   'choice-80': { questions: 80, clockMs: 8 * 60_000, typed: false },
   'choice-60': { questions: 60, clockMs: 6 * 60_000, typed: false },
   'typed-50': { questions: 50, clockMs: 5 * 60_000, typed: true },
+  [ARITHMETIC_SPRINT_TRIAL]: { questions: 10, clockMs: 60_000, typed: false },
 } as const;
 type ArithmeticSprintMode = keyof typeof ARITHMETIC_SPRINT_MODES;
 
