@@ -67,6 +67,8 @@ type PadSession = {
   isHost: boolean;
   interview: PadDetail['interview'];
   changeProblem: (problemSlug: string | null) => Promise<boolean>;
+  removeMember: (userId: string) => Promise<boolean>;
+  replaceInvite: () => Promise<boolean>;
   updateInterviewer: (patch: Partial<InterviewerSettings>) => Promise<void>;
   /** The owner just saved a key here; do not wait for the socket to say so. */
   setInterviewerKey: (key: PadDetail['interviewerKey']) => void;
@@ -414,6 +416,31 @@ export function PadSessionProvider({
     [padId, qc],
   );
 
+  const removeMember = useCallback(
+    async (userId: string) => {
+      try {
+        const { pad } = await api.removeMember(padId, userId);
+        dispatch({ type: 'pad.set', pad });
+        dispatch({ type: 'event', event: { type: 'member.left', userId } });
+        return true;
+      } catch (e) {
+        toast.error('Could not remove them', { description: errorMessage(e) });
+        return false;
+      }
+    },
+    [padId],
+  );
+
+  const replaceInvite = useCallback(async () => {
+    try {
+      dispatch({ type: 'pad.set', pad: (await api.replaceInvite(padId)).pad });
+      return true;
+    } catch (e) {
+      toast.error('Could not replace the link', { description: errorMessage(e) });
+      return false;
+    }
+  }, [padId]);
+
   const updateInterviewer = useCallback(
     async (patch: Partial<InterviewerSettings>) => {
       const prev = stateRef.current.pad;
@@ -521,6 +548,8 @@ export function PadSessionProvider({
       isHost,
       interview: detail.interview,
       changeProblem,
+      removeMember,
+      replaceInvite,
       updateInterviewer,
       setInterviewerKey,
       endPad,
@@ -549,6 +578,8 @@ export function PadSessionProvider({
       isHost,
       detail.interview,
       changeProblem,
+      removeMember,
+      replaceInvite,
       updateInterviewer,
       setInterviewerKey,
       endPad,

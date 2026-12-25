@@ -67,7 +67,7 @@ type SettingAction =
 
 type SettingEvent = Extract<
   ServerEvent,
-  { type: 'pad.updated' | 'pad.problem' | 'member.joined' | 'interviewer.status' }
+  { type: 'pad.updated' | 'pad.problem' | 'member.joined' | 'member.left' | 'interviewer.status' }
 >;
 
 type PadAction =
@@ -117,6 +117,7 @@ const SETTING_EVENTS = new Set<ServerEvent['type']>([
   'pad.updated',
   'pad.problem',
   'member.joined',
+  'member.left',
   'interviewer.status',
 ]);
 
@@ -357,7 +358,8 @@ function applyEvent(state: PadState, ev: ServerEvent): PadState {
     case 'pad.updated':
       return {
         ...state,
-        pad: { ...ev.pad, shareToken: state.pad.shareToken },
+        // Sent only to the host, and only when it changed.
+        pad: { ...ev.pad, shareToken: ev.pad.shareToken ?? state.pad.shareToken },
         interviewerModel: modelFor(ev.pad, state.interviewerModel),
       };
     case 'pad.problem':
@@ -367,9 +369,14 @@ function applyEvent(state: PadState, ev: ServerEvent): PadState {
         problem: ev.problem,
       };
     case 'member.joined':
-      return state.members.some((m) => m.userId === ev.member.userId)
-        ? state
-        : { ...state, members: [...state.members, ev.member] };
+      return {
+        ...state,
+        members: state.members.some((m) => m.userId === ev.member.userId)
+          ? state.members.map((m) => (m.userId === ev.member.userId ? ev.member : m))
+          : [...state.members, ev.member],
+      };
+    case 'member.left':
+      return { ...state, members: state.members.filter((m) => m.userId !== ev.userId) };
     case 'interviewer.status':
       return {
         ...state,
