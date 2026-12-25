@@ -417,6 +417,39 @@ test('the toolbar still fits when a wide window with wide side panels is made na
   await expect(page.getByTestId('submit')).toBeInViewport({ ratio: 1 });
 });
 
+for (const pointer of ['mouse', 'touch'] as const)
+  test.describe(`the whiteboard's text tool with ${pointer}`, () => {
+    test.use({ hasTouch: pointer === 'touch' });
+
+    test('places what is typed, and a click elsewhere starts another text', async ({ page }) => {
+      await openPad(page);
+      await page.getByRole('tab', { name: 'Whiteboard' }).click();
+      const board = page.getByRole('img', { name: /^Whiteboard/ });
+      const box = await board.boundingBox();
+      if (!box) throw new Error('no board');
+      const press = async (x: number, y: number) => {
+        if (pointer === 'touch') return page.touchscreen.tap(box.x + x, box.y + y);
+        await page.mouse.click(box.x + x, box.y + y, { delay: 120 });
+      };
+      const input = page.getByRole('textbox', { name: 'Text', exact: true });
+      const tool = page.getByRole('button', { name: 'Text', exact: true });
+      await tool.click();
+      await press(150, 180);
+      await expect(input).toBeFocused();
+      await page.keyboard.type('root');
+      await press(150, 300);
+      await expect(input).toBeFocused();
+      await expect(input).toHaveValue('');
+      await page.keyboard.type('leaf');
+      await page.keyboard.press('Enter');
+      await expect(input).toHaveCount(0);
+      await expect(board).toHaveAccessibleName('Whiteboard with 2 shapes');
+      await expect(board).toContainText('root');
+      await expect(board).toContainText('leaf');
+      await expect(tool).toHaveAttribute('aria-pressed', 'true');
+    });
+  });
+
 test('editor: undo goes through the shared history, and run shortcuts work inside the editor', async ({
   page,
 }) => {

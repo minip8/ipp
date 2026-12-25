@@ -314,6 +314,7 @@ export function Whiteboard({ active }: { active: boolean }) {
       return;
     }
     if (effectiveTool === 'text') {
+      commitText();
       const r = svg.current?.getBoundingClientRect();
       setTextAt({ x: p.x, y: p.y, sx: e.clientX - (r?.left ?? 0), sy: e.clientY - (r?.top ?? 0) });
       setTextValue('');
@@ -337,6 +338,12 @@ export function Whiteboard({ active }: { active: boolean }) {
         : { id: uid(), z, color, width, type: effectiveTool, x1: p.x, y1: p.y, x2: p.x, y2: p.y };
     setDraft(s);
     drag.current = { kind: 'draw', ...base };
+  };
+
+  // The default action of a mouse press moves the focus to the board, which would close the text
+  // input that the press has just opened.
+  const onMouseDown = (e: React.MouseEvent) => {
+    if (effectiveTool === 'text' && e.button === 0 && !spaceDown.current) e.preventDefault();
   };
 
   const eraseAt = (p: { x: number; y: number }) => {
@@ -494,6 +501,7 @@ export function Whiteboard({ active }: { active: boolean }) {
         className="size-full touch-none outline-none select-none"
         style={{ cursor }}
         onPointerDown={onPointerDown}
+        onMouseDown={onMouseDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
