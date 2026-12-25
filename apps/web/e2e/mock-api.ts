@@ -101,6 +101,7 @@ export class MockBackend {
   track: Track | null = 'software';
   trackSaves: Track[] = [];
   hostNotes = new Map<string, string>();
+  hostNotesVersion = new Map<string, number>();
   reviews: (string | undefined)[] = [];
   githubAuth = true;
   googleAuth = true;
@@ -397,6 +398,30 @@ export class MockBackend {
     });
   }
 
+  notesOf(id: string) {
+    return {
+      notes: this.hostNotes.get(id) ?? '',
+      notesVersion: this.hostNotesVersion.get(id) ?? 0,
+    };
+  }
+
+  /** The host's notes, saved from this page or (without a base version) from another device. */
+  saveNotes(id: string, body: unknown) {
+    const { notes, baseVersion } = UpdateHostNotesRequest.parse(body);
+    const version = this.notesOf(id).notesVersion;
+    if (baseVersion !== undefined && baseVersion !== version)
+      return this.status(409, 'notes_changed', 'Your notes were changed on another device');
+    this.hostNotes.set(id, notes);
+    this.hostNotesVersion.set(id, version + 1);
+    return { notes, version: version + 1 };
+  }
+
+  private newLink(pad: PadDetail) {
+    pad.pad = { ...pad.pad, shareToken: `room_new${++this.links}` };
+    return { pad: pad.pad, members: pad.members };
+  }
+  private links = 0;
+
   removePad(id: string): PadSummary['role'] | null {
     const summary = this.summaries.find((p) => p.id === id);
     const detail = this.pads.get(id);
@@ -485,6 +510,10 @@ export class MockBackend {
         title: pad.pad.title,
         hostName: pad.members.find((x) => x.role === 'owner')?.name ?? 'Someone',
         status: pad.pad.status,
+        member:
+          this.signedIn && pad.members.some((x) => x.userId === this.me.id)
+            ? { padId: pad.pad.id, role: pad.role }
+            : null,
       };
       return info;
     }
@@ -770,20 +799,26 @@ export class MockBackend {
           : this.status(409, 'wrong_format', 'Only a quant round has markets');
       const room = pad.pad.kind === 'room';
       const hostOnly = () => this.status(403, 'forbidden', 'Only the host of a room can do this');
-      if (rest === '/host' || rest === '/host/notes' || rest === '/review' || rest === '/problem') {
+      if (rest.startsWith('/host') || rest === '/review' || rest === '/problem') {
         if (!room || pad.role !== 'owner') return hostOnly();
         if (rest === '/host') {
           const view: HostView = {
             problem: pad.pad.problemSlug ? (HOST_VIEWS[pad.pad.problemSlug] ?? null) : null,
-            notes: this.hostNotes.get(id) ?? '',
+            ...this.notesOf(id),
             round: null,
           };
           return view;
         }
         if (rest === '/host/notes' && method === 'PUT') {
-          const { notes } = UpdateHostNotesRequest.parse(body);
-          this.hostNotes.set(id, notes);
-          return { notes };
+          return this.saveNotes(id, body);
+        }
+        if (rest === '/host/invite' && method === 'POST') return this.newLink(pad);
+        const removed = /^\/host\/members\/(.+)$/.exec(rest)?.[1];
+        if (removed && method === 'DELETE') {
+          const userId = decodeURIComponent(removed);
+          pad.members = pad.members.filter((x) => x.userId !== userId);
+          this.push({ type: 'member.left', userId });
+          return this.newLink(pad);
         }
         if (rest === '/review' && method === 'POST') {
           const { question } = ReviewRequest.parse(body);

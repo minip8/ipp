@@ -1,21 +1,26 @@
 'use client';
-import { CheckIcon, CopyIcon, UserPlusIcon } from 'lucide-react';
+import { CheckIcon, CopyIcon, Share2Icon, UserPlusIcon } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { inviteUrl, ShareDialog, useNativeShare } from '@/features/pad/dialogs';
 import { usePad } from '@/features/pad/session';
 import { candidatesOf } from './logic';
 
 export function InviteBanner() {
   const { state, isHost, readOnly } = usePad();
   const [copied, setCopied] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const share = useNativeShare();
   const token = state.pad.shareToken;
   if (!isHost || readOnly || !token || candidatesOf(state.members).length > 0) return null;
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(`${window.location.origin}/join/${token}`);
+      await navigator.clipboard.writeText(inviteUrl(token));
       setCopied(true);
       setTimeout(() => setCopied(false), 1600);
-    } catch {}
+    } catch {
+      setFailed(true);
+    }
   };
   return (
     <div
@@ -38,8 +43,14 @@ export function InviteBanner() {
         className="max-lg:h-9 max-lg:px-3"
       >
         {copied ? <CheckIcon /> : <CopyIcon />}
-        {copied ? 'Copied' : 'Copy invite link'}
+        {copied ? 'Copied' : share ? 'Copy link' : 'Copy invite link'}
       </Button>
+      {share && (
+        <Button size="xs" onClick={() => share(token)} className="max-lg:h-9 max-lg:px-3">
+          <Share2Icon /> Share…
+        </Button>
+      )}
+      <ShareDialog open={failed} onOpenChange={setFailed} copyFailed />
     </div>
   );
 }

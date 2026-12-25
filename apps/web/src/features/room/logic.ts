@@ -25,14 +25,115 @@ function nameList(names: string[]): string {
   return `${names[0]}, ${names[1]} and ${names.length - 2} others`;
 }
 
-export function roomSubtitle(members: PadMember[], me: string): string {
-  const host = hostOf(members);
-  const others = candidatesOf(members).filter((m) => m.userId !== me);
-  if (host?.userId === me)
-    return others.length
-      ? `with ${nameList(others.map((m) => m.name))}`
-      : 'waiting for your candidate';
-  return host ? `with ${nameList([host.name, ...others.map((m) => m.name)])}` : '';
+export type Person = {
+  userId: string;
+  name: string;
+  owner: boolean;
+  here: boolean;
+  color?: string;
+};
+
+type Present = { userId?: string; name: string; color: string };
+
+/**
+ * Everyone in the pad, the owner first. Someone who has it open without being on the list (a guest
+ * who has just made an account) is in it all the same.
+ */
+export function peopleOf(members: PadMember[], here: Present[], me: string): Person[] {
+  const open = new Map(here.flatMap((u) => (u.userId ? [[u.userId, u] as const] : [])));
+  const listed = members.map((m) => ({
+    userId: m.userId,
+    name: m.name,
+    owner: m.role === 'owner',
+    here: m.userId === me || open.has(m.userId),
+    color: open.get(m.userId)?.color,
+  }));
+  for (const m of members) open.delete(m.userId);
+  return [
+    ...listed,
+    ...[...open].map(([userId, u]) => ({
+      userId,
+      name: u.name,
+      owner: false,
+      here: true,
+      color: u.color,
+    })),
+  ];
+}
+
+export function roomSubtitle(people: Person[], me: string): string {
+  const others = people.filter((p) => p.userId !== me);
+  const here = others.filter((p) => p.here);
+  if (here.length) return `with ${nameList(here.map((p) => p.name))}`;
+  if (others.length)
+    return `${nameList(others.map((p) => p.name))} ${others.length === 1 ? 'is' : 'are'} away`;
+  return people.some((p) => p.userId === me && p.owner) ? 'waiting for your candidate' : '';
+}
+
+/** A dropped connection is mostly back within this. */
+const GONE_AFTER_MS = 5000;
+/** How long someone who was just let in, or everyone after our own reconnect, has to show up. */
+const ARRIVAL_MS = 20_000;
+/** How long after opening the room those already in it are found rather than announced. */
+const SETTLE_MS = 3000;
+
+export type RoomWatch = {
+  names: Map<string, string> | null;
+  here: Set<string>;
+  /** Not seen any more, and when to say so. */
+  dropped: Map<string, number>;
+  /** Until when arrivals are not news; null right after our own connection came back. */
+  settledAt: number | null;
+};
+
+export const firstWatch = (now: number): RoomWatch => ({
+  names: null,
+  here: new Set(),
+  dropped: new Map(),
+  settledAt: now + SETTLE_MS,
+});
+
+export function watchRoom(
+  prev: RoomWatch,
+  others: Person[],
+  now: number,
+): { next: RoomWatch; news: string[]; lookAgainAt: number | null } {
+  const news: string[] = [];
+  const here = new Set(prev.here);
+  const dropped = new Map(prev.dropped);
+  const names = new Map(others.map((p) => [p.userId, p.name]));
+  const grace = prev.settledAt === null ? ARRIVAL_MS : GONE_AFTER_MS;
+  for (const [id, name] of prev.names ?? [])
+    if (!names.has(id)) {
+      news.push(`${name} left the room`);
+      here.delete(id);
+      dropped.delete(id);
+    }
+  for (const { userId: id, name, here: present } of others) {
+    const joined = prev.names !== null && !prev.names.has(id);
+    if (joined) {
+      news.push(`${name} joined`);
+      here.add(id);
+      if (!present) dropped.set(id, now + ARRIVAL_MS);
+    } else if (present) {
+      if (!here.has(id) && now >= (prev.settledAt ?? 0)) news.push(`${name} is back`);
+      here.add(id);
+      dropped.delete(id);
+    } else if (here.has(id)) {
+      const at = dropped.get(id) ?? now + grace;
+      dropped.set(id, at);
+      if (now >= at) {
+        news.push(`${name} disconnected`);
+        here.delete(id);
+        dropped.delete(id);
+      }
+    }
+  }
+  return {
+    next: { names, here, dropped, settledAt: prev.settledAt ?? now },
+    news,
+    lookAgainAt: dropped.size ? Math.min(...dropped.values()) : null,
+  };
 }
 
 type Tone = 'ok' | 'bad' | 'warn' | 'neutral';

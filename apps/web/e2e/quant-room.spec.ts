@@ -659,7 +659,7 @@ test.describe('the host’s verdict is never lost', () => {
       const sent = writes(backend);
       expect(sent[0]).toEqual([
         '/host/notes',
-        { notes: 'Joined late\n\nQuestion 1: Asked good questions' },
+        { notes: 'Joined late\n\nQuestion 1: Asked good questions', baseVersion: 0 },
       ]);
       expect(sent[1]).toEqual(['/host/round/close', { index: 0, verdict: null }]);
       if (way !== 'end') {

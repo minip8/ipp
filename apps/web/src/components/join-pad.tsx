@@ -58,6 +58,51 @@ function Shell({ title, children }: { title: string; children: React.ReactNode }
   );
 }
 
+function AlreadyIn({
+  invite,
+  member,
+}: {
+  invite: InviteInfo;
+  member: NonNullable<InviteInfo['member']>;
+}) {
+  const host = member.role === 'owner';
+  const pad = `/pads/${member.padId}`;
+  if (invite.status === 'ended')
+    return (
+      <Shell title="This interview has ended">
+        <p className="mt-2 text-sm text-fg-muted">
+          {host
+            ? 'The link no longer lets anyone new in. Those who took part can still open their pad with it.'
+            : 'Your pad is still here to read.'}
+        </p>
+        <div className="mt-6 flex flex-col gap-2">
+          {host && (
+            <Button asChild variant="primary" size="lg">
+              <Link href={`${pad}/report`}>See the report</Link>
+            </Button>
+          )}
+          <Button asChild variant={host ? 'secondary' : 'primary'} size="lg">
+            <Link href={pad}>{host ? 'Open the pad' : 'Open your pad'}</Link>
+          </Button>
+        </div>
+      </Shell>
+    );
+  return (
+    <Shell title={host ? 'This is your room' : 'You are already in this interview'}>
+      <p className="mt-2 text-sm text-fg-muted">
+        {host
+          ? 'Send this link to your candidate. They type their name and are in.'
+          : `${invite.hostName} is the interviewer. Everything you wrote is still there.`}
+      </p>
+      <Button asChild variant="primary" size="lg" className="mt-6 w-full">
+        <Link href={pad}>
+          {host ? 'Open the room' : 'Rejoin'} <ArrowRightIcon />
+        </Link>
+      </Button>
+    </Shell>
+  );
+}
+
 function JoinRoom({ token, invite, me }: { token: string; invite: InviteInfo; me: Me | null }) {
   const router = useRouter();
   const qc = useQueryClient();
@@ -73,16 +118,33 @@ function JoinRoom({ token, invite, me }: { token: string; invite: InviteInfo; me
     },
   });
   const wait = useRetryCountdown(join.error);
-  const ended =
-    invite.status === 'ended' ||
-    (join.error instanceof ApiRequestError && join.error.code === 'pad_ended');
+  const refusal = join.error instanceof ApiRequestError ? join.error.code : null;
 
-  if (ended)
+  // Joining makes them a member too: the pad is about to open then.
+  if (invite.member && (join.isIdle || join.isError))
+    return <AlreadyIn invite={invite} member={invite.member} />;
+  if (invite.status === 'ended' || refusal === 'pad_ended')
     return (
       <Shell title="This interview has ended">
         <p className="mt-2 text-sm text-fg-muted">
           {invite.hostName} has closed the room, so the link no longer lets anyone in.
         </p>
+      </Shell>
+    );
+  if (refusal === 'pad_full')
+    return (
+      <Shell title="This interview is full">
+        <p className="mt-2 text-sm text-fg-muted">
+          Ask {invite.hostName} to make room for you, then try again.
+        </p>
+        <Button
+          className="mt-6 w-full"
+          size="lg"
+          disabled={join.isPending}
+          onClick={() => join.mutate()}
+        >
+          {join.isPending && <Spinner />} Try again
+        </Button>
       </Shell>
     );
   const valid = Boolean(account) || cleanGuestName(name).length > 0;
@@ -92,12 +154,12 @@ function JoinRoom({ token, invite, me }: { token: string; invite: InviteInfo; me
         {invite.format === 'quant' ? (
           <>
             You&apos;ll share a scratchpad, a whiteboard and a chat with {invite.hostName}. They see
-            what you write as you go.
+            what you write as you go, and the report notes when you leave the tab.
           </>
         ) : (
           <>
             You&apos;ll share a code editor and a chat with {invite.hostName}. They see your code as
-            you type.
+            you type, and the report notes when you paste or leave the tab.
           </>
         )}
       </p>
@@ -159,10 +221,12 @@ function JoinRoom({ token, invite, me }: { token: string; invite: InviteInfo; me
 function Invite({ token }: { token: string }) {
   const me = useMe();
   const invite = useQuery({
-    queryKey: qk.invite(token),
+    // The answer depends on who asks: a member is told so.
+    queryKey: [...qk.invite(token), me.data?.id ?? null],
     queryFn: () => api.invite(token),
+    enabled: !me.isPending,
+    placeholderData: (last, query) => (query?.queryKey[1] === token ? last : undefined),
     retry: false,
-    staleTime: 30_000,
   });
   if (invite.isPending || me.isPending)
     return (
