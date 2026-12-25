@@ -31,8 +31,11 @@ import { NodeBar, RoadmapGraph, StateIcon } from './roadmap-graph';
 import {
   browseSubtopic,
   COMPLETE_ACCURACY,
+  counted,
   LEGACY_ROADMAP_STORAGE_KEY,
   type NodeStatus,
+  openSubtopic,
+  optional,
   pickTopic,
   ROADMAP_NODE_PARAM,
   ROADMAP_TOPIC_PARAM,
@@ -128,7 +131,8 @@ function TopicSwitcher({
 
 function TopicChip({ t }: { t: QuizRoadmapTopic }) {
   const sum = summarise(t.nodes);
-  const answered = t.questionCount ? t.answered / t.questionCount : 0;
+  const c = counted(t);
+  const answered = c.questionCount ? c.answered / c.questionCount : 0;
   return (
     <ToggleGroup.Item
       value={t.slug}
@@ -147,9 +151,9 @@ function TopicChip({ t }: { t: QuizRoadmapTopic }) {
         </span>
       </span>
       <NodeBar
-        questionCount={t.questionCount}
-        answered={t.answered}
-        correct={t.correct}
+        questionCount={c.questionCount}
+        answered={c.answered}
+        correct={c.correct}
         complete={sum.total > 0 && sum.complete === sum.total}
       />
     </ToggleGroup.Item>
@@ -228,6 +232,7 @@ function NodeLink({
   caption?: string;
   onSelect: (id: string) => void;
 }) {
+  const c = counted(node);
   return (
     <li>
       <button
@@ -237,7 +242,7 @@ function NodeLink({
       >
         <StateIcon
           state={status.state}
-          value={node.questionCount ? node.correct / node.questionCount : 0}
+          value={c.questionCount ? c.correct / c.questionCount : 0}
           className="size-3.5 shrink-0"
         />
         <span className="min-w-0 flex-1">
@@ -254,7 +259,7 @@ function NodeLink({
           {status.next ? ', next up' : ''}
         </span>
         <span aria-hidden className="shrink-0 text-2xs text-fg-subtle tabular">
-          {node.answered}/{node.questionCount}
+          {c.answered}/{c.questionCount}
         </span>
         <ChevronRightIcon aria-hidden className="size-3.5 shrink-0 text-fg-subtle" />
       </button>
@@ -264,9 +269,10 @@ function NodeLink({
 
 function completionHint(n: QuizRoadmapNodeProgress, s: NodeStatus): string {
   if (s.state === 'complete') return 'Complete. Practise again whenever you like.';
-  if (n.questionCount > 0 && n.answered >= n.questionCount)
+  const c = counted(n);
+  if (c.questionCount > 0 && c.answered >= c.questionCount)
     return `Every question answered. Get to ${formatPercent(COMPLETE_ACCURACY)} accuracy to complete it; a practice round starts with the ones you missed.`;
-  return `Answer all ${n.questionCount} with ${formatPercent(COMPLETE_ACCURACY)} accuracy to complete it.`;
+  return `Answer all ${c.questionCount} with ${formatPercent(COMPLETE_ACCURACY)} accuracy to complete it.`;
 }
 
 function NodeDetails({
@@ -292,6 +298,9 @@ function NodeDetails({
   const { requires, leadsTo } = useMemo(() => relations(topic.nodes), [topic.nodes]);
   const byId = new Map(topic.nodes.map((n) => [n.id, n]));
   const auto = quizQuestionCount(node);
+  const c = counted(node);
+  const open = optional(node);
+  const openIn = openSubtopic(node.subtopics);
 
   const start = useStartAttempt();
   const begin = () =>
@@ -336,7 +345,7 @@ function NodeDetails({
         <p className="flex items-center gap-1.5 text-xs font-medium text-fg-muted">
           <StateIcon
             state={status.state}
-            value={node.questionCount ? node.correct / node.questionCount : 0}
+            value={c.questionCount ? c.correct / c.questionCount : 0}
             className="size-3.5"
           />
           {STATE_LABEL[status.state]}
@@ -355,27 +364,38 @@ function NodeDetails({
           <div>
             <dt className="text-xs text-fg-muted">Answered</dt>
             <dd className="text-base font-semibold tabular" data-testid="roadmap-answered">
-              {node.answered}
-              <span className="font-normal text-fg-subtle">/{node.questionCount}</span>
+              {c.answered}
+              <span className="font-normal text-fg-subtle">/{c.questionCount}</span>
             </dd>
           </div>
           <div>
             <dt className="text-xs text-fg-muted">Correct</dt>
-            <dd className="text-base font-semibold tabular">{node.correct}</dd>
+            <dd className="text-base font-semibold tabular">{c.correct}</dd>
           </div>
           <div>
             <dt className="text-xs text-fg-muted">Accuracy</dt>
-            <dd className="text-base font-semibold tabular">{formatPercent(node.accuracy)}</dd>
+            <dd className="text-base font-semibold tabular">{formatPercent(c.accuracy)}</dd>
           </div>
         </dl>
         <NodeBar
-          questionCount={node.questionCount}
-          answered={node.answered}
-          correct={node.correct}
+          questionCount={c.questionCount}
+          answered={c.answered}
+          correct={c.correct}
           complete={status.state === 'complete'}
           className="h-1.5"
         />
         <p className="text-xs text-fg-muted">{completionHint(node, status)}</p>
+        {open.questionCount > 0 && openIn && (
+          <p className="text-xs text-fg-muted" data-testid="roadmap-open">
+            <Link
+              href={bankHref(topic.slug, { ...DEFAULT_FILTERS, type: 'short' }, null, openIn)}
+              className="font-medium text-accent-text hover:underline"
+            >
+              {plural(open.questionCount, 'open question')}
+            </Link>
+            , optional{open.answered > 0 && ` · ${open.answered} answered`}
+          </p>
+        )}
       </div>
 
       <div className="space-y-2">
@@ -504,6 +524,7 @@ function TopicOverview({
   onSelect: (id: string) => void;
 }) {
   const sum = summarise(topic.nodes, order);
+  const c = counted(topic);
   const byId = new Map(topic.nodes.map((n) => [n.id, n]));
   return (
     <div className="space-y-5" data-testid="roadmap-overview">
@@ -522,13 +543,13 @@ function TopicOverview({
         <div>
           <dt className="text-xs text-fg-muted">Answered</dt>
           <dd className="text-base font-semibold tabular">
-            {topic.answered}
-            <span className="font-normal text-fg-subtle">/{topic.questionCount}</span>
+            {c.answered}
+            <span className="font-normal text-fg-subtle">/{c.questionCount}</span>
           </dd>
         </div>
         <div>
           <dt className="text-xs text-fg-muted">Accuracy</dt>
-          <dd className="text-base font-semibold tabular">{formatPercent(topic.accuracy)}</dd>
+          <dd className="text-base font-semibold tabular">{formatPercent(c.accuracy)}</dd>
         </div>
       </dl>
       <section aria-labelledby="roadmap-next" className="space-y-1">

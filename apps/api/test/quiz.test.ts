@@ -145,6 +145,12 @@ describe('quiz', () => {
         shortCount: 1,
         answered: 2,
         accuracy: expect.closeTo(1 / 2, 5),
+        practice: {
+          questionCount: 3,
+          answered: 2,
+          correct: 1,
+          accuracy: expect.closeTo(1 / 2, 5),
+        },
       },
     ]);
   });

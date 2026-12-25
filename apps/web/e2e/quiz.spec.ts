@@ -15,7 +15,7 @@ test.describe('quizzes', () => {
     const backend = await setup(page);
     await page.goto('/software/practice');
     await expect(page.getByRole('button', { name: /^Computer architecture/ })).toContainText(
-      '0 of 40 questions answered',
+      '0 of 30 questions answered',
     );
     const start = page.getByRole('button', { name: 'Start quiz' });
     await expect(start).toBeDisabled();

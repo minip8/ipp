@@ -300,11 +300,21 @@ export const ClearQuizHistoryResponse = z.object({
 });
 export type ClearQuizHistoryResponse = z.infer<typeof ClearQuizHistoryResponse>;
 
+/** The part of someone's progress that a quiz can ask for: every question but the open (written) ones. */
+export const PracticeProgress = z.object({
+  questionCount: z.int(),
+  answered: z.int(),
+  correct: z.int(),
+  accuracy: z.number().nullable(),
+});
+export type PracticeProgress = z.infer<typeof PracticeProgress>;
+
 export const QuizTopicStats = QuizTopic.extend({
   questionCount: z.int(),
   shortCount: z.int().default(0),
   answered: z.int(),
   accuracy: z.number().nullable(),
+  practice: PracticeProgress.optional(),
 });
 export type QuizTopicStats = z.infer<typeof QuizTopicStats>;
 
@@ -361,6 +371,7 @@ export const QuizProgress = z.object({
   answered: z.int(),
   correct: z.int(),
   accuracy: z.number().nullable(),
+  practice: PracticeProgress.optional(),
 });
 export type QuizProgress = z.infer<typeof QuizProgress>;
 

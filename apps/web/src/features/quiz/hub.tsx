@@ -124,7 +124,7 @@ function TopicCard({
         className="flex items-center gap-1.5 rounded-b-lg border-t border-border px-4 py-2 text-sm font-medium text-accent-text transition-colors hover:bg-surface-2 focus-visible:outline-offset-[-2px] max-sm:py-3"
       >
         <LibraryIcon className="size-3.5" />
-        Browse {plural(t.questionCount, 'question')}
+        Browse all {plural(t.questionCount, 'question')}
         <ArrowRightIcon className="ml-auto size-3.5" />
       </Link>
     </div>

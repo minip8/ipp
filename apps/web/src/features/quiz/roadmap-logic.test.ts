@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { assignLayers, type LayoutNodeInput, layoutRoadmap } from './roadmap-logic';
+import {
+  assignLayers,
+  type LayoutNodeInput,
+  layoutRoadmap,
+  nodeState,
+  optional,
+  roadmapStatuses,
+} from './roadmap-logic';
 
 const node = (id: string, ...requires: string[]): LayoutNodeInput => ({ id, requires });
 const OPTS = { nodeWidth: 100, nodeHeight: 60, columnGap: 20, rowGap: 40 };
@@ -74,5 +81,38 @@ describe('layoutRoadmap', () => {
       for (const n of layout.nodes.filter((x) => x.layer === layer))
         expect(p.x < n.x || p.x > n.x + OPTS.nodeWidth, `${n.id}`).toBe(true);
     }
+  });
+});
+
+describe('nodeState', () => {
+  const practice = { questionCount: 8, answered: 8, correct: 8, accuracy: 1 };
+  const area = { questionCount: 12, shortCount: 4, answered: 8, accuracy: 1, practice };
+
+  it('is complete once practice has asked everything it can, whatever the open answers', () => {
+    expect(nodeState(area)).toBe('complete');
+    expect(optional(area)).toEqual({ questionCount: 4, answered: 0 });
+    // Four open answers graded 0 take the accuracy over everything below what completion needs.
+    expect(nodeState({ ...area, answered: 12, accuracy: 0.66 })).toBe('complete');
+    expect(nodeState({ ...area, practice: { ...practice, answered: 7 }, answered: 11 })).toBe(
+      'in_progress',
+    );
+    expect(nodeState({ ...area, practice: { ...practice, accuracy: 0.6 } })).toBe('in_progress');
+  });
+
+  it('counts the open questions of an area that has no others', () => {
+    const none = { questionCount: 0, answered: 0, correct: 0, accuracy: null };
+    const only = { questionCount: 2, shortCount: 2, answered: 1, accuracy: 1, practice: none };
+    expect(nodeState(only)).toBe('in_progress');
+    expect(nodeState({ ...only, answered: 2 })).toBe('complete');
+    expect(optional(only).questionCount).toBe(0);
+  });
+
+  it('opens the next area when the one before it is complete', () => {
+    const next = { ...area, answered: 0, practice: { ...practice, answered: 0, accuracy: null } };
+    const st = roadmapStatuses([
+      { id: 'a', requires: [], ...area },
+      { id: 'b', requires: ['a'], ...next },
+    ]);
+    expect(st.get('b')).toEqual({ state: 'not_started', next: true });
   });
 });

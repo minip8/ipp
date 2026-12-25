@@ -166,6 +166,7 @@ export function quizRoutes(ctx: Ctx) {
   r.get('/quiz/topics', async (c) => {
     const user = requireAccount(c);
     const latest = db.$with('latest').as(latestAnswers(db, user.id, { graded: true }));
+    const practice = sql`${quizQuestions.active} and ${quizQuestions.type} <> 'short'`;
     const rows = await db
       .with(latest)
       .select({
@@ -186,16 +187,36 @@ export function quizRoutes(ctx: Ctx) {
         accuracy: sql<number | null>`avg(${latest.score})`.mapWith((v) =>
           v === null ? null : Number(v),
         ),
+        practiceCount: sql<number>`count(${quizQuestions.id}) filter (where ${practice})`.mapWith(
+          Number,
+        ),
+        practiceAnswered:
+          sql<number>`count(${latest.questionId}) filter (where ${practice})`.mapWith(Number),
+        practiceCorrect:
+          sql<number>`count(*) filter (where ${practice} and ${latest.correct})`.mapWith(Number),
+        practiceAccuracy: sql<
+          number | null
+        >`avg(${latest.score}) filter (where ${practice})`.mapWith((v) =>
+          v === null ? null : Number(v),
+        ),
       })
       .from(quizTopics)
       .leftJoin(quizQuestions, eq(quizQuestions.topic, quizTopics.slug))
       .leftJoin(latest, eq(latest.questionId, quizQuestions.id))
       .groupBy(quizTopics.slug)
       .orderBy(quizTopics.title);
-    const out: QuizTopicStats[] = rows.map((t) => ({
-      ...t,
-      accuracy: t.answered > 0 ? t.accuracy : null,
-    }));
+    const out: QuizTopicStats[] = rows.map(
+      ({ practiceCount, practiceAnswered, practiceCorrect, practiceAccuracy, ...t }) => ({
+        ...t,
+        accuracy: t.answered > 0 ? t.accuracy : null,
+        practice: {
+          questionCount: practiceCount,
+          answered: practiceAnswered,
+          correct: practiceCorrect,
+          accuracy: practiceAccuracy,
+        },
+      }),
+    );
     return c.json(out);
   });
 

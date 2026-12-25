@@ -1,4 +1,10 @@
-import { QuizAttempt, QuizQuestion, type QuizRoadmapNode, QuizRoadmapTopic } from '@ipp/contracts';
+import {
+  QuizAttempt,
+  QuizQuestion,
+  type QuizRoadmapNode,
+  QuizRoadmapTopic,
+  QuizTopicStats,
+} from '@ipp/contracts';
 import { quizAttempts, quizQuestions, quizStandaloneAnswers, quizTopics } from '@ipp/db';
 import { arrayOverlaps, eq, inArray } from '@ipp/db/orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -141,6 +147,28 @@ describe('GET /api/quiz/roadmap', () => {
     });
     const [after] = await roadmapOf(c);
     expect(after?.nodes[1]).toMatchObject({ answered: 2, correct: 2, accuracy: 1 });
+  });
+});
+
+describe('open questions', () => {
+  it('are told apart from what practice asks, on the map and in the topic stats', async () => {
+    const c = await user('Open');
+    const answer = (id: string, response: object) =>
+      c.post(`/api/quiz/questions/${id}/answers`, { response });
+    await answer('rq-1', { type: 'single', choice: 'a' });
+    await answer('rq-3', { type: 'single', choice: 'a' });
+    await answer('rq-2', { type: 'short', text: 'x' });
+    await answer('rq-2', { type: 'short', text: 'x', selfGrade: 0 });
+
+    const practice = { questionCount: 2, answered: 2, correct: 2, accuracy: 1 };
+    const [t] = await roadmapOf(c);
+    expect(t?.nodes[0]).toMatchObject({ questionCount: 3, shortCount: 1, answered: 3, correct: 2 });
+    expect(t?.nodes[0]?.practice).toEqual(practice);
+    const stats = QuizTopicStats.array().parse((await c.get('/api/quiz/topics')).json);
+    expect(stats.find((s) => s.slug === TOPIC)?.practice).toEqual({
+      ...practice,
+      questionCount: 5,
+    });
   });
 });
 

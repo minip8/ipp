@@ -4,6 +4,7 @@ import { CircleCheckIcon, CircleDashedIcon } from 'lucide-react';
 import { type KeyboardEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 import {
+  counted,
   fitLayout,
   type NodeState,
   type NodeStatus,
@@ -213,6 +214,7 @@ export function RoadmapGraph({
             const p = placed.get(id);
             const s = statuses.get(id) ?? { state: 'not_started' as const, next: false };
             if (!n || !p) return null;
+            const c = counted(n);
             const isSelected = id === selected;
             const dim = related !== null && !related.has(id);
             const complete = s.state === 'complete';
@@ -272,21 +274,21 @@ export function RoadmapGraph({
                 <span className="flex items-center gap-1.5">
                   <StateIcon
                     state={s.state}
-                    value={n.questionCount ? n.correct / n.questionCount : 0}
+                    value={c.questionCount ? c.correct / c.questionCount : 0}
                     className="size-3.5 shrink-0"
                   />
                   <NodeBar
                     className="min-w-0 flex-1"
-                    questionCount={n.questionCount}
-                    answered={n.answered}
-                    correct={n.correct}
+                    questionCount={c.questionCount}
+                    answered={c.answered}
+                    correct={c.correct}
                     complete={complete}
                   />
                   <span
                     aria-hidden
                     className="shrink-0 text-2xs leading-none text-fg-muted tabular"
                   >
-                    {n.answered}/{n.questionCount}
+                    {c.answered}/{c.questionCount}
                   </span>
                 </span>
               </button>
