@@ -28,6 +28,7 @@ test('a whole interview: three stages, each moving on to the next, then its resu
   page,
 }) => {
   test.setTimeout(120_000);
+  const TITLE = 'C++ + 4 more, Coding problem, Market-making game';
   const b = await setup(page);
   await page.goto('/software/interviews?preset=technical-screen');
   await page.getByRole('button', { name: 'Add market-making game' }).click();
@@ -40,7 +41,7 @@ test('a whole interview: three stages, each moving on to the next, then its resu
   await expect(chip(page)).toHaveText('Stage 1 of 3');
   await expect(page.getByTestId('quant-badge')).toHaveText('Technical');
   await chip(page).click();
-  await expect(page.getByRole('dialog')).toContainText('Custom interview');
+  await expect(page.getByRole('dialog')).toContainText(TITLE);
   await expect(page.getByRole('dialog')).toContainText(
     'Next: Random medium problem · C++ · 45 min',
   );
@@ -71,7 +72,7 @@ test('a whole interview: three stages, each moving on to the next, then its resu
   await last.getByRole('button', { name: 'End and see the results' }).click();
   await expect(page).toHaveURL(/\/interviews\/[0-9a-f-]{36}$/);
 
-  await expect(page.getByRole('heading', { level: 1, name: 'Custom interview' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: TITLE })).toBeVisible();
   await expect(page.getByTestId('interview-meta')).toContainText('Software');
   await expect(page.getByTestId('interview-meta')).toContainText('3 stages, 80 min planned');
   const stages = page.getByTestId('interview-stage');
@@ -108,7 +109,7 @@ test('a whole interview: three stages, each moving on to the next, then its resu
     .getByRole('link', { name: /Full report/ })
     .click();
   await expect(page.getByTestId('report-stage')).toHaveText('Stage 2 of 3');
-  await page.getByRole('main').getByRole('link', { name: 'Custom interview' }).click();
+  await page.getByRole('main').getByRole('link', { name: TITLE }).click();
   await expect(page).toHaveURL(/\/interviews\/[0-9a-f-]{36}$/);
 });
 
@@ -149,7 +150,8 @@ test('resuming between stages from the Interviews tab', async ({ page }) => {
   await page.goto('/quant/interviews');
   const row = page.getByTestId('active-interview');
   await expect(row).toContainText('Trader');
-  await expect(row).toContainText('Stage 1 of 3');
+  await expect(row).toContainText('1 of 3 done');
+  await expect(row).toContainText('Next: Market-making game');
   await row.getByRole('link', { name: 'Continue' }).click();
   await expect(page).toHaveURL(/\/interviews\/[0-9a-f-]{36}$/);
   const hub = page.getByTestId('interview-hub');
@@ -215,7 +217,7 @@ test('history: an interview is one row, a one-stage one reads as its pad; deleti
 }) => {
   const b = await setup(page, seedHistory);
   await page.goto('/software/interviews?view=history');
-  const table = page.getByRole('table');
+  const table = page.getByRole('table', { name: 'Finished interviews' });
   await expect(table.getByRole('row')).toHaveCount(7);
   await expect(
     page.locator('main dl > div').filter({ hasText: 'Interviews' }).locator('dd'),
@@ -232,13 +234,14 @@ test('history: an interview is one row, a one-stage one reads as its pad; deleti
     'href',
     `/interviews/${b.interviews.list[1]?.id}`,
   );
-  const single = table.getByRole('row', { name: /Two Sum/ });
+  const single = table.getByRole('row', { name: /^Two Sum/ });
   await expect(single).toContainText('Python');
   await expect(single.getByRole('link', { name: 'Two Sum', exact: true })).toHaveAttribute(
     'href',
     `/pads/${b.interviews.list[0]?.padIds[0]}/report`,
   );
-  await expect(table).not.toContainText('Operating systems, Concurrency');
+  // A stage's pad is named in its interview's row, and has none of its own.
+  await expect(table.getByRole('link', { name: 'Operating systems, Concurrency' })).toHaveCount(0);
 
   await staged.getByRole('button', { name: 'Delete interview: Onsite loop' }).click();
   const dialog = page.getByRole('dialog', { name: 'Delete “Onsite loop”?' });

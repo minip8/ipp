@@ -1,124 +1,122 @@
 /**
- * Pure rules of the Interviews tab, the same page in both tracks: which pads and staged
- * interviews are the track's, split into those under way and those finished, merged into one
- * list newest first, the figures over the page and what a pad is called in the lists.
- *
- * A pad started on its own belongs to its format's track (`padTrack`: coding pads and coding
- * rooms are Software, quant rounds and quant rooms Quant). A staged interview belongs to the
- * track it was built in (`interview.track`), whatever its stages are, and is one row: its
- * stages' pads (`interviewId` set) are never listed on their own. A one-stage interview is
- * shown as its pad would be, and opens its pad's report. Solo pads (`isSolo`) are practice, not
- * interviews: Practice lists them, with the same rows (`soloRows`).
+ * Pure rules of the lists of interviews and pads. Which rows a track has, their filters and
+ * counts are the server's (@ipp/contracts `interview-history.ts`). Solo pads (`isSolo`) are
+ * practice, not interviews: Practice lists them, with the same rows (`soloRows`).
  */
-import { type Interview, type PadSummary, padTrack, type Track } from '@ipp/contracts';
+import {
+  HISTORY_SEARCH_MAX,
+  type HistoryFilters,
+  HistoryKind,
+  HistoryOutcome,
+  type HistoryRow,
+  type InterviewHistoryPage,
+  type InterviewOverview,
+  type PadSummary,
+  type ReportDimension,
+  type ReportScores,
+} from '@ipp/contracts';
+import type { InfiniteData } from '@tanstack/react-query';
+import { isLeftOpen, reportsPending, timeSpent } from '@/features/interview/logic';
 
 export const padName = (p: Pick<PadSummary, 'problemTitle' | 'title'>) => p.problemTitle ?? p.title;
 
 export const canOpenReport = (p: Pick<PadSummary, 'kind' | 'role'>) =>
   p.kind !== 'room' || p.role === 'owner';
 
-export const padLength = (p: Pick<PadSummary, 'startedAt' | 'endedAt'>) =>
-  p.endedAt ? (Date.parse(p.endedAt) - Date.parse(p.startedAt)) / 1000 : null;
+export const rowStartedAt = (r: HistoryRow) =>
+  r.kind === 'pad' ? r.pad.startedAt : r.interview.startedAt;
 
-type TrackPads = { active: PadSummary[]; ended: PadSummary[] };
-
-/**
- * The track's pads started on their own, in the order given (the API's: newest first), under
- * way and finished. A stage's pad is its interview's, never a row of its own.
- */
-export function padsInTrack(pads: readonly PadSummary[], track: Track): TrackPads {
-  const mine = pads.filter((p) => p.interviewId === null && !p.solo && padTrack(p) === track);
-  return {
-    active: mine.filter((p) => p.status === 'active'),
-    ended: mine.filter((p) => p.status === 'ended'),
-  };
+/** How long a finished row took; `left_open` when the clock ran on long after anyone worked. */
+export function rowLength(r: HistoryRow): number | 'left_open' | null {
+  if (r.kind === 'interview') {
+    if (!r.interview.endedAt) return null;
+    const { sec, leftOpen } = timeSpent(r.interview);
+    return leftOpen > 0 ? 'left_open' : sec;
+  }
+  const { startedAt, endedAt, durationMin } = r.pad;
+  if (!endedAt) return null;
+  const sec = (Date.parse(endedAt) - Date.parse(startedAt)) / 1000;
+  return isLeftOpen(sec, durationMin) ? 'left_open' : sec;
 }
 
-export type Row =
-  | { kind: 'pad'; pad: PadSummary }
-  | { kind: 'interview'; interview: Interview }
-  | { kind: 'single'; interview: Interview; pad: PadSummary };
+export const rowPending = (r: HistoryRow) =>
+  r.kind === 'pad' ? r.result?.report === 'pending' : reportsPending(r.interview);
 
-const rowStartedAt = (r: Row) => (r.kind === 'pad' ? r.pad.startedAt : r.interview.startedAt);
-
-export const rowKey = (r: Row) => (r.kind === 'pad' ? `pad:${r.pad.id}` : `iv:${r.interview.id}`);
-
-function stagePad(interview: Interview, pads: readonly PadSummary[]): PadSummary | null {
-  const view = interview.stages[0];
-  if (!view?.pad) return null;
-  const listed = pads.find((p) => p.id === view.pad?.id);
-  if (listed) return listed;
-  const coding = view.stage.kind === 'coding' ? view.stage : null;
-  return {
-    id: view.pad.id,
-    title: view.pad.title,
-    kind: 'practice',
-    format: coding ? 'coding' : 'quant',
-    problemSlug: coding?.problemSlug ?? null,
-    language: coding?.language ?? 'python',
-    status: view.pad.endedAt ? 'ended' : 'active',
-    startedAt: view.pad.startedAt,
-    endedAt: view.pad.endedAt,
-    interviewId: interview.id,
-    problemTitle: view.pad.problemTitle,
-    difficulty: null,
-    accepted: false,
-    role: 'owner',
-    solo: false,
-    quantPath: null,
-  };
-}
-
-function interviewRow(interview: Interview, pads: readonly PadSummary[]): Row | null {
-  if (interview.stages.length > 1) return { kind: 'interview', interview };
-  const pad = stagePad(interview, pads);
-  return pad ? { kind: 'single', interview, pad } : { kind: 'interview', interview };
-}
-
-const byStart = (rows: Row[]) =>
-  rows
-    .map((r, i) => ({ r, i, t: Date.parse(rowStartedAt(r)) }))
-    .sort((a, b) => b.t - a.t || a.i - b.i)
-    .map((x) => x.r);
-
-type TrackRows = { active: Row[]; ended: Row[] };
-
-export function rowsInTrack(
-  interviews: readonly Interview[],
-  pads: readonly PadSummary[],
-  track: Track,
-): TrackRows {
-  const own = padsInTrack(pads, track);
-  const mine = interviews.filter((i) => i.track === track);
-  const rows = (status: Interview['status'], list: PadSummary[]) =>
-    byStart([
-      ...mine.filter((i) => i.status === status).flatMap((i) => interviewRow(i, pads) ?? []),
-      ...list.map((pad): Row => ({ kind: 'pad', pad })),
-    ]);
-  return { active: rows('active', own.active), ended: rows('ended', own.ended) };
-}
-
-export function soloRows(pads: readonly PadSummary[]): TrackRows {
+export function soloRows(pads: readonly PadSummary[]): {
+  active: HistoryRow[];
+  ended: HistoryRow[];
+} {
   const rows = (status: PadSummary['status']) =>
-    pads.filter((p) => p.solo && p.status === status).map((pad): Row => ({ kind: 'pad', pad }));
+    pads
+      .filter((p) => p.solo && p.status === status)
+      .map((pad): HistoryRow => ({ kind: 'pad', pad, result: null }));
   return { active: rows('active'), ended: rows('ended') };
 }
 
-const solvedStages = (interview: Interview, pads: readonly PadSummary[]) =>
-  interview.stages.filter(
-    (s) => s.stage.kind === 'coding' && s.pad && pads.find((p) => p.id === s.pad?.id)?.accepted,
-  ).length;
+const FILTER_PARAMS = ['q', 'kind', 'outcome'] as const;
 
-export function interviewFigures(
-  track: Track,
-  { ended }: Pick<TrackRows, 'ended'>,
-  pads: readonly PadSummary[],
-): { label: string; value: number }[] {
-  const interviews = { label: 'Interviews', value: ended.length };
-  if (track === 'quant') return [interviews];
-  const solved = ended.reduce(
-    (n, r) => n + (r.kind === 'pad' ? (r.pad.accepted ? 1 : 0) : solvedStages(r.interview, pads)),
-    0,
-  );
-  return [interviews, { label: 'Solved', value: solved }];
+export function filtersFromParams(params: URLSearchParams): HistoryFilters {
+  const kind = HistoryKind.safeParse(params.get('kind'));
+  const outcome = HistoryOutcome.safeParse(params.get('outcome'));
+  return {
+    q: (params.get('q') ?? '').trim().slice(0, HISTORY_SEARCH_MAX),
+    ...(kind.success ? { kind: kind.data } : {}),
+    ...(outcome.success ? { outcome: outcome.data } : {}),
+  };
+}
+
+/** `search` with the filters in it, everything else in it kept. */
+export function withFilters(search: string, filters: HistoryFilters): string {
+  const q = new URLSearchParams(search);
+  for (const p of FILTER_PARAMS) {
+    if (filters[p]) q.set(p, filters[p]);
+    else q.delete(p);
+  }
+  return q.toString();
+}
+
+export const hasFilters = (f: HistoryFilters) => FILTER_PARAMS.some((p) => Boolean(f[p]));
+
+type Lists = InterviewOverview | InfiniteData<InterviewHistoryPage>;
+
+/** Either cached list without the row that `gone` picks, for when it has just been deleted. */
+export function withoutRow<T extends Lists>(
+  lists: T | undefined,
+  gone: (r: HistoryRow) => boolean,
+): T | undefined {
+  if (!lists) return lists;
+  if ('active' in lists) {
+    const active = lists.active.filter((r) => !gone(r));
+    return { ...lists, active };
+  }
+  const had = lists.pages.some((p) => p.rows.some(gone));
+  if (!had) return lists;
+  return {
+    ...lists,
+    pages: lists.pages.map((p) => ({
+      ...p,
+      rows: p.rows.filter((r) => !gone(r)),
+      total: p.total - 1,
+    })),
+  };
+}
+
+const RECENT_REPORTS = 3;
+
+/**
+ * The dimension with the lowest scores in the latest reports (given newest first); null when no
+ * single one is lowest.
+ */
+export function lowestLately(
+  reports: readonly Pick<ReportScores, 'scores'>[],
+  dimensions: readonly ReportDimension[],
+): ReportDimension | null {
+  const recent = reports.slice(0, RECENT_REPORTS).flatMap((r) => r.scores);
+  const means = dimensions.flatMap((dimension) => {
+    const own = recent.filter((s) => s.dimension === dimension).map((s) => s.score);
+    return own.length ? [{ dimension, mean: own.reduce((a, b) => a + b, 0) / own.length }] : [];
+  });
+  const min = Math.min(...means.map((m) => m.mean));
+  const lowest = means.filter((m) => m.mean === min);
+  return lowest.length === 1 && means.length > 1 ? (lowest[0]?.dimension ?? null) : null;
 }

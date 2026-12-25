@@ -2,18 +2,21 @@ import {
   AdvanceInterviewRequest,
   CreateInterviewRequest,
   type DeleteInterviewResponse,
+  InterviewHistoryQuery,
 } from '@ipp/contracts';
 import { Hono } from 'hono';
 import type { Ctx } from '../context';
 import { type Env, parseBody, requireAccount } from '../http/app';
+import { badRequest } from '../http/errors';
+import { interviewHistory, interviewOverview } from '../interviews/history';
 import {
   advanceInterview,
   createInterview,
   deleteInterview,
   endInterview,
   interviewOf,
-  interviewsOf,
   ownInterview,
+  recentInterviewsOf,
 } from '../interviews/service';
 
 export function interviewRoutes(ctx: Ctx) {
@@ -27,7 +30,22 @@ export function interviewRoutes(ctx: Ctx) {
 
   r.get('/interviews', async (c) => {
     const user = requireAccount(c);
-    return c.json(await interviewsOf(ctx, user.id));
+    return c.json(await recentInterviewsOf(ctx, user.id));
+  });
+
+  // Before `/interviews/:id`, which would take their names for an id.
+  r.get('/interviews/overview', async (c) => {
+    const user = requireAccount(c);
+    const query = InterviewHistoryQuery.pick({ track: true }).safeParse(c.req.query());
+    if (!query.success) throw badRequest('Invalid query');
+    return c.json(await interviewOverview(ctx, user.id, query.data.track));
+  });
+
+  r.get('/interviews/history', async (c) => {
+    const user = requireAccount(c);
+    const query = InterviewHistoryQuery.safeParse(c.req.query());
+    if (!query.success) throw badRequest('Invalid query');
+    return c.json(await interviewHistory(ctx, user.id, query.data));
   });
 
   r.get('/interviews/:id', async (c) => {

@@ -1,33 +1,28 @@
 'use client';
 import type { Track } from '@ipp/contracts';
 import { useQuery } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { PageHeader } from '@/components/page-header';
 import { PageTabPanel, PageTabs, usePageView } from '@/components/page-tabs';
-import { ErrorState } from '@/components/states';
-import { Card } from '@/components/ui/card';
-import { Skeleton } from '@/components/ui/skeleton';
+import { LoadErrorLine } from '@/components/states';
 import { DeletePadDialog } from '@/features/delete-pad/delete-pad-dialog';
 import type { DeleteTarget } from '@/features/delete-pad/logic';
 import { api } from '@/lib/api';
 import { hasNothingToShow, qk } from '@/lib/queries';
 import { INTERVIEW_VIEWS } from '@/lib/track';
 import { cn } from '@/lib/utils';
-import { interviewFigures, rowsInTrack } from './logic';
+import { InterviewHistory } from './interview-history';
 import { NewInterview } from './new-interview';
-import { ActiveRows, History } from './pad-lists';
+import { ActiveRows } from './pad-lists';
 
 export function InterviewsPage({ track }: { track: Track }) {
   const [view, setView] = usePageView(INTERVIEW_VIEWS);
-  const pads = useQuery({ queryKey: qk.pads, queryFn: api.pads });
-  const interviews = useQuery({ queryKey: qk.interviews, queryFn: api.interviews });
-  const loaded = Boolean(pads.data && interviews.data);
-  const { active, ended } = useMemo(
-    () => rowsInTrack(interviews.data ?? [], pads.data ?? [], track),
-    [interviews.data, pads.data, track],
-  );
+  const overview = useQuery({
+    queryKey: qk.interviewOverview(track),
+    queryFn: () => api.interviewOverview(track),
+  });
+  const { data } = overview;
   const [toDelete, setToDelete] = useState<DeleteTarget | null>(null);
-  const failed = hasNothingToShow(pads) ? pads : hasNothingToShow(interviews) ? interviews : null;
 
   return (
     <div
@@ -40,10 +35,22 @@ export function InterviewsPage({ track }: { track: Track }) {
     >
       <PageHeader
         title="Interviews"
-        stats={loaded ? interviewFigures(track, { ended }, pads.data ?? []) : null}
+        stats={
+          data
+            ? [
+                { label: 'Interviews', value: data.finished },
+                ...(track === 'software' ? [{ label: 'Solved', value: data.solved }] : []),
+              ]
+            : null
+        }
       />
 
-      {loaded && <ActiveRows rows={active} onDelete={setToDelete} />}
+      {hasNothingToShow(overview) && (
+        <LoadErrorLine className="mt-6" onRetry={() => overview.refetch()}>
+          Your interviews could not be loaded. One you have in progress is not lost.
+        </LoadErrorLine>
+      )}
+      {data && <ActiveRows rows={data.active} onDelete={setToDelete} />}
 
       <PageTabs
         className="mt-6"
@@ -52,24 +59,14 @@ export function InterviewsPage({ track }: { track: Track }) {
         onValueChange={setView}
         tabs={[
           { value: 'start', label: 'New interview' },
-          { value: 'history', label: 'History', count: loaded ? ended.length : null },
+          { value: 'history', label: 'History', count: data?.finished ?? null },
         ]}
       >
         <PageTabPanel value="start" keepMounted className="mt-5">
           <NewInterview track={track} />
         </PageTabPanel>
         <PageTabPanel value="history" className="mt-5">
-          {failed ? (
-            <Card>
-              <ErrorState error={failed.error} onRetry={() => failed.refetch()} compact />
-            </Card>
-          ) : !loaded ? (
-            <div role="status" aria-busy="true" aria-label="Loading interviews">
-              <Skeleton className="h-64 w-full" />
-            </div>
-          ) : (
-            <History track={track} rows={ended} onDelete={setToDelete} />
-          )}
+          <InterviewHistory track={track} onDelete={setToDelete} />
         </PageTabPanel>
       </PageTabs>
       <DeletePadDialog target={toDelete} onClose={() => setToDelete(null)} />

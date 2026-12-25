@@ -365,6 +365,7 @@ export class MockQuantRooms {
       solo: false,
       quantPath: null,
       interviewId: d.pad.interviewId,
+      durationMin: d.pad.durationMin,
     };
   }
 

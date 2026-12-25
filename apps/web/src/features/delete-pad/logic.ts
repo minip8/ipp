@@ -1,5 +1,6 @@
 import type { Interview, PadRole, PadSummary } from '@ipp/contracts';
 import type { DeleteCopy } from '@/features/delete-history/logic';
+import { stageLine } from '@/features/interview/logic';
 import { ApiRequestError } from '@/lib/api';
 import { plural } from '@/lib/format';
 
@@ -9,7 +10,7 @@ export type DeleteTarget = {
   status: 'active' | 'ended';
   role: PadRole;
   solo?: boolean;
-  interview?: { stages: number; started: number };
+  interview?: { stages: number; started: number; line?: string };
 };
 
 export const interviewTarget = (i: Interview): DeleteTarget => ({
@@ -17,7 +18,11 @@ export const interviewTarget = (i: Interview): DeleteTarget => ({
   problemTitle: i.title,
   status: i.status,
   role: 'owner',
-  interview: { stages: i.stages.length, started: i.stages.filter((s) => s.pad).length },
+  interview: {
+    stages: i.stages.length,
+    started: i.stages.filter((s) => s.pad).length,
+    line: stageLine(i),
+  },
 });
 
 export function deleteCopy(t: DeleteTarget): DeleteCopy {
@@ -44,7 +49,7 @@ export function deleteCopy(t: DeleteTarget): DeleteCopy {
     return {
       action: 'Delete interview',
       title: `Delete “${t.problemTitle}”?`,
-      description: `This permanently deletes the interview and the ${plural(started, 'stage')} you started in it. It cannot be undone.`,
+      description: `${t.interview.line ? `${t.interview.line}. ` : ''}This permanently deletes the interview and the ${plural(started, 'stage')} you started in it. It cannot be undone.`,
       lostHeading: 'What is lost',
       failed: 'The interview was not deleted.',
       lost: [
@@ -96,6 +101,3 @@ export const alreadyGone = (err: unknown) => err instanceof ApiRequestError && e
 
 export const withoutPad = (pads: PadSummary[] | undefined, id: string) =>
   pads?.filter((p) => p.id !== id);
-
-export const withoutInterview = (interviews: Interview[] | undefined, id: string) =>
-  interviews?.filter((i) => i.id !== id);

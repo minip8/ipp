@@ -5,6 +5,7 @@ export * from './drill';
 export * from './editor';
 export * from './harness';
 export * from './interview';
+export * from './interview-history';
 export * from './interview-stage';
 export * from './judge';
 export * from './limits';

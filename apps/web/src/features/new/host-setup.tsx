@@ -111,6 +111,7 @@ export function HostSetup({ header }: { header?: ReactNode }) {
     },
     onSuccess: (pad) => {
       void qc.invalidateQueries({ queryKey: qk.pads });
+      void qc.invalidateQueries({ queryKey: qk.interviews });
       router.push(`/pads/${pad.id}`);
     },
   });
@@ -158,7 +159,7 @@ export function HostSetup({ header }: { header?: ReactNode }) {
           // inside the panel and Start stays in view.
           className="stable-gutter min-w-0 scroll-mt-20 rounded-lg border border-border bg-surface lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto"
         >
-          {header && <div className="border-b border-border p-4">{header}</div>}
+          {header && <div className="border-b border-border p-4 max-lg:hidden">{header}</div>}
           <div className="border-b border-border p-4">
             <h2
               id="setup-heading"

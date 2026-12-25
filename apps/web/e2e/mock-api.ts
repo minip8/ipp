@@ -380,6 +380,15 @@ export class MockBackend {
     if (pad.pad.format === 'quant') this.quantRooms.joined(this, pad.pad.id, member);
   }
 
+  padList(): PadSummary[] {
+    return this.summaries.map((s) => {
+      const d = this.pads.get(s.id);
+      return d && (s.interviewId || d.pad.status === 'ended')
+        ? { ...s, status: d.pad.status, endedAt: d.pad.endedAt }
+        : s;
+    });
+  }
+
   removePad(id: string): PadSummary['role'] | null {
     const summary = this.summaries.find((p) => p.id === id);
     const detail = this.pads.get(id);
@@ -495,7 +504,7 @@ export class MockBackend {
     )
       return this.status(403, 'account_required', 'Sign in with an account to do this');
 
-    const interviews = this.interviews.handle(method, path, body);
+    const interviews = this.interviews.handle(method, path, q, body);
     if (interviews !== undefined) return interviews;
     const minigames = this.minigames.handle(method, path, q, body);
     if (minigames !== undefined) return minigames;
@@ -639,11 +648,10 @@ export class MockBackend {
       return detail.pad;
     }
     if (path === '/api/pads/quant' && method === 'POST') return this.quant.create(body);
-    if (path === '/api/pads' && method === 'GET')
-      return this.summaries.map((s) => {
-        const d = s.interviewId ? this.pads.get(s.id) : undefined;
-        return d ? { ...s, status: d.pad.status, endedAt: d.pad.endedAt } : s;
-      });
+    if (path === '/api/pads' && method === 'GET') {
+      const problem = q.get('problem');
+      return this.padList().filter((p) => problem === null || p.problemSlug === problem);
+    }
     if (path === '/api/pads/join' && method === 'POST') {
       const token = (body as { shareToken?: string })?.shareToken ?? '';
       const room = this.padByToken(token);

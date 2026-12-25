@@ -43,7 +43,7 @@ const RECOMMENDATIONS: { value: Recommendation; label: string; tone: 'bad' | 'wa
   { value: 'strong_hire', label: 'Strong hire', tone: 'ok' },
 ];
 
-const DIMENSION_LABEL: Record<Dimension, string> = {
+export const DIMENSION_LABEL: Record<Dimension, string> = {
   problem_solving: 'Problem solving',
   coding: 'Coding',
   communication: 'Communication',
@@ -55,7 +55,7 @@ const DIMENSION_LABEL: Record<Dimension, string> = {
   independence: 'Independence',
 };
 
-const SCORE_WORD = ['', 'Weak', 'Mixed', 'Good', 'Strong'] as const;
+export const SCORE_WORD = ['', 'Weak', 'Mixed', 'Good', 'Strong'] as const;
 
 const toneFill = { bad: 'bg-bad', warn: 'bg-warn', ok: 'bg-ok' } as const;
 const toneText = { bad: 'text-bad-text', warn: 'text-warn-text', ok: 'text-ok-text' } as const;

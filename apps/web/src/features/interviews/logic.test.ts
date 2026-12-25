@@ -1,9 +1,10 @@
-import { Interview, PadSummary } from '@ipp/contracts';
+import { type HistoryRow, PadSummary } from '@ipp/contracts';
 import { describe, expect, it } from 'vitest';
-import { padsInTrack, rowKey, rowsInTrack, soloRows } from './logic';
+import { filtersFromParams, lowestLately, rowLength, soloRows, withFilters } from './logic';
 
-const pad = (over: Partial<PadSummary> & Pick<PadSummary, 'id'>): PadSummary =>
+const pad = (over: Partial<PadSummary> = {}): PadSummary =>
   PadSummary.parse({
+    id: '00000000-0000-4000-8000-000000000001',
     title: 'Two Sum',
     kind: 'practice',
     format: 'coding',
@@ -16,147 +17,51 @@ const pad = (over: Partial<PadSummary> & Pick<PadSummary, 'id'>): PadSummary =>
     difficulty: 'easy',
     accepted: false,
     role: 'owner',
+    durationMin: 45,
     ...over,
   });
+const row = (p: PadSummary): HistoryRow => ({ kind: 'pad', pad: p, result: null });
 
-const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-
-const PADS = [
-  pad({ id: id(1), status: 'active', endedAt: null }),
-  pad({ id: id(2), accepted: true }),
-  pad({ id: id(3), kind: 'room', problemSlug: null, problemTitle: null, title: 'Blank room' }),
-  pad({
-    id: id(4),
-    format: 'quant',
-    problemSlug: null,
-    problemTitle: null,
-    difficulty: null,
-    title: 'Trader quant round',
-    quantPath: 'trader',
-  }),
-  pad({
-    id: id(5),
-    format: 'quant',
-    kind: 'room',
-    problemSlug: null,
-    problemTitle: null,
-    difficulty: null,
-    title: 'Quant interview',
-    status: 'active',
-    endedAt: null,
-  }),
-  pad({
-    id: id(6),
-    format: 'quant',
-    kind: 'room',
-    role: 'collaborator',
-    problemSlug: null,
-    problemTitle: null,
-    difficulty: null,
-    title: 'Quant interview with Casey',
-  }),
-];
-
-function interview(o: {
-  n: number;
-  track: 'software' | 'quant';
-  status?: 'active' | 'ended';
-  startedAt: string;
-  stages?: ('coding' | 'questions')[];
-}): Interview {
-  const kinds = o.stages ?? ['coding', 'questions'];
-  return Interview.parse({
-    id: id(o.n),
-    title: 'Onsite loop',
-    track: o.track,
-    preset: null,
-    status: o.status ?? 'ended',
-    current: kinds.length - 1,
-    interviewer: { style: 'neutral', proactivity: 'normal', voice: false },
-    startedAt: o.startedAt,
-    endedAt: o.status === 'active' ? null : o.startedAt,
-    stages: kinds.map((kind, index) => ({
-      index,
-      stage:
-        kind === 'coding'
-          ? { kind, language: 'python', durationMin: 45 }
-          : { kind, topics: ['probability'], durationMin: 20 },
-      status: o.status === 'active' && index === kinds.length - 1 ? 'active' : 'done',
-      pad: {
-        id: id(o.n * 100 + index),
-        title: kind === 'coding' ? 'LRU Cache' : 'Probability',
-        problemTitle: kind === 'coding' ? 'LRU Cache' : null,
-        startedAt: o.startedAt,
-        endedAt: o.status === 'active' && index === kinds.length - 1 ? null : o.startedAt,
-      },
-      result: { report: 'ready', recommendation: 'hire' },
-    })),
-  });
-}
-
-describe('the pads of a track', () => {
-  it('never lists a stage’s pad on its own, in either track', () => {
-    const stages = [
-      pad({ id: id(7), interviewId: id(50) }),
-      pad({ id: id(8), format: 'quant', interviewId: id(50), problemSlug: null }),
-    ];
-    for (const track of ['software', 'quant'] as const) {
-      const { active, ended } = padsInTrack([...PADS, ...stages], track);
-      expect([...active, ...ended].map((p) => p.id)).not.toContain(id(7));
-      expect([...active, ...ended].map((p) => p.id)).not.toContain(id(8));
-    }
+describe('the solo rows', () => {
+  it('are the solo pads and no others', () => {
+    const rows = soloRows([pad(), pad({ solo: true }), pad({ solo: true, status: 'active' })]);
+    expect(rows.ended.map((r) => r.kind === 'pad' && r.pad.solo)).toEqual([true]);
+    expect(rows.active).toHaveLength(1);
   });
 });
 
-describe('solo pads', () => {
-  it('are listed by Practice or Interviews, never both and never neither', () => {
-    const pads = [
-      ...PADS,
-      pad({ id: id(20), solo: true, status: 'active', endedAt: null }),
-      pad({ id: id(21), solo: true }),
-    ];
-    const solo = soloRows(pads);
-    expect([...solo.active, ...solo.ended].map(rowKey)).toEqual([`pad:${id(20)}`, `pad:${id(21)}`]);
-    const listed = (['software', 'quant'] as const).flatMap((t) => {
-      const { active, ended } = padsInTrack(pads, t);
-      return [...active, ...ended].map((p) => p.id);
-    });
-    expect(listed.toSorted()).toEqual(PADS.map((p) => p.id).toSorted());
+describe('the length of a row', () => {
+  it('is not the days a pad was left open', () => {
+    expect(rowLength(row(pad()))).toBe(42 * 60);
+    expect(rowLength(row(pad({ endedAt: '2026-11-03T10:00:00.000Z' })))).toBe('left_open');
+    const noPlan = { durationMin: null, endedAt: '2026-11-01T13:00:00.000Z' };
+    expect(rowLength(row(pad(noPlan)))).toBe(3 * 3600);
+    expect(rowLength(row(pad({ status: 'active', endedAt: null })))).toBeNull();
   });
 });
 
-describe('the rows of a track', () => {
-  const staged = interview({ n: 10, track: 'software', startedAt: '2026-11-03T10:00:00.000Z' });
-  const single = interview({
-    n: 11,
-    track: 'software',
-    startedAt: '2026-10-30T10:00:00.000Z',
-    stages: ['coding'],
+describe('the filters in the URL', () => {
+  it('survive the round trip, leave other params alone, and drop what they do not know', () => {
+    const search = withFilters('?view=history', { q: 'graph', kind: 'room' });
+    expect(search).toBe('view=history&q=graph&kind=room');
+    expect(filtersFromParams(new URLSearchParams(search))).toEqual({ q: 'graph', kind: 'room' });
+    expect(withFilters(search, { q: '' })).toBe('view=history');
+    expect(filtersFromParams(new URLSearchParams('kind=x&outcome=y'))).toEqual({ q: '' });
   });
-  const quantOne = interview({ n: 12, track: 'quant', startedAt: '2026-11-02T10:00:00.000Z' });
-  const live = interview({
-    n: 13,
-    track: 'software',
-    status: 'active',
-    startedAt: '2026-11-04T10:00:00.000Z',
-  });
-  const stagePads = [
-    pad({ id: id(1000), interviewId: id(10), accepted: true }),
-    pad({ id: id(1001), interviewId: id(10), format: 'quant', problemSlug: null }),
-    pad({ id: id(1100), interviewId: id(11), title: 'LRU Cache', problemTitle: 'LRU Cache' }),
-  ];
-  const all = [...PADS, ...stagePads];
+});
 
-  it('lists an interview in the track it was built in, merged with pads by start, newest first', () => {
-    const { active, ended } = rowsInTrack([staged, single, quantOne, live], all, 'software');
-    expect(active.map((r) => r.kind)).toEqual(['interview', 'pad']);
-    expect(ended.map((r) => (r.kind === 'pad' ? r.pad.id : r.interview.id))).toEqual([
-      id(10),
-      id(2),
-      id(3),
-      id(11),
-    ]);
-    const quant = rowsInTrack([staged, single, quantOne, live], all, 'quant');
-    expect(quant.ended.map((r) => r.kind)).toEqual(['interview', 'pad', 'pad']);
+describe('the lowest dimension lately', () => {
+  const report = (communication: number, speed: number) => ({
+    scores: [
+      { dimension: 'communication' as const, score: communication },
+      { dimension: 'speed' as const, score: speed },
+    ],
+  });
+  const dims = ['communication', 'speed'] as const;
+  it('looks at the latest reports only, and names none when they tie', () => {
+    const old = report(1, 4);
+    expect(lowestLately([report(4, 2), report(4, 2), report(4, 2), old, old], dims)).toBe('speed');
+    expect(lowestLately([report(3, 3)], dims)).toBeNull();
+    expect(lowestLately([], dims)).toBeNull();
   });
 });
