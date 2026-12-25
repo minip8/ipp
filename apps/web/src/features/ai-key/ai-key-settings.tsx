@@ -86,7 +86,11 @@ export function AiKeySettings() {
             ))}
             .
           </p>
-          {status.data && status.data.state !== 'active' && <WithoutKey track={track} />}
+          {status.data && status.data.state !== 'active' && (
+            <div className="text-sm text-fg-muted">
+              <WithoutKey track={track} />
+            </div>
+          )}
         </div>
       </Card>
 
