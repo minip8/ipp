@@ -167,12 +167,15 @@ export const QuizQuestion = z.discriminatedUnion('type', [
 ]);
 export type QuizQuestion = z.infer<typeof QuizQuestion>;
 
+export const QuizQuestionType = z.enum(['single', 'multiple', 'short', 'output', 'numeric']);
+export type QuizQuestionType = z.infer<typeof QuizQuestionType>;
+
 export const PublicQuizQuestion = z.object({
   id: Slug,
   topic: Slug,
   subtopic: z.string(),
   difficulty: QuizDifficulty,
-  type: z.enum(['single', 'multiple', 'short', 'output', 'numeric']),
+  type: QuizQuestionType,
   prompt: z.string(),
   choices: z.array(Choice).nullable(),
   code: z.object({ language: Language, standard: z.string(), source: z.string() }).nullable(),
@@ -183,6 +186,15 @@ export type PublicQuizQuestion = z.infer<typeof PublicQuizQuestion>;
 export const QuizMode = z.enum(['practice', 'exam', 'discussion']);
 export type QuizMode = z.infer<typeof QuizMode>;
 
+/** Minutes a question that a timed exam may allow. */
+export const EXAM_PACES = [1, 2, 3] as const;
+export type ExamPace = (typeof EXAM_PACES)[number];
+
+/** A missed question is due again after a day, one answered correctly after three weeks. */
+export const REVIEW_MISSED_DAYS = 1;
+export const REVIEW_CORRECT_DAYS = 21;
+export const REVIEW_MAX = 20;
+
 export const DISCUSSION_MAX_TURNS = 3;
 export const DISCUSSION_TURN_MAX_CHARS = 1200;
 
@@ -192,26 +204,42 @@ export const DiscussionTurn = z.object({
 });
 export type DiscussionTurn = z.infer<typeof DiscussionTurn>;
 
-export const NewAttemptRequest = z.object({
-  topics: z.array(Slug).min(1),
-  difficulty: QuizDifficulty.optional(),
-  count: z.int().min(1).max(50).default(10),
-  mode: QuizMode.default('practice'),
-  /** Prefer questions the user has missed or never seen. */
-  focusWeak: z.boolean().default(true),
-  /**
-   * Roadmap nodes (`QuizRoadmapNode.id`) to narrow the topics to: each must be on the roadmap of
-   * one of `topics`, and narrows that topic to its subtopics. A topic none of them is on is taken
-   * whole, as is every topic when this is absent.
-   */
-  nodes: z.array(Slug).min(1).max(20).optional(),
-});
+export const NewAttemptRequest = z
+  .object({
+    topics: z.array(Slug).min(1),
+    difficulty: QuizDifficulty.optional(),
+    /** Only questions of this type. Open questions are asked in interviews, never in a quiz. */
+    type: QuizQuestionType.exclude(['short']).optional(),
+    count: z.int().min(1).max(50).default(10),
+    mode: QuizMode.default('practice'),
+    /** The time limit of an exam, for each question it turns out to have. Absent: no limit. */
+    minutesPerQuestion: z.literal(EXAM_PACES).optional(),
+    /** Prefer questions the user has missed or never seen. */
+    focusWeak: z.boolean().default(true),
+    /**
+     * Roadmap nodes (`QuizRoadmapNode.id`) to narrow the topics to: each must be on the roadmap of
+     * one of `topics`, and narrows that topic to its subtopics. A topic none of them is on is taken
+     * whole, as is every topic when this is absent.
+     */
+    nodes: z.array(Slug).min(1).max(20).optional(),
+  })
+  .refine((r) => r.minutesPerQuestion === undefined || r.mode === 'exam', {
+    message: 'only an exam can have a time limit',
+    path: ['minutesPerQuestion'],
+  });
 export type NewAttemptRequest = z.infer<typeof NewAttemptRequest>;
 
 /** A practice quiz of the questions a finished attempt did not get right. The server picks them. */
 const RetryAttemptRequest = z.strictObject({ retryOf: z.uuid() });
 
-export const CreateAttemptRequest = z.union([RetryAttemptRequest, NewAttemptRequest]);
+/** A practice quiz of up to `REVIEW_MAX` of a track's questions that are due, missed ones first. */
+const ReviewAttemptRequest = z.strictObject({ review: Track });
+
+export const CreateAttemptRequest = z.union([
+  RetryAttemptRequest,
+  ReviewAttemptRequest,
+  NewAttemptRequest,
+]);
 export type CreateAttemptRequest = z.infer<typeof CreateAttemptRequest>;
 
 export const QuizResponse = z.discriminatedUnion('type', [
@@ -261,6 +289,9 @@ export const QuizAttempt = z.object({
   score: z.number().nullable(),
   startedAt: IsoDate,
   finishedAt: IsoDate.nullable(),
+  timeLimitSec: z.int().nullable().default(null),
+  /** When this was sent, by the server's clock: the browser's own may be wrong. */
+  timeLeftMs: z.int().nullable().default(null),
 });
 export type QuizAttempt = z.infer<typeof QuizAttempt>;
 
@@ -284,6 +315,7 @@ export const QuizAttemptSummary = QuizAttempt.pick({
   score: true,
   startedAt: true,
   finishedAt: true,
+  timeLimitSec: true,
 }).extend({
   questionCount: z.int(),
   /** Questions with a recorded answer (in a running exam too, though those do not count yet). */
@@ -336,6 +368,8 @@ export const QuizTopicStats = QuizTopic.extend({
   practice: PracticeProgress.optional(),
   /** How many questions a quiz can draw on at each difficulty. */
   practiceByDifficulty: z.record(QuizDifficulty, z.int()).optional(),
+  /** Questions to review: see `REVIEW_MISSED_DAYS`. */
+  due: z.int().optional(),
 });
 export type QuizTopicStats = z.infer<typeof QuizTopicStats>;
 
@@ -359,6 +393,37 @@ export type QuizBankItem = z.infer<typeof QuizBankItem>;
 /** `GET /api/quiz/topics/:slug/questions`: a topic's active questions, never with answers. */
 export const QuizBank = z.object({ topic: QuizTopic, items: z.array(QuizBankItem) });
 export type QuizBank = z.infer<typeof QuizBank>;
+
+export const QUIZ_SEARCH_MAX_CHARS = 100;
+
+/**
+ * The words of a question search. A question matches when each of them appears in its subtopic,
+ * prompt, code or choices, in the bank and in `GET /api/quiz/search` alike. Never in anything
+ * else: a match on an explanation or an answer would give it away.
+ */
+export const searchWords = (text: string): string[] => [
+  ...new Set(text.toLowerCase().split(/\s+/).filter(Boolean)),
+];
+
+export const QuizSearchQuery = z.object({
+  track: Track,
+  q: z.string().trim().min(1).max(QUIZ_SEARCH_MAX_CHARS),
+});
+export type QuizSearchQuery = z.infer<typeof QuizSearchQuery>;
+
+/** `GET /api/quiz/search`: a track's active questions that match, never with answers. */
+export const QuizSearchResults = z.object({
+  topics: z.array(
+    z.object({
+      slug: Slug,
+      title: z.string(),
+      /** How many match; `questions` has only the first few of them. */
+      count: z.int(),
+      questions: z.array(PublicQuizQuestion),
+    }),
+  ),
+});
+export type QuizSearchResults = z.infer<typeof QuizSearchResults>;
 
 export const QuizBankQuestion = QuizBankItem.extend({
   response: QuizResponse.nullable(),

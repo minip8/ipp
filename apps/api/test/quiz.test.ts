@@ -154,6 +154,7 @@ describe('quiz', () => {
           accuracy: expect.closeTo(1 / 2, 5),
         },
         practiceByDifficulty: { easy: 3, medium: 0, hard: 0 },
+        due: 0,
       },
     ]);
   });
