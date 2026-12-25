@@ -225,7 +225,6 @@ function Play({ mode, seed, onOver }: PlayProps<SlidingBlocksResult>) {
   useGameKeys((key) => {
     const dir = KEY_DIRECTIONS[key];
     if (dir) dispatch({ type: 'nudge', dir, now: now() });
-    else if (key === 'Escape') select(null);
     else if (key === 's' || key === 'S') skip();
     else if (/^[a-m]$/i.test(key) && blocks.some((b) => b.letter === key.toUpperCase()))
       select(key.toUpperCase());
@@ -299,6 +298,7 @@ function Play({ mode, seed, onOver }: PlayProps<SlidingBlocksResult>) {
       }
       score={scoreOf(state)}
       onStop={() => dispatch({ type: 'stop' })}
+      onEscape={state.selected ? () => select(null) : undefined}
     >
       <div className="mx-auto mt-4 w-full max-w-[27.5rem] sm:mt-8" data-testid="sb-stage">
         <div className="flex h-6 items-center pr-6 text-sm">

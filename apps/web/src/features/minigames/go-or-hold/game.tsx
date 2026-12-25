@@ -11,7 +11,7 @@ import {
   goOrHoldPoints,
   goOrHoldTiming,
 } from '@ipp/contracts';
-import { useCallback, useEffect, useReducer } from 'react';
+import { useCallback, useEffect, useReducer, useRef } from 'react';
 import { cn } from '@/lib/utils';
 import {
   ChoiceButton,
@@ -98,12 +98,13 @@ function Play({ mode, seed, onOver }: PlayProps<GoOrHoldResult>) {
 
   useReportOver(state, resultOf, onOver);
 
+  const go = useRef<HTMLButtonElement>(null);
   const press = () => dispatch({ type: 'press', now: now() });
   useGameKeys((key) => {
     if (key !== ' ' && key !== 'Enter') return false;
     press();
     return true;
-  });
+  }, go);
 
   const { count } = goOrHoldTiming(mode);
   const item = currentItem(state);
@@ -174,6 +175,7 @@ function Play({ mode, seed, onOver }: PlayProps<GoOrHoldResult>) {
         <ChoiceButton
           keys="Space"
           className="min-h-20 w-full text-xl"
+          ref={go}
           onClick={press}
           data-testid="goh-go"
         >

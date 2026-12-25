@@ -72,6 +72,7 @@ function Play({ mode, seed, onOver }: PlayProps<GridMemoryResult>) {
 
   useReportOver(state, resultOf, onOver);
 
+  const board = useRef<HTMLDivElement>(null);
   useGameKeys((key) => {
     const arrow = ARROWS[key];
     if (arrow) {
@@ -83,7 +84,7 @@ function Play({ mode, seed, onOver }: PlayProps<GridMemoryResult>) {
     } else if (key === 'g' || key === 'G') dispatch({ type: 'giveUp', now: now() });
     else return false;
     return true;
-  });
+  }, board);
 
   const cells = useRef<(HTMLButtonElement | null)[]>([]);
   useEffect(() => {
@@ -134,6 +135,7 @@ function Play({ mode, seed, onOver }: PlayProps<GridMemoryResult>) {
             <Countdown digit={state.frame} className="h-full" />
           ) : (
             <div
+              ref={board}
               className="grid h-full w-full gap-1.5 sm:gap-2"
               style={{
                 gridTemplateColumns: `repeat(${round.side}, minmax(0, 1fr))`,

@@ -69,19 +69,39 @@ export function useShake(field: RefObject<HTMLElement | null>, count: number) {
   }, [field, count]);
 }
 
-export function useGameKeys(onKey: (key: string, e: KeyboardEvent) => boolean | undefined) {
+const pressesFocused = (e: KeyboardEvent) =>
+  (e.key === 'Enter' || e.key === ' ') &&
+  e.target instanceof Element &&
+  e.target.matches('button:focus-visible, a[href]:focus-visible');
+
+/**
+ * Enter and Space belong to the button or link the player reached with the keyboard, not to the
+ * game. `own` holds the exceptions, buttons whose keys the game takes itself: the browser clicks
+ * on Space only as the key comes up, too late for a timed press.
+ */
+export function useGameKeys(
+  onKey: (key: string, e: KeyboardEvent) => boolean | undefined,
+  own?: RefObject<HTMLElement | null>,
+) {
   const handler = useRef(onKey);
   useEffect(() => {
     handler.current = onKey;
   });
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
-      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+      const pressing = pressesFocused(e);
+      if (e.repeat) {
+        // The browser clicks a button again for every repeat of a held Enter.
+        if (pressing && e.key === 'Enter') e.preventDefault();
+        return;
+      }
+      if (pressing && !own?.current?.contains(e.target as Element)) return;
       if (handler.current(e.key, e)) e.preventDefault();
     };
     window.addEventListener('keydown', down);
     return () => window.removeEventListener('keydown', down);
-  }, []);
+  }, [own]);
 }
 
 interface FrameClock {
@@ -94,6 +114,8 @@ interface FrameClock {
  * where the run is ("Sequence 3 · 5 digits"), the running score (when it shows one) and Stop;
  * a bar for the clock or the progress; then the game. Text is not selectable, so fast taps and
  * drags never select the page.
+ *
+ * Escape is Stop, unless the game has something to close first (`onEscape`).
  */
 export function PlayFrame({
   title,
@@ -102,6 +124,7 @@ export function PlayFrame({
   progress,
   score,
   onStop,
+  onEscape,
   wide,
   children,
 }: {
@@ -111,11 +134,21 @@ export function PlayFrame({
   progress?: number;
   score?: number;
   onStop: () => void;
+  onEscape?: () => void;
   wide?: boolean;
   children: React.ReactNode;
 }) {
   const seconds = clock ? Math.ceil(clock.remainingMs / 1000) : 0;
   const bar = clock ? clock.remainingMs / clock.totalMs : progress;
+  useGameKeys((key) => {
+    if (key !== 'Escape') return false;
+    (onEscape ?? onStop)();
+    return true;
+  });
+  // A click must not leave focus on a button, or the game's Enter and Space would press it again.
+  const keepFocus = (e: React.MouseEvent) => {
+    if ((e.target as Element).closest('button')) e.preventDefault();
+  };
   return (
     <section
       aria-label={`${title} run`}
@@ -124,6 +157,7 @@ export function PlayFrame({
         'mx-auto px-4 pt-4 pb-[calc(1.5rem_+_env(safe-area-inset-bottom))] select-none sm:px-6 sm:pt-10',
         wide ? 'max-w-4xl' : 'max-w-2xl',
       )}
+      onMouseDown={keepFocus}
     >
       <h1 className="sr-only">{title}</h1>
       <div className="flex min-h-8 items-center gap-4">
@@ -159,9 +193,11 @@ export function PlayFrame({
           size="sm"
           className="ml-auto max-sm:h-9"
           onClick={onStop}
+          aria-keyshortcuts="Escape"
           data-testid="mg-stop"
         >
           Stop
+          <Kbd keys="Escape" className="max-sm:hidden" aria-hidden />
         </Button>
       </div>
       <div className="mt-2 h-1 overflow-hidden rounded-full bg-surface-3" aria-hidden>
@@ -188,6 +224,29 @@ export function Countdown({ digit, className }: { digit: number; className?: str
         {digit}
       </p>
     </div>
+  );
+}
+
+/**
+ * The heading of a finished run, which takes focus as it appears. A button there would be pressed
+ * by the last answer's Enter or Space, still on its way, and the run's review would be gone; nor
+ * may that Space scroll the score out of view.
+ */
+export function ResultHeading({ className, children, ...props }: React.ComponentProps<'h2'>) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => heading.current?.focus({ preventScroll: true }), []);
+  return (
+    <h2
+      ref={heading}
+      tabIndex={-1}
+      onKeyDown={(e) => {
+        if (e.key === ' ') e.preventDefault();
+      }}
+      className={cn('outline-none', className)}
+      {...props}
+    >
+      {children}
+    </h2>
   );
 }
 

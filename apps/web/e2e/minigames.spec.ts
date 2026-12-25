@@ -1,8 +1,17 @@
 import { MINIGAME_SPECS, MINIGAMES } from '@ipp/contracts';
-import { expect, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import { sequenceAt } from '../src/features/minigames/digit-span/logic';
 import { setup } from './helpers';
-import { begin, finished, gamePath, MODES_KEY, resultScore } from './minigame-helpers';
+import {
+  begin,
+  COUNTDOWN_MS,
+  finished,
+  gamePath,
+  MODES_KEY,
+  pauseClock,
+  resultScore,
+  results,
+} from './minigame-helpers';
 import { digitSpanResult } from './mock-minigames';
 
 test('the Games tab of Practice lists the drill and every game, each with its best', async ({
@@ -183,4 +192,149 @@ test('the history of one game is not another game’s', async ({ page }) => {
   await expect(page.getByTestId('mg-bests')).toHaveText('Forward7Reverse5Sorted8');
   await page.goto('/quant/practice?view=games');
   await expect(page.getByTestId('mg-card-digit-span')).toContainText('Best 8 at Sorted · 4 runs');
+});
+
+async function tabTo(page: Page, target: Locator) {
+  const focused = () => target.evaluate((el) => el === document.activeElement);
+  for (let i = 0; i < 60 && !(await focused()); i++) await page.keyboard.press('Tab');
+  await expect(target).toBeFocused();
+}
+
+test('the key that ends a game cannot start the next, pressed again or still held', async ({
+  page,
+}) => {
+  await page.clock.install();
+  const backend = await setup(page);
+  await begin(page, 'digit-span', 11, 'reverse');
+  for (const length of [3, 3]) {
+    await page.keyboard.up('Enter');
+    await page.clock.runFor(length * 1000);
+    await page.keyboard.type('00');
+    await page.keyboard.down('Enter');
+    await page.clock.runFor(1500);
+  }
+  await expect(results(page)).toBeVisible();
+  await expect(results(page).getByRole('heading').first()).toBeFocused();
+  await page.keyboard.down('Enter');
+  await page.keyboard.up('Enter');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Space');
+  await expect(results(page)).toBeVisible();
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  expect(backend.minigames.recorded).toHaveLength(1);
+
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Play again' })).toBeFocused();
+});
+
+test('the answer sent as the drill’s time runs out does not start another drill', async ({
+  page,
+}) => {
+  await page.clock.install();
+  await setup(page);
+  await page.goto('/quant/practice/drill?seed=8');
+  const start = page.getByRole('button', { name: 'Start' });
+  await expect(start).toBeEnabled();
+  await pauseClock(page);
+  await start.click();
+  await page.clock.runFor(COUNTDOWN_MS + 500);
+  await page.getByTestId('drill-answer').fill('1');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('1');
+  await page.clock.runFor(10 * 60_000);
+  const over = page.getByTestId('drill-results');
+  await expect(over).toBeVisible();
+  await expect(over.getByRole('heading').first()).toBeFocused();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Space');
+  await expect(over).toBeVisible();
+});
+
+test('Enter presses the button reached with Tab, and the game’s own key works after a click', async ({
+  page,
+}) => {
+  await page.clock.install();
+  await setup(page);
+  await begin(page, 'order-book', 5);
+  const mark = page.getByTestId('ob-mark');
+  await tabTo(page, page.getByTestId('ob-buy-0'));
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('ob-qty-0')).toHaveText('+1');
+  await page.keyboard.press('Space');
+  await expect(page.getByTestId('ob-qty-0')).toHaveText('+2');
+  await page.keyboard.down('Enter');
+  await page.keyboard.down('Enter');
+  await page.keyboard.up('Enter');
+  await expect(page.getByTestId('ob-qty-0')).toHaveText('+3');
+  await page.keyboard.press('Enter');
+  await page.clock.runFor(100);
+  await expect(page.getByTestId('ob-buy-0')).toBeFocused();
+  await expect(mark).toBeEmpty();
+
+  await page.getByRole('heading', { level: 1 }).evaluate(() => {
+    (document.activeElement as HTMLElement | null)?.blur();
+  });
+  await page.getByTestId('ob-back-0').click();
+  await expect(page.getByTestId('ob-qty-0')).toHaveText('+2');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('ob-qty-0')).toHaveText('+2');
+  await expect(mark).not.toBeEmpty();
+});
+
+test('Stop works from the keyboard where Enter and Space are the answer', async ({ page }) => {
+  await page.clock.install();
+  await setup(page);
+  for (const key of ['Enter', 'Space', 'Escape']) {
+    await begin(page, 'go-or-hold', 4);
+    await page.keyboard.press('Space');
+    await page.clock.runFor(4000);
+    if (key !== 'Escape') await tabTo(page, page.getByTestId('mg-stop'));
+    await page.keyboard.press(key);
+    await finished(page);
+  }
+});
+
+test('a focused Go still answers as Space goes down, and once', async ({ page }) => {
+  await page.clock.install();
+  await setup(page);
+  await begin(page, 'go-or-hold', 4);
+  await tabTo(page, page.getByTestId('goh-go'));
+  const stage = page.getByTestId('goh-stage');
+  while ((await stage.getAttribute('data-item')) === null) await page.clock.runFor(50);
+  await page.clock.runFor(200);
+  await page.keyboard.down('Space');
+  await expect(page.getByTestId('goh-mark')).toContainText(/ ms/);
+  const mark = await page.getByTestId('goh-mark').textContent();
+  await page.keyboard.up('Space');
+  await expect(page.getByTestId('goh-mark')).toHaveText(mark ?? '');
+});
+
+test('Escape closes what is open before it stops the run', async ({ page }) => {
+  await page.clock.install();
+  await setup(page);
+  await begin(page, 'sliding-blocks', 5);
+  const board = page.getByTestId('sb-board');
+  await page.getByRole('button', { name: /account/i }).click();
+  await expect(page.getByRole('menu')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.clock.runFor(500);
+  await expect(page.getByRole('menu')).toBeHidden();
+  await expect(board).toBeVisible();
+  await page.keyboard.press('b');
+  await expect(board).toHaveAttribute('data-selected', 'B');
+  await page.keyboard.press('Escape');
+  await expect(board).toHaveAttribute('data-selected', '');
+  await page.keyboard.press('Escape');
+  await expect(board).toBeHidden();
+});
+
+test('Escape in the long sequences test asks before it ends the run', async ({ page }) => {
+  await page.clock.install();
+  await setup(page);
+  await begin(page, 'sequences', 5, 'standard');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('seq-confirm')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('seq-confirm')).toBeHidden();
+  await expect(page.getByTestId('mg-play')).toBeVisible();
 });

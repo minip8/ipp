@@ -96,6 +96,10 @@ function Card({
   dispatch: (a: RunAction) => void;
 }) {
   const name = instrumentName(ins);
+  // At a limit a button is only marked disabled: really disabled it would lose focus, and the next
+  // Enter would submit the position. The reducer refuses the trade.
+  const trade =
+    'flex-col gap-0 py-1.5 aria-disabled:cursor-default aria-disabled:bg-surface aria-disabled:opacity-60';
   return (
     <li
       className={cn(
@@ -112,8 +116,9 @@ function Card({
       </div>
       <div className="mt-2 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
         <ChoiceButton
-          className="flex-col gap-0 py-1.5"
-          disabled={!active || qty > 0 || qty <= -MAX_QTY}
+          className={trade}
+          disabled={!active}
+          aria-disabled={qty > 0 || qty <= -MAX_QTY}
           onClick={() => dispatch({ type: 'sell', index })}
           data-testid={`ob-sell-${index}`}
           aria-label={`Sell ${name} at ${ins.bid}`}
@@ -133,8 +138,9 @@ function Card({
           </span>
           <button
             type="button"
-            className="touch-hit flex size-11 items-center justify-center rounded-md border border-border bg-surface-2 text-fg-muted transition-colors hover:bg-surface-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-40"
-            disabled={!active || qty === 0}
+            className="touch-hit flex size-11 items-center justify-center rounded-md border border-border bg-surface-2 text-fg-muted transition-colors hover:bg-surface-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-40 aria-disabled:cursor-default aria-disabled:bg-surface-2 aria-disabled:opacity-40"
+            disabled={!active}
+            aria-disabled={qty === 0}
             onClick={() => dispatch({ type: 'back', index })}
             aria-label={`Take back one ${name}`}
             data-testid={`ob-back-${index}`}
@@ -143,8 +149,9 @@ function Card({
           </button>
         </div>
         <ChoiceButton
-          className="flex-col gap-0 py-1.5"
-          disabled={!active || qty < 0 || qty >= MAX_QTY}
+          className={trade}
+          disabled={!active}
+          aria-disabled={qty < 0 || qty >= MAX_QTY}
           onClick={() => dispatch({ type: 'buy', index })}
           data-testid={`ob-buy-${index}`}
           aria-label={`Buy ${name} at ${ins.ask}`}

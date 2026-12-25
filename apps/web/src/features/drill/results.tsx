@@ -1,11 +1,11 @@
 'use client';
 import { DRILL_CATEGORY_INFO, type DrillConfig, isFullMix } from '@ipp/contracts';
 import { CheckIcon, RotateCwIcon, SlidersHorizontalIcon, TrophyIcon, XIcon } from 'lucide-react';
-import { useEffect, useRef } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
 import { Spinner } from '@/components/ui/spinner';
+import { ResultHeading } from '@/features/minigames/shell/kit';
 import { errorMessage } from '@/lib/api';
 import { formatClock, formatPercent, plural } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -207,10 +207,6 @@ export function DrillResults({
   onChangeSetup: () => void;
 }) {
   const s = summarize(run.answers, run.elapsedMs);
-  const playAgain = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    playAgain.current?.focus({ preventScroll: true });
-  }, []);
   const newBest = save.status === 'saved' && save.newBest;
   return (
     <div
@@ -221,7 +217,7 @@ export function DrillResults({
         <Card className="p-4 sm:p-5">
           <div className="flex flex-col gap-x-10 gap-y-4 sm:flex-row sm:items-end">
             <div>
-              <p className="text-sm text-fg-muted">Score</p>
+              <ResultHeading className="text-sm text-fg-muted">Score</ResultHeading>
               <p className="flex items-center gap-3">
                 <span
                   className="text-4xl font-semibold tracking-tight tabular"
@@ -259,7 +255,7 @@ export function DrillResults({
             <SaveNote save={save} config={run.config} bestScore={bestScore} onRetry={onRetry} />
           </div>
           <div className="mt-5 flex flex-col gap-2 sm:flex-row">
-            <Button ref={playAgain} variant="primary" size="lg" onClick={onPlayAgain}>
+            <Button variant="primary" size="lg" onClick={onPlayAgain}>
               <RotateCwIcon />
               Play again
             </Button>
