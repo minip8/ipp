@@ -4,6 +4,8 @@ import {
   composedPrompt,
   NO_BANK_FILTERS,
   pageLabel,
+  parseSavedSetup,
+  restorePicks,
   searchPublicBank,
   topicsForTrack,
 } from './logic';
@@ -138,5 +140,42 @@ describe('the bank browser', () => {
     expect(paged.items.map((i) => i.question.id)).toEqual(['q-multiple']);
     expect(pageLabel(paged)).toBe('3–3 of 4');
     expect(pageLabel({ total: 0, offset: 0, items: [] })).toBe('No questions');
+  });
+});
+
+describe('the lined-up questions survive leaving the setup', () => {
+  it('restores the lined-up questions and drops the ones gone', () => {
+    const banks = [
+      {
+        topic: {
+          slug: 'probability',
+          title: 'Probability',
+          description: '',
+          track: 'quant',
+          also: [],
+        },
+        items: QUESTIONS.filter((q) => q.id === 'q-single' || q.id === 'q-numeric').map((q) => ({
+          question: publicOf(q),
+          status: 'unanswered',
+          score: null,
+          answeredAt: null,
+        })),
+      },
+    ] as QuizBank[];
+    const raw = JSON.stringify({
+      ids: ['q-numeric', 'q-gone', 'q-single', 'q-numeric'],
+      durationMin: 60,
+    });
+    const saved = parseSavedSetup(raw);
+    expect(saved).toEqual({
+      ids: ['q-numeric', 'q-gone', 'q-single', 'q-numeric'],
+      durationMin: 60,
+    });
+    const picks = restorePicks(saved?.ids ?? [], banks);
+    expect(picks.map((p) => p.id)).toEqual(['q-numeric', 'q-single']);
+    expect(picks[0]?.topicTitle).toBe('Probability');
+    expect(parseSavedSetup(null)).toBeNull();
+    expect(parseSavedSetup('{not json')).toBeNull();
+    expect(parseSavedSetup(JSON.stringify({ ids: [1], durationMin: 45 }))).toBeNull();
   });
 });

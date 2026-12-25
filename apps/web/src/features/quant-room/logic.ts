@@ -393,3 +393,38 @@ export type QueuedPick = Pick<
   BankItem['question'],
   'id' | 'topic' | 'topicTitle' | 'difficulty' | 'type' | 'prompt' | 'subtopic' | 'choices' | 'code'
 >;
+
+/**
+ * The lined-up questions and the clock, kept in sessionStorage so leaving the setup (for the
+ * Practise tab, a refresh, another page) does not lose them. Only ids are stored: the questions
+ * are looked up again in the loaded bank, so one that has left it is dropped.
+ */
+export type SavedSetup = { ids: string[]; durationMin: number | null };
+
+export function parseSavedSetup(raw: string | null): SavedSetup | null {
+  if (!raw) return null;
+  let value: unknown;
+  try {
+    value = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (!value || typeof value !== 'object') return null;
+  const { ids, durationMin } = value as Record<string, unknown>;
+  if (!Array.isArray(ids) || !ids.every((x) => typeof x === 'string')) return null;
+  if (durationMin !== null && typeof durationMin !== 'number') return null;
+  return { ids: ids.slice(0, QUANT_QUEUE_MAX), durationMin };
+}
+
+export function restorePicks(ids: readonly string[], banks: readonly QuizBank[]): QueuedPick[] {
+  const byId = new Map<string, QueuedPick>();
+  for (const b of banks)
+    for (const { question } of b.items)
+      if (!byId.has(question.id)) byId.set(question.id, { ...question, topicTitle: b.topic.title });
+  const picked: QueuedPick[] = [];
+  for (const id of new Set(ids)) {
+    const q = byId.get(id);
+    if (q) picked.push(q);
+  }
+  return picked.slice(0, QUANT_QUEUE_MAX);
+}

@@ -24,7 +24,7 @@ import {
   XIcon,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { type ReactNode, useCallback, useId, useMemo, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { InlineError } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/input';
@@ -39,14 +39,35 @@ import {
   type BankQuery,
   moveInQueue,
   NO_BANK_FILTERS,
+  parseSavedSetup,
   promptLine,
   type QueuedPick,
+  restorePicks,
   searchPublicBank,
 } from './logic';
 import { InlineMd, QuestionMeta } from './material';
 
 const DURATIONS = [30, 45, 60, 90] as const;
 const NO_LIMIT = 'none';
+// Survives leaving the setup within the tab; cleared once the room exists.
+const SETUP_KEY = 'ipp.quantRoomSetup';
+
+function readSetup(): string | null {
+  try {
+    return window.sessionStorage.getItem(SETUP_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function writeSetup(value: string | null) {
+  try {
+    if (value === null) window.sessionStorage.removeItem(SETUP_KEY);
+    else window.sessionStorage.setItem(SETUP_KEY, value);
+  } catch {
+    // Storage can be unavailable (private mode, full): the setup still works without it.
+  }
+}
 
 function usePublicBank() {
   const topics = useQuery({ queryKey: qk.quizTopics, queryFn: api.quizTopics });
@@ -160,7 +181,21 @@ export function QuantRoomSetup({
   );
   const [picks, setPicks] = useState<QueuedPick[]>([]);
   const [durationMin, setDurationMin] = useState<number | null>(45);
+  const [restored, setRestored] = useState(false);
   const queued = useMemo(() => picks.map((p) => p.id), [picks]);
+  // Restore once every bank is in, so an id whose bank has not loaded yet is not dropped.
+  useEffect(() => {
+    if (restored || !bank.ready || bank.pending) return;
+    const saved = parseSavedSetup(readSetup());
+    if (saved) {
+      setPicks(restorePicks(saved.ids, bank.banks));
+      setDurationMin(saved.durationMin);
+    }
+    setRestored(true);
+  }, [restored, bank.ready, bank.pending, bank.banks]);
+  useEffect(() => {
+    if (restored) writeSetup(JSON.stringify({ ids: queued, durationMin }));
+  }, [restored, queued, durationMin]);
   const view = useMemo(
     () => (bank.ready ? searchPublicBank(bank.banks, query, queued) : undefined),
     [bank.ready, bank.banks, query, queued],
@@ -193,6 +228,7 @@ export function QuantRoomSetup({
         ...(queued.length ? { queue: queued } : {}),
       }),
     onSuccess: (pad) => {
+      writeSetup(null);
       void qc.invalidateQueries({ queryKey: qk.pads });
       if (onCreated) onCreated(pad);
       else router.push(`/pads/${pad.id}`);
