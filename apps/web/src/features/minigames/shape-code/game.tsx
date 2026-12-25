@@ -345,7 +345,7 @@ function Practice({ mode, seed, onStart, onLeave }: PracticeProps) {
       mark={
         it && {
           outcome: it.mark === 'blank' ? 'skipped' : it.mark,
-          text: `${it.mark === 'right' ? 'Right' : it.mark === 'wrong' ? 'Wrong' : 'Skipped'}: the code is ${it.code}`,
+          text: it.mark === 'right' ? 'Right' : it.mark === 'wrong' ? 'Wrong' : 'Skipped',
           why: (
             <ul>
               <Worked it={it} left={false} />

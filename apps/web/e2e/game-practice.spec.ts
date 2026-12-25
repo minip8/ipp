@@ -1,7 +1,7 @@
-import type { Minigame } from '@ipp/contracts';
+import { DRILL_CATEGORIES, type Minigame } from '@ipp/contracts';
 import { expect, type Page, test } from '@playwright/test';
 import { setup } from './helpers';
-import { COUNTDOWN_MS, finished, gamePath, pauseClock } from './minigame-helpers';
+import { COUNTDOWN_MS, finished, gamePath, MODES_KEY, pauseClock } from './minigame-helpers';
 
 const WITH_PRACTICE: [Minigame, string][] = [
   ['shape-code', '1'],
@@ -68,6 +68,8 @@ test('a mixed set saves each run as it ends, and one left between games is not l
     .poll(() => backend.minigames.recorded.map((r) => r.game))
     .toEqual(['arithmetic-sprint']);
 
+  // Now Number sequences.
+  await page.evaluate((k) => localStorage.setItem(k, '{"sequences":"sprint"}'), MODES_KEY);
   await startSet(page);
   await page.keyboard.press('Escape');
   await expect(pause).toContainText('nothing recorded');
@@ -84,7 +86,7 @@ test('a category drilled from the results leaves the setup as it was', async ({ 
   await setup(page);
   await page.goto('/quant/practice/drill?seed=8');
   const boxes = page.getByRole('checkbox', { checked: true });
-  const before = await boxes.count();
+  await expect(boxes).toHaveCount(DRILL_CATEGORIES.length);
   await pauseClock(page);
   await page.getByRole('button', { name: 'Start' }).click();
   await page.clock.runFor(COUNTDOWN_MS + 500);
@@ -102,7 +104,7 @@ test('a category drilled from the results leaves the setup as it was', async ({ 
   await expect(page.getByTestId('drill-categories').getByRole('row')).toHaveCount(2);
   await expect(page.getByRole('button', { name: /^Drill this/ })).toHaveCount(0);
   await page.getByRole('button', { name: 'Change setup' }).click();
-  await expect(boxes).toHaveCount(before);
+  await expect(boxes).toHaveCount(DRILL_CATEGORIES.length);
 });
 
 test('the first answers do not show during the countdown', async ({ page }) => {
@@ -160,6 +162,8 @@ for (const signedIn of [false, true])
     await expect(page).toHaveURL(/\/try$/);
     const asked = new Set(backend.requests.map((r) => r.path));
     asked.delete('/api/me');
+    // The member's own header.
+    if (signedIn) asked.delete('/api/ai-key');
     expect([...asked]).toEqual([]);
     expect(await page.evaluate(() => Object.keys(localStorage).join())).not.toContain('unsaved');
   });

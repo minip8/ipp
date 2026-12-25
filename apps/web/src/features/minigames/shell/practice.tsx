@@ -49,9 +49,13 @@ export function PracticeFrame({
     if (answered) verdict.current?.scrollIntoView({ block: 'nearest' });
   }, [answered]);
   useShortScreen();
+  const next = () => {
+    window.scrollTo(0, 0);
+    onNext();
+  };
   useGameKeys((key) => {
     if (key === 'Escape') onLeave();
-    else if (key === 'Enter' && mark) (last ? onStart : onNext)();
+    else if (key === 'Enter' && mark) (last ? onStart : next)();
     else return false;
     return true;
   });
@@ -106,7 +110,7 @@ export function PracticeFrame({
                 </Button>
               </>
             ) : (
-              <Button variant="primary" size="lg" onClick={onNext}>
+              <Button variant="primary" size="lg" onClick={next}>
                 Next
                 <ArrowRightIcon />
               </Button>
