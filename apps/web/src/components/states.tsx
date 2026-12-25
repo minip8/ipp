@@ -102,7 +102,7 @@ export function ErrorState({
   const heading =
     title ??
     (isNetwork
-      ? 'You appear to be offline'
+      ? 'Could not reach the server'
       : isRate
         ? 'Slow down a little'
         : error instanceof ApiRequestError && error.isNotFound
@@ -126,7 +126,9 @@ export function ErrorState({
         <Icon className="size-5" />
       </div>
       <p className="text-base font-medium text-fg">{heading}</p>
-      <p className="mt-1 max-w-sm text-sm text-fg-muted">{errorMessage(error)}</p>
+      <p className="mt-1 max-w-sm text-sm text-fg-muted">
+        {isNetwork ? 'Check your connection and try again.' : errorMessage(error)}
+      </p>
       {onRetry && (
         <Button className="mt-4" size="sm" onClick={onRetry} disabled={wait > 0}>
           <RotateCwIcon />

@@ -73,6 +73,7 @@ import {
 } from '@ipp/contracts';
 import { z } from 'zod';
 import { ConfigResponse, JoinResponse, MeResponse, RecordedResponse } from './schemas';
+import { sessionEnded } from './session';
 
 export class ApiRequestError extends Error {
   constructor(
@@ -141,6 +142,8 @@ async function request<S extends z.ZodType>(
     }
   }
   if (!res.ok) {
+    // `/me` is also how a visitor is told apart from a user; `useMe` judges its own 401.
+    if (res.status === 401 && path !== '/me') sessionEnded();
     const parsed = ApiError.safeParse(json);
     const retryHeader = Number(res.headers.get('retry-after'));
     if (parsed.success) {

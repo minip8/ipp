@@ -159,3 +159,65 @@ test('a pad opened again from inside the site is fetched again', async ({ page }
   await page.goBack();
   await expect(page.getByText('Said while you were away.').first()).toBeVisible();
 });
+
+const SIGNED_OUT = { error: { code: 'unauthorized', message: 'Sign in required' } };
+const comeBackToTheTab = (page: Page) =>
+  page.evaluate(() => document.dispatchEvent(new Event('visibilitychange', { bubbles: true })));
+
+test('answering offline says so at once, and works when the connection is back', async ({
+  page,
+}) => {
+  await setup(page);
+  await page.goto(`/quiz/${QUIZ_ATTEMPT_ID}`);
+  await page.getByRole('radio', { name: /page fault/ }).click();
+  await page.context().setOffline(true);
+  await page.route(/\/answers$/, (r) => r.abort('internetdisconnected'));
+  await expect(page.getByText(/^You are offline/)).toBeVisible();
+  await page.getByTestId('quiz-primary').click();
+  await expect(page.getByText(/^Could not reach the server/)).toBeVisible();
+  await page.unroute(/\/answers$/);
+  await page.context().setOffline(false);
+  await expect(page.getByText(/^You are offline/)).toHaveCount(0);
+  await page.getByTestId('quiz-primary').click();
+  await expect(page.getByRole('region', { name: 'Feedback' })).toContainText('Correct');
+});
+
+test('a save refused because the session ended keeps the page until it is back', async ({
+  page,
+}) => {
+  const backend = await setup(page);
+  await page.goto(`/quiz/${QUIZ_ATTEMPT_ID}`);
+  const choice = page.getByRole('radio', { name: /page fault/ });
+  await choice.click();
+  backend.fail(/POST .*\/answers$/, 401, SIGNED_OUT);
+  await page.getByTestId('quiz-primary').click();
+  const notice = page.getByTestId('signed-out');
+  await expect(notice.getByRole('link', { name: 'Sign in' })).toHaveAttribute('target', '_blank');
+  await expect(choice).toHaveAttribute('aria-checked', 'true');
+
+  // Still signed out.
+  backend.fail(/GET \/api\/me$/, 401, SIGNED_OUT);
+  await comeBackToTheTab(page);
+  await expect.poll(() => backend.failures.every((f) => f.times === 0)).toBe(true);
+  await expect(notice).toBeVisible();
+  await expect(choice).toBeVisible();
+
+  await comeBackToTheTab(page);
+  await expect(notice).toHaveCount(0);
+  await page.getByTestId('quiz-primary').click();
+  await expect(page.getByRole('region', { name: 'Feedback' })).toContainText('Correct');
+});
+
+test('a pad says that the user was signed out, and reconnects once they are back', async ({
+  page,
+}) => {
+  const backend = await setup(page);
+  await page.goto(`/pads/${ACTIVE_PAD_ID}`);
+  await expect(page.getByRole('status', { name: 'Connected' })).toBeVisible({ timeout: 20_000 });
+  backend.fail(/POST .*\/ws-ticket$/, 401, SIGNED_OUT);
+  for (const ws of backend.sockets) await ws.close({ code: 1006 });
+  await expect(page.getByRole('button', { name: /^Signed out/ })).toBeVisible();
+  await expect(page.getByTestId('signed-out')).toBeVisible();
+  await comeBackToTheTab(page);
+  await expect(page.getByRole('status', { name: 'Connected' })).toBeVisible({ timeout: 20_000 });
+});

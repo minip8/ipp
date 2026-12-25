@@ -1,6 +1,13 @@
 'use client';
-import { type UseMutationResult, type UseQueryResult, useQuery } from '@tanstack/react-query';
+import {
+  queryOptions,
+  type UseMutationResult,
+  type UseQueryResult,
+  useQuery,
+} from '@tanstack/react-query';
 import { ApiRequestError, api } from './api';
+import type { Me } from './schemas';
+import { sessionEnded, sessionRestored } from './session';
 
 export const qk = {
   me: ['me'] as const,
@@ -60,20 +67,36 @@ export function hasNothingToShow<Q extends Pick<UseQueryResult, 'isError' | 'dat
 export const isOpening = (m: Pick<UseMutationResult, 'isPending' | 'isSuccess'>) =>
   m.isPending || m.isSuccess;
 
-export function useMe() {
-  return useQuery({
-    queryKey: qk.me,
-    queryFn: async () => {
-      try {
-        return (await api.me()).user;
-      } catch (e) {
-        if (e instanceof ApiRequestError && e.isUnauthorized) return null;
-        throw e;
-      }
-    },
-    staleTime: 5 * 60_000,
-  });
-}
+const meQuery = queryOptions({
+  queryKey: qk.me,
+  queryFn: async ({ client }) => {
+    const before = client.getQueryData<Me | null>(qk.me);
+    try {
+      const { user } = await api.me();
+      // Someone else signed in from another tab: all this one shows is the first person's.
+      if (before && before.id !== user.id) window.location.reload();
+      sessionRestored();
+      return user;
+    } catch (e) {
+      if (!(e instanceof ApiRequestError && e.isUnauthorized)) throw e;
+      if (!before) return null;
+      // Answering null would take down the page, and what is typed in it.
+      sessionEnded();
+      return before;
+    }
+  },
+  staleTime: 5 * 60_000,
+  // Signing out, or in again, happens in other tabs.
+  refetchOnWindowFocus: 'always',
+});
+
+export const useMe = () => useQuery(meQuery);
+
+/**
+ * The user if a page here has asked, without asking. It needs the whole definition: an observer
+ * without the query function would break a retry that is under way.
+ */
+export const useKnownMe = () => useQuery({ ...meQuery, enabled: false }).data;
 
 export function useConfig() {
   return useQuery({ queryKey: qk.config, queryFn: api.config, staleTime: 10 * 60_000 });
