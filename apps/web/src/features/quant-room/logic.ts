@@ -190,6 +190,21 @@ export function verdictOf(d: VerdictDraft): { score: number; summary: string } |
   return { score: d.score, summary: d.summary.trim().slice(0, 4000) };
 }
 
+const hasNote = (d: VerdictDraft) => d.summary.trim() !== '';
+
+export const hasDraft = (d: VerdictDraft) => d.score !== null || hasNote(d);
+
+/** A note that cannot be part of a verdict, because no score was chosen. */
+export const isUnscoredNote = (d: VerdictDraft) => d.score === null && hasNote(d);
+
+/** What closing the question does with a draft that has something in it. */
+export function closingNote(index: number, d: VerdictDraft): string {
+  const q = `Question ${index + 1}`;
+  return d.score === null
+    ? `${q} closes without a verdict, and your note on it goes to My notes.`
+    : `${q} closes with your ${pct(d.score)}${hasNote(d) ? ' and your note' : ''}.`;
+}
+
 export const verdictEditable = (
   q: Pick<HostRoundQuestion, 'closedAt' | 'verdict'>,
   ended: boolean,

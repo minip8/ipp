@@ -415,10 +415,15 @@ export function EndDialog({
   open,
   onOpenChange,
   onEnded,
+  first = null,
+  disabled = false,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
   onEnded: () => void;
+  /** What to do before ending, and what to say about it. Ending is called off when it fails. */
+  first?: { note: string; form: React.ReactNode; run: () => Promise<boolean> } | null;
+  disabled?: boolean;
 }) {
   const { state, endPad, isRoom } = usePad();
   const router = useRouter();
@@ -482,7 +487,7 @@ export function EndDialog({
           {progress && round ? (
             <p className="mt-3 text-sm text-fg-muted" data-testid="end-round-note">
               {hosted
-                ? hostedEndNote(round)
+                ? (first?.note ?? hostedEndNote(round))
                 : round.phase === 'finished'
                   ? 'The round is over. The report scores each answer and shows the solutions.'
                   : progress.closed < progress.posed
@@ -508,6 +513,7 @@ export function EndDialog({
               )}
             </div>
           )}
+          {first?.form}
         </DialogBody>
         <DialogFooter>
           <Button variant="ghost" disabled={busy} onClick={() => onOpenChange(false)}>
@@ -515,11 +521,11 @@ export function EndDialog({
           </Button>
           <Button
             variant="primary"
-            disabled={busy}
+            disabled={busy || disabled}
             className={cn(busy && 'cursor-wait')}
             onClick={async () => {
               setBusy(true);
-              const ok = await endPad();
+              const ok = (!first || (await first.run())) && (await endPad());
               setBusy(false);
               if (ok) {
                 onOpenChange(false);

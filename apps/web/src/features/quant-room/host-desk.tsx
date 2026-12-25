@@ -51,8 +51,12 @@ import { HostBankSheet } from './bank-sheet';
 import { useHostRoom } from './host-room';
 import {
   canRecordHint,
+  closingNote,
+  EMPTY_VERDICT,
+  hasDraft,
   hintLadder,
   hintsSummary,
+  isUnscoredNote,
   moveInQueue,
   nextInQueue,
   openQuestion,
@@ -74,7 +78,7 @@ import {
   QuestionMeta,
   SectionTitle,
 } from './material';
-import { VerdictForm } from './verdict-form';
+import { ScoreForNote, VerdictForm } from './verdict-form';
 
 const storage = typeof window === 'undefined' ? undefined : window.localStorage;
 
@@ -234,6 +238,7 @@ function OpenQuestion({ q, compact }: { q: HostRoundQuestion; compact: boolean }
   const room = useHostRoom();
   const m = q.material;
   const scored = room.draft.score !== null;
+  const [confirming, setConfirming] = useState(false);
   return (
     <div className="flex h-full flex-col" data-testid="open-question" data-index={q.index}>
       <div className="stable-gutter min-h-0 flex-1 space-y-3.5 overflow-y-auto px-4 py-3">
@@ -296,13 +301,40 @@ function OpenQuestion({ q, compact }: { q: HostRoundQuestion; compact: boolean }
           size="sm"
           className="w-full max-lg:h-10"
           disabled={room.ended || room.busy !== null}
-          onClick={() => void room.close(q.index)}
+          onClick={() =>
+            isUnscoredNote(room.draft) ? setConfirming(true) : void room.close(q.index)
+          }
           data-testid="close-question"
         >
           {room.busy === 'close' ? <Spinner /> : <CheckIcon />}
           {scored ? `Close with ${pct(room.draft.score ?? 0)}` : 'Close without a verdict'}
         </Button>
       </div>
+      <Dialog open={confirming} onOpenChange={setConfirming}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Close question {q.index + 1}?</DialogTitle>
+            <DialogDescription>{closingNote(q.index, room.draft)}</DialogDescription>
+          </DialogHeader>
+          <DialogBody>
+            <ScoreForNote value={room.draft} onChange={room.setDraft} compact={compact} />
+          </DialogBody>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setConfirming(false)}>
+              Keep it open
+            </Button>
+            <Button
+              variant="primary"
+              disabled={room.ended || room.busy !== null}
+              onClick={() => void room.close(q.index)}
+              data-testid="confirm-close"
+            >
+              {room.busy === 'close' ? <Spinner /> : <CheckIcon />}
+              {scored ? `Close with ${pct(room.draft.score ?? 0)}` : 'Close and move the note'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -490,14 +522,11 @@ function Queue() {
 
 function AskedRow({ q }: { q: HostRoundQuestion }) {
   const room = useHostRoom();
-  const [draft, setDraft] = useState<VerdictDraft>({
-    score: q.verdict?.score ?? null,
-    summary: q.verdict?.summary ?? '',
-  });
+  const saved: VerdictDraft = q.verdict ?? EMPTY_VERDICT;
+  const draft = room.askedDraft(q.index) ?? saved;
   const open = q.closedAt === null;
   const editable = verdictEditable(q, room.ended);
-  const changed =
-    draft.score !== (q.verdict?.score ?? null) || draft.summary !== (q.verdict?.summary ?? '');
+  const changed = draft.score !== saved.score || draft.summary !== saved.summary;
   return (
     <li className="px-3 py-2" data-testid="asked-item" data-index={q.index}>
       <details className="group">
@@ -516,6 +545,11 @@ function AskedRow({ q }: { q: HostRoundQuestion }) {
                   <span className="inline-flex items-center gap-0.5">
                     <LightbulbIcon className="size-3" aria-hidden /> {q.hintRungs.length}
                   </span>
+                )}
+                {editable && changed && (
+                  <Badge tone="warn" data-testid="asked-unsaved">
+                    Unsaved
+                  </Badge>
                 )}
                 {open ? (
                   <Badge tone="accent">Open</Badge>
@@ -550,7 +584,7 @@ function AskedRow({ q }: { q: HostRoundQuestion }) {
               <SectionTitle>{q.verdict ? 'Your verdict' : 'Give a verdict'}</SectionTitle>
               <VerdictForm
                 value={draft}
-                onChange={setDraft}
+                onChange={(d) => room.setAskedDraft(q.index, d)}
                 idPrefix={`verdict-${q.index}`}
                 compact
                 allowNone={false}
@@ -581,7 +615,7 @@ function Asked() {
   return (
     <ol className="divide-y divide-border" aria-label="Asked" data-testid="asked">
       {[...asked].reverse().map((q) => (
-        <AskedRow key={`${q.index}-${q.verdict?.score ?? 'none'}-${q.closedAt ?? ''}`} q={q} />
+        <AskedRow key={q.index} q={q} />
       ))}
     </ol>
   );
@@ -636,22 +670,23 @@ function Lists() {
   );
 }
 
-function ConfirmPose() {
+function ConfirmPose({ compact }: { compact: boolean }) {
   const room = useHostRoom();
   const open = openQuestion(room.round);
-  const scored = room.draft.score !== null;
   return (
     <Dialog open={room.confirmPose !== null} onOpenChange={(o) => !o && room.cancelPose()}>
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>Question {open ? open.index + 1 : ''} is still open</DialogTitle>
           <DialogDescription>
-            {scored
-              ? `Asking the next question closes it first, with the verdict you chose (${pct(room.draft.score ?? 0)}).`
+            {open && hasDraft(room.draft)
+              ? `Asking the next question closes this one first. ${closingNote(open.index, room.draft)}`
               : 'Asking the next question closes it first, without a verdict. You can give one afterwards in the Asked list.'}
           </DialogDescription>
         </DialogHeader>
-        <DialogBody />
+        <DialogBody>
+          <ScoreForNote value={room.draft} onChange={room.setDraft} compact={compact} />
+        </DialogBody>
         <DialogFooter>
           <Button variant="ghost" onClick={room.cancelPose}>
             Keep it open
@@ -733,7 +768,7 @@ export function HostDesk({ compact }: { compact: boolean }) {
           </Panel>
         </Group>
       )}
-      <ConfirmPose />
+      <ConfirmPose compact={compact} />
       <HostBankSheet compact={compact} />
     </section>
   );
