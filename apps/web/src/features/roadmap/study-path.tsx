@@ -21,7 +21,7 @@ import { DrillCard } from '@/features/drill/drill-card';
 import { PATH_PARAM, PATHS } from '@/features/quant/logic';
 import { QuantPathPicker } from '@/features/quant/path-picker';
 import { interviewLabel, PRACTICE_ROUND, quizQuestionCount } from '@/features/quiz/logic';
-import { COMPLETE_ACCURACY, counted, optional } from '@/features/quiz/roadmap-logic';
+import { COMPLETE_ACCURACY, counted, openCounts } from '@/features/quiz/roadmap-logic';
 import { useStartAttempt } from '@/features/quiz/start';
 import { TopicProgress } from '@/features/quiz/topic-progress';
 import { formatPercent, plural } from '@/lib/format';
@@ -78,7 +78,7 @@ function TopicStep({
   const t = step.topic;
   const auto = quizQuestionCount(t);
   const c = counted(t);
-  const open = optional(t).questionCount;
+  const open = openCounts(t).questionCount;
   const busy = isOpening(start) && start.variables?.topics[0] === t.slug;
   const titleId = `path-step-${t.slug}`;
   return (

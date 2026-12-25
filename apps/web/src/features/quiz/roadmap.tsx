@@ -34,8 +34,8 @@ import {
   counted,
   LEGACY_ROADMAP_STORAGE_KEY,
   type NodeStatus,
+  openCounts,
   openSubtopic,
-  optional,
   pickTopic,
   ROADMAP_NODE_PARAM,
   ROADMAP_TOPIC_PARAM,
@@ -322,7 +322,7 @@ function NodeDetails({
   const byId = new Map(topic.nodes.map((n) => [n.id, n]));
   const auto = quizQuestionCount(node);
   const c = counted(node);
-  const open = optional(node);
+  const open = openCounts(node);
   const openIn = openSubtopic(node.subtopics);
 
   const start = useStartAttempt();

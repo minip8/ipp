@@ -451,7 +451,7 @@ export function counted(p: Counts): PracticeProgress {
 }
 
 /** The open questions left out of `counted`. */
-export function optional(p: Counts): { questionCount: number; answered: number } {
+export function openCounts(p: Counts): { questionCount: number; answered: number } {
   const c = counted(p);
   return {
     questionCount: p.questionCount - c.questionCount,
@@ -608,7 +608,7 @@ export function pickTopic(
 
 /** The subtopic to look for open questions in: the first with one left, or else with any. */
 export function openSubtopic(subtopics: readonly (Counts & { subtopic: string })[]): string | null {
-  const open = subtopics.map((s) => ({ ...optional(s), subtopic: s.subtopic }));
+  const open = subtopics.map((s) => ({ ...openCounts(s), subtopic: s.subtopic }));
   const some = open.filter((s) => s.questionCount > 0);
   return (some.find((s) => s.answered < s.questionCount) ?? some[0])?.subtopic ?? null;
 }

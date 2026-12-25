@@ -691,8 +691,11 @@ function QuestionPane({
     if (submit.isPending || wait > 0 || waitingForPrior) return;
     if (settled) return go(forward);
     if (locked) return;
-    if (response) submit.mutate(response);
-    else if (unsendable && draft.type === 'numeric') setDraft({ ...draft, checked: true });
+    if (response) {
+      // A restored draft is this visit's answer from here on.
+      if (!local.draft) setLocal({ draft });
+      submit.mutate(response);
+    } else if (unsendable && draft.type === 'numeric') setDraft({ ...draft, checked: true });
   };
 
   useEffect(() => {

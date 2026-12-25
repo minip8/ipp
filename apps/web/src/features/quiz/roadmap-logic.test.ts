@@ -4,7 +4,7 @@ import {
   type LayoutNodeInput,
   layoutRoadmap,
   nodeState,
-  optional,
+  openCounts,
   roadmapStatuses,
   weakestAreas,
 } from './roadmap-logic';
@@ -91,7 +91,7 @@ describe('nodeState', () => {
 
   it('is complete once practice has asked everything it can, whatever the open answers', () => {
     expect(nodeState(area)).toBe('complete');
-    expect(optional(area)).toEqual({ questionCount: 4, answered: 0 });
+    expect(openCounts(area)).toEqual({ questionCount: 4, answered: 0 });
     // Four open answers graded 0 take the accuracy over everything below what completion needs.
     expect(nodeState({ ...area, answered: 12, accuracy: 0.66 })).toBe('complete');
     expect(nodeState({ ...area, practice: { ...practice, answered: 7 }, answered: 11 })).toBe(
@@ -105,7 +105,7 @@ describe('nodeState', () => {
     const only = { questionCount: 2, shortCount: 2, answered: 1, accuracy: 1, practice: none };
     expect(nodeState(only)).toBe('in_progress');
     expect(nodeState({ ...only, answered: 2 })).toBe('complete');
-    expect(optional(only).questionCount).toBe(0);
+    expect(openCounts(only).questionCount).toBe(0);
   });
 
   it('opens the next area when the one before it is complete', () => {
