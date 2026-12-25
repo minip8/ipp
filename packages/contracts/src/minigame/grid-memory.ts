@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { defineMinigame } from './spec';
+import { defineMinigame, MINIGAME_UNTIMED_MS } from './spec';
 
 export const GRID_MEMORY_START = 3;
 export const GRID_MEMORY_MAX = 16;
@@ -123,5 +123,5 @@ export const gridMemory = defineMinigame<GridMemoryResult>({
   },
   score: gridMemorySpanOf,
   scoreUnit: 'cells',
-  maxElapsedMs: () => 30 * 60_000,
+  maxElapsedMs: () => MINIGAME_UNTIMED_MS,
 });

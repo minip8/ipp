@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { defineMinigame } from './spec';
+import { defineMinigame, MINIGAME_UNTIMED_MS } from './spec';
 
 const BALLOON_MODES = ['classic', 'colours'] as const;
 type BalloonMode = (typeof BALLOON_MODES)[number];
@@ -84,5 +84,5 @@ export const balloon = defineMinigame<BalloonResult>({
   },
   score: balloonScore,
   scoreUnit: 'points',
-  maxElapsedMs: () => 30 * 60_000,
+  maxElapsedMs: () => MINIGAME_UNTIMED_MS,
 });

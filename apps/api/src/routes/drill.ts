@@ -7,12 +7,13 @@ import {
   type RecordDrillRunResponse,
 } from '@ipp/contracts';
 import { drillRuns } from '@ipp/db';
-import { and, count, desc, eq, max, min } from '@ipp/db/orm';
+import { and, count, desc, eq, max, min, ne } from '@ipp/db/orm';
 import { Hono } from 'hono';
 import type { Ctx } from '../context';
 import { drillBests, drillTotals, isNewBest, orderByCategory } from '../drill/bests';
 import { type Env, parseBody, requireAccount } from '../http/app';
 import { notFound, rateLimited } from '../http/errors';
+import { deliveredTo } from '../minigame/delivery';
 
 type DrillRow = typeof drillRuns.$inferSelect;
 
@@ -36,9 +37,36 @@ export function drillRoutes(ctx: Ctx) {
   const r = new Hono<Env>();
   const { db } = ctx;
 
+  async function alreadyStored(userId: string, clientId: string | undefined) {
+    if (!clientId) return undefined;
+    const [row] = await db
+      .select()
+      .from(drillRuns)
+      .where(and(eq(drillRuns.userId, userId), eq(drillRuns.clientId, clientId)));
+    return row;
+  }
+
+  async function setsBest(row: DrillRow): Promise<boolean> {
+    if (!row.fullMix) return false;
+    const [others] = await db
+      .select({ best: max(drillRuns.score) })
+      .from(drillRuns)
+      .where(
+        and(
+          eq(drillRuns.userId, row.userId),
+          eq(drillRuns.fullMix, true),
+          eq(drillRuns.durationSec, row.durationSec),
+          eq(drillRuns.level, row.level),
+          ne(drillRuns.id, row.id),
+        ),
+      );
+    return isNewBest(row.score, others?.best ?? null);
+  }
+
   r.post('/drill/runs', async (c) => {
     const user = requireAccount(c);
     const body = await parseBody(c, RecordDrillRunRequest);
+    const delivered = deliveredTo(user.id, body.delivery);
     const l = ctx.config.limits.drillRuns;
     const wait = await ctx.limiter.hit([
       { key: `drill:u:${user.id}:burst`, ...l.userBurst },
@@ -46,42 +74,26 @@ export function drillRoutes(ctx: Ctx) {
     ]);
     if (wait > 0) throw rateLimited(wait);
     const { durationSec, level, categories } = body.config;
-    const fullMix = isFullMix(body.config);
     const totals = drillTotals(body.byCategory);
 
-    let previousBest: number | null = null;
-    if (fullMix) {
-      const [prev] = await db
-        .select({ best: max(drillRuns.score) })
-        .from(drillRuns)
-        .where(
-          and(
-            eq(drillRuns.userId, user.id),
-            eq(drillRuns.fullMix, true),
-            eq(drillRuns.durationSec, durationSec),
-            eq(drillRuns.level, level),
-          ),
-        );
-      previousBest = prev?.best ?? null;
-    }
-    const [row] = await db
+    const [inserted] = await db
       .insert(drillRuns)
       .values({
         userId: user.id,
         durationSec,
         level,
         categories,
-        fullMix,
+        fullMix: isFullMix(body.config),
         byCategory: orderByCategory(body.byCategory),
         ...totals,
         elapsedMs: body.elapsedMs,
+        ...delivered,
       })
+      .onConflictDoNothing({ target: [drillRuns.userId, drillRuns.clientId] })
       .returning();
+    const row = inserted ?? (await alreadyStored(user.id, delivered.clientId));
     if (!row) throw new Error('drill run insert returned nothing');
-    const res: RecordDrillRunResponse = {
-      run: view(row),
-      newBest: fullMix && isNewBest(totals.score, previousBest),
-    };
+    const res: RecordDrillRunResponse = { run: view(row), newBest: await setsBest(row) };
     return c.json(res);
   });
 

@@ -585,8 +585,13 @@ export const drillRuns = pgTable(
     score: integer('score').notNull(),
     elapsedMs: integer('elapsed_ms').notNull(),
     finishedAt: tsz('finished_at').notNull().defaultNow(),
+    /** Null for a run sent by a client from before runs had one. */
+    clientId: uuid('client_id'),
   },
-  (t) => [index('drill_runs_user_idx').on(t.userId, t.finishedAt.desc())],
+  (t) => [
+    index('drill_runs_user_idx').on(t.userId, t.finishedAt.desc()),
+    uniqueIndex('drill_runs_user_client_idx').on(t.userId, t.clientId),
+  ],
 );
 
 export const minigameRuns = pgTable(
@@ -602,8 +607,13 @@ export const minigameRuns = pgTable(
     result: jsonb('result').$type<unknown>().notNull(),
     elapsedMs: integer('elapsed_ms').notNull(),
     finishedAt: tsz('finished_at').notNull().defaultNow(),
+    /** Null for a run sent by a client from before runs had one. */
+    clientId: uuid('client_id'),
   },
-  (t) => [index('minigame_runs_user_game_idx').on(t.userId, t.game, t.finishedAt.desc())],
+  (t) => [
+    index('minigame_runs_user_game_idx').on(t.userId, t.game, t.finishedAt.desc()),
+    uniqueIndex('minigame_runs_user_client_idx').on(t.userId, t.clientId),
+  ],
 );
 
 export const aiUsage = pgTable(

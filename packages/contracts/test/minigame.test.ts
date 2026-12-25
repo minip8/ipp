@@ -5,6 +5,7 @@ import {
   MINIGAME_GRACE_MS,
   MINIGAME_GROUPS,
   MINIGAME_SPECS,
+  MINIGAME_UNTIMED_MS,
   MINIGAMES,
   minigameScore,
   RecordMinigameRunRequest,
@@ -36,7 +37,7 @@ describe('every game', () => {
         expect(mode.hint.length).toBeGreaterThan(5);
         const longest = spec.maxElapsedMs(mode.id);
         expect(longest).toBeGreaterThan(10_000);
-        expect(longest).toBeLessThanOrEqual(3_600_000);
+        expect(longest).toBeLessThanOrEqual(MINIGAME_UNTIMED_MS);
       }
       for (const junk of [null, undefined, 'x', 3, [], {}])
         expect(spec.result.safeParse(junk).success, `${game} ${JSON.stringify(junk)}`).toBe(false);

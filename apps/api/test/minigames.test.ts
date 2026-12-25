@@ -163,4 +163,39 @@ describe('assessment game runs', () => {
     expect(hb.bests.map((x) => x.score)).toEqual([3]);
     expect((await overview(b)).games.map((g) => g.runs)).toEqual([1]);
   });
+
+  it('stores a run sent twice once, dated when it ended', async () => {
+    const c = await user('Twice');
+    const userId = (await c.get('/api/me')).json.user.id;
+    const delivery = { clientId: crypto.randomUUID(), userId, finishedAgoMs: 3_600_000 };
+    const body = { ...span(5), delivery };
+    const answers = await Promise.all([1, 2, 3].map(() => record(c, body)));
+    const again = await record(c, { ...body, delivery: { ...delivery, finishedAgoMs: 7_200_000 } });
+    expect(new Set([...answers, again].map((x) => x.run.id)).size).toBe(1);
+    expect(again.newBest).toBe(true);
+    const ago = Date.now() - Date.parse(again.run.finishedAt);
+    expect(Math.abs(ago - 3_600_000)).toBeLessThan(60_000);
+    expect((await history(c)).totalRuns).toBe(1);
+
+    // The same id is another user's own, and a client without one is not deduplicated.
+    const other = await user('Same');
+    const otherId = (await other.get('/api/me')).json.user.id;
+    await record(other, { ...body, delivery: { ...delivery, userId: otherId } });
+    await record(other, span(6));
+    await record(other, span(6));
+    expect((await history(other)).totalRuns).toBe(3);
+    expect((await history(c)).totalRuns).toBe(1);
+  });
+
+  it('does not give a kept run to whoever is signed in when it arrives', async () => {
+    const [owner, next] = [await user('Owner'), await user('Next')];
+    const userId = (await owner.get('/api/me')).json.user.id;
+    const res = await next.post('/api/minigames/runs', {
+      ...span(5),
+      delivery: { clientId: crypto.randomUUID(), userId, finishedAgoMs: 0 },
+    });
+    expect([res.status, res.json?.error?.code]).toEqual([403, 'other_account']);
+    expect((await history(next)).totalRuns).toBe(0);
+    expect((await history(owner)).totalRuns).toBe(0);
+  });
 });

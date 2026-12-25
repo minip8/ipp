@@ -16,12 +16,13 @@ import {
   type RecordMinigameRunResponse,
 } from '@ipp/contracts';
 import { minigameRuns } from '@ipp/db';
-import { and, count, desc, eq, max, min } from '@ipp/db/orm';
+import { and, count, desc, eq, max, min, ne } from '@ipp/db/orm';
 import { Hono } from 'hono';
 import type { Ctx } from '../context';
 import { type Env, parseBody, requireAccount } from '../http/app';
 import { badRequest, notFound, rateLimited } from '../http/errors';
 import { bestsOfGame, minigameBests } from '../minigame/bests';
+import { deliveredTo } from '../minigame/delivery';
 
 type Row = typeof minigameRuns.$inferSelect;
 
@@ -111,9 +112,19 @@ export function minigameRoutes(ctx: Ctx) {
     return c.json(res);
   });
 
+  async function alreadyStored(userId: string, clientId: string | undefined) {
+    if (!clientId) return undefined;
+    const [row] = await db
+      .select()
+      .from(minigameRuns)
+      .where(and(eq(minigameRuns.userId, userId), eq(minigameRuns.clientId, clientId)));
+    return row;
+  }
+
   r.post('/minigames/runs', async (c) => {
     const user = requireAccount(c);
     const body = await parseBody(c, RecordMinigameRunRequest);
+    const delivered = deliveredTo(user.id, body.delivery);
     const l = ctx.config.limits.minigameRuns;
     const wait = await ctx.limiter.hit([
       { key: `minigame:u:${user.id}:burst`, ...l.userBurst },
@@ -121,18 +132,7 @@ export function minigameRoutes(ctx: Ctx) {
     ]);
     if (wait > 0) throw rateLimited(wait);
     const score = minigameScore(body.game, body.mode, body.result);
-    const [prev] = await db
-      .select({ best: max(minigameRuns.score) })
-      .from(minigameRuns)
-      .where(
-        and(
-          eq(minigameRuns.userId, user.id),
-          eq(minigameRuns.game, body.game),
-          eq(minigameRuns.mode, body.mode),
-        ),
-      );
-    const previousBest = prev?.best ?? null;
-    const [row] = await db
+    const [inserted] = await db
       .insert(minigameRuns)
       .values({
         userId: user.id,
@@ -141,12 +141,27 @@ export function minigameRoutes(ctx: Ctx) {
         score,
         result: body.result,
         elapsedMs: body.elapsedMs,
+        ...delivered,
       })
+      .onConflictDoNothing({ target: [minigameRuns.userId, minigameRuns.clientId] })
       .returning();
+    const row = inserted ?? (await alreadyStored(user.id, delivered.clientId));
     if (!row) throw new Error('minigame run insert returned nothing');
+    const [others] = await db
+      .select({ best: max(minigameRuns.score) })
+      .from(minigameRuns)
+      .where(
+        and(
+          eq(minigameRuns.userId, user.id),
+          eq(minigameRuns.game, row.game),
+          eq(minigameRuns.mode, row.mode),
+          ne(minigameRuns.id, row.id),
+        ),
+      );
+    const previousBest = others?.best ?? null;
     const res: RecordMinigameRunResponse = {
       run: view(row),
-      newBest: isNewMinigameBest(score, previousBest),
+      newBest: isNewMinigameBest(row.score, previousBest),
       previousBest,
     };
     return c.json(res);

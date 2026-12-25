@@ -98,6 +98,9 @@ The mental math drill and the assessment games are generated and marked in the b
 checks that a result is self-consistent and possible, and computes the score itself. There is no
 leaderboard, so a run is otherwise the user's word.
 
+A finished run stays in the browser's storage until the server has it, and may be sent twice or late.
+It carries an id, unique per user in the database, and its owner: a session of anyone else is refused.
+
 ## VS Code extension
 
 It runs tests and the interviewer on the user's machine (`docs/VSCODE.md`), and holds a token of its own.

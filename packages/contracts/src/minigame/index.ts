@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { Id, IsoDate } from '../common';
+import { RunDelivery } from '../run-delivery';
 import { arithmeticSprint } from './arithmetic-sprint';
 import { balloon } from './balloon';
 import { bestBet } from './best-bet';
@@ -57,6 +58,7 @@ export {
   MINIGAME_GRACE_MS,
   MINIGAME_GROUP_INFO,
   MINIGAME_GROUPS,
+  MINIGAME_UNTIMED_MS,
   MINIGAMES,
   type MinigameGroup,
   type MinigameMode,
@@ -115,6 +117,7 @@ export const RecordMinigameRunRequest = z
     mode: z.string().min(1).max(40),
     result: z.unknown(),
     elapsedMs: z.int().min(0),
+    delivery: RunDelivery.optional(),
   })
   .transform((r, ctx) => {
     const spec = MINIGAME_SPECS[r.game];
@@ -142,13 +145,20 @@ export const RecordMinigameRunRequest = z
         ctx.addIssue({ code: 'custom', message, path: ['result'] });
       return z.NEVER;
     }
-    return { game: r.game, mode: r.mode, result: parsed.data, elapsedMs: r.elapsedMs };
+    return {
+      game: r.game,
+      mode: r.mode,
+      result: parsed.data,
+      elapsedMs: r.elapsedMs,
+      delivery: r.delivery,
+    };
   });
 export interface RecordMinigameRunBody {
   game: Minigame;
   mode: string;
   result: unknown;
   elapsedMs: number;
+  delivery?: RunDelivery;
 }
 
 export const MinigameRun = z.object({

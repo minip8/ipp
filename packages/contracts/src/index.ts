@@ -19,6 +19,7 @@ export * from './quant-room';
 export * from './quant-round';
 export * from './quiz';
 export * from './run';
+export * from './run-delivery';
 export * from './scaffold';
 export * from './taxonomy';
 export * from './track';

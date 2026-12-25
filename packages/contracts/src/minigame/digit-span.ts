@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { defineMinigame } from './spec';
+import { defineMinigame, MINIGAME_UNTIMED_MS } from './spec';
 
 export const DIGIT_SPAN_START = 3;
 export const DIGIT_SPAN_MAX = 12;
@@ -73,5 +73,5 @@ export const digitSpan = defineMinigame<DigitSpanResult>({
   },
   score: digitSpanOf,
   scoreUnit: 'digits',
-  maxElapsedMs: () => 15 * 60_000,
+  maxElapsedMs: () => MINIGAME_UNTIMED_MS,
 });

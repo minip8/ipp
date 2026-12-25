@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { defineMinigame } from './spec';
+import { defineMinigame, MINIGAME_UNTIMED_MS } from './spec';
 
 export const DEDUCTION_ATTRIBUTES = ['shape', 'colour', 'fill', 'count', 'frame', 'mark'] as const;
 export type DeductionAttribute = (typeof DEDUCTION_ATTRIBUTES)[number];
@@ -104,5 +104,5 @@ export const deduction = defineMinigame<DeductionResult>({
   },
   score: (result) => deductionScore(result),
   scoreUnit: 'points',
-  maxElapsedMs: () => 60 * 60_000,
+  maxElapsedMs: () => MINIGAME_UNTIMED_MS,
 });
