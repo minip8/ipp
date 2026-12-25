@@ -1,6 +1,6 @@
 'use client';
 import { type BalloonResult, balloon, balloonCount, balloonExpected } from '@ipp/contracts';
-import { type MouseEvent, useCallback, useId, useReducer, useRef } from 'react';
+import { useCallback, useId, useReducer, useRef } from 'react';
 import { cn } from '@/lib/utils';
 import {
   ChoiceButton,
@@ -149,8 +149,6 @@ function Play({ mode, seed, onOver }: PlayProps<BalloonResult>) {
   const look = LOOKS[looks[kind] ?? 0] ?? LOOKS[0];
   const pumping = state.phase === 'pumping';
   const shownState = state.phase === 'burst' || state.phase === 'banked' ? state.phase : 'pumping';
-  // Pointer presses must not leave focus on a button, or Space and Enter would press it again.
-  const keepFocus = (e: MouseEvent) => e.preventDefault();
 
   return (
     <PlayFrame
@@ -199,7 +197,6 @@ function Play({ mode, seed, onOver }: PlayProps<BalloonResult>) {
           keys="Space"
           className="h-16 text-lg"
           disabled={!pumping}
-          onMouseDown={keepFocus}
           onClick={() => dispatch({ type: 'pump', now: now() })}
           data-testid="balloon-pump"
         >
@@ -209,7 +206,6 @@ function Play({ mode, seed, onOver }: PlayProps<BalloonResult>) {
           keys="Enter"
           className="h-16 text-lg"
           disabled={!pumping || state.pumps < 1}
-          onMouseDown={keepFocus}
           onClick={() => dispatch({ type: 'bank', now: now() })}
           data-testid="balloon-bank"
         >

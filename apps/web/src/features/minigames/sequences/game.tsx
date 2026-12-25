@@ -233,7 +233,6 @@ function Typed({ state, dispatch }: { state: RunState; dispatch: React.Dispatch<
   useEffect(() => {
     input.current?.focus();
   }, [state.index]);
-  const keep = (e: React.PointerEvent | React.MouseEvent) => e.preventDefault();
   const last = state.last;
   const lastQ = last ? state.deck[last.index] : null;
   return (
@@ -250,8 +249,6 @@ function Typed({ state, dispatch }: { state: RunState; dispatch: React.Dispatch<
           variant="secondary"
           className="h-12 w-12 shrink-0 text-lg"
           aria-label="Change the sign"
-          onPointerDown={keep}
-          onMouseDown={keep}
           onClick={() => dispatch({ type: 'sign' })}
           data-testid="seq-sign"
         >
@@ -296,8 +293,6 @@ function Typed({ state, dispatch }: { state: RunState; dispatch: React.Dispatch<
           type="button"
           variant="ghost"
           className="ml-auto h-11"
-          onPointerDown={keep}
-          onMouseDown={keep}
           onClick={() => dispatch({ type: 'skip', now: now() })}
           data-testid="seq-skip"
         >
@@ -343,13 +338,11 @@ function Play({ mode, seed, onOver }: PlayProps<SequencesResult>) {
       else return false;
       return true;
     }
-    if (e.target instanceof HTMLButtonElement && (key === 'Enter' || key === ' ')) return false;
     if (/^[1-5]$/.test(key)) dispatch({ type: 'choose', option: Number(key) - 1 });
     else if (key === 'ArrowRight') dispatch({ type: 'next', now: t });
     else if (key === 'ArrowLeft') dispatch({ type: 'prev', now: t });
     else if (key === 'Backspace' || key === 'Delete') dispatch({ type: 'clear' });
     else if (key === 'f' || key === 'F') dispatch({ type: 'ask-finish' });
-    else if (key === 'Escape') dispatch({ type: 'cancel-finish' });
     else if (key === 'Enter')
       dispatch(state.confirming ? { type: 'finish', now: t } : { type: 'next', now: t });
     else return false;
@@ -372,6 +365,12 @@ function Play({ mode, seed, onOver }: PlayProps<SequencesResult>) {
       }
       score={standard ? undefined : runningScore(state)}
       onStop={() => dispatch({ type: 'stop', now: now() })}
+      onEscape={
+        // Up to 25 minutes of answers: ask, as Finish does.
+        standard && state.phase === 'test'
+          ? () => dispatch({ type: state.confirming ? 'cancel-finish' : 'ask-finish' })
+          : undefined
+      }
     >
       <div className="mt-4 sm:mt-8">
         {state.phase === 'countdown' ? (

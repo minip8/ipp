@@ -9,7 +9,7 @@ import {
   interceptErrorMs,
 } from '@ipp/contracts';
 import { CrosshairIcon } from 'lucide-react';
-import { type MouseEvent, useCallback, useEffect, useReducer, useState } from 'react';
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 import {
   ChoiceButton,
@@ -231,14 +231,13 @@ function Play({ mode, seed, onOver }: PlayProps<InterceptResult>) {
 
   useReportOver(state, resultOf, onOver);
 
+  const fire = useRef<HTMLButtonElement>(null);
   const shoot = () => dispatch({ type: 'fire', now: now() });
   useGameKeys((key) => {
     if (key !== ' ' && key !== 'Enter') return false;
     shoot();
     return true;
-  });
-  // Pointer presses must not leave focus on the button, or Space would press it again.
-  const keepFocus = (e: MouseEvent) => e.preventDefault();
+  }, fire);
 
   const ball = currentBall(state);
   const scene = sceneAt(state, drawAt);
@@ -296,7 +295,7 @@ function Play({ mode, seed, onOver }: PlayProps<InterceptResult>) {
         <ChoiceButton
           keys="Space"
           className="h-16 w-full text-lg"
-          onMouseDown={keepFocus}
+          ref={fire}
           onClick={shoot}
           data-testid="intercept-fire"
         >

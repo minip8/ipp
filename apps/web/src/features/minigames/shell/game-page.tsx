@@ -24,6 +24,7 @@ import { storage } from '@/lib/storage';
 import { GAMES_HREF } from '@/lib/track';
 import { cn } from '@/lib/utils';
 import { MinigameHistoryPanel } from './history';
+import { ResultHeading } from './kit';
 import { bestFor, MODES_KEY, rememberedMode, seedFor, withMode } from './logic';
 import { MINIGAME_LOADERS } from './registry';
 import { parseSeed } from './rng';
@@ -158,9 +159,12 @@ export function MinigamePage({ game }: { game: Minigame }) {
             <Card aria-labelledby="mg-result-heading">
               <div className="flex flex-wrap items-end gap-x-8 gap-y-4 p-4 sm:p-5">
                 <div>
-                  <h2 id="mg-result-heading" className="text-xs font-medium text-fg-muted">
+                  <ResultHeading
+                    id="mg-result-heading"
+                    className="text-xs font-medium text-fg-muted"
+                  >
                     Score · {modeName}
-                  </h2>
+                  </ResultHeading>
                   <p className="mt-1 flex items-baseline gap-2">
                     <span
                       className="text-4xl font-semibold tracking-tight tabular"
@@ -177,7 +181,7 @@ export function MinigamePage({ game }: { game: Minigame }) {
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2 sm:ml-auto">
-                  <Button variant="primary" size="lg" autoFocus onClick={() => start(phase.mode)}>
+                  <Button variant="primary" size="lg" onClick={() => start(phase.mode)}>
                     <RotateCwIcon />
                     Play again
                   </Button>

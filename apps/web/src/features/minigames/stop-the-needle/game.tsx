@@ -222,13 +222,14 @@ function Play({ mode, seed, onOver }: PlayProps<StopTheNeedleResult>) {
   useReportOver(state, resultOf, onOver);
 
   const multi = mode === 'multi';
+  const stage = useRef<HTMLDivElement>(null);
   const press = (dial: number) => dispatch({ type: 'press', dial, now: now() });
   useGameKeys((key) => {
     if (!multi && (key === ' ' || key === 'Enter' || key === '1')) press(0);
     else if (multi && (key === '1' || key === '2' || key === '3')) press(Number(key) - 1);
     else return false;
     return true;
-  });
+  }, stage);
 
   const counting = state.phase === 'countdown';
   const dials = counting ? [] : currentDials(state);
@@ -270,6 +271,7 @@ function Play({ mode, seed, onOver }: PlayProps<StopTheNeedleResult>) {
       ) : (
         <div
           className="mt-2 flex h-[19rem] items-center justify-center"
+          ref={stage}
           data-testid="stn-stage"
           data-phase={state.phase}
           data-round={state.index}
@@ -294,7 +296,6 @@ function Play({ mode, seed, onOver }: PlayProps<StopTheNeedleResult>) {
                     aria-label={`Dial ${k + 1}${stop ? ', stopped' : ''}`}
                     className="relative aspect-square w-full touch-manipulation rounded-full focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
                     onPointerDown={onPointerDown(k)}
-                    onMouseDown={(e) => e.preventDefault()}
                     onClick={(e) => {
                       if (e.detail === 0) press(k);
                     }}
