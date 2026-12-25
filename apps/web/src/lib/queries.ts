@@ -12,6 +12,7 @@ import { sessionEnded, sessionRestored } from './session';
 export const qk = {
   me: ['me'] as const,
   config: ['config'] as const,
+  account: ['account'] as const,
   aiKey: ['ai-key'] as const,
   aiModels: ['ai-models'] as const,
   aiUsage: ['ai-usage'] as const,

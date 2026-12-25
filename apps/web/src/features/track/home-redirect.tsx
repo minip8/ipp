@@ -41,7 +41,7 @@ function TrackChoice({ track, onChoose }: { track: Track; onChoose: (t: Track) =
   );
 }
 
-function TrackChooser({ onChoose }: { onChoose: (t: Track) => void }) {
+export function TrackChooser({ onChoose }: { onChoose: (t: Track) => void }) {
   return (
     <div className="mx-auto max-w-3xl px-4 pt-12 pb-[calc(2rem_+_env(safe-area-inset-bottom))] sm:px-6 sm:pt-20">
       <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">

@@ -1,9 +1,10 @@
 /**
  * Better Auth is mounted by the API at /api/auth (proxied through the web origin, so the session
  * cookie is first-party). We call its documented REST endpoints directly rather than shipping
- * the Better Auth client: sign-in/email, sign-up/email, sign-in/social, sign-out.
+ * the Better Auth client.
  */
 import { ApiRequestError } from './api';
+import { sessionEnded } from './session';
 
 async function authPost(path: string, body: unknown): Promise<unknown> {
   let res: Response;
@@ -24,6 +25,11 @@ async function authPost(path: string, body: unknown): Promise<unknown> {
       code?: string;
       error?: { message?: string; code?: string; retryAfter?: number };
     };
+    // Not the answer to a wrong password: the session this page was using is gone.
+    if (res.status === 401 && j.code === 'UNAUTHORIZED') {
+      sessionEnded();
+      throw new ApiRequestError(401, 'unauthorized', 'You need to sign in.');
+    }
     const retry =
       Number(res.headers.get('x-retry-after') ?? res.headers.get('retry-after')) ||
       j.error?.retryAfter;
@@ -53,13 +59,46 @@ export const auth = {
   signUp: (name: string, email: string, password: string) =>
     authPost('/sign-up/email', { name, email, password }),
   signOut: () => authPost('/sign-out', {}),
-  async social(provider: 'github' | 'google', callbackPath: string) {
+  /** `page` is where to come back to when it does not work out. */
+  async social(provider: 'github' | 'google', callbackPath: string, page: string) {
     const json = (await authPost('/sign-in/social', {
       provider,
       callbackURL: new URL(callbackPath, window.location.origin).toString(),
-      errorCallbackURL: new URL('/sign-in', window.location.origin).toString(),
+      errorCallbackURL: new URL(page, window.location.origin).toString(),
     })) as { url?: string } | null;
-    if (json?.url) window.location.assign(json.url);
+    if (!json?.url) throw new Error('That sign-in could not be started. Please try again.');
+    window.location.assign(json.url);
+  },
+  requestPasswordReset: (email: string) => authPost('/request-password-reset', { email }),
+  resetPassword: (token: string, newPassword: string) =>
+    authPost('/reset-password', { token, newPassword }),
+  changePassword: (currentPassword: string, newPassword: string) =>
+    authPost('/change-password', { currentPassword, newPassword, revokeOtherSessions: true }),
+  signOutOthers: () => authPost('/revoke-other-sessions', {}),
+};
+
+export const isExistingAccount = (err: unknown) =>
+  err instanceof ApiRequestError && err.code.startsWith('USER_ALREADY_EXISTS');
+
+/** The field an error from sign-in, sign-up or a new password is about. */
+export function authErrorField(err: unknown): 'name' | 'email' | 'password' | null {
+  if (!(err instanceof ApiRequestError)) return null;
+  if (isExistingAccount(err) || err.code === 'INVALID_EMAIL') return 'email';
+  if (err.code === 'INVALID_NAME') return 'name';
+  if (err.code.includes('PASSWORD')) return 'password';
+  return null;
+}
+
+/** A sign-in page's address with the destination kept. */
+export const withNext = (page: string, next: string | null) =>
+  next === null ? page : `${page}?next=${encodeURIComponent(safeNext(next))}`;
+
+/** The address typed on one of these pages, for the next one. In memory: it is not for a URL. */
+let email = '';
+export const typedEmail = {
+  get: () => email,
+  set(value: string) {
+    email = value;
   },
 };
 

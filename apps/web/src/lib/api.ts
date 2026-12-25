@@ -1,4 +1,5 @@
 import {
+  AccountInfo,
   type AdvanceInterviewRequest,
   AiKeyStatus,
   AiModelList,
@@ -13,6 +14,7 @@ import {
   type CreatePadRequest,
   type CreateQuantPadRequest,
   type CreateRunRequest,
+  type DeleteAccountRequest,
   DeleteAttemptResponse,
   DeleteInterviewResponse,
   DeleteInterviewTemplateResponse,
@@ -62,6 +64,7 @@ import {
   Run,
   type SaveInterviewTemplateRequest,
   type SetAiLimitsRequest,
+  SetNameResponse,
   type SetTrackRequest,
   SetTrackResponse,
   SolutionReview,
@@ -72,7 +75,7 @@ import {
   WsTicketResponse,
 } from '@ipp/contracts';
 import { z } from 'zod';
-import { ConfigResponse, JoinResponse, MeResponse, RecordedResponse } from './schemas';
+import { ConfigResponse, JoinResponse, MeResponse, OkResponse, RecordedResponse } from './schemas';
 import { sessionEnded } from './session';
 
 export class ApiRequestError extends Error {
@@ -199,6 +202,11 @@ export const api = {
     request('/ai-limits', AiUsageStatus, { method: 'PUT', body: limits }),
   resetAiLimits: () => request('/ai-limits', AiUsageStatus, { method: 'DELETE' }),
   config: () => request('/config', ConfigResponse),
+  account: () => request('/account', AccountInfo),
+  setName: (name: string) =>
+    request('/account/name', SetNameResponse, { method: 'PUT', body: { name } }),
+  deleteAccount: (body: DeleteAccountRequest) =>
+    request('/account/delete', OkResponse, { method: 'POST', body }),
   problems: (f: { difficulty?: string; tag?: string; q?: string } = {}) =>
     request(`/problems${qs(f)}`, z.array(ProblemSummary)),
   problem: (slug: string) => request(`/problems/${encodeURIComponent(slug)}`, ProblemDetail),
@@ -214,7 +222,7 @@ export const api = {
   editorConnect: (code: string) =>
     request(`/editors/connect/${encodeURIComponent(code)}`, EditorConnectInfo),
   decideEditorConnect: (code: string, approve: boolean) =>
-    request(`/editors/connect/${encodeURIComponent(code)}`, z.object({ ok: z.literal(true) }), {
+    request(`/editors/connect/${encodeURIComponent(code)}`, OkResponse, {
       method: 'POST',
       body: { approve },
     }),

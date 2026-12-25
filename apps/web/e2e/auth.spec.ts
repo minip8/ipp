@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { setup } from './helpers';
+import { setup, shoot } from './helpers';
 
 test('signed-out visitors are sent to sign-in and come back after signing in', async ({ page }) => {
   const backend = await setup(page, (b) => {
@@ -77,6 +77,148 @@ test('Google sign-in starts the provider flow, and a linking failure is explaine
   await page.getByRole('button', { name: 'Continue with Google' }).click();
   await expect(page).toHaveURL(/provider-visited=1/);
   void backend;
+});
+
+test('a social sign-in comes back to where it started, and is asked for once', async ({ page }) => {
+  await setup(page, (b) => {
+    b.signedIn = false;
+  });
+  let asked: { callbackURL: string; errorCallbackURL: string } | null = null;
+  let answer = () => {};
+  const held = new Promise<void>((r) => {
+    answer = r;
+  });
+  await page.route('**/api/auth/sign-in/social', async (route) => {
+    asked = route.request().postDataJSON();
+    await held;
+    await route.fulfill({ json: { url: `${asked?.errorCallbackURL}&error=access_denied` } });
+  });
+  await page.goto('/sign-up?next=%2Fconnect%3Fcode%3DBCDF-2345');
+  const google = page.getByRole('button', { name: 'Continue with Google' });
+  await google.click();
+  await expect(google).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Continue with GitHub' })).toBeDisabled();
+  answer();
+  await expect(page.getByRole('alert').filter({ hasText: 'cancelled' })).toBeVisible();
+  expect(new URL(page.url()).pathname).toBe('/sign-up');
+  expect(asked).toMatchObject({
+    callbackURL: 'http://localhost:3100/connect?code=BCDF-2345',
+    errorCallbackURL: 'http://localhost:3100/sign-up?next=%2Fconnect%3Fcode%3DBCDF-2345',
+  });
+  await expect(page.getByRole('main').getByRole('link', { name: 'Sign in' })).toHaveAttribute(
+    'href',
+    '/sign-in?next=%2Fconnect%3Fcode%3DBCDF-2345',
+  );
+});
+
+test('the form stays put while the sign-in options load, and says so when they do not', async ({
+  page,
+}) => {
+  await setup(page, (b) => {
+    b.signedIn = false;
+  });
+  let answer = () => {};
+  const held = new Promise<void>((r) => {
+    answer = r;
+  });
+  await page.route('**/api/config', async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await page.goto('/sign-in');
+  const email = page.getByLabel('Email');
+  const before = await email.boundingBox();
+  answer();
+  await expect(page.getByRole('button', { name: 'Continue with Google' })).toBeVisible();
+  expect((await email.boundingBox())?.y).toBe(before?.y);
+
+  let broken = true;
+  await page.route('**/api/config', (route) =>
+    broken ? route.fulfill({ status: 502, body: '' }) : route.fallback(),
+  );
+  await page.goto('/sign-in');
+  const failed = page.getByRole('alert').filter({ hasText: 'Could not check' });
+  await expect(failed).toBeVisible({ timeout: 15_000 });
+  broken = false;
+  await failed.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('button', { name: 'Continue with Google' })).toBeVisible();
+});
+
+test('signing up with a known address offers to sign in with it; a blank name is refused', async ({
+  page,
+}) => {
+  const backend = await setup(page, (b) => {
+    b.signedIn = false;
+  });
+  backend.fail(/sign-up\/email/, 422, {
+    code: 'USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL',
+    message: 'User already exists. Use another email.',
+  });
+  await page.goto('/sign-up?next=%2Fquant%2Fpractice');
+  await page.getByLabel('Name').fill('   ');
+  await page.getByLabel('Email').fill('ada@example.com');
+  await page.getByLabel('Password').fill('correct-horse');
+  await page.getByRole('button', { name: 'Create account' }).click();
+  await expect(page.getByLabel('Name')).toHaveAttribute('aria-invalid', 'true');
+  expect(backend.requests.some((r) => r.path === '/api/auth/sign-up/email')).toBe(false);
+
+  await page.getByLabel('Name').fill('Ada');
+  await page.getByRole('button', { name: 'Create account' }).click();
+  await expect(page.getByLabel('Email')).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.getByLabel('Password')).not.toHaveAttribute('aria-invalid', 'true');
+  await shoot(page, 'signup-exists');
+  await page.getByRole('alert').getByRole('link', { name: 'Sign in' }).click();
+  await expect(page).toHaveURL('/sign-in?next=%2Fquant%2Fpractice');
+  await expect(page.getByLabel('Email')).toHaveValue('ada@example.com');
+  await page.getByLabel('Password').fill('wrong');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(
+    page.getByRole('alert').filter({ hasText: 'If you signed up with Google or GitHub' }),
+  ).toBeVisible();
+  await shoot(page, 'signin-refused');
+});
+
+test('a forgotten password: ask for a link, use it, sign in', async ({ page }) => {
+  const backend = await setup(page, (b) => {
+    b.signedIn = false;
+  });
+  await page.goto('/sign-in');
+  await page.getByLabel('Email').fill('ada@example.com');
+  await page.getByRole('link', { name: 'Forgot password?' }).click();
+  await expect(page.getByLabel('Email')).toHaveValue('ada@example.com');
+  await shoot(page, 'forgot');
+  await page.getByRole('button', { name: 'Send the link' }).click();
+  await expect(page.getByText('If that address has an account')).toBeVisible();
+  expect(backend.requests.find((r) => r.path === '/api/auth/request-password-reset')?.body).toEqual(
+    { email: 'ada@example.com' },
+  );
+
+  await page.goto('/reset-password?token=spent');
+  await page.getByLabel('New password').fill('staple-battery');
+  await page.getByRole('button', { name: 'Change password' }).click();
+  await expect(page.getByRole('link', { name: 'Ask for a new one' })).toBeVisible();
+
+  await page.goto('/reset-password?token=good-token');
+  await page.getByLabel('New password').fill('staple-battery');
+  await shoot(page, 'reset');
+  await page.getByRole('button', { name: 'Change password' }).click();
+  await page.getByRole('link', { name: 'Sign in' }).click();
+  await expect(page).toHaveURL(/\/sign-in$/);
+
+  backend.passwordReset = false;
+  await page.goto('/sign-in');
+  await expect(page.getByRole('button', { name: 'Continue with Google' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Forgot password?' })).toHaveCount(0);
+});
+
+test('an old quiz link asks a new account for its track first', async ({ page }) => {
+  const backend = await setup(page, (b) => {
+    b.track = null;
+  });
+  await page.goto('/quiz?view=history');
+  await page.getByTestId('choose-quant').click();
+  await expect(page).toHaveURL(/\/quant\/practice\?view=history$/);
+  expect(backend.trackSaves).toEqual(['quant']);
 });
 
 test('the home page is reachable when signed in and leads into the app', async ({ page }) => {
