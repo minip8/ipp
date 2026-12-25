@@ -45,7 +45,8 @@ export function RoomAnnouncements() {
       const { next, news, lookAgainAt } = watchRoom(watch.current ?? firstWatch(now), others, now);
       watch.current = next;
       for (const text of news) {
-        toast.message(text);
+        // At the top: below, it would lie over the chat box, or a phone's tab bar.
+        toast.message(text, { position: 'top-center' });
         setTitle(text);
       }
       if (lookAgainAt !== null) timer = setTimeout(look, Math.max(50, lookAgainAt - now));
