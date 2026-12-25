@@ -1,6 +1,5 @@
 'use client';
 import type { AnswerFeedback, PublicQuizQuestion, QuizAttempt } from '@ipp/contracts';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeftIcon,
   ChevronDownIcon,
@@ -10,8 +9,7 @@ import {
   RotateCcwIcon,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useCallback, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { MathMarkdown, MathText } from '@/components/math-markdown';
 import { SourceLink } from '@/components/source-link';
 import { InlineError } from '@/components/states';
@@ -21,11 +19,9 @@ import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
 import { Spinner } from '@/components/ui/spinner';
 import { DeleteAttemptButton } from '@/features/delete-history/delete-attempt-button';
-import { api } from '@/lib/api';
 import { formatDuration, formatPercent, humanize, plural } from '@/lib/format';
-import { isOpening, qk } from '@/lib/queries';
+import { isOpening } from '@/lib/queries';
 import { interviewsHref, practiceHref } from '@/lib/track';
-import { useTrack } from '@/lib/track-hooks';
 import { cn } from '@/lib/utils';
 import { questionHref } from './bank-logic';
 import {
@@ -43,21 +39,12 @@ import {
   summarySegments,
   TYPE_LABEL,
 } from './logic';
+import { useQuizPlace } from './place';
 import { ChoiceList, PHONE_FIT, QuestionCode } from './question';
+import { ReportLink } from './report-link';
+import { useOpenAttempt } from './start';
 
 type RowOutcome = Outcome | 'unanswered';
-
-function useTitles() {
-  const topics = useQuery({
-    queryKey: qk.quizTopics,
-    queryFn: api.quizTopics,
-    staleTime: 5 * 60_000,
-  });
-  return useCallback(
-    (slug: string) => topics.data?.find((t) => t.slug === slug)?.title ?? humanize(slug),
-    [topics.data],
-  );
-}
 
 function rowOutcome(
   q: PublicQuizQuestion,
@@ -218,6 +205,7 @@ function ReviewItem({
             <SourceLink href={questionHref(q.topic, q.id)} className="text-fg-muted hover:text-fg">
               Open in the question bank
             </SourceLink>
+            <ReportLink q={q} />
           </p>
         </div>
       )}
@@ -226,11 +214,7 @@ function ReviewItem({
 }
 
 export function QuizResults({ attempt }: { attempt: QuizAttempt }) {
-  const router = useRouter();
-  const track = useTrack();
-  const back = practiceHref(track);
-  const qc = useQueryClient();
-  const titleOf = useTitles();
+  const { track, titleOf, topicLine, origin, back } = useQuizPlace(attempt);
   const fbOf = useMemo(
     () => new Map(attempt.feedback.map((f) => [f.questionId, f])),
     [attempt.feedback],
@@ -256,6 +240,8 @@ export function QuizResults({ attempt }: { attempt: QuizAttempt }) {
   const duration =
     wallSec !== null && wallSec <= 5 * 60 * (attempt.questions.length + 1) ? wallSec : null;
 
+  const limit = attempt.timeLimitSec;
+
   const byTopic = useMemo(() => {
     const m = new Map<string, { total: number; score: number; correct: number }>();
     for (const r of rows) {
@@ -270,14 +256,7 @@ export function QuizResults({ attempt }: { attempt: QuizAttempt }) {
 
   const discussion = attempt.mode === 'discussion';
   const interview = interviewTopics(attempt.topics);
-  const retry = useMutation({
-    mutationFn: () => api.createAttempt({ retryOf: attempt.id }),
-    onSuccess: (a) => {
-      qc.setQueryData(qk.attempt(a.id), a);
-      qc.invalidateQueries({ queryKey: qk.attempts });
-      router.push(`/quiz/${a.id}`);
-    },
-  });
+  const retry = useOpenAttempt<{ retryOf: string }>(origin);
 
   const segments: { key: RowOutcome; cls: string }[] = [
     { key: 'correct', cls: 'bg-ok' },
@@ -290,16 +269,13 @@ export function QuizResults({ attempt }: { attempt: QuizAttempt }) {
     <div className={cn('mx-auto max-w-3xl px-4 py-6 sm:px-6 max-sm:pt-3', PHONE_FIT)}>
       <div className="flex items-center gap-3">
         <Link
-          href={back}
-          className="inline-flex items-center gap-1 text-sm text-fg-muted hover:text-fg max-sm:min-h-10"
+          href={back.href}
+          className="inline-flex min-w-0 items-center gap-1 text-sm text-fg-muted hover:text-fg max-sm:min-h-10"
         >
-          <ArrowLeftIcon className="size-3.5" /> Practice
+          <ArrowLeftIcon className="size-3.5 shrink-0" />
+          <span className="truncate">{back.label}</span>
         </Link>
-        <DeleteAttemptButton
-          attempt={attempt}
-          topics={attempt.topics.map(titleOf).join(', ')}
-          className="ml-auto"
-        />
+        <DeleteAttemptButton attempt={attempt} topics={topicLine} className="ml-auto" />
       </div>
 
       <section
@@ -310,11 +286,15 @@ export function QuizResults({ attempt }: { attempt: QuizAttempt }) {
           <Badge tone={attempt.mode === 'exam' ? 'warn' : 'accent'}>
             {MODE_LABEL[attempt.mode]}
           </Badge>
-          <span>{attempt.topics.map(titleOf).join(', ')}</span>
+          <span>{topicLine}</span>
           {duration !== null && (
             <>
               <span aria-hidden>·</span>
-              <span>{formatDuration(duration)}</span>
+              <span>
+                {formatDuration(duration)}
+                {limit !== null && ` of ${formatDuration(limit)}`}
+              </span>
+              {limit !== null && duration >= limit && <span>· Time ran out</span>}
             </>
           )}
         </div>
@@ -370,7 +350,7 @@ export function QuizResults({ attempt }: { attempt: QuizAttempt }) {
               <Button
                 variant="primary"
                 className="max-sm:h-10 max-sm:flex-auto"
-                onClick={() => retry.mutate()}
+                onClick={() => retry.mutate({ retryOf: attempt.id })}
                 disabled={isOpening(retry)}
               >
                 {isOpening(retry) ? <Spinner /> : <RotateCcwIcon />}
@@ -378,12 +358,19 @@ export function QuizResults({ attempt }: { attempt: QuizAttempt }) {
               </Button>
             )
           )}
+          {back.place && (
+            <Button asChild className="max-sm:h-10 max-sm:flex-auto">
+              <Link href={back.href}>
+                <ArrowLeftIcon /> Back to {back.place}
+              </Link>
+            </Button>
+          )}
           <Button
             asChild
-            variant={discussion || missed.length > 0 ? 'secondary' : 'primary'}
+            variant={discussion || missed.length > 0 || back.place ? 'secondary' : 'primary'}
             className="max-sm:h-10 max-sm:flex-auto"
           >
-            <Link href={back}>
+            <Link href={practiceHref(track)}>
               <PlusIcon /> New quiz
             </Link>
           </Button>

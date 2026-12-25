@@ -54,13 +54,14 @@ import {
   QuantRoundView,
   QuantSecondOpinion,
   type QuantSecondOpinionRequest,
-  QuizAttempt,
   QuizBank,
   QuizBankQuestion,
   QuizHistoryPage,
   type QuizHistoryQuery,
   type QuizResponse,
   QuizRoadmapTopic,
+  type QuizSearchQuery,
+  QuizSearchResults,
   QuizTopicStats,
   type RecordDrillRunRequest,
   RecordDrillRunResponse,
@@ -84,7 +85,14 @@ import {
   WsTicketResponse,
 } from '@ipp/contracts';
 import { z } from 'zod';
-import { ConfigResponse, JoinResponse, MeResponse, OkResponse, RecordedResponse } from './schemas';
+import {
+  ConfigResponse,
+  JoinResponse,
+  MeResponse,
+  OkResponse,
+  RecordedResponse,
+  TimedQuizAttempt,
+} from './schemas';
 import { sessionEnded } from './session';
 
 export class ApiRequestError extends Error {
@@ -372,9 +380,9 @@ export const api = {
   quizTopics: () => request('/quiz/topics', z.array(QuizTopicStats)),
   quizRoadmap: () => request('/quiz/roadmap', z.array(QuizRoadmapTopic)),
   createAttempt: (body: CreateAttemptRequest) =>
-    request('/quiz/attempts', QuizAttempt, { method: 'POST', body }),
+    request('/quiz/attempts', TimedQuizAttempt, { method: 'POST', body }),
   quizHistory: (q: QuizHistoryQuery) => request(`/quiz/history${qs(q)}`, QuizHistoryPage),
-  attempt: (id: string) => request(`/quiz/attempts/${id}`, QuizAttempt),
+  attempt: (id: string) => request(`/quiz/attempts/${id}`, TimedQuizAttempt),
   deleteAttempt: (id: string) =>
     request(`/quiz/attempts/${id}`, DeleteAttemptResponse, { method: 'DELETE' }),
   clearQuizHistory: () => request('/quiz/history', ClearQuizHistoryResponse, { method: 'DELETE' }),
@@ -386,7 +394,8 @@ export const api = {
   discussionReply: (id: string, body: DiscussionReplyRequest) =>
     request(`/quiz/attempts/${id}/discussion`, DiscussionReplyResponse, { method: 'POST', body }),
   finishAttempt: (id: string) =>
-    request(`/quiz/attempts/${id}/finish`, QuizAttempt, { method: 'POST' }),
+    request(`/quiz/attempts/${id}/finish`, TimedQuizAttempt, { method: 'POST' }),
+  quizSearch: (q: QuizSearchQuery) => request(`/quiz/search${qs(q)}`, QuizSearchResults),
   quizBank: (topic: string) =>
     request(`/quiz/topics/${encodeURIComponent(topic)}/questions`, QuizBank),
   quizBankQuestion: (id: string) =>
