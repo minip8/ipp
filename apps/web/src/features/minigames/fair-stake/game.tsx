@@ -8,6 +8,7 @@ import { Kbd } from '@/components/ui/kbd';
 import { cn } from '@/lib/utils';
 import {
   Countdown,
+  FoldList,
   LiveRegion,
   Mark,
   now,
@@ -92,11 +93,11 @@ function Play({ mode, seed, onOver }: PlayProps<FairStakeResult>) {
       score={runScore(state)}
       onStop={() => dispatch({ type: 'stop', now: now() })}
     >
-      <div className="mt-6 sm:mt-12">
+      <div className="mt-6 short-run:mt-2 sm:mt-12">
         {state.phase === 'countdown' ? (
-          <Countdown digit={state.frame} className="h-44 sm:h-48" />
+          <Countdown digit={state.frame} className="h-44 short-run:h-32 sm:h-48" />
         ) : (
-          <div className="flex h-44 flex-col items-center justify-end text-center sm:h-48">
+          <div className="flex h-44 flex-col items-center justify-end text-center short-run:h-auto short-run:min-h-32 sm:h-48">
             <p className="text-sm text-fg-muted" data-testid="stake-setup">
               {bet?.event.setup}
             </p>
@@ -121,7 +122,22 @@ function Play({ mode, seed, onOver }: PlayProps<FairStakeResult>) {
         )}
       </div>
 
-      <div ref={field} className="relative mx-auto mt-5 w-full max-w-sm">
+      <div
+        id="stake-note"
+        className="mx-auto mt-2 flex h-9 w-full max-w-md items-center justify-center text-center text-sm short-run:mt-1 short-run:h-7"
+        data-testid="stake-mark"
+      >
+        {state.invalid ? (
+          <span className="inline-flex items-center gap-1.5 font-medium text-bad-text">
+            <AlertCircleIcon className="size-4 shrink-0" aria-hidden />
+            {state.invalid.note}
+          </span>
+        ) : (
+          <LastMark state={state} />
+        )}
+      </div>
+
+      <div ref={field} className="relative mx-auto mt-1 w-full max-w-sm">
         <span
           aria-hidden
           className="pointer-events-none absolute inset-y-0 left-4 flex items-center text-xl text-fg-subtle"
@@ -151,22 +167,12 @@ function Play({ mode, seed, onOver }: PlayProps<FairStakeResult>) {
           }}
           className={cn(
             fieldClass,
-            'h-14 px-10 text-center text-2xl! font-medium tabular placeholder:text-base placeholder:font-normal sm:h-16 sm:text-3xl!',
+            'h-14 px-10 text-center text-2xl! font-medium tabular placeholder:text-base placeholder:font-normal short-run:h-12 sm:h-16 sm:text-3xl!',
           )}
         />
       </div>
 
-      <div className="mx-auto mt-3 flex h-11 w-full max-w-sm items-center gap-2 text-sm">
-        <div id="stake-note" className="min-w-0 flex-1" data-testid="stake-mark">
-          {state.invalid ? (
-            <span className="inline-flex items-center gap-1.5 font-medium text-bad-text">
-              <AlertCircleIcon className="size-4 shrink-0" aria-hidden />
-              {state.invalid.note}
-            </span>
-          ) : (
-            <LastMark state={state} />
-          )}
-        </div>
+      <div className="mx-auto mt-3 flex h-11 w-full max-w-sm items-center justify-end short-run:mt-1">
         <Button
           variant="ghost"
           size="md"
@@ -218,12 +224,34 @@ function Review({ mode, result }: { mode: string; result: FairStakeResult }) {
           ]}
         />
       </div>
+      <ReviewSection title="What to work on">
+        <div className="space-y-2 text-fg-muted" data-testid="stake-advice">
+          <p className="text-fg">{r.standing}</p>
+          {r.advice.map((a) => (
+            <p key={a}>{a}</p>
+          ))}
+          {r.byFamily.length > 1 && (
+            <ul
+              className="grid gap-x-6 pt-1 text-xs tabular sm:grid-cols-2"
+              data-testid="stake-families"
+            >
+              {r.byFamily.map((f) => (
+                <li key={f.family} className="flex justify-between gap-3 py-0.5">
+                  <span>{FAMILY_LABEL[f.family]}</span>
+                  <span>
+                    {f.right} of {f.total} right · {f.meanSec.toFixed(1)} s each
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </ReviewSection>
       {r.missed.length > 0 && (
         <ReviewSection title="Missed and skipped">
-          <ul className="divide-y divide-border" data-testid="stake-missed">
-            {r.missed.map((m, i) => (
+          <FoldList items={r.missed} className="divide-y divide-border" testId="stake-missed">
+            {(m, i) => (
               <li
-                // biome-ignore lint/suspicious/noArrayIndexKey: a finished run's list never reorders
                 key={i}
                 className="grid grid-cols-[1rem_minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-0.5 py-2 tabular"
               >
@@ -250,33 +278,10 @@ function Review({ mode, result }: { mode: string; result: FairStakeResult }) {
                   )}
                 </span>
               </li>
-            ))}
-          </ul>
+            )}
+          </FoldList>
         </ReviewSection>
       )}
-      <ReviewSection title="What to work on">
-        <div className="space-y-2 text-fg-muted" data-testid="stake-advice">
-          <p className="text-fg">{r.standing}</p>
-          {r.advice.map((a) => (
-            <p key={a}>{a}</p>
-          ))}
-          {r.byFamily.length > 1 && (
-            <ul
-              className="grid gap-x-6 pt-1 text-xs tabular sm:grid-cols-2"
-              data-testid="stake-families"
-            >
-              {r.byFamily.map((f) => (
-                <li key={f.family} className="flex justify-between gap-3 py-0.5">
-                  <span>{FAMILY_LABEL[f.family]}</span>
-                  <span>
-                    {f.right} of {f.total} right · {f.meanSec.toFixed(1)} s each
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      </ReviewSection>
     </>
   );
 }

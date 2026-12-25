@@ -13,6 +13,7 @@ import { cn } from '@/lib/utils';
 import {
   ChoiceButton,
   Countdown,
+  FoldList,
   LiveRegion,
   Mark,
   now,
@@ -66,6 +67,37 @@ function spokenMark(state: RunState): string {
   return `${last.outcome === 'wrong' ? 'Wrong' : 'Skipped'}: ${workedLine(q)}. `;
 }
 
+/**
+ * What a phone's number pad lacks. The pad stays up for the whole run: a keyboard that changed
+ * with the question would say that its answer is a fraction or below zero.
+ */
+function SignKey({
+  name,
+  disabled,
+  onPress,
+  children,
+}: {
+  name: string;
+  disabled: boolean;
+  onPress: () => void;
+  children: string;
+}) {
+  return (
+    <Button
+      variant="secondary"
+      className="h-auto w-12 shrink-0 text-xl"
+      aria-label={name}
+      disabled={disabled}
+      onClick={onPress}
+    >
+      {children}
+    </Button>
+  );
+}
+
+const toggleMinus = (draft: string) =>
+  /^\s*[-−]/.test(draft) ? draft.replace(/^\s*[-−]/, '') : `-${draft}`;
+
 function Play({ mode, seed, onOver }: PlayProps<ArithmeticSprintResult>) {
   const [state, dispatch] = useReducer(runReducer, null, () => initRun(mode, seed, now()));
   useTicker(useCallback((t: number) => dispatch({ type: 'tick', now: t }), []));
@@ -104,7 +136,7 @@ function Play({ mode, seed, onOver }: PlayProps<ArithmeticSprintResult>) {
       score={runScore(state)}
       onStop={() => dispatch({ type: 'stop', now: now() })}
     >
-      <div className="mt-6 sm:mt-12">
+      <div className="mt-6 short-run:mt-2 sm:mt-12">
         {state.phase === 'countdown' ? (
           <Countdown digit={state.frame} className="h-32 sm:h-40" />
         ) : (
@@ -123,41 +155,57 @@ function Play({ mode, seed, onOver }: PlayProps<ArithmeticSprintResult>) {
       </div>
 
       {typed ? (
-        <div ref={field} className="relative mx-auto mt-6 w-full max-w-sm">
-          <input
-            ref={input}
-            aria-label="Your answer"
-            aria-describedby="sprint-note"
-            aria-invalid={state.invalid ? true : undefined}
-            data-testid="sprint-answer"
-            inputMode={q?.drill.inputMode ?? 'decimal'}
-            enterKeyHint="enter"
-            autoComplete="off"
-            autoCorrect="off"
-            autoCapitalize="off"
-            spellCheck={false}
-            maxLength={DRAFT_MAX}
-            value={state.draft}
-            onChange={(e) => dispatch({ type: 'edit', text: e.target.value })}
-            onKeyDown={(e) => {
-              if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
-              e.preventDefault();
-              dispatch({ type: e.shiftKey ? 'skip' : 'submit', now: now() });
-            }}
-            className={cn(
-              fieldClass,
-              'h-14 text-center text-2xl! font-medium tabular sm:h-16 sm:text-3xl!',
-              percent && 'px-10',
+        <div className="mx-auto mt-6 flex w-full max-w-sm items-stretch gap-2 short-run:mt-4">
+          <SignKey
+            name="Minus: change the sign"
+            disabled={!running}
+            onPress={() => dispatch({ type: 'edit', text: toggleMinus(state.draft) })}
+          >
+            −
+          </SignKey>
+          <div ref={field} className="relative min-w-0 flex-1">
+            <input
+              ref={input}
+              aria-label="Your answer"
+              aria-describedby="sprint-note"
+              aria-invalid={state.invalid ? true : undefined}
+              data-testid="sprint-answer"
+              inputMode="decimal"
+              enterKeyHint="enter"
+              autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="off"
+              spellCheck={false}
+              maxLength={DRAFT_MAX}
+              value={state.draft}
+              onChange={(e) => dispatch({ type: 'edit', text: e.target.value })}
+              onKeyDown={(e) => {
+                if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
+                e.preventDefault();
+                dispatch({ type: e.shiftKey ? 'skip' : 'submit', now: now() });
+              }}
+              className={cn(
+                fieldClass,
+                'h-14 text-center text-2xl! font-medium tabular short-run:h-12 sm:h-16 sm:text-3xl!',
+                percent && 'px-10',
+              )}
+            />
+            {percent && (
+              <span
+                aria-hidden
+                className="pointer-events-none absolute inset-y-0 right-4 flex items-center text-xl text-fg-subtle"
+              >
+                %
+              </span>
             )}
-          />
-          {percent && (
-            <span
-              aria-hidden
-              className="pointer-events-none absolute inset-y-0 right-4 flex items-center text-xl text-fg-subtle"
-            >
-              %
-            </span>
-          )}
+          </div>
+          <SignKey
+            name="Fraction bar"
+            disabled={!running}
+            onPress={() => dispatch({ type: 'edit', text: `${state.draft}/` })}
+          >
+            /
+          </SignKey>
         </div>
       ) : (
         <div
@@ -250,36 +298,6 @@ function Review({ mode, result }: { mode: string; result: ArithmeticSprintResult
           ]}
         />
       </div>
-      {result.missed.length > 0 && (
-        <ReviewSection title="Missed and skipped">
-          <ul className="divide-y divide-border" data-testid="sprint-missed">
-            {result.missed.map((m, i) => (
-              <li
-                // biome-ignore lint/suspicious/noArrayIndexKey: a finished run's list never reorders
-                key={i}
-                className="grid grid-cols-[1rem_minmax(0,1fr)_auto] items-baseline gap-x-3 py-1.5 tabular sm:grid-cols-[1rem_minmax(0,16rem)_minmax(0,7rem)_minmax(0,1fr)]"
-              >
-                {m.given === null ? (
-                  <MinusIcon className="size-3.5 self-center text-fg-subtle" aria-label="Skipped" />
-                ) : (
-                  <XIcon className="size-3.5 self-center text-bad" aria-label="Wrong" />
-                )}
-                <span className="min-w-0 break-words">{m.text}</span>
-                <span className="font-medium">= {m.answer}</span>
-                <span className="col-start-2 col-end-4 text-fg-muted sm:col-start-4">
-                  {m.given === null ? (
-                    'skipped'
-                  ) : (
-                    <>
-                      you gave <span className="text-bad-text">{m.given}</span>
-                    </>
-                  )}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </ReviewSection>
-      )}
       <ReviewSection title="What to work on">
         <div className="space-y-2 text-fg-muted" data-testid="sprint-advice">
           <p className="text-fg">{r.standing}</p>
@@ -303,6 +321,35 @@ function Review({ mode, result }: { mode: string; result: ArithmeticSprintResult
           )}
         </div>
       </ReviewSection>
+      {result.missed.length > 0 && (
+        <ReviewSection title="Missed and skipped">
+          <FoldList items={result.missed} className="divide-y divide-border" testId="sprint-missed">
+            {(m, i) => (
+              <li
+                key={i}
+                className="grid grid-cols-[1rem_minmax(0,1fr)_auto] items-baseline gap-x-3 py-1.5 tabular sm:grid-cols-[1rem_minmax(0,16rem)_minmax(0,7rem)_minmax(0,1fr)]"
+              >
+                {m.given === null ? (
+                  <MinusIcon className="size-3.5 self-center text-fg-subtle" aria-label="Skipped" />
+                ) : (
+                  <XIcon className="size-3.5 self-center text-bad" aria-label="Wrong" />
+                )}
+                <span className="min-w-0 break-words">{m.text}</span>
+                <span className="font-medium">= {m.answer}</span>
+                <span className="col-start-2 col-end-4 text-fg-muted sm:col-start-4">
+                  {m.given === null ? (
+                    'skipped'
+                  ) : (
+                    <>
+                      you gave <span className="text-bad-text">{m.given}</span>
+                    </>
+                  )}
+                </span>
+              </li>
+            )}
+          </FoldList>
+        </ReviewSection>
+      )}
     </>
   );
 }
@@ -318,8 +365,9 @@ export default defineMinigameModule<ArithmeticSprintResult>({
   },
   rules(mode) {
     const m = arithmeticSprintMode(mode);
+    const minutes = m.clockMs / 60_000;
     return [
-      `${m.questions} questions in ${m.clockMs / 60_000} minutes, one at a time, with no going back. No calculator and no paper.`,
+      `${m.questions} questions in ${minutes === 1 ? 'a minute' : `${minutes} minutes`}, one at a time, with no going back. No calculator and no paper.`,
       m.typed
         ? 'Type each answer and press Enter: a fraction as 3/8, a percentage as its figure. Shift+Enter skips.'
         : 'Pick one of four answers with a tap or the keys 1 to 4. S or Space skips.',

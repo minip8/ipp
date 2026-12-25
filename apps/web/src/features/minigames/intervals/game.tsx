@@ -51,7 +51,7 @@ function Dots({ q }: { q: IntervalsQuestion }) {
   return (
     <svg
       viewBox={`0 0 ${DOTS_WIDTH} ${DOTS_HEIGHT}`}
-      className="mt-2 h-48 max-w-full rounded-md border border-border bg-surface-2 sm:h-56"
+      className="mt-2 h-48 max-w-full rounded-md border border-border bg-surface-2 short-run:mt-1 short-run:h-[calc(var(--run-h)_-_18.5rem)] short-run:min-h-20 sm:h-56"
       role="img"
       aria-label="A field of dots"
       data-testid="iv-dots"
@@ -134,7 +134,7 @@ function BoundInput({
           }}
           className={cn(
             fieldClass,
-            'h-14 text-center text-2xl! font-medium tabular read-only:text-fg-muted sm:h-16 sm:text-3xl!',
+            'h-14 text-center text-2xl! font-medium tabular read-only:text-fg-muted short-run:h-12 sm:h-16 sm:text-3xl!',
             percent && 'pr-8 pl-8',
           )}
         />
@@ -195,13 +195,16 @@ function Play({ mode, seed, onOver }: PlayProps<IntervalsResult>) {
     >
       {/* biome-ignore lint/a11y/noStaticElementInteractions: not an action, it only keeps focus in the fields */}
       <div onPointerDown={keepFocus} onMouseDown={keepFocus}>
-        <div className="mt-4 flex h-64 flex-col items-center justify-center text-center sm:mt-8 sm:h-72">
+        <div className="mt-4 flex h-64 flex-col items-center justify-center text-center short-run:mt-2 short-run:h-auto short-run:min-h-28 sm:mt-8 sm:h-72">
           {state.phase === 'countdown' ? (
             <Countdown digit={state.frame} className="h-full" />
           ) : (
             q && (
               <>
-                <p className="pb-2 text-xs font-medium text-fg-muted" data-testid="iv-kind">
+                <p
+                  className="pb-2 text-xs font-medium text-fg-muted short-run:pb-1"
+                  data-testid="iv-kind"
+                >
                   {KIND_LABEL[q.kind]}
                   {q.unit === 'percent' && ', in percent'}
                 </p>
@@ -211,7 +214,29 @@ function Play({ mode, seed, onOver }: PlayProps<IntervalsResult>) {
           )}
         </div>
 
-        <div className="mx-auto mt-4 flex w-full max-w-md items-end gap-3">
+        <div
+          id="iv-note"
+          className="mx-auto mt-1 flex h-10 short-run:h-7 w-full max-w-md items-center justify-center text-center text-sm"
+          data-testid="iv-line"
+        >
+          {state.note ? (
+            <span
+              className="inline-flex items-center gap-1.5 font-medium text-bad-text"
+              data-testid="iv-note"
+            >
+              <AlertCircleIcon className="size-4 shrink-0" aria-hidden />
+              {state.note}
+            </span>
+          ) : (
+            mark && (
+              <span data-testid="iv-mark" className="min-w-0">
+                <Mark outcome={mark.outcome}>{mark.text}</Mark>
+              </span>
+            )
+          )}
+        </div>
+
+        <div className="mx-auto mt-1 flex w-full max-w-md items-end gap-3">
           <BoundInput
             field="lo"
             label="Low"
@@ -237,29 +262,7 @@ function Play({ mode, seed, onOver }: PlayProps<IntervalsResult>) {
           />
         </div>
 
-        <div
-          id="iv-note"
-          className="mx-auto mt-2 flex h-10 w-full max-w-md items-center justify-center text-center text-sm"
-          data-testid="iv-line"
-        >
-          {state.note ? (
-            <span
-              className="inline-flex items-center gap-1.5 font-medium text-bad-text"
-              data-testid="iv-note"
-            >
-              <AlertCircleIcon className="size-4 shrink-0" aria-hidden />
-              {state.note}
-            </span>
-          ) : (
-            mark && (
-              <span data-testid="iv-mark" className="min-w-0">
-                <Mark outcome={mark.outcome}>{mark.text}</Mark>
-              </span>
-            )
-          )}
-        </div>
-
-        <div className="mx-auto mt-2 flex w-full max-w-md gap-3">
+        <div className="mx-auto mt-4 flex w-full max-w-md gap-3 short-run:mt-2">
           <Button
             variant="secondary"
             size="lg"
@@ -352,6 +355,22 @@ function Review({ result }: { mode: string; result: IntervalsResult }) {
           ]}
         />
       </div>
+      <ReviewSection title="Calibration">
+        <div className="space-y-2 text-fg-muted" data-testid="iv-lesson">
+          {lesson.map((p) => (
+            <p key={p}>{p}</p>
+          ))}
+          {v.byKind.some((k) => k.answered > 0) && (
+            <p className="tabular" data-testid="iv-by-kind">
+              Held the truth by kind:{' '}
+              {v.byKind
+                .filter((k) => k.answered > 0)
+                .map((k) => `${KIND_LABEL[k.kind]} ${k.hits} of ${k.answered}`)
+                .join(' · ')}
+            </p>
+          )}
+        </div>
+      </ReviewSection>
       <ReviewSection title="Each question">
         <p className="pb-1 text-xs text-fg-muted">
           True value · your interval · points. Misses are marked with a cross.
@@ -401,22 +420,6 @@ function Review({ result }: { mode: string; result: IntervalsResult }) {
           <PointsTable />
         </div>
       </ReviewSection>
-      <ReviewSection title="Calibration">
-        <div className="space-y-2 text-fg-muted" data-testid="iv-lesson">
-          {lesson.map((p) => (
-            <p key={p}>{p}</p>
-          ))}
-          {v.byKind.some((k) => k.answered > 0) && (
-            <p className="tabular" data-testid="iv-by-kind">
-              Held the truth by kind:{' '}
-              {v.byKind
-                .filter((k) => k.answered > 0)
-                .map((k) => `${KIND_LABEL[k.kind]} ${k.hits} of ${k.answered}`)
-                .join(' · ')}
-            </p>
-          )}
-        </div>
-      </ReviewSection>
     </>
   );
 }
@@ -434,7 +437,7 @@ export default defineMinigameModule<IntervalsResult>({
   rules: (mode) => [
     mode === 'probability'
       ? 'Fifteen questions, 45 seconds each: chances and expected values on dice, coins and cards.'
-      : 'Fifteen questions, 45 seconds each: chances, expected values, awkward arithmetic and dots to count.',
+      : 'Fifteen questions, 45 seconds each: chances, expected values, awkward arithmetic and dots to count (these need sight).',
     'Give a low and a high bound. An interval that holds the true value scores, the tighter the more; one that misses scores 0, as do Skip and running out of time.',
     `Points by width as a share of the true value: ${TIER_WORDS.map((t) => `${t.width} ${t.points}`).join(', ')}.`,
     'Type plain numbers; a percentage as a number (37.5 for 37.5%). Enter moves from Low to High, then submits.',

@@ -32,6 +32,26 @@ export const modeLabel = (game: Minigame, mode: string) =>
 export const seedFor = (urlSeed: number | null, index: number, random: () => number) =>
   urlSeed !== null ? (urlSeed + index) >>> 0 : random() >>> 0;
 
+export function randomSeed(): number {
+  return crypto.getRandomValues(new Uint32Array(1))[0] ?? 0;
+}
+
+/** A finished run as it is saved. A tab that slept wakes long after the run's own clock ended it. */
+export const runBody = (
+  game: Minigame,
+  run: { mode: string; startedAt: number },
+  result: unknown,
+  now: number,
+) => ({
+  game,
+  mode: run.mode,
+  result,
+  elapsedMs: Math.min(
+    MINIGAME_SPECS[game].maxElapsedMs(run.mode),
+    Math.max(0, Math.round(now - run.startedAt)),
+  ),
+});
+
 export const COUNTDOWN_MS = 3000;
 
 export function countdownDigit(elapsedMs: number): number | null {
@@ -46,6 +66,14 @@ export function topBest(bests: readonly MinigameBest[], game: Minigame): Minigam
   let top: MinigameBest | null = null;
   for (const b of bests) if (b.game === game && (!top || b.score > top.score)) top = b;
   return top;
+}
+
+export const PRACTICE_ITEMS = 3;
+
+/** The first seed from `seed` on whose first items show what the player should have met. */
+export function practiceSeed(seed: number, shows: (seed: number) => boolean): number {
+  for (let k = 0; k < 500; k++) if (shows((seed + k) >>> 0)) return (seed + k) >>> 0;
+  return seed;
 }
 
 const RECENT_RUNS = 5;

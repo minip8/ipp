@@ -31,6 +31,9 @@ the reported result with `minigameScore`. To add one:
 
 `resultOf` must answer during a run too, null while there is nothing to record: Stop and leaving the
 page ask first only when it is not. Answers whose timing is scored use `PressButton` and `useTickAt`.
+A game whose rules need trying once also gives a `Practice`: no clock, and nothing of it is saved. With
+a phone's keyboard open about 390 px are left: style for that with `short-run:`, and check it at 390 x 390.
+`/try` is public and must ask nothing of the API that needs a session.
 
 ## Browser tests
 

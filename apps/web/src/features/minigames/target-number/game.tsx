@@ -11,6 +11,7 @@ import { cn } from '@/lib/utils';
 import {
   ChoiceButton,
   Countdown,
+  FoldList,
   LiveRegion,
   Mark,
   now,
@@ -338,20 +339,6 @@ function Review({ mode, result }: { mode: string; result: TargetNumberResult }) 
           ]}
         />
       </div>
-      {missed.length > 0 && (
-        <ReviewSection title="Not solved: one way to do it">
-          <ul className="divide-y divide-border" data-testid="tn-missed">
-            {missed.map(row)}
-          </ul>
-        </ReviewSection>
-      )}
-      {solved.length > 0 && (
-        <ReviewSection title="Solved: your way">
-          <ul className="divide-y divide-border" data-testid="tn-solved">
-            {solved.map(row)}
-          </ul>
-        </ReviewSection>
-      )}
       <ReviewSection title="What to work on">
         <div className="space-y-2 text-fg-muted" data-testid="tn-advice">
           {advice(s, mode).map((a) => (
@@ -359,6 +346,20 @@ function Review({ mode, result }: { mode: string; result: TargetNumberResult }) 
           ))}
         </div>
       </ReviewSection>
+      {missed.length > 0 && (
+        <ReviewSection title="Not solved: one way to do it">
+          <FoldList items={missed} className="divide-y divide-border" testId="tn-missed">
+            {row}
+          </FoldList>
+        </ReviewSection>
+      )}
+      {solved.length > 0 && (
+        <ReviewSection title="Solved: your way">
+          <FoldList items={solved} className="divide-y divide-border" testId="tn-solved">
+            {row}
+          </FoldList>
+        </ReviewSection>
+      )}
     </>
   );
 }

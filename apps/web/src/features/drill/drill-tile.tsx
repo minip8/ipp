@@ -10,7 +10,7 @@ import { DRILL_HREF } from '@/lib/track';
 import { bestFor, DURATION_LABEL, topDrillBest } from './logic';
 import { loadDrillSetup } from './storage';
 
-export function DrillTile() {
+export function DrillTile({ testId = 'mg-card-drill' }: { testId?: string }) {
   const history = useQuery({ queryKey: qk.drillRuns, queryFn: api.drillRuns });
   // Read after mount: storage is per browser, and the first render must be the server's.
   const [setup, setSetup] = useState<DrillConfig | null>(null);
@@ -23,7 +23,7 @@ export function DrillTile() {
   return (
     <GameTile
       href={DRILL_HREF}
-      testId="mg-card-drill"
+      testId={testId}
       title="Mental math drill"
       blurb="Timed arithmetic answered from the keyboard, the speed test trading interviews often start with."
       loading={history.isPending || (!!data && !setup)}

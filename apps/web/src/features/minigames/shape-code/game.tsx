@@ -3,17 +3,19 @@ import {
   SHAPE_CODE_CHAINED_PAIRS,
   SHAPE_CODE_CLOCK_MS,
   SHAPE_CODE_COUNT,
+  SHAPE_CODE_OPTIONS,
   type ShapeCodeResult,
   shapeCode,
 } from '@ipp/contracts';
-import { ArrowRightIcon, MinusIcon, XIcon } from 'lucide-react';
-import { Fragment, useCallback, useReducer } from 'react';
+import { ArrowRightIcon, CheckIcon, MinusIcon, XIcon } from 'lucide-react';
+import { Fragment, useCallback, useReducer, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
 import { cn } from '@/lib/utils';
 import {
   ChoiceButton,
   Countdown,
+  FoldList,
   LiveRegion,
   Mark,
   now,
@@ -24,9 +26,11 @@ import {
   useReportOver,
   useTicker,
 } from '../shell/kit';
+import { PracticeFrame, type PracticeProps } from '../shell/practice';
 import { defineMinigameModule, type PlayProps } from '../shell/types';
 import {
   asMode,
+  deckOf,
   describeRow,
   type ItemReview,
   initRun,
@@ -35,6 +39,7 @@ import {
   type RunState,
   readOff,
   resultOf,
+  reviewItem,
   routeOf,
   runningScore,
   runReducer,
@@ -111,6 +116,49 @@ function Stage({ q }: { q: Question }) {
   );
 }
 
+/** Without a question the buttons stand empty: no answer shows before the clock starts. */
+function Options({
+  q,
+  picked,
+  onPick,
+}: {
+  q: Question | null;
+  /** Once answered, in practice: null for a skip. */
+  picked?: number | null;
+  onPick: (option: number) => void;
+}) {
+  const answered = picked !== undefined;
+  return (
+    <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3" data-testid="sc-options">
+      {Array.from({ length: SHAPE_CODE_OPTIONS }, (_, k) => {
+        const o = q?.options[k];
+        return (
+          <ChoiceButton
+            // biome-ignore lint/suspicious/noArrayIndexKey: the candidates of an item never reorder
+            key={k}
+            keys={String(k + 1)}
+            disabled={!q || answered}
+            tone={
+              answered && k === q?.answer ? 'right' : answered && k === picked ? 'wrong' : undefined
+            }
+            className="h-14 font-mono text-xl tracking-wider sm:h-16 sm:text-2xl"
+            aria-label={`Candidate ${k + 1}${o ? `: ${[...o].join(' ')}` : ''}`}
+            data-testid={`sc-option-${k}`}
+            onClick={() => onPick(k)}
+          >
+            {o}
+          </ChoiceButton>
+        );
+      })}
+    </div>
+  );
+}
+
+const promptOf = (q: Question) =>
+  q.codes.length === 1 ? 'Which code turns the row in into the row out?' : 'Which code is hidden?';
+
+const spokenOf = (q: Question) => `In: ${describeRow(q.input)}. Out: ${describeRow(q.output)}.`;
+
 function LastMark({ state }: { state: RunState }) {
   const last = state.last;
   const q = last ? state.deck[last.index] : null;
@@ -163,30 +211,11 @@ function Play({ mode, seed, onOver }: PlayProps<ShapeCodeResult>) {
         )}
       </div>
       <div className={cn('mt-3', !testing && 'pointer-events-none opacity-60')}>
-        <p className="text-center text-xs text-fg-muted">
-          {q.codes.length === 1
-            ? 'Which code turns the row in into the row out?'
-            : 'Which code is hidden?'}
-        </p>
-        <div
-          className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3"
-          data-testid="sc-options"
-        >
-          {q.options.map((o, k) => (
-            <ChoiceButton
-              // biome-ignore lint/suspicious/noArrayIndexKey: the candidates of an item never reorder
-              key={k}
-              keys={String(k + 1)}
-              disabled={!testing}
-              className="h-14 font-mono text-xl tracking-wider sm:h-16 sm:text-2xl"
-              aria-label={`Candidate ${k + 1}: ${[...o].join(' ')}`}
-              data-testid={`sc-option-${k}`}
-              onClick={() => dispatch({ type: 'pick', option: k, now: now() })}
-            >
-              {o}
-            </ChoiceButton>
-          ))}
-        </div>
+        <p className="text-center text-xs text-fg-muted">{promptOf(q)}</p>
+        <Options
+          q={testing ? q : null}
+          onPick={(option) => dispatch({ type: 'pick', option, now: now() })}
+        />
         <div className="mt-3 flex items-center justify-between gap-3">
           <p className="flex items-center gap-3 text-xs text-fg-muted max-sm:hidden">
             <span className="inline-flex items-center gap-1">
@@ -212,7 +241,7 @@ function Play({ mode, seed, onOver }: PlayProps<ShapeCodeResult>) {
       </div>
       <LiveRegion>
         {testing
-          ? `Item ${state.index + 1}. In: ${describeRow(q.input)}. Out: ${describeRow(q.output)}.${
+          ? `Item ${state.index + 1}. ${spokenOf(q)}${
               state.last
                 ? ` Last answer ${state.last.mark === 'blank' ? 'skipped' : state.last.mark}.`
                 : ''
@@ -230,7 +259,9 @@ function Worked({ it, left }: { it: ItemReview; left: boolean }) {
   const pick = it.given === null ? null : it.options[it.given];
   return (
     <li className="flex gap-3 py-3 first:pt-0" data-testid="sc-missed-item">
-      {it.mark === 'wrong' ? (
+      {it.mark === 'right' ? (
+        <CheckIcon className="mt-0.5 size-3.5 shrink-0 text-ok" aria-label="Right" />
+      ) : it.mark === 'wrong' ? (
         <XIcon className="mt-0.5 size-3.5 shrink-0 text-bad" aria-label="Wrong" />
       ) : (
         <MinusIcon className="mt-0.5 size-3.5 shrink-0 text-fg-subtle" aria-label="Skipped" />
@@ -244,7 +275,7 @@ function Worked({ it, left }: { it: ItemReview; left: boolean }) {
               {it.code}
             </span>
           </span>
-          {pick ? (
+          {it.mark === 'right' ? null : pick ? (
             <span className="text-fg-muted">
               · you picked <span className="font-mono text-bad-text">{pick}</span>
               {it.miss && it.miss !== 'other' ? `, ${MISS_LABEL[it.miss]}` : ''}
@@ -291,6 +322,58 @@ function Worked({ it, left }: { it: ItemReview; left: boolean }) {
   );
 }
 
+function Practice({ mode, seed, onStart, onLeave }: PracticeProps) {
+  const [deck] = useState(() => deckOf(mode, seed));
+  const [index, setIndex] = useState(0);
+  const [picked, setPicked] = useState<number | null | undefined>(undefined);
+  const q = deck[index] as Question;
+  const pick = (option: number | null) => {
+    if (picked === undefined) setPicked(option);
+  };
+  useGameKeys((key) => {
+    if (/^[1-4]$/.test(key)) pick(Number(key) - 1);
+    else if (key === 's' || key === 'S') pick(null);
+    else return false;
+    return true;
+  });
+  const it = picked === undefined ? null : reviewItem(q, picked, index);
+  return (
+    <PracticeFrame
+      title={shapeCode.title}
+      index={index}
+      spoken={spokenOf(q)}
+      mark={
+        it && {
+          outcome: it.mark === 'blank' ? 'skipped' : it.mark,
+          text: it.mark === 'right' ? 'Right' : it.mark === 'wrong' ? 'Wrong' : 'Skipped',
+          why: (
+            <ul>
+              <Worked it={it} left={false} />
+            </ul>
+          ),
+        }
+      }
+      onNext={() => {
+        setIndex(index + 1);
+        setPicked(undefined);
+      }}
+      onStart={onStart}
+      onLeave={onLeave}
+    >
+      <div className="mt-4 h-[15.5rem] sm:mt-8 sm:h-[18rem]" data-testid="sc-stage">
+        <Stage q={q} />
+      </div>
+      <p className="mt-3 text-center text-xs text-fg-muted">{promptOf(q)}</p>
+      <Options q={q} picked={picked} onPick={pick} />
+      {picked === undefined && (
+        <Button variant="ghost" className="mt-3 ml-auto flex h-11" onClick={() => pick(null)}>
+          Skip
+        </Button>
+      )}
+    </PracticeFrame>
+  );
+}
+
 function Review({ mode, result }: { mode: string; result: ShapeCodeResult }) {
   const m = asMode(mode);
   const s = summarize(result, m);
@@ -310,6 +393,13 @@ function Review({ mode, result }: { mode: string; result: ShapeCodeResult }) {
           ]}
         />
       </div>
+      <ReviewSection title="What to work on">
+        <div className="space-y-2 text-fg-muted" data-testid="sc-advice">
+          {s.advice.map((a) => (
+            <p key={a}>{a}</p>
+          ))}
+        </div>
+      </ReviewSection>
       {s.byPlace.length > 0 && (
         <ReviewSection title="By where the code was hidden">
           <ul className="grid gap-x-6 gap-y-1 sm:grid-cols-3" data-testid="sc-by-place">
@@ -335,24 +425,17 @@ function Review({ mode, result }: { mode: string; result: ShapeCodeResult }) {
               The digits under a row say where each shape was in the row above: they are the code
               applied there.
             </p>
-            <ul className="divide-y divide-border" data-testid="sc-missed">
-              {s.missed.map((it) => (
+            <FoldList items={s.missed} className="divide-y divide-border" testId="sc-missed">
+              {(it) => (
                 <Worked
                   key={it.index}
                   it={it}
                   left={result.ended === 'time' && it.index === result.items.length - 1}
                 />
-              ))}
-            </ul>
+              )}
+            </FoldList>
           </>
         )}
-      </ReviewSection>
-      <ReviewSection title="What to work on">
-        <div className="space-y-2 text-fg-muted" data-testid="sc-advice">
-          {s.advice.map((a) => (
-            <p key={a}>{a}</p>
-          ))}
-        </div>
       </ReviewSection>
     </>
   );
@@ -381,6 +464,7 @@ export default defineMinigameModule<ShapeCodeResult>({
   spec: shapeCode,
   Play,
   Review,
+  Practice,
   summarize(result, mode) {
     const s = summarize(result, mode);
     return `${s.right} right, ${s.wrong} wrong, ${s.blank} skipped or left`;

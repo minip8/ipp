@@ -450,6 +450,14 @@ function Review({ mode, result }: { mode: string; result: StopTheNeedleResult })
           ]}
         />
       </div>
+      <ReviewSection title="What to work on">
+        <div className="space-y-2 text-fg-muted" data-testid="stn-advice">
+          {advice(s, mode).map((tip) => (
+            <p key={tip}>{tip}</p>
+          ))}
+          <p className="text-fg-subtle">{TYPICAL}</p>
+        </div>
+      </ReviewSection>
       <ReviewSection title={multi ? 'Each round' : 'Each dial'}>
         <DialsSection s={s} multi={multi} />
         <p className="mt-3 text-xs text-fg-subtle">
@@ -487,14 +495,6 @@ function Review({ mode, result }: { mode: string; result: StopTheNeedleResult })
           </table>
         </div>
       </ReviewSection>
-      <ReviewSection title="What to work on">
-        <div className="space-y-2 text-fg-muted" data-testid="stn-advice">
-          {advice(s, mode).map((tip) => (
-            <p key={tip}>{tip}</p>
-          ))}
-          <p className="text-fg-subtle">{TYPICAL}</p>
-        </div>
-      </ReviewSection>
     </>
   );
 }
@@ -517,5 +517,6 @@ export default defineMinigameModule<StopTheNeedleResult>({
     mode === 'multi'
       ? '10 rounds: five of two dials, then five of three. Each dial stops once; the round ends when all have.'
       : '20 dials, one at a time. Speed, direction and zone change every dial, and the needles get faster and the zones narrower as you go.',
+    'This game needs sight: a moving needle cannot be read out in time.',
   ],
 });

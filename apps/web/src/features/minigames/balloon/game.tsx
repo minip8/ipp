@@ -379,9 +379,6 @@ function Review({ mode, result }: { mode: string; result: BalloonResult }) {
           ]}
         />
       </div>
-      {rv.kinds.map((k) => (
-        <KindSection key={k.kind} k={k} several={several} />
-      ))}
       <ReviewSection title="What to take from it">
         <div className="space-y-2 text-fg-muted" data-testid="balloon-advice">
           {adviceOf(rv, mode).map((p) => (
@@ -391,6 +388,9 @@ function Review({ mode, result }: { mode: string; result: BalloonResult }) {
           ))}
         </div>
       </ReviewSection>
+      {rv.kinds.map((k) => (
+        <KindSection key={k.kind} k={k} several={several} />
+      ))}
     </>
   );
 }

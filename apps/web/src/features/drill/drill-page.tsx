@@ -1,17 +1,17 @@
 'use client';
-import type { DrillConfig } from '@ipp/contracts';
+import type { DrillCategory, DrillConfig } from '@ipp/contracts';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronLeftIcon } from 'lucide-react';
-import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useRef, useState } from 'react';
+import { randomSeed } from '@/features/minigames/shell/logic';
+import { BackToGames, PAGE } from '@/features/minigames/shell/page';
 import { BackToSetup, PastRun } from '@/features/minigames/shell/past-run';
 import { useRunGuard } from '@/features/minigames/shell/run-guard';
 import { closePastRun, usePastRun } from '@/features/minigames/shell/run-link';
 import { UnsavedRuns, useRunSaver } from '@/features/minigames/shell/run-saver';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
-import { DRILL_HREF, GAMES_HREF } from '@/lib/track';
+import { DRILL_HREF } from '@/lib/track';
 import { DrillHistoryPanel } from './history';
 import { bestFor, parseSeed, type RunState, recordRequest, worthRecording } from './logic';
 import { DrillResults, type FinishedRun, PastDrillRun } from './results';
@@ -21,28 +21,9 @@ import { loadDrillSetup, saveDrillSetup } from './storage';
 
 type Phase =
   | { name: 'setup' }
-  | { name: 'run'; id: number; config: DrillConfig; seed: number }
-  | { name: 'results'; id: number; run: FinishedRun };
-
-function randomSeed(): number {
-  const a = new Uint32Array(1);
-  crypto.getRandomValues(a);
-  return a[0] ?? 0;
-}
-
-const PAGE = 'mx-auto max-w-6xl px-4 pt-8 pb-[calc(2rem_+_env(safe-area-inset-bottom))] sm:px-6';
-
-function BackToGames() {
-  return (
-    <Link
-      href={GAMES_HREF}
-      className="-ml-1 inline-flex items-center gap-0.5 rounded-sm text-sm text-fg-muted transition-colors hover:text-fg"
-    >
-      <ChevronLeftIcon className="size-4" aria-hidden />
-      Games
-    </Link>
-  );
-}
+  | { name: 'run'; id: number; config: DrillConfig; seed: number; aside: boolean }
+  /** `aside`: a run on one category, which leaves the setup as it was. */
+  | { name: 'results'; id: number; run: FinishedRun; aside: boolean };
 
 export function DrillPage() {
   const urlSeed = parseSeed(useSearchParams().get('seed'));
@@ -60,15 +41,17 @@ export function DrillPage() {
     saveDrillSetup(c);
   };
 
-  const start = (c: DrillConfig) => {
+  const start = (c: DrillConfig, aside = false) => {
     keyboard.current?.focus({ preventScroll: true });
     const id = runCount.current++;
     const seed = urlSeed !== null ? (urlSeed + id) >>> 0 : randomSeed();
     closePastRun();
     guard.begin();
     window.scrollTo(0, 0);
-    setPhase({ name: 'run', id, config: c, seed });
+    setPhase({ name: 'run', id, config: c, seed, aside });
   };
+  const drill = (c: DrillConfig) => (category: DrillCategory) =>
+    start({ ...c, categories: [category] }, true);
 
   const finish = (p: Extract<Phase, { name: 'run' }>, s: RunState) => {
     guard.ended();
@@ -82,7 +65,7 @@ export function DrillPage() {
       elapsedMs: s.elapsedMs,
       endedBy: s.endedBy ?? 'time',
     };
-    setPhase({ name: 'results', id: p.id, run });
+    setPhase({ name: 'results', id: p.id, run, aside: p.aside });
     if (worthRecording(run.answers))
       saver.save({
         kind: 'drill',
@@ -126,9 +109,10 @@ export function DrillPage() {
                     )?.score ?? null)
                   : null
               }
-              onPlayAgain={() => start(phase.run.config)}
+              onPlayAgain={() => start(phase.run.config, phase.aside)}
+              onDrill={drill(phase.run.config)}
               onChangeSetup={() => {
-                setConfig(phase.run.config);
+                if (!phase.aside) setConfig(phase.run.config);
                 setPhase({ name: 'setup' });
               }}
             />
@@ -140,7 +124,14 @@ export function DrillPage() {
           <h1 className="mt-2 text-xl font-semibold tracking-tight">Mental math</h1>
           <div className="mt-5">
             <PastRun id={pastRun} history={history}>
-              {(run) => <PastDrillRun key={run.id} run={run} onPlay={() => start(run.config)} />}
+              {(run) => (
+                <PastDrillRun
+                  key={run.id}
+                  run={run}
+                  onPlay={() => start(run.config)}
+                  onDrill={drill(run.config)}
+                />
+              )}
             </PastRun>
           </div>
         </div>

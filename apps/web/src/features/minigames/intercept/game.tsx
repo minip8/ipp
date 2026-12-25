@@ -450,6 +450,14 @@ function Review({ mode, result }: { mode: string; result: InterceptResult }) {
           ]}
         />
       </div>
+      <ReviewSection title="What to work on">
+        <div className="space-y-2 text-fg-muted" data-testid="intercept-advice">
+          {adviceOf(rv).map((tip) => (
+            <p key={tip}>{tip}</p>
+          ))}
+          <p className="text-fg-subtle">{TYPICAL}</p>
+        </div>
+      </ReviewSection>
       <ReviewSection title="Ball by ball">
         <ErrorChart rv={rv} />
         <p className="mt-1 text-xs text-fg-subtle">
@@ -518,14 +526,6 @@ function Review({ mode, result }: { mode: string; result: InterceptResult }) {
           Points and miss are means a ball; bias is where the shots landed on average.
         </p>
       </ReviewSection>
-      <ReviewSection title="What to work on">
-        <div className="space-y-2 text-fg-muted" data-testid="intercept-advice">
-          {adviceOf(rv).map((tip) => (
-            <p key={tip}>{tip}</p>
-          ))}
-          <p className="text-fg-subtle">{TYPICAL}</p>
-        </div>
-      </ReviewSection>
     </>
   );
 }
@@ -549,5 +549,6 @@ export default defineMinigameModule<InterceptResult>({
       ? 'Before the crossing the ball goes behind a grey cover. Keep its pace in your head: it never changes speed.'
       : 'Judge the moment from the ball’s speed and how far it has to go, not from a count: it changes with every ball.',
     `Fire with Space or the button. A meeting within ${INTERCEPT_FULL_MS} ms scores 100; the points fall to 0 at ${INTERCEPT_ZERO_MS} ms early or late, and no shot scores 0. ${INTERCEPT_TRIALS} balls.`,
+    'This game needs sight: a moving ball cannot be read out in time.',
   ],
 });

@@ -12,6 +12,7 @@ import { cn } from '@/lib/utils';
 import {
   ChoiceButton,
   Countdown,
+  FoldList,
   LiveRegion,
   Mark,
   now,
@@ -22,6 +23,7 @@ import {
   useReportOver,
   useTicker,
 } from '../shell/kit';
+import { PracticeFrame, type PracticeProps } from '../shell/practice';
 import { defineMinigameModule, type PlayProps } from '../shell/types';
 import {
   anchorFigures,
@@ -32,7 +34,11 @@ import {
   lastAnswer,
   orderText,
   percent,
+  practiceReducer,
+  practiceRun,
+  type RunAction,
   type RunReview,
+  type RunState,
   remainingMs,
   resultOf,
   reviewOf,
@@ -129,12 +135,12 @@ function EventCard({
   );
 }
 
-function Play({ mode, seed, onOver }: PlayProps<LikelihoodResult>) {
-  const [state, dispatch] = useReducer(runReducer, null, () => initRun(mode, seed, now()));
-  useTicker(useCallback((t: number) => dispatch({ type: 'tick', now: t }), []));
+interface BoardProps {
+  state: RunState;
+  dispatch: (a: RunAction) => void;
+}
 
-  useReportOver(state, resultOf, onOver);
-
+function useBoardKeys(dispatch: BoardProps['dispatch']) {
   useGameKeys((key) => {
     const card = KEY_CARD[key.toLowerCase()];
     if (card !== undefined) dispatch({ type: 'pick', card });
@@ -144,13 +150,90 @@ function Play({ mode, seed, onOver }: PlayProps<LikelihoodResult>) {
     else return false;
     return true;
   });
+}
+
+function Cards({ state, dispatch }: BoardProps) {
+  const asking = state.phase === 'question';
+  const marked = state.phase === 'feedback' ? lastAnswer(state) : null;
+  const given = marked && Array.isArray(marked.answer) ? marked.answer : null;
+  const right = marked && likelihoodRightOrder(marked.events);
+  const ranks = given ?? (asking ? state.picked : []);
+  return (
+    <>
+      <p className="mb-2 text-sm text-fg-muted">Most likely first</p>
+      <div className="space-y-2" data-testid="lh-cards">
+        {state.questions[state.index]?.map((e, i) => {
+          const at = ranks.indexOf(i);
+          const rank = at >= 0 ? at + 1 : null;
+          const tone =
+            given && right
+              ? given[right.indexOf(i)] === i
+                ? ('right' as const)
+                : ('wrong' as const)
+              : undefined;
+          return (
+            <EventCard
+              key={e.key}
+              index={i}
+              text={e.text}
+              rank={rank}
+              reveal={marked ? percent(e.p) : null}
+              tone={tone}
+              disabled={!asking}
+              onPick={() => dispatch({ type: 'pick', card: i })}
+            />
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
+function Actions({ state, dispatch }: BoardProps) {
+  const asking = state.phase === 'question';
+  return (
+    <div className="mt-3 grid grid-cols-2 gap-2">
+      <ChoiceButton
+        keys="S"
+        disabled={!asking}
+        onClick={() => dispatch({ type: 'skip', now: now() })}
+        data-testid="lh-skip"
+        className="text-fg-muted"
+      >
+        Skip
+      </ChoiceButton>
+      <ChoiceButton
+        keys="Enter"
+        disabled={!asking || state.picked.length < 3}
+        onClick={() => dispatch({ type: 'submit', now: now() })}
+        data-testid="lh-submit"
+        className="border-accent/50 bg-accent-soft/40"
+      >
+        Submit
+      </ChoiceButton>
+    </div>
+  );
+}
+
+function spokenOf(state: RunState): string {
+  if (state.phase !== 'question') return '';
+  if (state.picked.length === 3) return `Ranked ${orderText(state.picked)}. Press Enter to submit.`;
+  if (state.picked.length > 0) return '';
+  const events = state.questions[state.index]?.map((e, i) => `${LETTERS[i]}: ${e.text}.`) ?? [];
+  return `Question ${state.index + 1}. ${events.join(' ')}`;
+}
+
+function Play({ mode, seed, onOver }: PlayProps<LikelihoodResult>) {
+  const [state, dispatch] = useReducer(runReducer, null, () => initRun(mode, seed, now()));
+  useTicker(useCallback((t: number) => dispatch({ type: 'tick', now: t }), []));
+
+  useReportOver(state, resultOf, onOver);
+
+  useBoardKeys(dispatch);
 
   const asking = state.phase === 'question';
   const marked = state.phase === 'feedback' ? lastAnswer(state) : null;
   const mark = marked ? markOf(marked) : null;
-  const triple = state.questions[state.index];
-  const given = marked && Array.isArray(marked.answer) ? marked.answer : null;
-  const ranks = given ?? (asking ? state.picked : []);
 
   return (
     <PlayFrame
@@ -169,58 +252,15 @@ function Play({ mode, seed, onOver }: PlayProps<LikelihoodResult>) {
       onStop={() => dispatch({ type: 'stop' })}
     >
       <div className="mt-5 sm:mt-8">
-        {state.phase === 'countdown' || !triple ? (
+        {state.phase === 'countdown' ? (
           <Countdown digit={state.frame} className="h-[19.5rem] sm:h-[16.5rem]" />
         ) : (
           <div className="h-[19.5rem] sm:h-[16.5rem]" data-testid="lh-stage">
-            <p className="mb-2 text-sm text-fg-muted">Most likely first</p>
-            <div className="space-y-2" data-testid="lh-cards">
-              {triple.map((e, i) => {
-                const at = ranks.indexOf(i);
-                const rank = at >= 0 ? at + 1 : null;
-                const tone =
-                  given && mark
-                    ? given[mark.right.indexOf(i)] === i
-                      ? ('right' as const)
-                      : ('wrong' as const)
-                    : undefined;
-                return (
-                  <EventCard
-                    key={e.key}
-                    index={i}
-                    text={e.text}
-                    rank={rank}
-                    reveal={marked ? percent(e.p) : null}
-                    tone={tone}
-                    disabled={!asking}
-                    onPick={() => dispatch({ type: 'pick', card: i })}
-                  />
-                );
-              })}
-            </div>
+            <Cards state={state} dispatch={dispatch} />
           </div>
         )}
       </div>
-      <div className="mt-3 grid grid-cols-2 gap-2">
-        <ChoiceButton
-          keys="S"
-          disabled={!asking}
-          onClick={() => dispatch({ type: 'skip', now: now() })}
-          data-testid="lh-skip"
-          className="text-fg-muted"
-        >
-          Skip
-        </ChoiceButton>
-        <ChoiceButton
-          keys="Enter"
-          disabled={!asking || state.picked.length < 3}
-          onClick={() => dispatch({ type: 'submit', now: now() })}
-          data-testid="lh-submit"
-          className="border-accent/50 bg-accent-soft/40"
-        >
-          Submit
-        </ChoiceButton>
-      </div>
+      <Actions state={state} dispatch={dispatch} />
       <div className="mt-3 flex h-6 items-center justify-center" data-testid="lh-feedback">
         {mark ? (
           <Mark outcome={mark.outcome}>
@@ -235,15 +275,38 @@ function Play({ mode, seed, onOver }: PlayProps<LikelihoodResult>) {
         ) : null}
       </div>
       <LiveRegion>
-        {mark
-          ? `${mark.text}. Most likely first: ${orderText(mark.right)}.`
-          : asking && state.picked.length === 3
-            ? `Ranked ${orderText(state.picked)}. Press Enter to submit.`
-            : asking && state.picked.length === 0
-              ? `Question ${state.index + 1}.`
-              : ''}
+        {mark ? `${mark.text}. Most likely first: ${orderText(mark.right)}.` : spokenOf(state)}
       </LiveRegion>
     </PlayFrame>
+  );
+}
+
+function Practice({ mode, seed, onStart, onLeave }: PracticeProps) {
+  const [state, dispatch] = useReducer(practiceReducer, null, () => practiceRun(mode, seed));
+  useBoardKeys(dispatch);
+  const marked = state.phase === 'feedback' ? lastAnswer(state) : null;
+  const mark = marked && markOf(marked);
+  return (
+    <PracticeFrame
+      title={likelihood.title}
+      index={state.index}
+      spoken={spokenOf(state)}
+      mark={
+        mark && {
+          outcome: mark.outcome,
+          text: `${mark.text}: the order is ${orderText(mark.right)}`,
+          why: 'The chance of each is on its card.',
+        }
+      }
+      onNext={() => dispatch({ type: 'next' })}
+      onStart={onStart}
+      onLeave={onLeave}
+    >
+      <div className="mt-5 sm:mt-8" data-testid="lh-stage">
+        <Cards state={state} dispatch={dispatch} />
+      </div>
+      <Actions state={state} dispatch={dispatch} />
+    </PracticeFrame>
   );
 }
 
@@ -318,10 +381,24 @@ function Review({ result }: { mode: string; result: LikelihoodResult }) {
           ]}
         />
       </div>
+      <ReviewSection title="What to work on">
+        <Advice r={r} />
+        <p className="mt-3 text-xs font-medium text-fg-muted">Worth knowing by heart</p>
+        <ul className="mt-1 space-y-0.5" data-testid="lh-anchors">
+          {anchors.map((a) => (
+            <li key={a.label} className="flex items-baseline justify-between gap-3">
+              <span className="min-w-0">{a.label}</span>
+              <span className="shrink-0 text-fg-muted tabular">
+                {chance({ num: Number(a.p.num), den: Number(a.p.den) })}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </ReviewSection>
       {missed.length > 0 && (
         <ReviewSection title="Not ranked right">
-          <ul className="divide-y divide-border" data-testid="lh-missed">
-            {missed.map(({ index, q, right }) => (
+          <FoldList items={missed} className="divide-y divide-border" testId="lh-missed">
+            {({ index, q, right }) => (
               <li key={index} className="space-y-1.5 py-3 first:pt-1">
                 <p className="text-xs text-fg-muted">
                   Question {index + 1} ·{' '}
@@ -348,24 +425,10 @@ function Review({ result }: { mode: string; result: LikelihoodResult }) {
                   })}
                 </ol>
               </li>
-            ))}
-          </ul>
+            )}
+          </FoldList>
         </ReviewSection>
       )}
-      <ReviewSection title="What to work on">
-        <Advice r={r} />
-        <p className="mt-3 text-xs font-medium text-fg-muted">Worth knowing by heart</p>
-        <ul className="mt-1 space-y-0.5" data-testid="lh-anchors">
-          {anchors.map((a) => (
-            <li key={a.label} className="flex items-baseline justify-between gap-3">
-              <span className="min-w-0">{a.label}</span>
-              <span className="shrink-0 text-fg-muted tabular">
-                {chance({ num: Number(a.p.num), den: Number(a.p.den) })}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </ReviewSection>
     </>
   );
 }
@@ -374,6 +437,7 @@ export default defineMinigameModule<LikelihoodResult>({
   spec: likelihood,
   Play,
   Review,
+  Practice,
   summarize(result) {
     const r = reviewOf(result);
     return `${r.tally.right} right, ${r.tally.wrong} wrong of ${result.questions.length}`;

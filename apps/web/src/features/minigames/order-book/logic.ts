@@ -14,7 +14,7 @@ import {
   orderBookScore,
   orderBookWrong,
 } from '@ipp/contracts';
-import { COUNTDOWN_MS, countdownDigit } from '../shell/logic';
+import { COUNTDOWN_MS, countdownDigit, PRACTICE_ITEMS, practiceSeed } from '../shell/logic';
 import { Rng } from '../shell/rng';
 
 export const FEEDBACK_MS = ORDER_BOOK_FEEDBACK_MS;
@@ -369,6 +369,24 @@ export function runReducer(s: RunState, a: RunAction): RunState {
   }
 }
 
+/** Practice is a run whose clock stands still, with one puzzle that holds no arbitrage. */
+export function practiceRun(mode: string, seed: number): RunState {
+  const shown = practiceSeed(seed, (s) => {
+    const [first, ...rest] = Array.from(
+      { length: PRACTICE_ITEMS },
+      (_, i) => puzzleAt(s, i, mode).arbitrage,
+    );
+    return !!first && rest.filter((a) => !a).length === 1;
+  });
+  return show(initRun(mode, shown, 0), 0, 0);
+}
+
+export function practiceReducer(s: RunState, a: RunAction | { type: 'next' }): RunState {
+  if (a.type === 'next') return show(s, s.index + 1, 0);
+  // A wrong attempt costs nothing here.
+  return { ...runReducer(s, 'now' in a ? { ...a, now: 0 } : a), penaltyMs: 0 };
+}
+
 export function resultOf(s: RunState): OrderBookResult | null {
   const kept = s.done.some((p) => p.ending !== 'unfinished' || orderBookWrong(p) > 0);
   return kept ? { puzzles: s.done } : null;
@@ -426,7 +444,7 @@ function partsOf(instruments: readonly OrderBookInstrument[], bundle: OrderBookI
   return { bid, ask };
 }
 
-function answerWords(instruments: readonly OrderBookInstrument[]): string {
+export function answerWords(instruments: readonly OrderBookInstrument[]): string {
   const found = orderBookFindArbitrage(instruments);
   if (found) {
     const buys: string[] = [];

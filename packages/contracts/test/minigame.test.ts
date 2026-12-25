@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ARITHMETIC_SPRINT_TRIAL,
   digitSpan,
   isMinigame,
   MINIGAME_GRACE_MS,
@@ -65,6 +66,8 @@ describe('recording a run', () => {
     bad({ game: 'chess' });
     bad({ mode: 'sideways' });
     bad({ mode: '' });
+    // Played on the public page only.
+    bad({ game: 'arithmetic-sprint', mode: ARITHMETIC_SPRINT_TRIAL });
     bad({ elapsedMs: -1 });
     bad({ elapsedMs: 1.5 });
     bad({ elapsedMs: digitSpan.maxElapsedMs('forward') + MINIGAME_GRACE_MS + 1 });

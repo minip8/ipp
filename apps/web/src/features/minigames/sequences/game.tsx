@@ -14,6 +14,7 @@ import { cn } from '@/lib/utils';
 import {
   ChoiceButton,
   Countdown,
+  FoldList,
   LiveRegion,
   Mark,
   now,
@@ -84,12 +85,15 @@ function Choices({ state, dispatch }: { state: RunState; dispatch: React.Dispatc
   const given = state.given[state.index];
   const unanswered = state.deck.length - answeredCount(state);
   const at = state.index;
+  // Empty until the clock starts, or the countdown would be a free look at the first answers.
+  const options = state.phase === 'countdown' ? [] : (q.optionTexts ?? []);
   return (
     <>
       <div className="grid grid-cols-6 gap-2 sm:grid-cols-5" data-testid="seq-options">
         {(q.optionTexts ?? []).map((o, k) => (
           <ChoiceButton
             key={o}
+            aria-label={options[k] ? undefined : `Option ${k + 1}`}
             keys={String(k + 1)}
             selected={given === o}
             onClick={() => dispatch({ type: 'choose', option: k })}
@@ -99,7 +103,7 @@ function Choices({ state, dispatch }: { state: RunState; dispatch: React.Dispatc
               k === 3 && 'col-start-2 sm:col-start-auto',
             )}
           >
-            {o}
+            {options[k]}
           </ChoiceButton>
         ))}
       </div>
@@ -427,12 +431,19 @@ function Review({ mode, result }: { mode: string; result: SequencesResult }) {
           ]}
         />
       </div>
+      <ReviewSection title="What to work on">
+        <div className="space-y-2 text-fg-muted" data-testid="seq-advice">
+          {s.advice.map((a) => (
+            <p key={a}>{a}</p>
+          ))}
+        </div>
+      </ReviewSection>
       <ReviewSection title={s.missed.length ? 'Missed and unanswered' : 'Every sequence right'}>
         {s.missed.length === 0 ? (
           <p className="text-fg-muted">No sequence missed or left.</p>
         ) : (
-          <ul className="divide-y divide-border" data-testid="seq-missed">
-            {s.missed.map((it) => (
+          <FoldList items={s.missed} className="divide-y divide-border" testId="seq-missed">
+            {(it) => (
               <li key={it.index} className="flex gap-3 py-2">
                 {it.mark === 'wrong' ? (
                   <XIcon className="mt-0.5 size-3.5 shrink-0 text-bad" aria-label="Wrong" />
@@ -459,8 +470,8 @@ function Review({ mode, result }: { mode: string; result: SequencesResult }) {
                   </p>
                 </div>
               </li>
-            ))}
-          </ul>
+            )}
+          </FoldList>
         )}
       </ReviewSection>
       <ReviewSection title="By family">
@@ -479,13 +490,6 @@ function Review({ mode, result }: { mode: string; result: SequencesResult }) {
             </li>
           ))}
         </ul>
-      </ReviewSection>
-      <ReviewSection title="What to work on">
-        <div className="space-y-2 text-fg-muted" data-testid="seq-advice">
-          {s.advice.map((a) => (
-            <p key={a}>{a}</p>
-          ))}
-        </div>
       </ReviewSection>
     </>
   );

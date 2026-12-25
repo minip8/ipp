@@ -14,6 +14,7 @@ import { cn } from '@/lib/utils';
 import {
   ChoiceButton,
   Countdown,
+  FoldList,
   LiveRegion,
   Mark,
   now,
@@ -396,6 +397,13 @@ function Review({ mode, result }: { mode: string; result: RotationResult }) {
           ]}
         />
       </div>
+      <ReviewSection title="What to work on">
+        <div className="space-y-2 text-fg-muted" data-testid="rot-advice">
+          {tips.map((tip) => (
+            <p key={tip}>{tip}</p>
+          ))}
+        </div>
+      </ReviewSection>
       {cubes ? (
         <ReviewSection title="By kind of cube">
           <TallyTable
@@ -427,12 +435,15 @@ function Review({ mode, result }: { mode: string; result: RotationResult }) {
       )}
       {s.misses.length > 0 && (
         <ReviewSection title="Your misses">
-          <ul className="grid gap-x-6 gap-y-5 sm:grid-cols-2" data-testid="rot-misses">
-            {s.misses.map(({ trial, pair }, i) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: the misses of a finished run never reorder
+          <FoldList
+            items={s.misses}
+            className="grid gap-x-6 gap-y-5 sm:grid-cols-2"
+            testId="rot-misses"
+          >
+            {({ trial, pair }, i) => (
               <Missed key={i} pair={pair} said={answeredSame(trial)} mode={mode} />
-            ))}
-          </ul>
+            )}
+          </FoldList>
           {s.wrong > s.misses.length && (
             <p className="mt-3 text-xs text-fg-muted">
               The first {ROTATION_SHOWN_MISSES} of your {s.wrong} misses.
@@ -440,13 +451,6 @@ function Review({ mode, result }: { mode: string; result: RotationResult }) {
           )}
         </ReviewSection>
       )}
-      <ReviewSection title="What to work on">
-        <div className="space-y-2 text-fg-muted" data-testid="rot-advice">
-          {tips.map((tip) => (
-            <p key={tip}>{tip}</p>
-          ))}
-        </div>
-      </ReviewSection>
     </>
   );
 }
@@ -470,6 +474,7 @@ export default defineMinigameModule<RotationResult>({
         'Answer Yes (Y or the left arrow) if the net folds into a cube that can look like the drawing, No (N or the right arrow) if it cannot.',
         'It cannot when two faces shown are opposite in the net, or when the three go round their corner the other way.',
         score,
+        'This game needs sight: the net and the cube are not described.',
       ];
     return [
       mode === 'free'
@@ -478,6 +483,7 @@ export default defineMinigameModule<RotationResult>({
       'Answer Same (S or the left arrow) if it is only turned, Mirror (M or the right arrow) if it is flipped over.',
       'No figure looks the same flipped, so one answer is always right.',
       score,
+      'This game needs sight: the figures are not described.',
     ];
   },
 });

@@ -15,7 +15,7 @@ import { Kbd } from '@/components/ui/kbd';
  * fixed heights. Every pointer press outside the field is cancelled, so a tap on the page (or a
  * button) never takes focus from the field and the phone keyboard stays up.
  */
-import { useShake } from '@/features/minigames/shell/kit';
+import { useShake, useShortScreen } from '@/features/minigames/shell/kit';
 import { useAtStake, useStopQuestion } from '@/features/minigames/shell/run-guard';
 import { formatClock } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -119,6 +119,7 @@ export function DrillRunScreen({
   );
 
   useShake(field, state.invalid?.count ?? 0);
+  useShortScreen();
 
   const running = state.phase === 'running';
   const q = running ? currentQuestion(state) : null;
@@ -139,7 +140,7 @@ export function DrillRunScreen({
   return (
     <section
       aria-label="Mental math run"
-      className="mx-auto max-w-2xl px-4 pt-4 select-none sm:px-6 sm:pt-12"
+      className="mx-auto max-w-2xl px-4 pt-4 select-none short-run:pt-2 sm:px-6 sm:pt-12"
       onPointerDown={keepFocus}
       onMouseDown={keepFocus}
     >
