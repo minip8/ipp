@@ -576,6 +576,12 @@ export function createInterviewer(
           text: `The candidate switched the editor language to ${trigger.language}.`,
         });
         break;
+      case 'clock_changed':
+        rt.events.push({
+          at: t,
+          text: `The candidate gave themselves more time: the session is now ${trigger.durationMin} min long.`,
+        });
+        break;
       case 'session_ended':
         rt.inflight?.abort();
         rt.replyQueue = [];

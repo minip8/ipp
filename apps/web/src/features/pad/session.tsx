@@ -74,6 +74,7 @@ type PadSession = {
   removeMember: (userId: string) => Promise<boolean>;
   replaceInvite: () => Promise<boolean>;
   changeClock: (change: RoomClockRequest) => Promise<void>;
+  extendPad: () => Promise<void>;
   rename: (title: string) => Promise<boolean>;
   updateInterviewer: (patch: Partial<InterviewerSettings>) => Promise<void>;
   /** The owner just saved a key here; do not wait for the socket to say so. */
@@ -469,6 +470,14 @@ export function PadSessionProvider({
     [padId],
   );
 
+  const extendPad = useCallback(async () => {
+    try {
+      dispatch({ type: 'pad.set', pad: await api.extendPad(padId) });
+    } catch (e) {
+      toast.error('Could not add time', { description: errorMessage(e) });
+    }
+  }, [padId]);
+
   const rename = useCallback(
     async (title: string) => {
       try {
@@ -595,6 +604,7 @@ export function PadSessionProvider({
       removeMember,
       replaceInvite,
       changeClock,
+      extendPad,
       rename,
       updateInterviewer,
       setInterviewerKey,
@@ -628,6 +638,7 @@ export function PadSessionProvider({
       removeMember,
       replaceInvite,
       changeClock,
+      extendPad,
       rename,
       updateInterviewer,
       setInterviewerKey,

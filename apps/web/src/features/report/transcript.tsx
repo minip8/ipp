@@ -11,6 +11,7 @@ import {
   ArrowLeftRightIcon,
   ArrowUpRightIcon,
   ClipboardPasteIcon,
+  ClockPlusIcon,
   CodeIcon,
   EyeIcon,
   EyeOffIcon,
@@ -189,6 +190,13 @@ function EventRow({
       );
     case 'game':
       return <GameEventRow event={event} />;
+    case 'extended':
+      return (
+        <span className="flex items-center gap-2 text-fg-muted">
+          <ClockPlusIcon className="size-4 text-fg-subtle" aria-hidden /> {event.minutes} minutes
+          added, {event.durationMin} in all
+        </span>
+      );
     case 'ended':
       return (
         <span className="flex items-center gap-2 text-fg-muted">

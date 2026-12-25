@@ -468,8 +468,10 @@ function sessionClock(durationMin: number | null, elapsed: number): string {
   return `Session clock: ${clock(elapsed)} elapsed of ${durationMin} min (${remaining > 0 ? `${duration(remaining)} left` : `over time by ${duration(-remaining)}`}).`;
 }
 
-export const plannedLength = (durationMin: number | null) =>
-  durationMin === null ? 'no time limit' : `${durationMin} min planned`;
+export const plannedLength = (durationMin: number | null, added = 0) =>
+  durationMin === null
+    ? 'no time limit'
+    : `${durationMin - added} min planned${added > 0 ? `, and the candidate added ${added} min on the way` : ''}`;
 
 export function stateText(ctx: InterviewContext, f: StateFacts): string {
   const startedAt = Date.parse(ctx.pad.startedAt);
@@ -586,7 +588,7 @@ export function assessmentMessages(ctx: InterviewContext, events: SessionEvent[]
   const runs = [...ctx.recentRuns].reverse();
   const runLines = runs.map((r) => `[${at(r.createdAt, startedAt)}] ${runFact(r, null)}`);
   const state = [
-    `Session: ${plannedLength(ctx.pad.durationMin)}; ended at ${clock((ctx.pad.endedAt ? Date.parse(ctx.pad.endedAt) : ctx.now.getTime()) - startedAt)}. Final language: ${LANGUAGE_LABELS[ctx.language]}. Interviewer style was ${ctx.pad.interviewer.style}.`,
+    `Session: ${plannedLength(ctx.pad.durationMin, ctx.addedMin)}; ended at ${clock((ctx.pad.endedAt ? Date.parse(ctx.pad.endedAt) : ctx.now.getTime()) - startedAt)}. Final language: ${LANGUAGE_LABELS[ctx.language]}. Interviewer style was ${ctx.pad.interviewer.style}.`,
     runLines.length
       ? `Run history (most recent ${runLines.length}):\n${runLines.join('\n')}`
       : 'No runs.',

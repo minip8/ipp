@@ -18,6 +18,7 @@ import { Group, Panel, useDefaultLayout } from 'react-resizable-panels';
 import { settledMath } from '@/components/math-guard';
 import { MathMarkdown } from '@/components/math-markdown';
 import { type ChatHandle, ChatPanel } from '@/features/pad/chat-panel';
+import { ClockNews } from '@/features/pad/clock-news';
 import { EndDialog, ShareDialog } from '@/features/pad/dialogs';
 import { incomingMessages } from '@/features/pad/layout';
 import { EndedBanner, ResizeHandle } from '@/features/pad/pad-chrome';
@@ -192,6 +193,7 @@ export function QuantWorkspace() {
       <EndedBanner />
       <InviteBanner />
       <RoomAnnouncements />
+      <ClockNews onEnd={() => setDialog('end')} />
 
       {desktop ? (
         <Group

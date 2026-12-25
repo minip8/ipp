@@ -38,6 +38,7 @@ import { addCall, overDailyLimit, utcDay } from '../ai/limits';
 import type { Limits } from '../config';
 import type { Ctx } from '../context';
 import { stagePosition } from '../interviews/logic';
+import { addedMinutes } from '../pads/clock';
 import { bankEntries } from '../quant/room';
 import { applyStep, bankQuestions, gameContent, loadRound } from '../quant/round';
 import { toInterviewerRun } from '../runs/redact';
@@ -332,6 +333,7 @@ export class InterviewerHost {
     return {
       pad: padView(pad, null),
       stage: await this.stageOf(pad),
+      addedMin: await addedMinutes(this.ctx, padId),
       problem: problemContent(problem),
       language,
       code: texts.code[language],
@@ -729,6 +731,7 @@ function quantTrigger(trigger: Trigger): Trigger | null {
     case 'run_finished':
     case 'telemetry':
     case 'language_changed':
+    case 'clock_changed':
       return null;
     default:
       return trigger;

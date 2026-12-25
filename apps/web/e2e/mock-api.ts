@@ -16,9 +16,11 @@ import {
   type DrillHistory,
   type DrillRun,
   drillScore,
+  ExtendPadRequest,
   effectiveModel,
   type HostView,
   type InviteInfo,
+  isExtendable,
   isFullMix,
   JoinGuestRequest,
   LANGUAGE_LABELS,
@@ -806,6 +808,14 @@ export class MockBackend {
         return quant
           ? this.quant.quote(id, body, this.detail(pad).interviewerKey === 'active')
           : this.status(409, 'wrong_format', 'Only a quant round has markets');
+      if (rest === '/clock' && method === 'POST') {
+        const { minutes } = ExtendPadRequest.parse(body);
+        if (!isExtendable(pad.pad))
+          return this.status(409, 'clock_limit', 'This clock cannot be made any longer here');
+        pad.pad = { ...pad.pad, durationMin: (pad.pad.durationMin ?? 0) + minutes };
+        this.push({ type: 'pad.updated', pad: { ...pad.pad, shareToken: null } });
+        return pad.pad;
+      }
       const room = pad.pad.kind === 'room';
       const hostOnly = () => this.status(403, 'forbidden', 'Only the host of a room can do this');
       if (rest.startsWith('/host') || rest === '/review' || rest === '/problem') {

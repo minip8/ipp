@@ -266,6 +266,13 @@ function ListBlock({
   );
 }
 
+function plannedTime({ plannedMin, addedMin }: Report['stats']): string | undefined {
+  if (!plannedMin) return undefined;
+  return addedMin
+    ? `${plannedMin} min planned, ${addedMin} min added`
+    : `${plannedMin} min planned`;
+}
+
 /**
  * Stats strip; works for any report status because stats are always present. `room`: read by
  * the host, so the interviewer's messages are the reader's own. The run figures are null for a
@@ -274,7 +281,7 @@ function ListBlock({
 export function StatsStrip({ stats, room }: { stats: Report['stats']; room?: boolean }) {
   const runTiles = stats.runs !== null;
   const tiles: { label: string; value: ReactNode; sub?: string }[] = [
-    { label: 'Duration', value: formatDuration(stats.durationSec) },
+    { label: 'Duration', value: formatDuration(stats.durationSec), sub: plannedTime(stats) },
     ...(runTiles ? codingTiles(stats) : []),
     {
       label: 'Messages',

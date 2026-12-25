@@ -31,8 +31,10 @@ export const HOST_NOTES_MAX = 20_000;
 export const GUEST_NAME_MAX = 60;
 export const PAD_MEMBERS_MAX = 12;
 export const FEEDBACK_MAX = 5000;
-/** How far a host may stretch a room's clock. */
-export const ROOM_CLOCK_MAX_MIN = 600;
+/** How far the clock of a room or a practice pad may be stretched. */
+export const CLOCK_MAX_MIN = 600;
+/** What the owner of a practice pad may add to its clock at a time. */
+export const PRACTICE_EXTEND_MIN = 10;
 
 export const Pad = z.object({
   id: Id,
@@ -125,6 +127,22 @@ export const RoomClockRequest = z.discriminatedUnion('action', [
   z.object({ action: z.literal('extend'), minutes: z.union([z.literal(5), z.literal(15)]) }),
 ]);
 export type RoomClockRequest = z.infer<typeof RoomClockRequest>;
+
+export const ExtendPadRequest = z.object({ minutes: z.literal(PRACTICE_EXTEND_MIN) });
+export type ExtendPadRequest = z.infer<typeof ExtendPadRequest>;
+
+/**
+ * Whether a practice pad's owner may give themselves more time. A room has its host's clock, and a
+ * quant round deals its time out to its questions.
+ */
+export const isExtendable = (
+  pad: Pick<Pad, 'kind' | 'format' | 'status' | 'durationMin'>,
+): boolean =>
+  pad.kind === 'practice' &&
+  pad.format === 'coding' &&
+  pad.status === 'active' &&
+  pad.durationMin !== null &&
+  pad.durationMin + PRACTICE_EXTEND_MIN <= CLOCK_MAX_MIN;
 
 /**
  * What the host chose to tell the candidates once the interview was over. Unlike the notes and the
@@ -275,6 +293,8 @@ export const TimelineEvent = z.object({
       total: z.int().min(1).nullable(),
     }),
     z.object({ type: z.literal('game'), index: z.int().min(0), entry: QuantGameEntry }),
+    /** Time added to the clock, which was then `durationMin` long. Sent as `Playback.extensions`. */
+    z.object({ type: z.literal('extended'), minutes: z.int(), durationMin: z.int() }),
     z.object({ type: z.literal('ended') }),
   ]),
 });
@@ -331,6 +351,9 @@ export const Report = z.object({
     accepted: z.boolean().nullable(),
     candidateMessages: z.int(),
     interviewerMessages: z.int(),
+    /** The length first set, and what was added to it on the way. Absent in older reports. */
+    plannedMin: z.int().nullable().optional(),
+    addedMin: z.int().optional(),
   }),
   assessment: ReportAssessment.nullable(),
   assessmentUnavailable: z
@@ -407,6 +430,8 @@ export const Playback = z.object({
     z.object({ seq: z.int(), at: IsoDate, update: z.string().describe('base64 Yjs update') }),
   ),
   events: z.array(TimelineEvent),
+  /** Apart from `events`: a tab from before would refuse the whole playback over a type it lacks. */
+  extensions: z.array(TimelineEvent).default([]),
   messages: z.array(Message),
 });
 export type Playback = z.infer<typeof Playback>;

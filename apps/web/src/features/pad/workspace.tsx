@@ -36,6 +36,7 @@ import { InviteBanner } from '@/features/room/invite-banner';
 import { RoomSidePanel } from '@/features/room/side-panel';
 import { cn } from '@/lib/utils';
 import { type ChatHandle, ChatPanel } from './chat-panel';
+import { ClockNews } from './clock-news';
 import { ConsolePanel, compileAll, useConsoleState } from './console/console-panel';
 import { EndDialog, ResetDialog, SettingsDialog, ShareDialog, ShortcutsDialog } from './dialogs';
 import { undoManagerOf } from './editor/binding';
@@ -572,6 +573,7 @@ export function Workspace() {
       <EndedBanner />
       <InviteBanner />
       <RoomAnnouncements />
+      <ClockNews onEnd={() => setDialog('end')} />
 
       {desktop ? (
         <Group

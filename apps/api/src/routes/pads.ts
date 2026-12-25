@@ -7,11 +7,13 @@ import {
   createHostedRound,
   createQuantRound,
   type DeletePadResponse,
+  ExtendPadRequest,
   HostBankQuery,
   type HostNotes,
   type HostRoundView,
   type HostView,
   type InviteInfo,
+  isExtendable,
   JoinGuestRequest,
   type Language,
   type PadDetail,
@@ -655,6 +657,20 @@ export function padRoutes(ctx: Ctx) {
     return c.json(padView(await changeClock(ctx, pad.id, change), user.id));
   });
 
+  // A room has `/host/clock`. The timeline and the report say that time was added.
+  r.post('/pads/:id/clock', async (c) => {
+    const user = requireUser(c);
+    const { pad, role } = await padForMember(ctx, c.req.param('id'), user.id);
+    const { minutes } = await parseBody(c, ExtendPadRequest);
+    if (role !== 'owner') throw forbidden('Only the owner can add time');
+    if (pad.format === 'quant') throw wrongFormat('clock that can be extended');
+    if (pad.status !== 'active') throw conflict('pad_ended', 'This interview has ended');
+    if (!isExtendable(pad))
+      throw conflict('clock_limit', 'This clock cannot be made any longer here');
+    await hostEventLimit(user.id);
+    return c.json(padView(await changeClock(ctx, pad.id, { action: 'extend', minutes }), user.id));
+  });
+
   // The one thing a host writes for the candidates to read, so it may be broadcast.
   r.put('/pads/:id/host/feedback', async (c) => {
     const { pad, user } = await roomForHost(c);
@@ -893,13 +909,15 @@ export function padRoutes(ctx: Ctx) {
         .orderBy(asc(timelineEvents.at)),
       db.select().from(messages).where(eq(messages.padId, pad.id)).orderBy(asc(messages.createdAt)),
     ]);
+    const added = (e: (typeof events)[number]) => e.event.type === 'extended';
     const playback: Playback = {
       updates: updates.map((u) => ({
         seq: u.seq,
         at: u.at.toISOString(),
         update: Buffer.from(u.update).toString('base64'),
       })),
-      events: events.map(eventView),
+      events: events.filter((e) => !added(e)).map(eventView),
+      extensions: events.filter(added).map(eventView),
       messages: msgs.map(messageView),
     };
     return c.json(playback);
