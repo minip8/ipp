@@ -372,6 +372,51 @@ test('two people in the same pad see each other’s code and drawings live', asy
   await b.close();
 });
 
+for (const width of [1024, 1100, 1280])
+  test.describe(`the toolbar at ${width} px`, () => {
+    test.use({ viewport: { width, height: 800 } });
+
+    test('shows every button in full, also after the side panels are widened', async ({ page }) => {
+      await openPad(page);
+      const buttons = ['Run', 'Run tests', 'Submit'].map((name) =>
+        page.getByRole('button', { name, exact: true }),
+      );
+      const expectAll = async () => {
+        for (const b of buttons) await expect(b).toBeInViewport({ ratio: 1 });
+      };
+      await expectAll();
+      const problem = page.getByRole('separator').first();
+      const chat = page.getByRole('separator').last();
+      for (const [handle, by] of [
+        [problem, 500],
+        [chat, -500],
+      ] as const) {
+        const box = await handle.boundingBox();
+        if (!box) throw new Error('no handle');
+        await page.mouse.move(box.x, box.y + 200);
+        await page.mouse.down();
+        await page.mouse.move(box.x + by, box.y + 200, { steps: 8 });
+        await page.mouse.up();
+      }
+      await expectAll();
+    });
+  });
+
+test('the toolbar still fits when a wide window with wide side panels is made narrow', async ({
+  page,
+}) => {
+  await openPad(page);
+  const chat = page.getByRole('separator').last();
+  const box = await chat.boundingBox();
+  if (!box) throw new Error('no handle');
+  await page.mouse.move(box.x, box.y + 200);
+  await page.mouse.down();
+  await page.mouse.move(box.x - 500, box.y + 200, { steps: 8 });
+  await page.mouse.up();
+  await page.setViewportSize({ width: 1024, height: 800 });
+  await expect(page.getByTestId('submit')).toBeInViewport({ ratio: 1 });
+});
+
 test('editor: undo goes through the shared history, and run shortcuts work inside the editor', async ({
   page,
 }) => {

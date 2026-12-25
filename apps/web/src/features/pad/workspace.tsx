@@ -121,6 +121,9 @@ function CompactRunButtons({
   );
 }
 
+/** On the desktop toolbar (`@container/toolbar`), where the centre panel is too narrow for it. */
+const NARROW_ICON_ONLY = '@max-[41rem]/toolbar:sr-only';
+
 function RunButtons({
   onRun,
   onTests,
@@ -157,7 +160,8 @@ function RunButtons({
           disabled={disabled}
           data-testid="run-file"
         >
-          {spin('file') ? <Spinner /> : <PlayIcon className="fill-current" />} Run
+          {spin('file') ? <Spinner /> : <PlayIcon className="fill-current" />}
+          <span className={NARROW_ICON_ONLY}>Run</span>
         </Button>
       </Tooltip>
       <Tooltip label="Check your class against the sample tests" shortcut="Mod+'">
@@ -168,7 +172,8 @@ function RunButtons({
           disabled={disabled}
           data-testid="run-tests"
         >
-          {spin('samples') || spin('custom') ? <Spinner /> : <FlaskConicalIcon />} Run tests
+          {spin('samples') || spin('custom') ? <Spinner /> : <FlaskConicalIcon />}
+          <span className={NARROW_ICON_ONLY}>Run tests</span>
         </Button>
       </Tooltip>
       <Tooltip label="Run all tests, including hidden ones" shortcut="Mod+Shift+Enter">
@@ -414,7 +419,7 @@ export function Workspace() {
       <div
         className={cn(
           'flex shrink-0 items-center gap-2 border-b border-border bg-surface pr-2',
-          compact ? 'h-10' : 'h-9',
+          compact ? 'h-10' : '@container/toolbar h-9',
         )}
       >
         <div className="flex h-full items-stretch" role="tablist" aria-label="Editor view">
@@ -435,7 +440,7 @@ export function Workspace() {
             className={viewTab('board')}
           >
             <PenToolIcon className={compact ? 'size-4' : 'size-3.5'} aria-hidden />{' '}
-            {compact ? <span className="max-[400px]:sr-only">Whiteboard</span> : 'Whiteboard'}
+            <span className={compact ? 'max-[400px]:sr-only' : NARROW_ICON_ONLY}>Whiteboard</span>
           </button>
         </div>
         {view === 'code' && (
@@ -575,7 +580,8 @@ export function Workspace() {
             <PortalSlot node={problemNode} className="h-full" />
           </Panel>
           <ResizeHandle />
-          <Panel id="center" minSize="30%" defaultSize="50%">
+          {/* The least the toolbar fits in without its labels: Submit must never be clipped. */}
+          <Panel id="center" minSize="490px" defaultSize="50%">
             <Group
               orientation="vertical"
               id="ipp-pad-center"
