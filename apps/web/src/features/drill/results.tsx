@@ -1,6 +1,7 @@
 'use client';
 import {
   DRILL_CATEGORY_INFO,
+  type DrillCategory,
   type DrillCategoryResult,
   type DrillConfig,
   type DrillRun,
@@ -103,10 +104,13 @@ function DrillSaveNote({
 function CategoryTable({
   rows,
   slowest = null,
+  onDrill,
 }: {
   /** Without `meanMs` for a past run: what is stored has no times. */
   rows: (DrillCategoryResult & Partial<Pick<CategorySummary, 'meanMs'>>)[];
   slowest?: string | null;
+  /** Starts a run on that category alone. Left out when the run was one already. */
+  onDrill?: (category: DrillCategory) => void;
 }) {
   const timed = rows.some((r) => r.meanMs !== undefined);
   return (
@@ -143,6 +147,17 @@ function CategoryTable({
               <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                 {DRILL_CATEGORY_INFO[r.category].label}
                 {r.category === slowest && <Badge tone="warn">Slowest</Badge>}
+                {onDrill && (
+                  <Button
+                    variant="secondary"
+                    size="xs"
+                    className="touch-hit"
+                    aria-label={`Drill this: ${DRILL_CATEGORY_INFO[r.category].label}`}
+                    onClick={() => onDrill(r.category)}
+                  >
+                    Drill this
+                  </Button>
+                )}
               </span>
             </th>
             <td className="px-1.5 py-2 text-right tabular sm:px-2">{r.correct}</td>
@@ -201,6 +216,7 @@ export function DrillResults({
   saver,
   bestScore,
   onPlayAgain,
+  onDrill,
   onChangeSetup,
 }: {
   run: FinishedRun;
@@ -208,6 +224,7 @@ export function DrillResults({
   saver: RunSaver | null;
   bestScore: number | null;
   onPlayAgain: () => void;
+  onDrill: (category: DrillCategory) => void;
   onChangeSetup: () => void;
 }) {
   const s = summarize(run.answers, run.elapsedMs);
@@ -275,7 +292,11 @@ export function DrillResults({
             <CardHeader>
               <CardTitle id="drill-breakdown-heading">By category</CardTitle>
             </CardHeader>
-            <CategoryTable rows={s.byCategory} slowest={s.slowest} />
+            <CategoryTable
+              rows={s.byCategory}
+              slowest={s.slowest}
+              onDrill={run.config.categories.length > 1 ? onDrill : undefined}
+            />
           </Card>
         )}
       </div>
@@ -307,7 +328,15 @@ export function DrillResults({
 }
 
 /** A run from the history: what is stored of it is counts, not its questions. */
-export function PastDrillRun({ run, onPlay }: { run: DrillRun; onPlay: () => void }) {
+export function PastDrillRun({
+  run,
+  onPlay,
+  onDrill,
+}: {
+  run: DrillRun;
+  onPlay: () => void;
+  onDrill: (category: DrillCategory) => void;
+}) {
   return (
     <div className="max-w-3xl space-y-4" data-testid="drill-past-run">
       <Card className="p-4 sm:p-5">
@@ -335,7 +364,10 @@ export function PastDrillRun({ run, onPlay }: { run: DrillRun; onPlay: () => voi
           <CardHeader>
             <CardTitle id="drill-breakdown-heading">By category</CardTitle>
           </CardHeader>
-          <CategoryTable rows={run.byCategory} />
+          <CategoryTable
+            rows={run.byCategory}
+            onDrill={run.config.categories.length > 1 ? onDrill : undefined}
+          />
         </Card>
       )}
     </div>
