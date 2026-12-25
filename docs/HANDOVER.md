@@ -15,17 +15,17 @@ reboot: copy them back from there, and change the paths in the scripts and the b
 
 | PR | What | State | Next |
 |---|---|---|---|
-| #242 | #230 + #231 + #232 + #233 + #236 in one: quizzes, games, interviews, accounts | Being merged as this is written: look at its state | If it is open: wait for its check, merge. Then confirm the 43 issues it names closed, and that the deploy passed |
+| #242 | #230 + #231 + #232 + #233 + #236 in one: quizzes, games, interviews, accounts | **Merged** as 82fecea; its 43 issues are closed, 101 are open | Confirm that its deploy passed (`gh run list --branch main`) |
 | #228, #229 | Rooms: notes, access, clock, names, feedback | Finished, CI green | **The owner tries them in a live room first** (steps below). #228, then #229 |
-| #237 | Quiz part two: review queue, time limit, search, marks, report a question | Finished, CI to be confirmed | After #242: `git rebase --onto origin/main b58ebc9 ux/quiz-2`, regenerate the migration, merge |
-| #234 | Problem library | Finished, CI green, marked draft | After #242: rebase (conflict in `features/problem/solve.tsx`, solution in its body), run the specs never run, merge |
+| #237 | Quiz part two: review queue, time limit, search, marks, report a question | Finished, CI to be confirmed | `git rebase --onto origin/main b58ebc9 ux/quiz-2`, regenerate the migration, merge |
+| #234 | Problem library | Finished, CI green, marked draft | Rebase (conflict in `features/problem/solve.tsx`, solution in its body), run the specs never run, merge |
 | #235 | Mock assessment | Finished, CI green, marked draft | After #234: rebase, regenerate the migration, merge |
-| #240 | Roadmap: #153, #156 | Nearly done | After #242 and #234: rerun its own spec, then quiz and tracks |
+| #240 | Roadmap: #153, #156 | Nearly done | After #234: rerun its own spec, then quiz and tracks |
 | #227 | VS Code extension, part one | Code finished, last commit not seen on screen | Look at the screens listed in its body, merge. Users get it only with a new release |
 | #238 | Pads: #91, #93, #94, #95 written; #99, #90, #92 planned | Draft | Type-check web, run pad, rooms, ai-key, quant-round specs |
-| #241 | Site: #190, #180, #181 half done; #191, #178, #197 planned | Draft | After #242: rebase, check the table in `lib/early.ts`, run `early-data.spec.ts` |
+| #241 | Site: #190, #180, #181 half done; #191, #178, #197 planned | Draft | Rebase, check the table in `lib/early.ts`, run `early-data.spec.ts` |
 | #239 | Quant: the design for #61, notes for #112 to #122 | Draft, no code | Start with #61, then #117 |
-| Reports | Findings for #131 to #138 and #204, branch `ux/reports-1` | Draft, no code | After #242: start from `main` with #131; #134 and #135 are quick |
+| #243 | Reports: findings for #131 to #138 and #204, branch `ux/reports-1` | Draft, no code | Start from `main` with #131; #134 and #135 are quick |
 
 ## Not started, in no lane yet
 
@@ -38,7 +38,7 @@ reboot: copy them back from there, and change the paths in the scripts and the b
 
 ## What git will not settle when branches meet
 
-- **Migrations.** `main` has `0020_run_client_ids` once #242 is in. #228 (0020), #229 (0021), #235 (0020) and #237
+- **Migrations.** `main` has `0020_run_client_ids` now. #228 (0020), #229 (0021), #235 (0020) and #237
   (0020) each have to delete their generated files, take main's, and generate again. Never edit `drizzle/` by hand.
 - **Silent: names missing from the interview lists.** #242 moved the `GET /api/pads` query to
   `apps/api/src/pads/list.ts`. `people` and `titled` of #229 must be put into `padSummaries` there. Both are optional in the
