@@ -333,6 +333,18 @@ export class Collab {
     }
   }
 
+  /**
+   * Drops every socket of a user. The socket itself, not only the document on it: a browser whose
+   * session is still good then connects again by itself.
+   */
+  dropSockets(userId: string, code: number, reason: string): void {
+    for (const doc of this.hocuspocus.documents.values())
+      for (const { connection } of [...doc.connections.values()]) {
+        const context = connection.context as { userId?: string } | undefined;
+        if (context?.userId === userId) connection.webSocket.close(code, reason);
+      }
+  }
+
   async stop(): Promise<void> {
     for (const [name, doc] of this.hocuspocus.documents) {
       const padId = padIdOf(name);

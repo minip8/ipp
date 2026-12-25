@@ -10,6 +10,7 @@ import type { InterviewerHost } from './interviewer/host';
 import type { KeyVerifier, ModelLister } from './interviewer/wiring';
 import type { RateLimiter } from './ratelimit';
 import type { Collab } from './realtime/collab';
+import type { LspGateway } from './realtime/lsp';
 import type { Rooms } from './realtime/rooms';
 import type { Tickets } from './realtime/tickets';
 import type { RunService } from './runs/service';
@@ -25,6 +26,7 @@ export interface Ctx {
   rooms: Rooms;
   tickets: Tickets;
   collab: Collab;
+  lsp: LspGateway;
   ai: InterviewerHost;
   aiKeys: AiKeyStore;
   verifyAiKey: KeyVerifier;

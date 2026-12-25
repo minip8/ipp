@@ -3,6 +3,7 @@ import {
   CloseQuantQuestionRequest,
   CreatePadRequest,
   CreateQuantPadRequest,
+  cleanName,
   createHostedRound,
   createQuantRound,
   type DeletePadResponse,
@@ -125,13 +126,6 @@ const hostRefused = (reason: QuantRefusal) =>
     : conflict(reason, HOST_REFUSALS[reason] ?? 'The round refused that');
 
 type ReportRow = typeof reports.$inferSelect;
-
-const cleanName = (name: string) =>
-  name
-    // biome-ignore lint/suspicious/noControlCharactersInRegex: removing control characters is the point
-    .replace(/[\u0000-\u001f\u007f]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
 
 export function padRoutes(ctx: Ctx) {
   const r = new Hono<Env>();

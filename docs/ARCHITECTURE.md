@@ -111,6 +111,18 @@ It runs tests and the interviewer on the user's machine (`docs/VSCODE.md`), and 
 - Runs it reports are the user's word, like the results marked in the browser; ids are unique per user, so a resend or
   someone else's id changes nothing.
 
+## Accounts
+
+- **Password reset** exists only when a mail service is configured. The request is answered before the
+  address is looked up and limited per address asked for, so neither the answer nor its timing tells
+  whether there is an account. A link works once, for an hour, and only its hash is stored. A reset ends
+  every session, disconnects the editors and drops live sockets.
+- **Deleting an account** needs a typed phrase and the password, or a sign-in in the last 15 minutes for
+  an account without one. The user's row is locked first, so nothing can be created under it meanwhile.
+  Tables cascade from it; the AI key, the guests of the user's rooms and live sockets are removed in
+  `apps/api/src/account/delete.ts`. What they said in other people's rooms stays, without an author.
+- Guests may sign in, up or out, and call nothing else that manages an account.
+
 ## Security controls
 
 - Sessions are httpOnly, SameSite=Lax, Secure in production; state-changing requests check Origin.
