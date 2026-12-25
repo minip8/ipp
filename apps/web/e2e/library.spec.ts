@@ -52,7 +52,7 @@ test('filters, order and search survive Back, a reload and the way back from a p
   await search(page).fill('nothing like it');
   await library(page).getByRole('button', { name: 'Clear filters' }).click();
   await expect.poll(() => titles(page)).toHaveLength(PROBLEMS.length);
-  expect(params()).toEqual({ view: 'problems', problem: 'number-of-islands' });
+  expect(params()).toEqual({ view: 'problems', problem: 'number-of-islands', sort: 'recent' });
 });
 
 test('a link with a problem brings its row into view', async ({ page }) => {
@@ -116,7 +116,7 @@ test('picks an unsolved problem from the list', async ({ page }) => {
 test('the next problem of the list, on the page of a problem', async ({ page }) => {
   await setup(page);
   await page.goto('/software/practice/problems/lru-cache');
-  await expect(page.getByRole('link', { name: 'Next: Min Stack' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Next: Unique Pointer' })).toBeVisible();
   await page.goto(`${LIBRARY}&difficulty=hard&problem=word-ladder`);
   await card(page).getByRole('link', { name: 'Read the full problem' }).click();
   await page.getByRole('link', { name: /^Next: / }).click();
