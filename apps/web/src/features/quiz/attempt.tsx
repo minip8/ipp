@@ -32,7 +32,7 @@ import { rejectedTitle } from '@/features/ai-key/logic';
 import { DeleteAttemptButton } from '@/features/delete-history/delete-attempt-button';
 import { ApiRequestError, api } from '@/lib/api';
 import { humanize, plural } from '@/lib/format';
-import { qk, useAiKey } from '@/lib/queries';
+import { hasNothingToShow, qk, useAiKey } from '@/lib/queries';
 import { practiceHref } from '@/lib/track';
 import { useTrack } from '@/lib/track-hooks';
 import { cn } from '@/lib/utils';
@@ -101,7 +101,7 @@ export function QuizAttemptView({ id }: { id: string }) {
   const attempt = useQuery({ queryKey: qk.attempt(id), queryFn: () => api.attempt(id) });
   const back = practiceHref(useTrack());
   if (attempt.isPending) return <AttemptSkeleton />;
-  if (attempt.isError) {
+  if (hasNothingToShow(attempt)) {
     const notFound = attempt.error instanceof ApiRequestError && attempt.error.isNotFound;
     return (
       <div className="mx-auto max-w-3xl px-4 py-10 sm:px-6">

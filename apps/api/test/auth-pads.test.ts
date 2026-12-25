@@ -264,6 +264,48 @@ describe('pads', () => {
   });
 });
 
+describe('a restart while an assessment is being written', () => {
+  it('leaves the report failed, and its owner can have it written again', async () => {
+    const owner = new Client(h.base, '198.51.100.41');
+    await owner.signUp('Cutoff');
+    await owner.saveKey();
+    const cutOff = async (interviewer: object) => {
+      const { json: pad } = await owner.post('/api/pads', {
+        problemSlug: 'two-sum',
+        language: 'python',
+        interviewer,
+      });
+      await owner.post(`/api/pads/${pad.id}/end`);
+      await expect
+        .poll(async () => (await owner.get(`/api/pads/${pad.id}/report`)).json.status)
+        .toBe('ready');
+      await h.api.ctx.db
+        .update(reports)
+        .set({ status: 'pending', assessment: null, generatedAt: null })
+        .where(eq(reports.padId, pad.id));
+      return pad.id as string;
+    };
+    const withAi = await cutOff({});
+    const without = await cutOff({ enabled: false });
+
+    const restarted = await startApi();
+    await restarted.stop();
+
+    expect((await owner.get(`/api/pads/${withAi}/report`)).json).toMatchObject({
+      status: 'failed',
+      assessmentUnavailable: 'failed',
+    });
+    expect((await owner.get(`/api/pads/${without}/report`)).json).toMatchObject({
+      status: 'ready',
+      assessmentUnavailable: 'interviewer_off',
+    });
+    expect((await owner.post(`/api/pads/${withAi}/report/assessment`)).status).toBe(200);
+    await expect
+      .poll(async () => (await owner.get(`/api/pads/${withAi}/report`)).json.assessment)
+      .not.toBeNull();
+  });
+});
+
 describe('solo pads', () => {
   it('is solo only while no interviewer ever took part', async () => {
     const c = new Client(h.base, '198.51.100.31');

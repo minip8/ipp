@@ -1,5 +1,5 @@
 'use client';
-import { useQuery } from '@tanstack/react-query';
+import { type UseQueryResult, useQuery } from '@tanstack/react-query';
 import { ApiRequestError, api } from './api';
 
 export const qk = {
@@ -35,6 +35,22 @@ export const qk = {
   minigames: ['minigames'] as const,
   minigameRuns: (game: string) => ['minigames', 'runs', game] as const,
 };
+
+/** The server's answer is that this may not be read (any more), so older data must not stay up. */
+const REFUSED = new Set([403, 404, 409, 410]);
+
+/**
+ * Whether a page must show the error in place of its content. Use this, never `isError`: that is
+ * also true when only a background refetch failed (a deploy, a network blip), and swapping the
+ * page out then loses whatever the user had typed in it.
+ */
+export function hasNothingToShow<Q extends Pick<UseQueryResult, 'isError' | 'data' | 'error'>>(
+  query: Q,
+): query is Q & { isLoadingError: true } {
+  if (!query.isError) return false;
+  if (query.data === undefined) return true;
+  return query.error instanceof ApiRequestError && REFUSED.has(query.error.status);
+}
 
 export function useMe() {
   return useQuery({

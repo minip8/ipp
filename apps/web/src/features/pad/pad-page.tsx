@@ -8,7 +8,7 @@ import { ErrorState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ApiRequestError, api } from '@/lib/api';
-import { qk, useMe } from '@/lib/queries';
+import { hasNothingToShow, qk, useMe } from '@/lib/queries';
 import { tabHref } from '@/lib/track';
 import { useTrack } from '@/lib/track-hooks';
 import { PadSessionProvider } from './session';
@@ -82,7 +82,7 @@ function PadLoader({ id }: { id: string }) {
     refetchOnWindowFocus: false,
   });
   if (q.isPending || !me.data) return <PadSkeleton />;
-  if (q.isError) {
+  if (hasNothingToShow(q)) {
     const notFound =
       q.error instanceof ApiRequestError && (q.error.status === 404 || q.error.status === 403);
     return (

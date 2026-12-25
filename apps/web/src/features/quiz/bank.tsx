@@ -33,7 +33,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { AiKeyPrompt } from '@/features/ai-key/ai-key-prompt';
 import { ApiRequestError, api } from '@/lib/api';
 import { formatRelative, humanize, plural } from '@/lib/format';
-import { qk, useAiKey } from '@/lib/queries';
+import { hasNothingToShow, qk, useAiKey } from '@/lib/queries';
 import { practiceHref, topicsOf, trackForTopic } from '@/lib/track';
 import { useTrack } from '@/lib/track-hooks';
 import { cn } from '@/lib/utils';
@@ -380,7 +380,7 @@ export function QuestionBank({ topic }: { topic: string }) {
         ) : (
           <OverviewSkeleton />
         )
-      ) : bank.isError ? (
+      ) : hasNothingToShow(bank) ? (
         <div className="mt-6 rounded-lg border border-border bg-surface">
           <ErrorState
             error={bank.error}
@@ -784,7 +784,10 @@ function QuestionPane({
               <Skeleton className="h-12 w-full" />
               <Skeleton className="h-12 w-full" />
             </div>
-          ) : detail.isError && item.status !== 'unanswered' && !local.feedback && !local.retry ? (
+          ) : hasNothingToShow(detail) &&
+            item.status !== 'unanswered' &&
+            !local.feedback &&
+            !local.retry ? (
             <ErrorState error={detail.error} onRetry={() => detail.refetch()} compact />
           ) : (
             <AnswerInput

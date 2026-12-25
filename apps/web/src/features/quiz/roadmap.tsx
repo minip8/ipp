@@ -21,7 +21,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { api } from '@/lib/api';
 import { formatPercent, plural } from '@/lib/format';
-import { qk } from '@/lib/queries';
+import { hasNothingToShow, qk } from '@/lib/queries';
 import { storage } from '@/lib/storage';
 import { interviewsHref, misplacedTopic, tabHref, topicsOf } from '@/lib/track';
 import { cn } from '@/lib/utils';
@@ -607,7 +607,7 @@ export function QuizRoadmap({ track }: { track: Track }) {
     params.set({ [ROADMAP_TOPIC_PARAM]: next, [ROADMAP_NODE_PARAM]: null });
 
   if (roadmap.isPending || elsewhere) return <RoadmapSkeleton />;
-  if (roadmap.isError)
+  if (hasNothingToShow(roadmap))
     return (
       <Card>
         <ErrorState error={roadmap.error} onRetry={() => roadmap.refetch()} />

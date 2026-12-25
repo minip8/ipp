@@ -11,7 +11,7 @@ import { Dialog as D } from 'radix-ui';
 import { useCallback, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api';
-import { qk } from '@/lib/queries';
+import { hasNothingToShow, qk } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 import { BankBrowser } from './bank-browser';
 import { OnlyYouBadge } from './host-desk';
@@ -90,7 +90,7 @@ export function HostBankSheet({ compact }: { compact: boolean }) {
             onQuery={onQuery}
             view={view}
             loading={page.isFetching}
-            error={page.error}
+            error={hasNothingToShow(page) ? page.error : null}
             onRetry={() => void page.refetch()}
             actions={(item) => {
               const id = item.question.id;

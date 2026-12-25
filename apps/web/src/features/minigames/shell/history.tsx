@@ -15,7 +15,7 @@ import {
 import { alreadyGone } from '@/features/delete-history/logic';
 import { api } from '@/lib/api';
 import { formatRelative, plural } from '@/lib/format';
-import { qk } from '@/lib/queries';
+import { hasNothingToShow, qk } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 import { bestFor, clearHistoryCopy, modeLabel, runDeleteCopy, withoutRun } from './logic';
 import type { AnyMinigameModule } from './types';
@@ -85,7 +85,7 @@ export function MinigameHistoryPanel({
           <Skeleton className="h-10 w-full" />
           <Skeleton className="h-10 w-full" />
         </div>
-      ) : history.isError ? (
+      ) : hasNothingToShow(history) ? (
         <ErrorState error={history.error} onRetry={() => history.refetch()} compact />
       ) : !data || data.runs.length === 0 ? (
         <EmptyState icon={Gamepad2Icon} title="No runs yet">

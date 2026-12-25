@@ -7,7 +7,7 @@ import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { api } from '@/lib/api';
 import { formatRelative } from '@/lib/format';
-import { qk } from '@/lib/queries';
+import { hasNothingToShow, qk } from '@/lib/queries';
 
 export function ConnectedEditors() {
   const qc = useQueryClient();
@@ -29,7 +29,7 @@ export function ConnectedEditors() {
           <div className="p-4" role="status" aria-busy="true" aria-label="Loading">
             <Skeleton className="h-12 w-full" />
           </div>
-        ) : editors.isError ? (
+        ) : hasNothingToShow(editors) ? (
           <ErrorState error={editors.error} onRetry={() => editors.refetch()} compact />
         ) : editors.data.length === 0 ? (
           <EmptyState icon={CodeXmlIcon} title="No editor is connected">

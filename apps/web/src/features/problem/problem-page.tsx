@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ApiRequestError, api } from '@/lib/api';
-import { qk, useProblemProgress } from '@/lib/queries';
+import { hasNothingToShow, qk, useProblemProgress } from '@/lib/queries';
 import { libraryHref } from '@/lib/track';
 import { Attempts } from './attempts';
 import { LocalRuns } from './local-runs';
@@ -36,7 +36,7 @@ export function ProblemPage({ slug }: { slug: string }) {
           <Skeleton className="h-7 w-64" />
           <Skeleton className="mt-6 h-96 w-full" />
         </div>
-      ) : problem.isError ? (
+      ) : hasNothingToShow(problem) ? (
         <Card className="mt-4">
           {problem.error instanceof ApiRequestError && problem.error.isNotFound ? (
             <EmptyState

@@ -21,6 +21,7 @@ import {
   LockIcon,
   MessageCircleQuestionIcon,
   PlayIcon,
+  RotateCwIcon,
   SendIcon,
   XIcon,
 } from 'lucide-react';
@@ -696,6 +697,17 @@ export function HostDesk({ compact }: { compact: boolean }) {
         <h2 className="text-sm font-medium">Your desk</h2>
         <OnlyYouBadge />
       </header>
+      {room.outdated && !room.error && (
+        <p
+          role="status"
+          className="flex shrink-0 items-center gap-2 border-b border-border bg-warn-soft px-4 py-1.5 text-xs text-warn-text"
+        >
+          Could not refresh your desk.
+          <Button size="xs" variant="ghost" className="max-lg:h-9" onClick={room.refetch}>
+            <RotateCwIcon /> Try again
+          </Button>
+        </p>
+      )}
       {compact ? (
         <div className="min-h-0 flex-1 overflow-y-auto">
           <div className={cn(open && 'h-[min(78dvh,640px)] border-b border-border')}>{now}</div>

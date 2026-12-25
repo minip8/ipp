@@ -9,7 +9,7 @@ import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { ApiRequestError, api } from '@/lib/api';
-import { qk, useMe } from '@/lib/queries';
+import { hasNothingToShow, qk, useMe } from '@/lib/queries';
 
 const isGone = (e: unknown) => e instanceof ApiRequestError && e.isNotFound;
 
@@ -38,7 +38,8 @@ export function ConnectEditor({ code }: { code: string }) {
         website” again.
       </EmptyState>
     );
-  else if (info.isError) body = <ErrorState error={info.error} onRetry={() => info.refetch()} />;
+  else if (hasNothingToShow(info))
+    body = <ErrorState error={info.error} onRetry={() => info.refetch()} />;
   else if (decide.isSuccess)
     body = decide.variables ? (
       <EmptyState

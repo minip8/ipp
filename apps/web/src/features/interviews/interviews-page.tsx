@@ -10,7 +10,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { DeletePadDialog } from '@/features/delete-pad/delete-pad-dialog';
 import type { DeleteTarget } from '@/features/delete-pad/logic';
 import { api } from '@/lib/api';
-import { qk } from '@/lib/queries';
+import { hasNothingToShow, qk } from '@/lib/queries';
 import { INTERVIEW_VIEWS } from '@/lib/track';
 import { cn } from '@/lib/utils';
 import { interviewFigures, rowsInTrack } from './logic';
@@ -27,7 +27,7 @@ export function InterviewsPage({ track }: { track: Track }) {
     [interviews.data, pads.data, track],
   );
   const [toDelete, setToDelete] = useState<DeleteTarget | null>(null);
-  const failed = pads.isError ? pads : interviews.isError ? interviews : null;
+  const failed = hasNothingToShow(pads) ? pads : hasNothingToShow(interviews) ? interviews : null;
 
   return (
     <div
