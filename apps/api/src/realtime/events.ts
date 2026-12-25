@@ -44,7 +44,7 @@ export class EventsGateway {
       close: (code, reason) => ws.close(code, reason),
     };
     ctx.rooms.join(padId, client);
-    void closeIfRemoved(ctx, padId, userId, () => ws.close(4404, 'pad-deleted'));
+    void closeIfRemoved(ctx, padId, userId, (code, reason) => ws.close(code, reason));
     ws.on('close', () => {
       ctx.rooms.leave(padId, client);
       if (ctx.rooms.count(padId) === 0 && ctx.collab.connectionCount(padId) === 0)

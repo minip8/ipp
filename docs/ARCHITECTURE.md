@@ -81,6 +81,8 @@ A pad is `practice` (AI interviewer) or `room` (a person interviews), and `codin
 - **Rooms.** A candidate joins by link with only a name, as a guest user; that is the only way a guest
   is created. A candidate's runs count against the host's allowance, so minting guests buys no runs.
   Deleting a room deletes guests who are in no other room.
+  Removing someone replaces the link in the same transaction, and joining locks the same row, so a
+  join under way is undone or refused. A socket checks membership again once it is registered.
 - **Quant rounds.** Questions are asked one by one on a scratchpad. The server keeps every book of the
   round; the interviewer only says what to say and which step to ask for. A step names the version it
   was decided on and is refused as `stale` if the round moved on. A sweeper applies the clock when

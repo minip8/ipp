@@ -20,13 +20,14 @@ export async function closeIfRemoved(
   ctx: Ctx,
   padId: string,
   userId: string,
-  close: () => void,
+  close: (code: number, reason: string) => void,
 ): Promise<void> {
   try {
-    if (!(await isMember(ctx, padId, userId))) close();
+    if (!(await isMember(ctx, padId, userId))) close(4404, 'pad-deleted');
   } catch (err) {
+    // Unknown: let the browser connect again.
     ctx.log.error({ err, padId }, 'checking a new socket failed');
-    close();
+    close(1011, 'try-again');
   }
 }
 
