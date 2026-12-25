@@ -155,6 +155,9 @@ describe('resetting', () => {
       ).status;
     expect(await library()).toBe(200);
 
+    const waiting = (await client().post('/api/ext/connect', { label: 'VS Code' })).json;
+    await c.post(`/api/editors/connect/${waiting.userCode}`, { approve: true });
+
     const { token: older } = await tokenFor(email);
     const { token } = await tokenFor(email);
     expect((await reset(token, 'short')).status).toBe(400);
@@ -163,6 +166,9 @@ describe('resetting', () => {
 
     expect((await c.get('/api/me')).status).toBe(401);
     expect(await library()).toBe(401);
+    expect(
+      (await client().post('/api/ext/connect/token', { deviceCode: waiting.deviceCode })).json,
+    ).toEqual({ status: 'denied' });
     expect((await reset(token, 'and once more')).status).toBe(400);
     expect((await reset(older, 'and once more')).status).toBe(400);
     const signIn = (password: string) =>

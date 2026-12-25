@@ -1,6 +1,7 @@
-import { editorTokens, verification } from '@ipp/db';
+import { verification } from '@ipp/db';
 import { eq } from '@ipp/db/orm';
 import type { Ctx } from '../context';
+import { revokeEditors } from '../editors/connect';
 
 /** "Service restart": a browser connects again by itself, which needs a session that still counts. */
 const RECONNECT = { code: 1012, reason: 'session-changed' } as const;
@@ -20,7 +21,7 @@ export async function forgetResetLinks(ctx: Ctx, userId: string): Promise<void> 
 /** Better Auth has ended the sessions. Whoever had the account may also have connected an editor. */
 export async function afterPasswordReset(ctx: Ctx, userId: string): Promise<void> {
   await forgetResetLinks(ctx, userId);
-  await ctx.db.delete(editorTokens).where(eq(editorTokens.userId, userId));
+  await revokeEditors(ctx, userId);
   dropUserSockets(ctx, userId);
   ctx.log.info({ userId }, 'password reset');
 }
