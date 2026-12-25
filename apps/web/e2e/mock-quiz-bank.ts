@@ -5,8 +5,12 @@ import {
   QuizBankQuestion,
   type QuizQuestionStatus,
   type QuizResponse,
+  type QuizSearchQuery,
+  QuizSearchResults,
   type QuizTopic,
   SubmitStandaloneAnswerRequest,
+  searchWords,
+  topicInTrack,
 } from '@ipp/contracts';
 import {
   QUIZ_BANK_FEEDBACK,
@@ -53,6 +57,24 @@ export class MockQuizBank {
       score: a && !a.feedback.needsSelfGrade ? a.feedback.score : null,
       answeredAt: a?.at ?? null,
     };
+  }
+
+  search({ track, q }: QuizSearchQuery, topics: QuizTopic[]) {
+    const words = searchWords(q);
+    const found = [...this.questions, ...this.quant, ...this.extra].filter((question) => {
+      const { subtopic, prompt, code, choices } = question;
+      const text = [subtopic, prompt, code?.source, ...(choices ?? []).map((c) => c.text)];
+      return words.every((w) => text.join('\n').toLowerCase().includes(w));
+    });
+    return QuizSearchResults.parse({
+      topics: topics
+        .filter((t) => topicInTrack(t, track))
+        .map((t) => {
+          const of = found.filter((question) => question.topic === t.slug);
+          return { slug: t.slug, title: t.title, count: of.length, questions: of.slice(0, 5) };
+        })
+        .filter((t) => t.count > 0),
+    });
   }
 
   handle(

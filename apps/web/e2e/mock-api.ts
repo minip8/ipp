@@ -35,6 +35,7 @@ import {
   QuizHistoryPage,
   QuizHistoryQuery,
   type QuizRoadmapTopic,
+  QuizSearchQuery,
   type QuizTopicStats,
   RecordDrillRunRequest,
   type RecordDrillRunResponse,
@@ -96,6 +97,14 @@ import { MockQuantRounds } from './mock-quant-round';
 import { MockQuizBank } from './mock-quiz-bank';
 
 type RunScript = (id: string, mode: Run['mode']) => Run;
+
+const withTimeLeft = (a: QuizAttempt): QuizAttempt => ({
+  ...a,
+  timeLeftMs:
+    a.timeLimitSec === null || a.status === 'finished'
+      ? null
+      : Math.max(0, Date.parse(a.startedAt) + a.timeLimitSec * 1000 - Date.now()),
+});
 
 export class MockBackend {
   signedIn = true;
@@ -975,6 +984,8 @@ export class MockBackend {
       );
     if (path === '/api/quiz/topics') return this.quizTopics;
     if (path === '/api/quiz/roadmap') return this.quizRoadmap;
+    if (path === '/api/quiz/search')
+      return this.quizBank.search(QuizSearchQuery.parse(Object.fromEntries(q)), this.quizTopics);
     const bank = this.quizBank.handle(
       method,
       path,
@@ -1022,6 +1033,19 @@ export class MockBackend {
         this.attempts.set(a.id, a);
         return a;
       }
+      if ('review' in req) {
+        const { review } = req;
+        const topics = this.quizTopics.filter((t) => topicInTrack(t, review) && t.due);
+        if (topics.length === 0)
+          return this.status(409, 'nothing_due', 'Nothing is due for review');
+        const a = makeAttempt({
+          id: uuid(),
+          topics: topics.map((t) => t.slug),
+          questions: QUIZ_QUESTIONS.slice(0, 2) as unknown as QuizAttempt['questions'],
+        });
+        this.attempts.set(a.id, a);
+        return a;
+      }
       const onTopics = new Set(
         this.quizRoadmap
           .filter((t) => req.topics.includes(t.slug))
@@ -1035,16 +1059,22 @@ export class MockBackend {
         ...(req.topics.some((t) => !isQuant(t)) ? QUIZ_QUESTIONS : []),
         ...(req.topics.some(isQuant) ? QUANT_QUESTIONS : []),
       ];
+      const questions = pool.filter(
+        (q) =>
+          (q.type === 'short') === (req.mode === 'discussion') && q.type === (req.type ?? q.type),
+      ) as unknown as QuizAttempt['questions'];
       const a = makeAttempt({
         id: uuid(),
         mode: req.mode,
         topics: req.topics,
-        questions: pool.filter(
-          (q) => (q.type === 'short') === (req.mode === 'discussion'),
-        ) as unknown as QuizAttempt['questions'],
+        questions,
+        startedAt: new Date().toISOString(),
+        timeLimitSec: req.minutesPerQuestion
+          ? req.minutesPerQuestion * 60 * questions.length
+          : null,
       });
       this.attempts.set(a.id, a);
-      return a;
+      return withTimeLeft(a);
     }
     r = m(/^\/api\/quiz\/attempts\/([0-9a-f-]{36})(\/.*)?$/);
     if (r) {
@@ -1063,9 +1093,11 @@ export class MockBackend {
         this.attempts.set(id, a);
       }
       const rest = r[2] ?? '';
-      if (rest === '' && method === 'GET') return a;
+      if (rest === '' && method === 'GET') return withTimeLeft(a);
       if (rest === '/answers' && method === 'POST') {
         const req = SubmitAnswerRequest.parse(body);
+        if (a.status === 'finished')
+          return this.status(409, 'attempt_finished', 'This attempt is finished');
         a.responses[req.questionId] = req.response;
         const fb = QUIZ_FEEDBACK[req.questionId]?.(req.response);
         if (!fb) return this.status(400, 'bad_question', 'Unknown question.');
