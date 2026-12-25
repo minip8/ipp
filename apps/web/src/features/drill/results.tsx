@@ -1,12 +1,25 @@
 'use client';
-import { DRILL_CATEGORY_INFO, type DrillConfig, isFullMix } from '@ipp/contracts';
-import { CheckIcon, RotateCwIcon, SlidersHorizontalIcon, TrophyIcon, XIcon } from 'lucide-react';
+import {
+  DRILL_CATEGORY_INFO,
+  type DrillCategoryResult,
+  type DrillConfig,
+  type DrillRun,
+  isFullMix,
+} from '@ipp/contracts';
+import {
+  CheckIcon,
+  PlayIcon,
+  RotateCwIcon,
+  SlidersHorizontalIcon,
+  TrophyIcon,
+  XIcon,
+} from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
-import { Spinner } from '@/components/ui/spinner';
 import { ResultHeading } from '@/features/minigames/shell/kit';
-import { errorMessage } from '@/lib/api';
+import { RunDate } from '@/features/minigames/shell/past-run';
+import { type RunSaver, SaveNote } from '@/features/minigames/shell/run-saver';
 import { formatClock, formatPercent, plural } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import {
@@ -16,14 +29,10 @@ import {
   estimateRange,
   formatPace,
   formatSeconds,
+  runAccuracy,
+  setupLabel,
   summarize,
 } from './logic';
-
-export type SaveState =
-  | { status: 'skipped' }
-  | { status: 'pending' }
-  | { status: 'saved'; newBest: boolean }
-  | { status: 'failed'; error: unknown };
 
 export interface FinishedRun {
   config: DrillConfig;
@@ -61,42 +70,21 @@ function Stat({
   );
 }
 
-function SaveNote({
-  save,
+function DrillSaveNote({
+  saver,
   config,
   bestScore,
-  onRetry,
 }: {
-  save: SaveState;
+  saver: RunSaver | null;
   config: DrillConfig;
   bestScore: number | null;
-  onRetry: () => void;
 }) {
   const full = isFullMix(config);
-  if (save.status === 'skipped')
+  if (!saver)
     return (
       <p className="text-sm text-fg-muted">Nothing was answered, so this run was not saved.</p>
     );
-  if (save.status === 'pending')
-    return (
-      <p className="flex items-center gap-2 text-sm text-fg-muted" role="status">
-        <Spinner className="size-3.5" />
-        Saving to your history…
-      </p>
-    );
-  if (save.status === 'failed')
-    return (
-      <div
-        role="alert"
-        className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-bad/30 bg-bad-soft px-3 py-2 text-sm text-bad-text"
-      >
-        <span className="min-w-0 flex-1">This run was not saved: {errorMessage(save.error)}</span>
-        <Button size="sm" variant="secondary" onClick={onRetry}>
-          <RotateCwIcon />
-          Retry
-        </Button>
-      </div>
-    );
+  if (saver.state.status !== 'saved') return <SaveNote saver={saver} />;
   return (
     <p className="flex items-start gap-1.5 text-sm text-fg-muted" role="status">
       <CheckIcon className="mt-0.5 size-3.5 shrink-0 text-ok" aria-hidden />
@@ -104,7 +92,7 @@ function SaveNote({
         Saved to your history.
         {!full
           ? ' Not every category was on, so it does not count towards a best.'
-          : !save.newBest && bestScore !== null
+          : !saver.state.data.newBest && bestScore !== null
             ? ` Your best here is ${bestScore}.`
             : ''}
       </span>
@@ -112,7 +100,15 @@ function SaveNote({
   );
 }
 
-function CategoryTable({ rows, slowest }: { rows: CategorySummary[]; slowest: string | null }) {
+function CategoryTable({
+  rows,
+  slowest = null,
+}: {
+  /** Without `meanMs` for a past run: what is stored has no times. */
+  rows: (DrillCategoryResult & Partial<Pick<CategorySummary, 'meanMs'>>)[];
+  slowest?: string | null;
+}) {
+  const timed = rows.some((r) => r.meanMs !== undefined);
   return (
     <table className="w-full text-sm" data-testid="drill-categories">
       <thead>
@@ -126,13 +122,18 @@ function CategoryTable({ rows, slowest }: { rows: CategorySummary[]; slowest: st
           <th scope="col" className="px-1.5 py-2 text-right font-medium sm:px-2">
             Wrong
           </th>
-          <th scope="col" className="px-1.5 py-2 text-right font-medium sm:px-2">
+          <th
+            scope="col"
+            className={cn('px-1.5 py-2 text-right font-medium sm:px-2', !timed && 'pr-4 sm:pr-4')}
+          >
             Skipped
           </th>
-          <th scope="col" className="py-2 pr-4 pl-2 text-right font-medium">
-            <span className="max-sm:hidden">Time each</span>
-            <span className="sm:hidden">Each</span>
-          </th>
+          {timed && (
+            <th scope="col" className="py-2 pr-4 pl-2 text-right font-medium">
+              <span className="max-sm:hidden">Time each</span>
+              <span className="sm:hidden">Each</span>
+            </th>
+          )}
         </tr>
       </thead>
       <tbody>
@@ -146,10 +147,14 @@ function CategoryTable({ rows, slowest }: { rows: CategorySummary[]; slowest: st
             </th>
             <td className="px-1.5 py-2 text-right tabular sm:px-2">{r.correct}</td>
             <td className="px-1.5 py-2 text-right tabular sm:px-2">{r.wrong}</td>
-            <td className="px-1.5 py-2 text-right tabular sm:px-2">{r.skipped}</td>
-            <td className="py-2 pr-4 pl-1.5 text-right whitespace-nowrap text-fg-muted tabular sm:pl-2">
-              {formatSeconds(r.meanMs)}
+            <td className={cn('px-1.5 py-2 text-right tabular sm:px-2', !timed && 'pr-4 sm:pr-4')}>
+              {r.skipped}
             </td>
+            {r.meanMs !== undefined && (
+              <td className="py-2 pr-4 pl-1.5 text-right whitespace-nowrap text-fg-muted tabular sm:pl-2">
+                {formatSeconds(r.meanMs)}
+              </td>
+            )}
           </tr>
         ))}
       </tbody>
@@ -193,21 +198,20 @@ function ReviewItem({ a }: { a: Answered }) {
 
 export function DrillResults({
   run,
-  save,
+  saver,
   bestScore,
-  onRetry,
   onPlayAgain,
   onChangeSetup,
 }: {
   run: FinishedRun;
-  save: SaveState;
+  /** Null for a run with nothing to save. */
+  saver: RunSaver | null;
   bestScore: number | null;
-  onRetry: () => void;
   onPlayAgain: () => void;
   onChangeSetup: () => void;
 }) {
   const s = summarize(run.answers, run.elapsedMs);
-  const newBest = save.status === 'saved' && save.newBest;
+  const newBest = saver?.state.status === 'saved' && saver.state.data.newBest;
   return (
     <div
       className="grid items-start gap-x-6 gap-y-4 lg:grid-cols-[minmax(0,1fr)_360px]"
@@ -252,7 +256,7 @@ export function DrillResults({
               : `Ran the full ${formatClock(run.config.durationSec)}.`}
           </p>
           <div className="mt-4">
-            <SaveNote save={save} config={run.config} bestScore={bestScore} onRetry={onRetry} />
+            <DrillSaveNote saver={saver} config={run.config} bestScore={bestScore} />
           </div>
           <div className="mt-5 flex flex-col gap-2 sm:flex-row">
             <Button variant="primary" size="lg" onClick={onPlayAgain}>
@@ -298,6 +302,42 @@ export function DrillResults({
           </ul>
         )}
       </Card>
+    </div>
+  );
+}
+
+/** A run from the history: what is stored of it is counts, not its questions. */
+export function PastDrillRun({ run, onPlay }: { run: DrillRun; onPlay: () => void }) {
+  return (
+    <div className="max-w-3xl space-y-4" data-testid="drill-past-run">
+      <Card className="p-4 sm:p-5">
+        <div className="flex flex-col gap-x-10 gap-y-4 sm:flex-row sm:items-end">
+          <div>
+            <ResultHeading className="text-sm text-fg-muted">Score</ResultHeading>
+            <p className="text-4xl font-semibold tracking-tight tabular">{run.score}</p>
+          </div>
+          <dl className="grid flex-1 grid-cols-4 gap-x-3 sm:gap-x-6">
+            <Stat label="Right" value={run.correct} tone="ok" />
+            <Stat label="Wrong" value={run.wrong} tone="bad" />
+            <Stat label="Skipped" value={run.skipped} />
+            <Stat label="Accuracy" value={formatPercent(runAccuracy(run))} />
+          </dl>
+        </div>
+        <p className="mt-4 text-sm">{setupLabel(run.config)}</p>
+        <RunDate at={run.finishedAt} />
+        <Button variant="primary" size="lg" className="mt-5 max-sm:w-full" onClick={onPlay}>
+          <PlayIcon />
+          Play this setup
+        </Button>
+      </Card>
+      {run.byCategory.length > 0 && (
+        <Card aria-labelledby="drill-breakdown-heading">
+          <CardHeader>
+            <CardTitle id="drill-breakdown-heading">By category</CardTitle>
+          </CardHeader>
+          <CategoryTable rows={run.byCategory} />
+        </Card>
+      )}
     </div>
   );
 }

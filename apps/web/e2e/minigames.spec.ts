@@ -74,10 +74,12 @@ test('a game page shows the mode, its rules, the best to beat and the history', 
   await expect(page.getByTestId('mg-rules').getByRole('listitem')).toHaveCount(4);
   await expect(page.getByTestId('mg-rules')).toContainText('in the same order');
   await expect(page.getByTestId('mg-bests')).toHaveText('Forward7Reverse5Sorted—');
-  await expect(page.getByTestId('mg-runs').getByRole('listitem')).toHaveCount(3);
-  await expect(page.getByTestId('mg-runs').getByRole('listitem').first()).toContainText(
-    '5 of 7 sequences recalled',
-  );
+  const rows = page.getByTestId('mg-runs').getByRole('listitem');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first()).toContainText('5 of 7 sequences recalled');
+  await expect(page.getByTestId('trend-mean')).toHaveText('6.5');
+  await page.getByRole('radio', { name: 'All modes' }).click();
+  await expect(rows).toHaveCount(3);
 
   await page.getByRole('radio', { name: /Reverse/ }).check();
   await expect(page.getByTestId('mg-best')).toHaveText('Your best at Reverse: 5 digits');
@@ -114,8 +116,8 @@ test('a finished run is recorded with the score the server computes, and can set
   expect(backend.minigames.recorded[0]).toMatchObject({ game: 'digit-span', mode: 'reverse' });
 
   await page.getByRole('button', { name: 'Change mode' }).click();
-  await expect(page.getByTestId('mg-runs').getByRole('listitem')).toHaveCount(4);
-  await expect(page.getByRole('radio', { name: /Reverse/ })).toBeChecked();
+  await expect(page.getByTestId('mg-runs').getByRole('listitem')).toHaveCount(2);
+  await expect(page.getByRole('radio', { name: /Reverse/ }).first()).toBeChecked();
 });
 
 test('a run that fails to save can be retried, and the results stand meanwhile', async ({
@@ -133,6 +135,7 @@ test('a run that fails to save can be retried, and the results stand meanwhile',
   await page.keyboard.press('Enter');
   await page.clock.runFor(1500);
   await page.getByTestId('mg-stop').click();
+  await page.getByTestId('mg-stop-confirm').click();
   await finished(page);
   await expect(resultScore(page)).toHaveText('3');
   await expect(page.getByTestId('mg-save')).toContainText('This run was not saved');
@@ -158,6 +161,7 @@ test('a run can be deleted, handing its best on, and the history cleared', async
   const backend = await setup(page);
   await page.goto(gamePath('digit-span'));
   const rows = page.getByTestId('mg-runs').getByRole('listitem');
+  await page.getByRole('radio', { name: 'All modes' }).click();
   await expect(rows).toHaveCount(3);
   await rows
     .first()

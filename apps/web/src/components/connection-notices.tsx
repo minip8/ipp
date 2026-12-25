@@ -1,19 +1,13 @@
 'use client';
-import { onlineManager } from '@tanstack/react-query';
 import { LogInIcon, WifiOffIcon } from 'lucide-react';
 import { usePathname } from 'next/navigation';
-import { useSyncExternalStore } from 'react';
+import { useOnline } from '@/lib/online';
 import { useKnownMe } from '@/lib/queries';
 import { useSessionEnded } from '@/lib/session';
 import { Button } from './ui/button';
 
 export function OfflineBar() {
-  const online = useSyncExternalStore(
-    (l) => onlineManager.subscribe(l),
-    () => onlineManager.isOnline(),
-    () => true,
-  );
-  if (online) return null;
+  if (useOnline()) return null;
   return (
     <p
       role="status"

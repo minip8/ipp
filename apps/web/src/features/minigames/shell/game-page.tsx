@@ -1,6 +1,6 @@
 'use client';
 import { MINIGAME_SPECS, type Minigame, minigameMode, minigameScore } from '@ipp/contracts';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import {
   CheckIcon,
   ChevronLeftIcon,
@@ -11,28 +11,32 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { ErrorState } from '@/components/states';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Spinner } from '@/components/ui/spinner';
-import { api, errorMessage } from '@/lib/api';
+import { api } from '@/lib/api';
 import { hasNothingToShow, qk } from '@/lib/queries';
 import { storage } from '@/lib/storage';
-import { GAMES_HREF } from '@/lib/track';
+import { GAMES_HREF, gameHref } from '@/lib/track';
 import { cn } from '@/lib/utils';
 import { MinigameHistoryPanel } from './history';
 import { ResultHeading } from './kit';
-import { bestFor, MODES_KEY, rememberedMode, seedFor, withMode } from './logic';
+import { bestFor, MODES_KEY, modeLabel, rememberedMode, seedFor, withMode } from './logic';
+import { BackToSetup, PastRun, RunDate } from './past-run';
 import { MINIGAME_LOADERS } from './registry';
 import { parseSeed } from './rng';
+import { useRunGuard } from './run-guard';
+import { closePastRun, usePastRun } from './run-link';
+import { SaveNote, UnsavedRuns, useRunSaver } from './run-saver';
+import type { AnyMinigameModule } from './types';
 
 type Phase =
   | { name: 'setup' }
   | { name: 'run'; id: number; mode: string; seed: number; startedAt: number }
-  | { name: 'results'; id: number; mode: string; result: unknown; elapsedMs: number };
+  | { name: 'results'; id: number; mode: string; result: unknown };
 
 function randomSeed(): number {
   const a = new Uint32Array(1);
@@ -54,6 +58,69 @@ function BackToGames() {
   );
 }
 
+/** A run's score and its review: as it ends, and again from the history. */
+function RunReport({
+  game,
+  mode,
+  result,
+  score,
+  Review,
+  newBest,
+  actions,
+  children,
+}: {
+  game: Minigame;
+  mode: string;
+  result: unknown;
+  /** As stored, for a past run. */
+  score?: number;
+  Review: AnyMinigameModule['Review'];
+  newBest?: boolean;
+  actions: ReactNode;
+  children: ReactNode;
+}) {
+  const spec = MINIGAME_SPECS[game];
+  // A result the game's own schema refuses was never one, or is from an older version of it.
+  const parsed = spec.result.safeParse(result);
+  return (
+    <div className="mt-5 max-w-3xl space-y-4" data-testid="mg-results">
+      <Card aria-labelledby="mg-result-heading">
+        <div className="flex flex-wrap items-end gap-x-8 gap-y-4 p-4 sm:p-5">
+          <div>
+            <ResultHeading id="mg-result-heading" className="text-xs font-medium text-fg-muted">
+              Score · {modeLabel(game, mode)}
+            </ResultHeading>
+            <p className="mt-1 flex items-baseline gap-2">
+              <span
+                className="text-4xl font-semibold tracking-tight tabular"
+                data-testid="mg-result-score"
+              >
+                {score ?? (parsed.success ? minigameScore(game, mode, parsed.data) : 0)}
+              </span>
+              <span className="text-sm text-fg-muted">{spec.scoreUnit}</span>
+              {newBest && (
+                <Badge tone="ok" className="h-6 px-2 text-xs" data-testid="mg-new-best">
+                  <TrophyIcon /> New best
+                </Badge>
+              )}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2 sm:ml-auto">{actions}</div>
+        </div>
+        <div className="border-t border-border px-4 py-3 sm:px-5">{children}</div>
+      </Card>
+      {parsed.success && (
+        <Card aria-labelledby="mg-review-heading" data-testid="mg-review">
+          <CardHeader>
+            <CardTitle id="mg-review-heading">This run</CardTitle>
+          </CardHeader>
+          <Review mode={mode} result={parsed.data} />
+        </Card>
+      )}
+    </div>
+  );
+}
+
 export function MinigamePage({ game }: { game: Minigame }) {
   const spec = MINIGAME_SPECS[game];
   const urlSeed = parseSeed(useSearchParams().get('seed'));
@@ -63,7 +130,6 @@ export function MinigamePage({ game }: { game: Minigame }) {
   const [phase, setPhase] = useState<Phase>({ name: 'setup' });
   const runCount = useRef(0);
   const keyboard = useRef<HTMLInputElement>(null);
-  const qc = useQueryClient();
   const module = useQuery({
     queryKey: ['minigame-module', game],
     queryFn: MINIGAME_LOADERS[game],
@@ -74,13 +140,9 @@ export function MinigamePage({ game }: { game: Minigame }) {
     queryKey: qk.minigameRuns(game),
     queryFn: () => api.minigameRuns(game),
   });
-  const record = useMutation({
-    mutationFn: api.recordMinigameRun,
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: qk.minigameRuns(game) });
-      void qc.invalidateQueries({ queryKey: qk.minigames, exact: true });
-    },
-  });
+  const saver = useRunSaver();
+  const guard = useRunGuard(phase.name === 'run' ? spec.maxElapsedMs(phase.mode) : null);
+  const pastRun = usePastRun();
 
   const choose = (m: string) => {
     setMode(m);
@@ -90,7 +152,8 @@ export function MinigamePage({ game }: { game: Minigame }) {
   const start = (m: string) => {
     if (module.data?.keyboard?.(m)) keyboard.current?.focus({ preventScroll: true });
     const id = runCount.current++;
-    record.reset();
+    closePastRun();
+    guard.begin();
     window.scrollTo(0, 0);
     setPhase({
       name: 'run',
@@ -102,14 +165,19 @@ export function MinigamePage({ game }: { game: Minigame }) {
   };
 
   const finish = (p: Extract<Phase, { name: 'run' }>, result: unknown) => {
+    guard.ended();
     if (result === null) {
       setPhase({ name: 'setup' });
       return;
     }
-    const elapsedMs = Math.max(0, Math.round(performance.now() - p.startedAt));
+    // A tab that slept wakes long after the run's own clock ended it.
+    const elapsedMs = Math.min(
+      spec.maxElapsedMs(p.mode),
+      Math.max(0, Math.round(performance.now() - p.startedAt)),
+    );
     window.scrollTo(0, 0);
-    setPhase({ name: 'results', id: p.id, mode: p.mode, result, elapsedMs });
-    record.mutate({ game, mode: p.mode, result, elapsedMs });
+    setPhase({ name: 'results', id: p.id, mode: p.mode, result });
+    saver.save({ kind: 'game', body: { game, mode: p.mode, result, elapsedMs } });
   };
 
   const standIn = (
@@ -137,111 +205,109 @@ export function MinigamePage({ game }: { game: Minigame }) {
     return (
       <>
         {standIn}
-        <Play key={phase.id} mode={phase.mode} seed={phase.seed} onOver={(r) => finish(phase, r)} />
+        {guard.guarded(
+          <Play
+            key={phase.id}
+            mode={phase.mode}
+            seed={phase.seed}
+            onOver={(r) => finish(phase, r)}
+          />,
+        )}
       </>
     );
   }
 
   if (phase.name === 'results' && module.data) {
-    const Review = module.data.Review;
-    // A result the game's own schema refuses was never one: the score stands at nothing.
-    const parsed = spec.result.safeParse(phase.result);
-    const score = parsed.success ? minigameScore(game, phase.mode, parsed.data) : 0;
     const best = history.data ? bestFor(history.data.bests, game, phase.mode) : null;
-    const modeName = minigameMode(spec, phase.mode)?.label ?? phase.mode;
+    const modeName = modeLabel(game, phase.mode);
+    const saved = saver.state.status === 'saved' ? saver.state.data : null;
+    const before = saved && 'previousBest' in saved && !saved.newBest ? saved.previousBest : null;
     return (
       <>
         {standIn}
         <div className={PAGE}>
           <BackToGames />
           <h1 className="mt-2 text-xl font-semibold tracking-tight">{spec.title}</h1>
-          <div className="mt-5 max-w-3xl space-y-4" data-testid="mg-results">
-            <Card aria-labelledby="mg-result-heading">
-              <div className="flex flex-wrap items-end gap-x-8 gap-y-4 p-4 sm:p-5">
-                <div>
-                  <ResultHeading
-                    id="mg-result-heading"
-                    className="text-xs font-medium text-fg-muted"
+          <RunReport
+            game={game}
+            mode={phase.mode}
+            result={phase.result}
+            Review={module.data.Review}
+            newBest={saved?.newBest}
+            actions={
+              <>
+                <Button variant="primary" size="lg" onClick={() => start(phase.mode)}>
+                  <RotateCwIcon />
+                  Play again
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="lg"
+                  onClick={() => {
+                    setMode(phase.mode);
+                    setPhase({ name: 'setup' });
+                  }}
+                >
+                  <SlidersHorizontalIcon />
+                  Change mode
+                </Button>
+              </>
+            }
+          >
+            <div data-testid="mg-save">
+              {saved ? (
+                <p className="flex items-start gap-1.5 text-sm text-fg-muted" role="status">
+                  <CheckIcon className="mt-0.5 size-3.5 shrink-0 text-ok" aria-hidden />
+                  <span>
+                    Saved to your history.
+                    {before !== null
+                      ? ` Your best at ${modeName} is ${Math.max(before, best?.score ?? before)}.`
+                      : ''}
+                  </span>
+                </p>
+              ) : (
+                <SaveNote saver={saver} />
+              )}
+            </div>
+          </RunReport>
+        </div>
+      </>
+    );
+  }
+
+  if (pastRun) {
+    const { data } = module;
+    return (
+      <>
+        {standIn}
+        <div className={PAGE}>
+          <BackToSetup href={gameHref(game)}>{spec.title}</BackToSetup>
+          <h1 className="mt-2 text-xl font-semibold tracking-tight">{spec.title}</h1>
+          <div className="mt-5">
+            <PastRun id={pastRun} history={history}>
+              {(run) =>
+                data ? (
+                  <RunReport
+                    key={run.id}
+                    game={game}
+                    mode={run.mode}
+                    result={run.result}
+                    score={run.score}
+                    Review={data.Review}
+                    actions={
+                      <Button variant="primary" size="lg" onClick={() => start(run.mode)}>
+                        <PlayIcon />
+                        Play this mode
+                      </Button>
+                    }
                   >
-                    Score · {modeName}
-                  </ResultHeading>
-                  <p className="mt-1 flex items-baseline gap-2">
-                    <span
-                      className="text-4xl font-semibold tracking-tight tabular"
-                      data-testid="mg-result-score"
-                    >
-                      {score}
-                    </span>
-                    <span className="text-sm text-fg-muted">{spec.scoreUnit}</span>
-                    {record.isSuccess && record.data.newBest && (
-                      <Badge tone="ok" className="h-6 px-2 text-xs" data-testid="mg-new-best">
-                        <TrophyIcon /> New best
-                      </Badge>
-                    )}
-                  </p>
-                </div>
-                <div className="flex flex-wrap gap-2 sm:ml-auto">
-                  <Button variant="primary" size="lg" onClick={() => start(phase.mode)}>
-                    <RotateCwIcon />
-                    Play again
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    size="lg"
-                    onClick={() => {
-                      setMode(phase.mode);
-                      setPhase({ name: 'setup' });
-                    }}
-                  >
-                    <SlidersHorizontalIcon />
-                    Change mode
-                  </Button>
-                </div>
-              </div>
-              <div className="border-t border-border px-4 py-3 sm:px-5" data-testid="mg-save">
-                {record.isError ? (
-                  <div
-                    role="alert"
-                    className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-bad/30 bg-bad-soft px-3 py-2 text-sm text-bad-text"
-                  >
-                    <span className="min-w-0 flex-1">
-                      This run was not saved: {errorMessage(record.error)}
-                    </span>
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => record.variables && record.mutate(record.variables)}
-                    >
-                      <RotateCwIcon />
-                      Retry
-                    </Button>
-                  </div>
-                ) : record.isSuccess ? (
-                  <p className="flex items-start gap-1.5 text-sm text-fg-muted" role="status">
-                    <CheckIcon className="mt-0.5 size-3.5 shrink-0 text-ok" aria-hidden />
-                    <span>
-                      Saved to your history.
-                      {!record.data.newBest && record.data.previousBest !== null
-                        ? ` Your best at ${modeName} is ${Math.max(record.data.previousBest, best?.score ?? record.data.previousBest)}.`
-                        : ''}
-                    </span>
-                  </p>
+                    <RunDate at={run.finishedAt} />
+                  </RunReport>
                 ) : (
-                  <p className="flex items-center gap-2 text-sm text-fg-muted" role="status">
-                    <Spinner className="size-3.5" />
-                    Saving to your history…
-                  </p>
-                )}
-              </div>
-            </Card>
-            {parsed.success && (
-              <Card aria-labelledby="mg-review-heading" data-testid="mg-review">
-                <CardHeader>
-                  <CardTitle id="mg-review-heading">This run</CardTitle>
-                </CardHeader>
-                <Review mode={phase.mode} result={parsed.data} />
-              </Card>
-            )}
+                  <Skeleton className="h-28 w-full max-w-3xl" />
+                )
+              }
+            </PastRun>
           </div>
         </div>
       </>
@@ -256,6 +322,7 @@ export function MinigamePage({ game }: { game: Minigame }) {
       <div className={PAGE}>
         <BackToGames />
         <h1 className="mt-2 text-xl font-semibold tracking-tight">{spec.title}</h1>
+        <UnsavedRuns saver={saver} className="mt-3" />
         <div className="mt-6 grid items-start gap-x-6 gap-y-4 lg:grid-cols-[minmax(0,1fr)_360px]">
           <section
             aria-labelledby="mg-setup-heading"

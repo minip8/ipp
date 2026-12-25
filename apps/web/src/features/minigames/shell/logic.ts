@@ -48,6 +48,29 @@ export function topBest(bests: readonly MinigameBest[], game: Minigame): Minigam
   return top;
 }
 
+const RECENT_RUNS = 5;
+
+interface Trend<R> {
+  /** Oldest first. */
+  runs: R[];
+  best: R;
+  recentMean: number;
+  recentCount: number;
+}
+
+/** What a line of these runs says; they come newest first, all of one mode. Null: too few. */
+export function trendOf<R extends { score: number }>(runs: readonly R[]): Trend<R> | null {
+  if (runs.length < 2) return null;
+  const old = [...runs].reverse();
+  const recent = runs.slice(0, RECENT_RUNS);
+  return {
+    runs: old,
+    best: old.reduce((a, b) => (b.score > a.score ? b : a)),
+    recentMean: recent.reduce((n, r) => n + r.score, 0) / recent.length,
+    recentCount: recent.length,
+  };
+}
+
 const holdsBest = (run: MinigameRun, bests: readonly MinigameBest[]) =>
   bests.some(
     (b) =>

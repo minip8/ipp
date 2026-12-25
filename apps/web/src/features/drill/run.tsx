@@ -16,6 +16,7 @@ import { Kbd } from '@/components/ui/kbd';
  * button) never takes focus from the field and the phone keyboard stays up.
  */
 import { useShake } from '@/features/minigames/shell/kit';
+import { useAtStake, useStopQuestion } from '@/features/minigames/shell/run-guard';
 import { formatClock } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import {
@@ -31,6 +32,7 @@ import {
   runScore,
   spokenQuestion,
   worked,
+  worthRecording,
 } from './logic';
 
 const TICK_MS = 100;
@@ -111,6 +113,11 @@ export function DrillRunScreen({
     onOver(state);
   }, [state, onOver]);
 
+  useAtStake(() => state.phase !== 'over' && worthRecording(state.answers));
+  const { request, question } = useStopQuestion(() =>
+    dispatch({ type: 'stop', now: performance.now() }),
+  );
+
   useShake(field, state.invalid?.count ?? 0);
 
   const running = state.phase === 'running';
@@ -137,7 +144,7 @@ export function DrillRunScreen({
       onMouseDown={keepFocus}
     >
       <h1 className="sr-only">Mental math</h1>
-      <div className="flex items-center gap-4">
+      <div className="flex min-h-8 items-center gap-4">
         <div
           role="timer"
           aria-label="Time left"
@@ -150,20 +157,19 @@ export function DrillRunScreen({
           <TimerIcon className="size-4 text-fg-subtle" aria-hidden />
           {formatClock(seconds)}
         </div>
-        <div className="flex items-baseline gap-1.5 text-sm text-fg-muted">
-          Score
-          <span data-testid="drill-score" className="text-lg font-semibold text-fg tabular">
-            {runScore(state.answers)}
-          </span>
-        </div>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="ml-auto"
-          onClick={() => dispatch({ type: 'stop', now: now() })}
-        >
-          Stop
-        </Button>
+        {question ?? (
+          <>
+            <div className="flex items-baseline gap-1.5 text-sm text-fg-muted">
+              Score
+              <span data-testid="drill-score" className="text-lg font-semibold text-fg tabular">
+                {runScore(state.answers)}
+              </span>
+            </div>
+            <Button variant="ghost" size="sm" className="ml-auto" onClick={request}>
+              Stop
+            </Button>
+          </>
+        )}
       </div>
       <div className="mt-2 h-1 overflow-hidden rounded-full bg-surface-3" aria-hidden>
         <div

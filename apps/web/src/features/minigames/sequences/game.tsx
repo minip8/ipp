@@ -364,7 +364,12 @@ function Play({ mode, seed, onOver }: PlayProps<SequencesResult>) {
             : `Sequence ${Math.min(state.index + 1, count)} of ${count}`
       }
       score={standard ? undefined : runningScore(state)}
-      onStop={() => dispatch({ type: 'stop', now: now() })}
+      onStop={() =>
+        dispatch(
+          standard && resultOf(state) ? { type: 'ask-finish' } : { type: 'stop', now: now() },
+        )
+      }
+      asksItself={standard}
       onEscape={
         // Up to 25 minutes of answers: ask, as Finish does.
         standard && state.phase === 'test'

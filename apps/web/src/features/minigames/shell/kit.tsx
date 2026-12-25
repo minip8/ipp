@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
 import { formatClock } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { useAtStake, useStopQuestion } from './run-guard';
 
 export const now = () => performance.now();
 
@@ -30,6 +31,20 @@ export function useTicker(onTick: (now: number) => void, everyMs = 100) {
   }, [onTick, everyMs]);
 }
 
+/**
+ * Ticks at the moment the game's next event is due. Left to the ticker, what the player answers
+ * would come up to a tick late, and the delay would count as theirs.
+ */
+export function useTickAt(due: number | null, onTick: (now: number) => void) {
+  useEffect(() => {
+    if (due === null) return;
+    // Rounded up: a timer drops the fraction, and a tick before the event does nothing.
+    const wait = Math.max(0, Math.ceil(due - performance.now()));
+    const id = window.setTimeout(() => onTick(performance.now()), wait);
+    return () => window.clearTimeout(id);
+  }, [due, onTick]);
+}
+
 export function useReportOver<S extends { phase: string }, R>(
   state: S,
   resultOf: (s: S) => R,
@@ -41,6 +56,7 @@ export function useReportOver<S extends { phase: string }, R>(
     reported.current = true;
     onOver(resultOf(state));
   }, [state, resultOf, onOver]);
+  useAtStake(() => state.phase !== 'over' && resultOf(state) !== null);
 }
 
 export function useKeepFocus(input: RefObject<HTMLInputElement | null>, on = true) {
@@ -90,6 +106,8 @@ export function useGameKeys(
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+      // The keys of a dialog or menu open over the game are its own.
+      if (e.target instanceof Element && e.target.closest('[role="dialog"], [role="menu"]')) return;
       const pressing = pressesFocused(e);
       if (e.repeat) {
         // The browser clicks a button again for every repeat of a held Enter.
@@ -115,7 +133,8 @@ interface FrameClock {
  * a bar for the clock or the progress; then the game. Text is not selectable, so fast taps and
  * drags never select the page.
  *
- * Escape is Stop, unless the game has something to close first (`onEscape`).
+ * Escape is Stop, unless the game has something to close first (`onEscape`). In a long run that
+ * holds answers Stop asks first, here or, with `asksItself`, in the game.
  */
 export function PlayFrame({
   title,
@@ -125,6 +144,7 @@ export function PlayFrame({
   score,
   onStop,
   onEscape,
+  asksItself,
   wide,
   children,
 }: {
@@ -135,14 +155,17 @@ export function PlayFrame({
   score?: number;
   onStop: () => void;
   onEscape?: () => void;
+  asksItself?: boolean;
   wide?: boolean;
   children: React.ReactNode;
 }) {
   const seconds = clock ? Math.ceil(clock.remainingMs / 1000) : 0;
   const bar = clock ? clock.remainingMs / clock.totalMs : progress;
+  const { request, question } = useStopQuestion(onStop);
+  const stop = asksItself ? onStop : request;
   useGameKeys((key) => {
     if (key !== 'Escape') return false;
-    (onEscape ?? onStop)();
+    (onEscape ?? stop)();
     return true;
   });
   // A click must not leave focus on a button, or the game's Enter and Space would press it again.
@@ -175,30 +198,34 @@ export function PlayFrame({
             {formatClock(seconds)}
           </div>
         )}
-        {status != null && (
-          <p className="min-w-0 truncate text-sm text-fg-muted" data-testid="mg-status">
-            {status}
-          </p>
+        {question ?? (
+          <>
+            {status != null && (
+              <p className="min-w-0 truncate text-sm text-fg-muted" data-testid="mg-status">
+                {status}
+              </p>
+            )}
+            {score !== undefined && (
+              <div className="flex items-baseline gap-1.5 text-sm text-fg-muted">
+                Score
+                <span data-testid="mg-score" className="text-lg font-semibold text-fg tabular">
+                  {score}
+                </span>
+              </div>
+            )}
+            <Button
+              variant="ghost"
+              size="sm"
+              className="ml-auto max-sm:h-9"
+              onClick={stop}
+              aria-keyshortcuts="Escape"
+              data-testid="mg-stop"
+            >
+              Stop
+              <Kbd keys="Escape" className="max-sm:hidden" aria-hidden />
+            </Button>
+          </>
         )}
-        {score !== undefined && (
-          <div className="flex items-baseline gap-1.5 text-sm text-fg-muted">
-            Score
-            <span data-testid="mg-score" className="text-lg font-semibold text-fg tabular">
-              {score}
-            </span>
-          </div>
-        )}
-        <Button
-          variant="ghost"
-          size="sm"
-          className="ml-auto max-sm:h-9"
-          onClick={onStop}
-          aria-keyshortcuts="Escape"
-          data-testid="mg-stop"
-        >
-          Stop
-          <Kbd keys="Escape" className="max-sm:hidden" aria-hidden />
-        </Button>
       </div>
       <div className="mt-2 h-1 overflow-hidden rounded-full bg-surface-3" aria-hidden>
         {bar !== undefined && (
@@ -317,6 +344,28 @@ export function ChoiceButton({
     </button>
   );
 }
+
+/**
+ * A choice whose timing counts: a pointer press answers as it goes down, the moment it is meant.
+ * A click with no pointer behind it (a screen reader, Enter on the focused button) answers too.
+ */
+export function PressButton({
+  onPress,
+  ...props
+}: Omit<React.ComponentProps<typeof ChoiceButton>, 'onClick' | 'onPointerDown'> & {
+  onPress: () => void;
+}) {
+  return <ChoiceButton {...props} {...pressHandlers(onPress)} />;
+}
+
+export const pressHandlers = (onPress: () => void) => ({
+  onPointerDown: (e: React.PointerEvent) => {
+    if (e.button === 0) onPress();
+  },
+  onClick: (e: React.MouseEvent) => {
+    if (e.detail === 0) onPress();
+  },
+});
 
 export function Keypad({
   onDigit,

@@ -1,16 +1,20 @@
 'use client';
 import type { DrillConfig } from '@ipp/contracts';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { ChevronLeftIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useRef, useState } from 'react';
+import { BackToSetup, PastRun } from '@/features/minigames/shell/past-run';
+import { useRunGuard } from '@/features/minigames/shell/run-guard';
+import { closePastRun, usePastRun } from '@/features/minigames/shell/run-link';
+import { UnsavedRuns, useRunSaver } from '@/features/minigames/shell/run-saver';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
-import { GAMES_HREF } from '@/lib/track';
+import { DRILL_HREF, GAMES_HREF } from '@/lib/track';
 import { DrillHistoryPanel } from './history';
 import { bestFor, parseSeed, type RunState, recordRequest, worthRecording } from './logic';
-import { DrillResults, type FinishedRun, type SaveState } from './results';
+import { DrillResults, type FinishedRun, PastDrillRun } from './results';
 import { DrillRunScreen } from './run';
 import { DrillSetup } from './setup';
 import { loadDrillSetup, saveDrillSetup } from './storage';
@@ -46,12 +50,10 @@ export function DrillPage() {
   const [phase, setPhase] = useState<Phase>({ name: 'setup' });
   const runCount = useRef(0);
   const keyboard = useRef<HTMLInputElement>(null);
-  const qc = useQueryClient();
   const history = useQuery({ queryKey: qk.drillRuns, queryFn: api.drillRuns });
-  const record = useMutation({
-    mutationFn: api.recordDrillRun,
-    onSuccess: () => qc.invalidateQueries({ queryKey: qk.drillRuns }),
-  });
+  const saver = useRunSaver();
+  const guard = useRunGuard(phase.name === 'run' ? phase.config.durationSec * 1000 : null);
+  const pastRun = usePastRun();
 
   const update = (c: DrillConfig) => {
     setConfig(c);
@@ -62,12 +64,14 @@ export function DrillPage() {
     keyboard.current?.focus({ preventScroll: true });
     const id = runCount.current++;
     const seed = urlSeed !== null ? (urlSeed + id) >>> 0 : randomSeed();
-    record.reset();
+    closePastRun();
+    guard.begin();
     window.scrollTo(0, 0);
     setPhase({ name: 'run', id, config: c, seed });
   };
 
   const finish = (p: Extract<Phase, { name: 'run' }>, s: RunState) => {
+    guard.ended();
     if (s.endedBy === 'stop' && s.answers.length === 0 && s.startedAt === null) {
       setPhase({ name: 'setup' });
       return;
@@ -80,19 +84,11 @@ export function DrillPage() {
     };
     setPhase({ name: 'results', id: p.id, run });
     if (worthRecording(run.answers))
-      record.mutate(recordRequest(run.config, run.answers, run.elapsedMs));
+      saver.save({
+        kind: 'drill',
+        body: recordRequest(run.config, run.answers, run.elapsedMs),
+      });
   };
-
-  const save: SaveState | null =
-    phase.name !== 'results'
-      ? null
-      : !worthRecording(phase.run.answers)
-        ? { status: 'skipped' }
-        : record.isError
-          ? { status: 'failed', error: record.error }
-          : record.isSuccess
-            ? { status: 'saved', newBest: record.data.newBest }
-            : { status: 'pending' };
 
   return (
     <>
@@ -104,13 +100,15 @@ export function DrillPage() {
         className="pointer-events-none fixed top-0 left-0 size-px opacity-0"
       />
       {phase.name === 'run' ? (
-        <DrillRunScreen
-          key={phase.id}
-          config={phase.config}
-          seed={phase.seed}
-          onOver={(s) => finish(phase, s)}
-        />
-      ) : phase.name === 'results' && save ? (
+        guard.guarded(
+          <DrillRunScreen
+            key={phase.id}
+            config={phase.config}
+            seed={phase.seed}
+            onOver={(s) => finish(phase, s)}
+          />,
+        )
+      ) : phase.name === 'results' ? (
         <div className={PAGE}>
           <BackToGames />
           <h1 className="mt-2 text-xl font-semibold tracking-tight">Mental math</h1>
@@ -118,7 +116,7 @@ export function DrillPage() {
             <DrillResults
               key={phase.id}
               run={phase.run}
-              save={save}
+              saver={worthRecording(phase.run.answers) ? saver : null}
               bestScore={
                 history.data
                   ? (bestFor(
@@ -128,13 +126,22 @@ export function DrillPage() {
                     )?.score ?? null)
                   : null
               }
-              onRetry={() => record.variables && record.mutate(record.variables)}
               onPlayAgain={() => start(phase.run.config)}
               onChangeSetup={() => {
                 setConfig(phase.run.config);
                 setPhase({ name: 'setup' });
               }}
             />
+          </div>
+        </div>
+      ) : pastRun ? (
+        <div className={PAGE}>
+          <BackToSetup href={DRILL_HREF}>Mental math</BackToSetup>
+          <h1 className="mt-2 text-xl font-semibold tracking-tight">Mental math</h1>
+          <div className="mt-5">
+            <PastRun id={pastRun} history={history}>
+              {(run) => <PastDrillRun key={run.id} run={run} onPlay={() => start(run.config)} />}
+            </PastRun>
           </div>
         </div>
       ) : (
@@ -144,6 +151,7 @@ export function DrillPage() {
           <p className="mt-1 max-w-2xl text-sm text-fg-muted">
             A right answer scores a point and a wrong one loses a point.
           </p>
+          <UnsavedRuns saver={saver} className="mt-3" />
           <div className="mt-6 grid items-start gap-x-6 gap-y-4 lg:grid-cols-[minmax(0,1fr)_360px]">
             <DrillSetup
               config={config}

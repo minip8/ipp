@@ -29,6 +29,9 @@ the reported result with `minigameScore`. To add one:
 2. `src/features/minigames/<game>/` with a pure `logic.ts` and `game.tsx`;
 3. its loader in `src/features/minigames/shell/registry.ts`.
 
+`resultOf` must answer during a run too, null while there is nothing to record: Stop and leaving the
+page ask first only when it is not. Answers whose timing is scored use `PressButton` and `useTickAt`.
+
 ## Browser tests
 
 They run on a mock (`e2e/mock-api.ts`, `e2e/fixtures*.ts`), so an endpoint a spec uses must be

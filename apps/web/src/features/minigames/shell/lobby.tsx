@@ -6,7 +6,7 @@ import {
   MINIGAMES,
   type MinigameOverview,
 } from '@ipp/contracts';
-import { useQuery } from '@tanstack/react-query';
+import { type UseQueryResult, useQuery } from '@tanstack/react-query';
 import { InlineError } from '@/components/states';
 import { DrillTile } from '@/features/drill/drill-tile';
 import { api } from '@/lib/api';
@@ -15,15 +15,17 @@ import { qk } from '@/lib/queries';
 import { gameHref } from '@/lib/track';
 import { GameTile } from './game-tile';
 import { modeLabel, topBest } from './logic';
+import { UnsavedRuns, useRunSaver } from './run-saver';
 
 function GameCard({
   game,
-  played,
+  overview,
 }: {
   game: (typeof MINIGAMES)[number];
-  played: MinigameOverview['games'][number] | undefined;
+  overview: UseQueryResult<MinigameOverview>;
 }) {
   const spec = MINIGAME_SPECS[game];
+  const played = overview.data?.games.find((g) => g.game === game);
   const best = played ? topBest(played.bests, game) : null;
   return (
     <GameTile
@@ -31,14 +33,26 @@ function GameCard({
       testId={`mg-card-${game}`}
       title={spec.title}
       blurb={spec.blurb}
-      best={
-        best && played ? (
-          <>
-            Best <span className="font-semibold text-fg tabular">{best.score}</span>
-            {spec.modes.length > 1 && <> at {modeLabel(game, best.mode)}</>} ·{' '}
-            {plural(played.runs, 'run')}
-          </>
-        ) : null
+      loading={overview.isPending}
+      played={
+        !overview.data
+          ? undefined
+          : played
+            ? {
+                best: best !== null,
+                text: (
+                  <>
+                    {best && (
+                      <>
+                        Best <span className="font-semibold text-fg tabular">{best.score}</span>
+                        {spec.modes.length > 1 && <> at {modeLabel(game, best.mode)}</>} ·{' '}
+                      </>
+                    )}
+                    {plural(played.runs, 'run')}
+                  </>
+                ),
+              }
+            : null
       }
     />
   );
@@ -46,10 +60,11 @@ function GameCard({
 
 export function MinigameLobby() {
   const overview = useQuery({ queryKey: qk.minigames, queryFn: api.minigames });
-  const played = new Map(overview.data?.games.map((g) => [g.game, g]));
+  const saver = useRunSaver();
   return (
     <div data-testid="mg-lobby">
       <InlineError error={overview.error} className="mb-4" />
+      <UnsavedRuns saver={saver} className="mb-4" />
       <div className="space-y-8">
         {MINIGAME_GROUPS.map((group) => (
           <section key={group} aria-labelledby={`mg-group-${group}`}>
@@ -59,7 +74,7 @@ export function MinigameLobby() {
             <ul className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {group === 'speed' && <DrillTile />}
               {MINIGAMES.filter((g) => MINIGAME_SPECS[g].group === group).map((g) => (
-                <GameCard key={g} game={g} played={played.get(g)} />
+                <GameCard key={g} game={g} overview={overview} />
               ))}
             </ul>
           </section>

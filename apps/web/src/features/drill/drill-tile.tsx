@@ -7,7 +7,7 @@ import { api } from '@/lib/api';
 import { plural } from '@/lib/format';
 import { qk } from '@/lib/queries';
 import { DRILL_HREF } from '@/lib/track';
-import { bestFor, DURATION_LABEL } from './logic';
+import { bestFor, DURATION_LABEL, topDrillBest } from './logic';
 import { loadDrillSetup } from './storage';
 
 export function DrillTile() {
@@ -15,22 +15,37 @@ export function DrillTile() {
   // Read after mount: storage is per browser, and the first render must be the server's.
   const [setup, setSetup] = useState<DrillConfig | null>(null);
   useEffect(() => setSetup(loadDrillSetup()), []);
+  const { data } = history;
   const best =
-    setup && history.data ? bestFor(history.data.bests, setup.durationSec, setup.level) : null;
+    data && setup
+      ? (bestFor(data.bests, setup.durationSec, setup.level) ?? topDrillBest(data.bests))
+      : null;
   return (
     <GameTile
       href={DRILL_HREF}
       testId="mg-card-drill"
       title="Mental math drill"
       blurb="Timed arithmetic answered from the keyboard, the speed test trading interviews often start with."
-      best={
-        best && setup && history.data ? (
-          <>
-            Best <span className="font-semibold text-fg tabular">{best.score}</span> at{' '}
-            {DURATION_LABEL[setup.durationSec]} · {DRILL_LEVEL_LABEL[setup.level]} ·{' '}
-            {plural(history.data.totalRuns, 'run')}
-          </>
-        ) : null
+      loading={history.isPending || (!!data && !setup)}
+      played={
+        !data
+          ? undefined
+          : data.totalRuns > 0
+            ? {
+                best: best !== null,
+                text: (
+                  <>
+                    {best && (
+                      <>
+                        Best <span className="font-semibold text-fg tabular">{best.score}</span> at{' '}
+                        {DURATION_LABEL[best.durationSec]} · {DRILL_LEVEL_LABEL[best.level]} ·{' '}
+                      </>
+                    )}
+                    {plural(data.totalRuns, 'run')}
+                  </>
+                ),
+              }
+            : null
       }
     />
   );

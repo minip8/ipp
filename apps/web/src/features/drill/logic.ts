@@ -981,6 +981,19 @@ export const bestFor = (
 ): DrillBest | null =>
   bests.find((b) => b.durationSec === durationSec && b.level === level) ?? null;
 
+/** The highest over every length and level, for when the chosen one has none. */
+export const topDrillBest = (bests: readonly DrillBest[]): DrillBest | null =>
+  bests.reduce<DrillBest | null>((top, b) => (!top || b.score > top.score ? b : top), null);
+
+export const sameSetup = (
+  a: Pick<DrillConfig, 'durationSec' | 'level' | 'categories'>,
+  b: Pick<DrillConfig, 'durationSec' | 'level' | 'categories'>,
+) =>
+  a.durationSec === b.durationSec &&
+  a.level === b.level &&
+  a.categories.length === b.categories.length &&
+  a.categories.every((c) => b.categories.includes(c));
+
 export const runAccuracy = (r: Pick<DrillRun, 'correct' | 'wrong'>) =>
   ratio(r.correct, r.correct + r.wrong);
 

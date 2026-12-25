@@ -829,6 +829,8 @@ export class MockBackend {
       if (!parsed.success)
         return this.status(400, 'invalid_body', parsed.error.issues[0]?.message ?? 'Invalid run');
       const req = parsed.data;
+      if (req.delivery && req.delivery.userId !== this.me.id)
+        return this.status(403, 'other_account', 'This run belongs to another account');
       const sum = (k: 'correct' | 'wrong' | 'skipped') =>
         req.byCategory.reduce((n, c) => n + c[k], 0);
       const correct = sum('correct');
