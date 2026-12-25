@@ -1,21 +1,13 @@
 'use client';
-import { MINIGAME_SPECS, type Minigame, minigameMode, minigameScore } from '@ipp/contracts';
+import { MINIGAME_SPECS, type Minigame, minigameMode } from '@ipp/contracts';
 import { useQuery } from '@tanstack/react-query';
-import {
-  CheckIcon,
-  ChevronLeftIcon,
-  PlayIcon,
-  RotateCwIcon,
-  SlidersHorizontalIcon,
-  TrophyIcon,
-} from 'lucide-react';
+import { CheckIcon, PlayIcon, RotateCwIcon, SlidersHorizontalIcon, TrophyIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ErrorState } from '@/components/states';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { api } from '@/lib/api';
 import { hasNothingToShow, qk } from '@/lib/queries';
@@ -23,103 +15,30 @@ import { storage } from '@/lib/storage';
 import { GAMES_HREF, gameHref } from '@/lib/track';
 import { cn } from '@/lib/utils';
 import { MinigameHistoryPanel } from './history';
-import { ResultHeading } from './kit';
-import { bestFor, MODES_KEY, modeLabel, rememberedMode, seedFor, withMode } from './logic';
+import {
+  bestFor,
+  MODES_KEY,
+  modeLabel,
+  randomSeed,
+  rememberedMode,
+  runBody,
+  seedFor,
+  withMode,
+} from './logic';
+import { BackToGames, PAGE } from './page';
 import { BackToSetup, PastRun, RunDate } from './past-run';
-import { MINIGAME_LOADERS } from './registry';
+import { moduleQuery } from './registry';
 import { parseSeed } from './rng';
 import { useRunGuard } from './run-guard';
 import { closePastRun, usePastRun } from './run-link';
+import { RunReport } from './run-report';
 import { SaveNote, UnsavedRuns, useRunSaver } from './run-saver';
-import type { AnyMinigameModule } from './types';
 
 type Phase =
   | { name: 'setup' }
+  | { name: 'practice'; id: number; mode: string; seed: number }
   | { name: 'run'; id: number; mode: string; seed: number; startedAt: number }
   | { name: 'results'; id: number; mode: string; result: unknown };
-
-function randomSeed(): number {
-  const a = new Uint32Array(1);
-  crypto.getRandomValues(a);
-  return a[0] ?? 0;
-}
-
-const PAGE = 'mx-auto max-w-6xl px-4 pt-8 pb-[calc(2rem_+_env(safe-area-inset-bottom))] sm:px-6';
-
-function BackToGames() {
-  return (
-    <Link
-      href={GAMES_HREF}
-      className="-ml-1 inline-flex items-center gap-0.5 rounded-sm text-sm text-fg-muted transition-colors hover:text-fg"
-    >
-      <ChevronLeftIcon className="size-4" aria-hidden />
-      Games
-    </Link>
-  );
-}
-
-/** A run's score and its review: as it ends, and again from the history. */
-function RunReport({
-  game,
-  mode,
-  result,
-  score,
-  Review,
-  newBest,
-  actions,
-  children,
-}: {
-  game: Minigame;
-  mode: string;
-  result: unknown;
-  /** As stored, for a past run. */
-  score?: number;
-  Review: AnyMinigameModule['Review'];
-  newBest?: boolean;
-  actions: ReactNode;
-  children: ReactNode;
-}) {
-  const spec = MINIGAME_SPECS[game];
-  // A result the game's own schema refuses was never one, or is from an older version of it.
-  const parsed = spec.result.safeParse(result);
-  return (
-    <div className="mt-5 max-w-3xl space-y-4" data-testid="mg-results">
-      <Card aria-labelledby="mg-result-heading">
-        <div className="flex flex-wrap items-end gap-x-8 gap-y-4 p-4 sm:p-5">
-          <div>
-            <ResultHeading id="mg-result-heading" className="text-xs font-medium text-fg-muted">
-              Score · {modeLabel(game, mode)}
-            </ResultHeading>
-            <p className="mt-1 flex items-baseline gap-2">
-              <span
-                className="text-4xl font-semibold tracking-tight tabular"
-                data-testid="mg-result-score"
-              >
-                {score ?? (parsed.success ? minigameScore(game, mode, parsed.data) : 0)}
-              </span>
-              <span className="text-sm text-fg-muted">{spec.scoreUnit}</span>
-              {newBest && (
-                <Badge tone="ok" className="h-6 px-2 text-xs" data-testid="mg-new-best">
-                  <TrophyIcon /> New best
-                </Badge>
-              )}
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2 sm:ml-auto">{actions}</div>
-        </div>
-        <div className="border-t border-border px-4 py-3 sm:px-5">{children}</div>
-      </Card>
-      {parsed.success && (
-        <Card aria-labelledby="mg-review-heading" data-testid="mg-review">
-          <CardHeader>
-            <CardTitle id="mg-review-heading">This run</CardTitle>
-          </CardHeader>
-          <Review mode={mode} result={parsed.data} />
-        </Card>
-      )}
-    </div>
-  );
-}
 
 export function MinigamePage({ game }: { game: Minigame }) {
   const spec = MINIGAME_SPECS[game];
@@ -129,13 +48,9 @@ export function MinigamePage({ game }: { game: Minigame }) {
   );
   const [phase, setPhase] = useState<Phase>({ name: 'setup' });
   const runCount = useRef(0);
+  const practiceCount = useRef(0);
   const keyboard = useRef<HTMLInputElement>(null);
-  const module = useQuery({
-    queryKey: ['minigame-module', game],
-    queryFn: MINIGAME_LOADERS[game],
-    staleTime: Number.POSITIVE_INFINITY,
-    gcTime: Number.POSITIVE_INFINITY,
-  });
+  const module = useQuery(moduleQuery(game));
   const history = useQuery({
     queryKey: qk.minigameRuns(game),
     queryFn: () => api.minigameRuns(game),
@@ -164,20 +79,20 @@ export function MinigamePage({ game }: { game: Minigame }) {
     });
   };
 
+  const practise = (m: string) => {
+    window.scrollTo(0, 0);
+    setPhase({ name: 'practice', id: practiceCount.current++, mode: m, seed: randomSeed() });
+  };
+
   const finish = (p: Extract<Phase, { name: 'run' }>, result: unknown) => {
     guard.ended();
     if (result === null) {
       setPhase({ name: 'setup' });
       return;
     }
-    // A tab that slept wakes long after the run's own clock ended it.
-    const elapsedMs = Math.min(
-      spec.maxElapsedMs(p.mode),
-      Math.max(0, Math.round(performance.now() - p.startedAt)),
-    );
     window.scrollTo(0, 0);
     setPhase({ name: 'results', id: p.id, mode: p.mode, result });
-    saver.save({ kind: 'game', body: { game, mode: p.mode, result, elapsedMs } });
+    saver.save({ kind: 'game', body: runBody(game, p, result, performance.now()) });
   };
 
   const standIn = (
@@ -199,6 +114,22 @@ export function MinigamePage({ game }: { game: Minigame }) {
         </Card>
       </div>
     );
+
+  if (phase.name === 'practice' && module.data?.Practice) {
+    const { Practice } = module.data;
+    return (
+      <>
+        {standIn}
+        <Practice
+          key={phase.id}
+          mode={phase.mode}
+          seed={phase.seed}
+          onStart={() => start(phase.mode)}
+          onLeave={() => setPhase({ name: 'setup' })}
+        />
+      </>
+    );
+  }
 
   if (phase.name === 'run' && module.data) {
     const Play = module.data.Play;
@@ -404,16 +335,23 @@ export function MinigamePage({ game }: { game: Minigame }) {
                   <p className="text-fg-muted">No best yet at {chosen.label}.</p>
                 )}
               </div>
-              <Button
-                variant="primary"
-                size="lg"
-                className="shrink-0 sm:ml-auto sm:px-6"
-                disabled={!module.data}
-                onClick={() => start(chosen.id)}
-              >
-                <PlayIcon />
-                Start
-              </Button>
+              <div className="flex shrink-0 flex-col gap-2 sm:ml-auto sm:flex-row-reverse">
+                <Button
+                  variant="primary"
+                  size="lg"
+                  className="sm:px-6"
+                  disabled={!module.data}
+                  onClick={() => start(chosen.id)}
+                >
+                  <PlayIcon />
+                  Start
+                </Button>
+                {module.data?.Practice && (
+                  <Button variant="secondary" size="lg" onClick={() => practise(chosen.id)}>
+                    Try it first
+                  </Button>
+                )}
+              </div>
             </div>
           </section>
           <MinigameHistoryPanel

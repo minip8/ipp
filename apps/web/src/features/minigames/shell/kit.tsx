@@ -8,7 +8,7 @@
  */
 import { CheckIcon, MinusIcon, TimerIcon, XIcon } from 'lucide-react';
 import type * as React from 'react';
-import { type RefObject, useEffect, useLayoutEffect, useRef } from 'react';
+import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
 import { formatClock } from '@/lib/format';
@@ -127,6 +127,35 @@ interface FrameClock {
   totalMs: number;
 }
 
+/** Below this a phone's keyboard is open, or the phone lies on its side. */
+const SHORT_PX = 500;
+
+/**
+ * Marks the page while a run has little height to play in, for the `short-run:` styles, with that
+ * height as `--run-h`. A media query cannot tell: browsers lay the keyboard over the page and
+ * shrink only the visual viewport.
+ */
+export function useShortScreen() {
+  useLayoutEffect(() => {
+    const view = window.visualViewport;
+    const root = document.documentElement;
+    const measure = () => {
+      // Pinching in makes the visual viewport smaller too.
+      const height = view ? view.height * view.scale : window.innerHeight;
+      root.toggleAttribute('data-short-run', height < SHORT_PX);
+      root.style.setProperty('--run-h', `${Math.round(height)}px`);
+    };
+    measure();
+    const target = view ?? window;
+    target.addEventListener('resize', measure);
+    return () => {
+      target.removeEventListener('resize', measure);
+      root.removeAttribute('data-short-run');
+      root.style.removeProperty('--run-h');
+    };
+  }, []);
+}
+
 /**
  * The play screen every game is built on: a top line with the clock (when the game has one),
  * where the run is ("Sequence 3 · 5 digits"), the running score (when it shows one) and Stop;
@@ -162,6 +191,7 @@ export function PlayFrame({
   const seconds = clock ? Math.ceil(clock.remainingMs / 1000) : 0;
   const bar = clock ? clock.remainingMs / clock.totalMs : progress;
   const { request, question } = useStopQuestion(onStop);
+  useShortScreen();
   const stop = asksItself ? onStop : request;
   useGameKeys((key) => {
     if (key !== 'Escape') return false;
@@ -177,7 +207,7 @@ export function PlayFrame({
       aria-label={`${title} run`}
       data-testid="mg-play"
       className={cn(
-        'mx-auto px-4 pt-4 pb-[calc(1.5rem_+_env(safe-area-inset-bottom))] select-none sm:px-6 sm:pt-10',
+        'mx-auto px-4 pt-4 pb-[calc(1.5rem_+_env(safe-area-inset-bottom))] select-none short-run:pt-2 short-run:pb-2 sm:px-6 sm:pt-10',
         wide ? 'max-w-4xl' : 'max-w-2xl',
       )}
       onMouseDown={keepFocus}
@@ -454,5 +484,46 @@ export function ReviewSection({ title, children }: { title: string; children: Re
       <h3 className="px-4 pt-3 text-xs font-medium text-fg-muted sm:px-5">{title}</h3>
       <div className="px-4 pt-2 pb-4 text-sm sm:px-5">{children}</div>
     </section>
+  );
+}
+
+const FOLD_AT = 5;
+
+/** A list of a review that may run to dozens of items: the first few, and the rest on request. */
+export function FoldList<T>({
+  items,
+  ordered,
+  className,
+  testId,
+  children,
+}: {
+  items: readonly T[];
+  ordered?: boolean;
+  className?: string;
+  testId?: string;
+  /** Renders an item as a keyed `li`. */
+  children: (item: T, index: number) => React.ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const List = ordered ? 'ol' : 'ul';
+  // Folding a single item away would save nothing.
+  const folds = items.length > FOLD_AT + 1;
+  return (
+    <>
+      <List className={className} data-testid={testId}>
+        {(folds && !open ? items.slice(0, FOLD_AT) : items).map(children)}
+      </List>
+      {folds && (
+        <Button
+          variant="secondary"
+          size="sm"
+          className="mt-3 max-sm:h-10 max-sm:w-full"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
+          {open ? 'Show fewer' : `Show all ${items.length}`}
+        </Button>
+      )}
+    </>
   );
 }

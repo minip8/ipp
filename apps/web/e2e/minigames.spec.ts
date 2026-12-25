@@ -28,8 +28,12 @@ test('the Games tab of Practice lists the drill and every game, each with its be
     await expect(page.getByTestId(`mg-card-${game}`)).toContainText(MINIGAME_SPECS[game].title);
   const speed = page.getByRole('region', { name: 'Speed tests' });
   await expect(speed.getByRole('listitem').first()).toContainText('Mental math drill');
+  const recent = page.getByTestId('mg-recent').getByRole('listitem');
+  await expect(recent).toHaveCount(2);
+  await expect(recent.first()).toContainText('Best 7 at Forward');
+  await expect(recent.last()).toContainText('Mental math drill');
   await expect(page.getByTestId('mg-lobby').getByRole('listitem')).toHaveCount(
-    MINIGAMES.length + 1,
+    MINIGAMES.length + 1 + 2,
   );
   await expect(page.getByTestId('mg-card-digit-span')).toContainText('Best 7 at Forward · 3 runs');
   await expect(page.getByTestId('mg-card-tower')).toContainText('Not played yet');
@@ -115,7 +119,7 @@ test('a finished run is recorded with the score the server computes, and can set
   expect(backend.minigames.recorded).toHaveLength(1);
   expect(backend.minigames.recorded[0]).toMatchObject({ game: 'digit-span', mode: 'reverse' });
 
-  await page.getByRole('button', { name: 'Change mode' }).click();
+  await page.getByRole('button', { name: 'Change mode' }).first().click();
   await expect(page.getByTestId('mg-runs').getByRole('listitem')).toHaveCount(2);
   await expect(page.getByRole('radio', { name: /Reverse/ }).first()).toBeChecked();
 });
@@ -228,7 +232,7 @@ test('the key that ends a game cannot start the next, pressed again or still hel
   expect(backend.minigames.recorded).toHaveLength(1);
 
   await page.keyboard.press('Tab');
-  await expect(page.getByRole('button', { name: 'Play again' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Play again' }).first()).toBeFocused();
 });
 
 test('the answer sent as the drill’s time runs out does not start another drill', async ({

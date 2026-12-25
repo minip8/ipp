@@ -59,7 +59,7 @@ test('a run the server refuses offers no retry and does not wait', async ({ page
   await stop(page);
   await expect(page.getByTestId('mg-save')).toContainText('could not be saved');
   await expect(page.getByRole('button', { name: 'Retry' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Change mode' }).click();
+  await page.getByRole('button', { name: 'Change mode' }).first().click();
   await expect(page.getByTestId('mg-best')).toBeVisible();
   await expect(page.getByTestId('unsaved-runs')).toHaveCount(0);
 });
@@ -74,7 +74,7 @@ test('an unsaved run outlives Play again and a reload, and is stored once', asyn
   await stop(page);
   await expect(page.getByTestId('mg-save')).toContainText('This run was not saved');
   await pauseClock(page);
-  await page.getByRole('button', { name: 'Play again' }).click();
+  await page.getByRole('button', { name: 'Play again' }).first().click();
   await page.clock.runFor(COUNTDOWN_MS);
   await page.keyboard.press('Escape');
   await page.clock.resume();

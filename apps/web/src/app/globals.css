@@ -3,6 +3,8 @@
 @import "tailwindcss";
 
 @custom-variant dark (&:where(.dark, .dark *));
+/* A game run with little height left, see `useShortScreen`. */
+@custom-variant short-run (&:is([data-short-run] *));
 
 /*
  * interview++ tokens. A calm, slightly cool neutral ramp with one accent (signal blue).

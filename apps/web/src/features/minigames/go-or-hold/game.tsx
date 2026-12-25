@@ -236,6 +236,13 @@ function Review({ mode, result }: { mode: string; result: GoOrHoldResult }) {
           ]}
         />
       </div>
+      <ReviewSection title="What to work on">
+        <div className="space-y-2 text-fg-muted" data-testid="goh-advice">
+          {advice(s, mode).map((p) => (
+            <p key={p}>{p}</p>
+          ))}
+        </div>
+      </ReviewSection>
       <ReviewSection title="Where the false alarms were">
         <div className="overflow-x-auto">
           <table className="w-full text-sm" data-testid="goh-holds">
@@ -295,13 +302,6 @@ function Review({ mode, result }: { mode: string; result: GoOrHoldResult }) {
             and {s.mistakes.length - MISTAKES_SHOWN} more.
           </p>
         )}
-      </ReviewSection>
-      <ReviewSection title="What to work on">
-        <div className="space-y-2 text-fg-muted" data-testid="goh-advice">
-          {advice(s, mode).map((p) => (
-            <p key={p}>{p}</p>
-          ))}
-        </div>
       </ReviewSection>
     </>
   );

@@ -370,20 +370,24 @@ interface RunSummary {
   advice: string[];
 }
 
+function reviewOfItem(it: ShapeCodeItem, index: number): ItemReview {
+  const mark = shapeCodeMark(it);
+  const pick = it.given === null ? null : (it.options[it.given] ?? null);
+  return {
+    ...it,
+    index,
+    mark,
+    code: it.codes[it.hidden] ?? '',
+    miss: mark === 'wrong' && pick ? nearMissOf(it, pick) : null,
+  };
+}
+
+export const reviewItem = (q: Question, given: number | null, index: number) =>
+  reviewOfItem(itemOf(q, given, 0), index);
+
 export function summarize(r: ShapeCodeResult, mode: string): RunSummary {
   const m = asMode(mode);
-  const items: ItemReview[] = r.items.map((it, index) => {
-    const mark = shapeCodeMark(it);
-    const code = it.codes[it.hidden] ?? '';
-    const pick = it.given === null ? null : (it.options[it.given] ?? null);
-    return {
-      ...it,
-      index,
-      mark,
-      code,
-      miss: mark === 'wrong' && pick ? nearMissOf(it, pick) : null,
-    };
-  });
+  const items = r.items.map(reviewOfItem);
   const right = items.filter((i) => i.mark === 'right').length;
   const wrong = items.filter((i) => i.mark === 'wrong').length;
   const blank = items.length - right - wrong;

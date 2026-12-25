@@ -4,6 +4,7 @@ import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import {
   ChoiceButton,
   Countdown,
+  FoldList,
   LiveRegion,
   Mark,
   now,
@@ -255,22 +256,23 @@ function Review({ mode, result }: { mode: string; result: GridMemoryResult }) {
           ]}
         />
       </div>
-      {s.missed.length > 0 && (
-        <ReviewSection title="Missed rounds">
-          <ul className="flex flex-wrap gap-x-5 gap-y-4" data-testid="grid-missed">
-            {s.missed.map((r, i) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: a finished run's rounds never reorder
-              <MissedRound key={i} round={r} mode={mode} />
-            ))}
-          </ul>
-          <Legend mode={mode} />
-        </ReviewSection>
-      )}
       <ReviewSection title="What to work on">
         <p className="text-fg-muted" data-testid="grid-advice">
           {advice(s, mode)}
         </p>
       </ReviewSection>
+      {s.missed.length > 0 && (
+        <ReviewSection title="Missed rounds">
+          <FoldList
+            items={s.missed}
+            className="flex flex-wrap gap-x-5 gap-y-4"
+            testId="grid-missed"
+          >
+            {(r, i) => <MissedRound key={i} round={r} mode={mode} />}
+          </FoldList>
+          <Legend mode={mode} />
+        </ReviewSection>
+      )}
     </>
   );
 }
@@ -290,11 +292,13 @@ export default defineMinigameModule<GridMemoryResult>({
           'Tap them back in the same order. A tap out of order ends the round.',
           'A round recalled adds a cell to the next; two misses at one size end the run.',
           'Your score is your span: the most cells you recalled in one round.',
+          'This game needs sight: the cells that light up are not read out.',
         ]
       : [
           'Cells of the grid light up together for a moment, then go dark. Tap them back in any order.',
           'From five cells on, some rounds also show striped decoys with a cross: tapping one, or any cell that was not lit, ends the round.',
           'A round recalled adds a cell to the next; two misses at one size end the run.',
           'Your score is your span: the most cells you recalled in one round.',
+          'This game needs sight: the cells that light up are not read out.',
         ],
 });

@@ -143,7 +143,7 @@ function Play({ mode, seed, onOver }: PlayProps<CodeCompareResult>) {
       </div>
       <LiveRegion>
         {playing
-          ? `Round ${state.index + 1}. ${
+          ? `Round ${state.index + 1}. Find ${[...playing.reference].join(' ')}. ${
               last
                 ? last.outcome === 'right'
                   ? 'Last one right.'
@@ -179,6 +179,13 @@ function Review({ mode, result }: { mode: string; result: CodeCompareResult }) {
           ]}
         />
       </div>
+      <ReviewSection title="What to work on">
+        <div className="space-y-2 text-fg-muted" data-testid="cc-advice">
+          {s.advice.map((a) => (
+            <p key={a}>{a}</p>
+          ))}
+        </div>
+      </ReviewSection>
       <ReviewSection title="What fooled you">
         <ul className="divide-y divide-border" data-testid="cc-kinds">
           {s.fooledBy.map(({ kind, count }) => {
@@ -236,13 +243,6 @@ function Review({ mode, result }: { mode: string; result: CodeCompareResult }) {
             </dd>
           </div>
         </dl>
-      </ReviewSection>
-      <ReviewSection title="What to work on">
-        <div className="space-y-2 text-fg-muted" data-testid="cc-advice">
-          {s.advice.map((a) => (
-            <p key={a}>{a}</p>
-          ))}
-        </div>
       </ReviewSection>
     </>
   );

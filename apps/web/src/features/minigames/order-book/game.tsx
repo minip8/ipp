@@ -8,12 +8,13 @@ import {
   orderBookWrong,
 } from '@ipp/contracts';
 import { CheckIcon, MinusIcon, XIcon } from 'lucide-react';
-import { useCallback, useReducer } from 'react';
+import { type ReactNode, useCallback, useReducer } from 'react';
 import { Kbd } from '@/components/ui/kbd';
 import { cn } from '@/lib/utils';
 import {
   ChoiceButton,
   Countdown,
+  FoldList,
   LiveRegion,
   Mark,
   now,
@@ -24,9 +25,11 @@ import {
   useReportOver,
   useTicker,
 } from '../shell/kit';
+import { PracticeFrame, type PracticeProps } from '../shell/practice';
 import { defineMinigameModule, type PlayProps } from '../shell/types';
 import {
   adviceOf,
+  answerWords,
   initRun,
   instrumentName,
   isProduct,
@@ -35,6 +38,8 @@ import {
   PENALTY_MS,
   PRODUCTS,
   positionValue,
+  practiceReducer,
+  practiceRun,
   type RunAction,
   type RunState,
   resultOf,
@@ -177,6 +182,13 @@ function markOf(s: RunState) {
   return null;
 }
 
+const puzzleWords = (s: RunState) =>
+  s.phase === 'puzzle' && s.puzzle
+    ? `Puzzle ${s.index + 1}: ${s.puzzle.instruments
+        .map((i) => `${instrumentName(i)}, sell at ${i.bid}, buy at ${i.ask}`)
+        .join('; ')}.`
+    : '';
+
 function markWords(s: RunState): string {
   if (s.phase === 'feedback' && s.last)
     return s.last.ending === 'solved'
@@ -185,19 +197,15 @@ function markWords(s: RunState): string {
         ? 'Right: nothing to do.'
         : 'Skipped.';
   if (s.note) return `${noteText(s.note)}. Five seconds off the clock.`;
-  if (s.phase === 'puzzle' && s.puzzle)
-    return `Puzzle ${s.index + 1}: ${s.puzzle.instruments
-      .map((i) => `${instrumentName(i)}, sell at ${i.bid}, buy at ${i.ask}`)
-      .join('; ')}.`;
-  return '';
+  return puzzleWords(s);
 }
 
-function Play({ mode, seed, onOver }: PlayProps<OrderBookResult>) {
-  const [state, dispatch] = useReducer(runReducer, null, () => initRun(mode, seed, now()));
-  useTicker(useCallback((t: number) => dispatch({ type: 'tick', now: t }), []));
+interface BoardProps {
+  state: RunState;
+  dispatch: (a: RunAction) => void;
+}
 
-  useReportOver(state, resultOf, onOver);
-
+function useBoardKeys(state: RunState, dispatch: BoardProps['dispatch']) {
   useGameKeys((key) => {
     const k = key.length === 1 ? key.toLowerCase() : key;
     const i = state.selected;
@@ -214,12 +222,138 @@ function Play({ mode, seed, onOver }: PlayProps<OrderBookResult>) {
     else return false;
     return true;
   });
+}
 
-  const rules = orderBookRules(mode);
+function Board({ state, dispatch, mark }: BoardProps & { mark: ReactNode }) {
+  const { puzzle } = state;
+  if (!puzzle) return null;
+  const { products } = puzzle;
   const active = state.phase === 'puzzle';
   const value = positionValue(state);
-  const products = state.puzzle?.products ?? 2;
   const traded = state.position.some((q) => q !== 0);
+  return (
+    <>
+      <ul
+        className="mt-4 grid content-start gap-2 sm:mt-6 sm:min-h-[15.75rem] sm:grid-cols-2 sm:gap-3 lg:grid-cols-3"
+        data-testid="ob-cards"
+        aria-label="Instruments"
+      >
+        {puzzle.instruments.map((ins, i) => (
+          <Card
+            // biome-ignore lint/suspicious/noArrayIndexKey: a puzzle's instruments never reorder
+            key={`${state.index}-${i}`}
+            ins={ins}
+            index={i}
+            qty={state.position[i] ?? 0}
+            selected={state.selected === i}
+            active={active}
+            dispatch={dispatch}
+          />
+        ))}
+      </ul>
+      <div
+        className="sticky bottom-0 z-10 -mx-4 mt-3 border-t border-border bg-bg px-4 pt-2.5 pb-[calc(0.75rem_+_env(safe-area-inset-bottom))] sm:static sm:mx-0 sm:mt-4 sm:rounded-lg sm:border sm:bg-surface-2 sm:p-4"
+        data-testid="ob-panel"
+      >
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 sm:gap-x-4">
+          <span className="text-xs text-fg-muted max-sm:sr-only">Position</span>
+          <span className="flex items-center gap-2 sm:gap-3" data-testid="ob-net">
+            {value.net.slice(0, products).map((n, p) => (
+              <span
+                key={PRODUCTS[p]}
+                className="inline-flex items-center gap-1"
+                data-testid={`ob-net-${PRODUCTS[p]}`}
+              >
+                <ProductTile p={p} className="size-5 text-xs" />
+                <span className="sr-only">{PRODUCTS[p]}</span>
+                <span
+                  className={cn(
+                    'w-6 font-semibold tabular',
+                    n === 0 ? 'text-fg-subtle' : 'text-warn-text',
+                  )}
+                >
+                  {n === 0 ? '0' : signed(n)}
+                </span>
+              </span>
+            ))}
+          </span>
+          <span className="inline-flex items-baseline gap-1.5">
+            <span className="text-xs text-fg-muted">Cash</span>
+            <span
+              className={cn(
+                'font-semibold tabular',
+                value.cash > 0
+                  ? 'text-ok-text'
+                  : value.cash < 0
+                    ? 'text-bad-text'
+                    : 'text-fg-subtle',
+              )}
+              data-testid="ob-cash"
+            >
+              {value.cash === 0 ? '0' : signed(value.cash)}
+            </span>
+          </span>
+          <button
+            type="button"
+            className="touch-hit ml-auto inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-sm text-fg-muted transition-colors hover:bg-surface-3 hover:text-fg focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40"
+            disabled={!active || !traded}
+            onClick={() => dispatch({ type: 'clear' })}
+            data-testid="ob-clear"
+          >
+            Clear
+            <Kbd keys="C" className="max-sm:hidden" aria-hidden />
+          </button>
+        </div>
+        <div className="mt-1 flex h-6 min-w-0 items-center" data-testid="ob-mark">
+          {mark}
+        </div>
+        <div className="mt-1.5 grid grid-cols-[1.2fr_1.2fr_0.8fr] gap-2 sm:flex">
+          <ChoiceButton
+            keys="Enter"
+            className="border-accent/60 bg-accent-soft/50 sm:min-w-40 sm:pr-14"
+            disabled={!active || !traded}
+            onClick={() => dispatch({ type: 'submit', now: now() })}
+            data-testid="ob-submit"
+          >
+            Submit
+          </ChoiceButton>
+          <ChoiceButton
+            keys="N"
+            className="sm:min-w-40 sm:pr-8"
+            disabled={!active}
+            onClick={() => dispatch({ type: 'none', now: now() })}
+            data-testid="ob-none"
+          >
+            No arbitrage
+          </ChoiceButton>
+          <ChoiceButton
+            keys="X"
+            className="text-fg-muted sm:ml-auto sm:min-w-28 sm:pr-8"
+            disabled={!active}
+            onClick={() => dispatch({ type: 'skip', now: now() })}
+            data-testid="ob-skip"
+          >
+            Skip
+          </ChoiceButton>
+        </div>
+        <p className="mt-3 text-xs text-fg-subtle max-sm:hidden">
+          Keys: 1–{puzzle.instruments.length} or the side arrows choose a card, B or ↑ buys, S or ↓
+          sells, Backspace takes one back.
+        </p>
+      </div>
+    </>
+  );
+}
+
+function Play({ mode, seed, onOver }: PlayProps<OrderBookResult>) {
+  const [state, dispatch] = useReducer(runReducer, null, () => initRun(mode, seed, now()));
+  useTicker(useCallback((t: number) => dispatch({ type: 'tick', now: t }), []));
+
+  useReportOver(state, resultOf, onOver);
+
+  useBoardKeys(state, dispatch);
+
+  const rules = orderBookRules(mode);
 
   return (
     <PlayFrame
@@ -232,122 +366,40 @@ function Play({ mode, seed, onOver }: PlayProps<OrderBookResult>) {
       score={scoreOf(state)}
       onStop={() => dispatch({ type: 'stop', now: now() })}
     >
-      {state.phase === 'countdown' || !state.puzzle ? (
+      {state.phase === 'countdown' ? (
         <Countdown digit={state.frame} className="mt-6 sm:mt-10" />
       ) : (
-        <>
-          <ul
-            className="mt-4 grid content-start gap-2 sm:mt-6 sm:min-h-[15.75rem] sm:grid-cols-2 sm:gap-3 lg:grid-cols-3"
-            data-testid="ob-cards"
-            aria-label="Instruments"
-          >
-            {state.puzzle.instruments.map((ins, i) => (
-              <Card
-                // biome-ignore lint/suspicious/noArrayIndexKey: a puzzle's instruments never reorder
-                key={`${state.index}-${i}`}
-                ins={ins}
-                index={i}
-                qty={state.position[i] ?? 0}
-                selected={state.selected === i}
-                active={active}
-                dispatch={dispatch}
-              />
-            ))}
-          </ul>
-          <div
-            className="sticky bottom-0 z-10 -mx-4 mt-3 border-t border-border bg-bg px-4 pt-2.5 pb-[calc(0.75rem_+_env(safe-area-inset-bottom))] sm:static sm:mx-0 sm:mt-4 sm:rounded-lg sm:border sm:bg-surface-2 sm:p-4"
-            data-testid="ob-panel"
-          >
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 sm:gap-x-4">
-              <span className="text-xs text-fg-muted max-sm:sr-only">Position</span>
-              <span className="flex items-center gap-2 sm:gap-3" data-testid="ob-net">
-                {value.net.slice(0, products).map((n, p) => (
-                  <span
-                    key={PRODUCTS[p]}
-                    className="inline-flex items-center gap-1"
-                    data-testid={`ob-net-${PRODUCTS[p]}`}
-                  >
-                    <ProductTile p={p} className="size-5 text-xs" />
-                    <span className="sr-only">{PRODUCTS[p]}</span>
-                    <span
-                      className={cn(
-                        'w-6 font-semibold tabular',
-                        n === 0 ? 'text-fg-subtle' : 'text-warn-text',
-                      )}
-                    >
-                      {n === 0 ? '0' : signed(n)}
-                    </span>
-                  </span>
-                ))}
-              </span>
-              <span className="inline-flex items-baseline gap-1.5">
-                <span className="text-xs text-fg-muted">Cash</span>
-                <span
-                  className={cn(
-                    'font-semibold tabular',
-                    value.cash > 0
-                      ? 'text-ok-text'
-                      : value.cash < 0
-                        ? 'text-bad-text'
-                        : 'text-fg-subtle',
-                  )}
-                  data-testid="ob-cash"
-                >
-                  {value.cash === 0 ? '0' : signed(value.cash)}
-                </span>
-              </span>
-              <button
-                type="button"
-                className="touch-hit ml-auto inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-sm text-fg-muted transition-colors hover:bg-surface-3 hover:text-fg focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40"
-                disabled={!active || !traded}
-                onClick={() => dispatch({ type: 'clear' })}
-                data-testid="ob-clear"
-              >
-                Clear
-                <Kbd keys="C" className="max-sm:hidden" aria-hidden />
-              </button>
-            </div>
-            <div className="mt-1 flex h-6 min-w-0 items-center" data-testid="ob-mark">
-              {markOf(state)}
-            </div>
-            <div className="mt-1.5 grid grid-cols-[1.2fr_1.2fr_0.8fr] gap-2 sm:flex">
-              <ChoiceButton
-                keys="Enter"
-                className="border-accent/60 bg-accent-soft/50 sm:min-w-40 sm:pr-14"
-                disabled={!active || !traded}
-                onClick={() => dispatch({ type: 'submit', now: now() })}
-                data-testid="ob-submit"
-              >
-                Submit
-              </ChoiceButton>
-              <ChoiceButton
-                keys="N"
-                className="sm:min-w-40 sm:pr-8"
-                disabled={!active}
-                onClick={() => dispatch({ type: 'none', now: now() })}
-                data-testid="ob-none"
-              >
-                No arbitrage
-              </ChoiceButton>
-              <ChoiceButton
-                keys="X"
-                className="text-fg-muted sm:ml-auto sm:min-w-28 sm:pr-8"
-                disabled={!active}
-                onClick={() => dispatch({ type: 'skip', now: now() })}
-                data-testid="ob-skip"
-              >
-                Skip
-              </ChoiceButton>
-            </div>
-            <p className="mt-3 text-xs text-fg-subtle max-sm:hidden">
-              Keys: 1–{state.puzzle.instruments.length} or the side arrows choose a card, B or ↑
-              buys, S or ↓ sells, Backspace takes one back.
-            </p>
-          </div>
-        </>
+        <Board state={state} dispatch={dispatch} mark={markOf(state)} />
       )}
       <LiveRegion>{markWords(state)}</LiveRegion>
     </PlayFrame>
+  );
+}
+
+function Practice({ mode, seed, onStart, onLeave }: PracticeProps) {
+  const [state, dispatch] = useReducer(practiceReducer, null, () => practiceRun(mode, seed));
+  useBoardKeys(state, dispatch);
+  const last = state.phase === 'feedback' ? state.last : null;
+  const note = state.note && noteText(state.note);
+  return (
+    <PracticeFrame
+      title={orderBook.title}
+      wide
+      index={state.index}
+      spoken={note ? `${note}.` : puzzleWords(state)}
+      mark={
+        last && {
+          outcome: last.ending === 'skipped' ? 'skipped' : 'right',
+          text: markWords(state).replace(/\.$/, ''),
+          why: state.puzzle && `${answerWords(state.puzzle.instruments)}.`,
+        }
+      }
+      onNext={() => dispatch({ type: 'next' })}
+      onStart={onStart}
+      onLeave={onLeave}
+    >
+      <Board state={state} dispatch={dispatch} mark={note && <Mark outcome="wrong">{note}</Mark>} />
+    </PracticeFrame>
   );
 }
 
@@ -379,10 +431,17 @@ function Review({ result }: { mode: string; result: OrderBookResult }) {
           ]}
         />
       </div>
+      <ReviewSection title="What to work on">
+        <div className="space-y-2 text-fg-muted" data-testid="ob-advice">
+          {adviceOf(v).map((line) => (
+            <p key={line}>{line}</p>
+          ))}
+        </div>
+      </ReviewSection>
       {v.toLookAt.length > 0 && (
         <ReviewSection title="Puzzles to look at">
-          <ul className="divide-y divide-border" data-testid="ob-review-items">
-            {v.toLookAt.map(({ index, puzzle, answer }) => {
+          <FoldList items={v.toLookAt} className="divide-y divide-border" testId="ob-review-items">
+            {({ index, puzzle, answer }) => {
               const right = orderBookCorrect(puzzle);
               const wrong = orderBookWrong(puzzle);
               return (
@@ -411,17 +470,10 @@ function Review({ result }: { mode: string; result: OrderBookResult }) {
                   <p className="mt-1">{answer}</p>
                 </li>
               );
-            })}
-          </ul>
+            }}
+          </FoldList>
         </ReviewSection>
       )}
-      <ReviewSection title="What to work on">
-        <div className="space-y-2 text-fg-muted" data-testid="ob-advice">
-          {adviceOf(v).map((line) => (
-            <p key={line}>{line}</p>
-          ))}
-        </div>
-      </ReviewSection>
     </>
   );
 }
@@ -430,6 +482,7 @@ export default defineMinigameModule<OrderBookResult>({
   spec: orderBook,
   Play,
   Review,
+  Practice,
   summarize(result) {
     const v = reviewOf(result);
     return `${v.correct} of ${result.puzzles.length} right · ${v.wrong} wrong ${v.wrong === 1 ? 'attempt' : 'attempts'}`;

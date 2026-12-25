@@ -14,7 +14,7 @@ import {
   flankerOuterDir,
   flankerScore,
 } from '@ipp/contracts';
-import { COUNTDOWN_MS, countdownDigit } from '../shell/logic';
+import { COUNTDOWN_MS, countdownDigit, PRACTICE_ITEMS } from '../shell/logic';
 import { Rng, shuffled } from '../shell/rng';
 
 export const MAX_STYLE_RUN = 3;
@@ -63,6 +63,15 @@ export function flankerRows(seed: number, mode: string): FlankerRow[] {
     rows.push({ middle, congruent, style, fixationMs });
   }
   return rows;
+}
+
+/** Rows whose arrows disagree, where the rule decides, in both styles when both are played. */
+export function practiceRows(seed: number, mode: string): FlankerRow[] {
+  const all = flankerRows(seed, mode).filter((r) => !r.congruent);
+  if (mode !== 'rule') return all.slice(0, PRACTICE_ITEMS);
+  const of = (style: 0 | 1) => all.filter((r) => r.style === style);
+  const [solid, outlined] = [of(FLANKER_SOLID), of(FLANKER_OUTLINED)];
+  return [solid[0], outlined[0], solid[1]].filter((r) => r !== undefined);
 }
 
 export type Phase = 'countdown' | 'fixation' | 'row' | 'over';

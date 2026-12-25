@@ -16,6 +16,7 @@ import { cn } from '@/lib/utils';
 import {
   ChoiceButton,
   Countdown,
+  FoldList,
   LiveRegion,
   Mark,
   now,
@@ -74,6 +75,9 @@ function markOf(r: BestBetRound): { outcome: Outcome; text: string } {
   return { outcome: 'wrong', text: `${signedPoints(points)} · ${bestText}` };
 }
 
+const wagerWords = (w: BestBetWager, index: number) =>
+  `Wager ${wagerLabel(index)}: pay ${money(w.stake)}, win ${money(w.payout)} ${w.text}`;
+
 function WagerCard({
   index,
   wager,
@@ -96,7 +100,7 @@ function WagerCard({
       type="button"
       onClick={onPick}
       disabled={disabled}
-      aria-label={`Wager ${label}: pay ${money(wager.stake)}, win ${money(wager.payout)} ${wager.text}${reveal ? `, worth ${ev}` : ''}`}
+      aria-label={`${wagerWords(wager, index)}${reveal ? `, worth ${ev}` : ''}`}
       data-testid={`bb-wager-${label}`}
       className={cn(
         'touch-hit grid h-[4.5rem] w-full grid-cols-[auto_1fr_auto] items-center gap-x-3 rounded-md border px-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:pointer-events-none',
@@ -233,7 +237,11 @@ function Play({ mode, seed, onOver }: PlayProps<BestBetResult>) {
         ) : null}
       </div>
       <LiveRegion>
-        {mark ? `${mark.text}.` : asking ? `Round ${state.index + 1}: ${count} wagers.` : ''}
+        {mark
+          ? `${mark.text}.`
+          : asking
+            ? `Round ${state.index + 1}. ${round?.map(wagerWords).join('. ')}.`
+            : ''}
       </LiveRegion>
     </PlayFrame>
   );
@@ -353,10 +361,13 @@ function Review({ result }: { mode: string; result: BestBetResult }) {
           ]}
         />
       </div>
+      <ReviewSection title="What to work on">
+        <Advice r={r} />
+      </ReviewSection>
       {missed.length > 0 && (
         <ReviewSection title="Rounds worked out">
-          <ul className="divide-y divide-border" data-testid="bb-missed">
-            {missed.map(({ index, round, best, points }) => (
+          <FoldList items={missed} className="divide-y divide-border" testId="bb-missed">
+            {({ index, round, best, points }) => (
               <li key={index} className="space-y-2 py-3 first:pt-1">
                 <p className="text-xs text-fg-muted">
                   Round {index + 1} ·{' '}
@@ -367,13 +378,10 @@ function Review({ result }: { mode: string; result: BestBetResult }) {
                 </p>
                 <RoundWorking round={round} best={best} />
               </li>
-            ))}
-          </ul>
+            )}
+          </FoldList>
         </ReviewSection>
       )}
-      <ReviewSection title="What to work on">
-        <Advice r={r} />
-      </ReviewSection>
     </>
   );
 }
