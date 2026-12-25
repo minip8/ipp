@@ -34,6 +34,7 @@ export const MODE_LABEL: Record<Run['mode'], string> = {
 };
 
 export function runHeadline(run: Run): { label: string; tone: Tone } {
+  if (run.cancelled) return { label: 'Stopped', tone: 'neutral' };
   if (!run.verdict)
     return { label: run.status === 'queued' ? 'Queued' : 'Running', tone: 'neutral' };
   if (run.mode === 'file' && run.verdict === 'ok') return { label: 'Exited normally', tone: 'ok' };

@@ -124,7 +124,11 @@ export async function computeStats(ctx: Ctx, pad: PadRow): Promise<Report['stats
   const [runAgg] = await ctx.db
     .select({
       runs: count(),
-      submissions: sql<number>`count(*) filter (where ${runs.mode} = 'submit')`.mapWith(Number),
+      // Not the ones that were stopped, which say nothing about the code.
+      submissions:
+        sql<number>`count(*) filter (where ${runs.mode} = 'submit' and not (${runs.status} = 'finished' and ${runs.result} is null))`.mapWith(
+          Number,
+        ),
       accepted: sql<boolean>`coalesce(bool_or(${runs.mode} = 'submit' and ${runs.verdict} = 'accepted'), false)`,
     })
     .from(runs)

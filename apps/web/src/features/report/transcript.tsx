@@ -108,7 +108,7 @@ export function runEventLabel(e: Extract<TimelineEvent['event'], { type: 'run' }
     ? e.mode === 'file' && verdict === 'ok'
       ? 'Exited normally'
       : RUN_VERDICT[verdict].label
-    : 'No result';
+    : 'Stopped';
   return { verdict, mode, label, counts: e.total > 0 ? `${e.passed}/${e.total} passed` : null };
 }
 

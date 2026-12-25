@@ -6,6 +6,8 @@
  *   (redacted) -> interviewer run_finished (unredacted)
  *   SUBSCRIBE judge:progress -> WS run.progress (filtered)
  *   watchdog: no result within totalMs + grace -> internal_error
+ *   POST /runs/:id/cancel -> finished without a result; the judge is not told, and what it still
+ *   sends is ignored. Until then the run counts against its user (`stoppedKey`).
  */
 import { randomUUID } from 'node:crypto';
 import {
@@ -23,7 +25,7 @@ import {
   type RunMode,
 } from '@ipp/contracts';
 import { problems, problemTests, runs, timelineEvents } from '@ipp/db';
-import { and, asc, eq, lt, ne } from '@ipp/db/orm';
+import { and, asc, eq, isNull, lt, ne } from '@ipp/db/orm';
 import { Redis } from 'ioredis';
 import type { Ctx } from '../context';
 import { badRequest, notFound, rateLimited, tooLarge, unavailable } from '../http/errors';
@@ -32,6 +34,7 @@ import { isForeignKeyViolation } from '../pg';
 import { storedRun } from '../views';
 import { hiddenFailures, publicProgress, toInterviewerRun, toPublicRun } from './redact';
 
+type RunRow = typeof runs.$inferSelect;
 type StreamEntry = [id: string, fields: string[]];
 type StreamReply = [key: string, entries: StreamEntry[]][] | null;
 
@@ -39,6 +42,8 @@ const MAX_CALLS_PER_CUSTOM_TEST = 100;
 export const MAX_RESULT_BYTES = 16 * 1024 * 1024;
 const MAX_PROGRESS_BYTES = 64 * 1024;
 const JOBS_MAXLEN = 10_000;
+/** Stopped runs of one user that the judge may still be busy with before they must wait. */
+export const MAX_STOPPED_RUNS = 2;
 
 export class RunService {
   private blocking: Redis | null = null;
@@ -47,11 +52,32 @@ export class RunService {
   private loopDone: Promise<void> = Promise.resolve();
   private watchdogTimer: NodeJS.Timeout | null = null;
   private readonly live = new Map<string, { padId: string; mode: RunMode; running: boolean }>();
+  /** Stopped runs whose progress is dropped without a look at the database, with their deadline. */
+  private readonly stoppedRuns = new Map<string, number>();
 
   constructor(private readonly ctx: Ctx) {}
 
   private inflightKey(userId: string) {
     return `${this.ctx.config.redisPrefix}inflight:${userId}`;
+  }
+
+  private stoppedKey(userId: string) {
+    return `${this.ctx.config.redisPrefix}stopped:${userId}`;
+  }
+
+  /**
+   * Stopping a run frees its user at once but not the judge, which works on to the run's own
+   * limits. Without this, run and stop in turn would get round "one run at a time".
+   */
+  private async assertStoppedRunsCleared(userId: string): Promise<void> {
+    const key = this.stoppedKey(userId);
+    await this.ctx.redis.zremrangebyscore(key, '-inf', Date.now());
+    if ((await this.ctx.redis.zcard(key)) >= MAX_STOPPED_RUNS)
+      throw rateLimited(
+        5,
+        'runs_stopping',
+        'The runs you stopped are still being cleared. Try again in a few seconds.',
+      );
   }
 
   async create(args: {
@@ -141,6 +167,7 @@ export class RunService {
     if (await ctx.redis.exists(inflightKey)) {
       throw rateLimited(2, 'run_in_flight', 'Wait for your current run to finish');
     }
+    await this.assertStoppedRunsCleared(userId);
     const l = ctx.config.limits.runs;
     const charged = args.chargeUserId ?? userId;
     const wait = await ctx.limiter.hit([
@@ -159,6 +186,13 @@ export class RunService {
     const acquired = await ctx.redis.set(inflightKey, runId, 'PX', ttlMs, 'NX');
     if (acquired !== 'OK')
       throw rateLimited(2, 'run_in_flight', 'Wait for your current run to finish');
+    try {
+      // Again under the lock: a run may have been stopped since.
+      await this.assertStoppedRunsCleared(userId);
+    } catch (err) {
+      await this.releaseInflight(userId, runId);
+      throw err;
+    }
 
     const now = new Date();
     const source =
@@ -277,21 +311,27 @@ export class RunService {
     };
   }
 
-  /** Idempotent on runId: the first result wins, later ones are ignored. Returns whether it applied. */
-  async finish(result: JudgeResult): Promise<boolean> {
-    const { ctx } = this;
-    const [row] = await ctx.db
+  /** Whoever comes first, a result or a stop, finishes the run; null for whoever comes second. */
+  private async settle(runId: string, result: JudgeResult | null): Promise<RunRow | null> {
+    const [row] = await this.ctx.db
       .update(runs)
-      .set({ status: 'finished', verdict: result.verdict, result, finishedAt: new Date() })
-      .where(and(eq(runs.id, result.runId), ne(runs.status, 'finished')))
+      .set({
+        status: 'finished',
+        verdict: result?.verdict ?? null,
+        result,
+        finishedAt: new Date(),
+      })
+      .where(and(eq(runs.id, runId), ne(runs.status, 'finished')))
       .returning();
-    if (!row) return false;
-    this.live.delete(row.id);
-    await this.releaseInflight(row.userId, row.id);
-    const stored = storedRun(row);
-    const pub = toPublicRun(stored);
+    if (row) this.live.delete(row.id);
+    return row ?? null;
+  }
+
+  /** Puts a finished run in the timeline and tells the pad. False when the pad is gone. */
+  private async announce(row: RunRow): Promise<boolean> {
+    const pub = toPublicRun(storedRun(row));
     try {
-      await ctx.db.insert(timelineEvents).values({
+      await this.ctx.db.insert(timelineEvents).values({
         padId: row.padId,
         event: {
           type: 'run',
@@ -306,16 +346,56 @@ export class RunService {
       if (isForeignKeyViolation(err)) return false;
       throw err;
     }
-    ctx.rooms.broadcast(row.padId, { type: 'run.finished', run: pub });
+    this.ctx.rooms.broadcast(row.padId, { type: 'run.finished', run: pub });
+    return true;
+  }
+
+  /** Stops a run for its pad. Returns the run as it is now, which may be a result that came first. */
+  async cancel(runId: string): Promise<Run | null> {
+    const { ctx } = this;
+    const row = await this.settle(runId, null);
+    if (row) {
+      const deadline = row.deadlineAt.getTime();
+      this.stoppedRuns.set(row.id, deadline);
+      const key = this.stoppedKey(row.userId);
+      // Before the lock is given back, so that no run can start in between uncounted.
+      await ctx.redis.multi().zadd(key, deadline, row.id).pexpireat(key, deadline).exec();
+      await this.releaseInflight(row.userId, row.id);
+      await this.announce(row);
+      ctx.log.info({ runId: row.id, padId: row.padId }, 'run stopped');
+      return toPublicRun(storedRun(row));
+    }
+    const [now] = await ctx.db.select().from(runs).where(eq(runs.id, runId));
+    return now ? toPublicRun(storedRun(now)) : null;
+  }
+
+  /** The judge is done with a run that was stopped. */
+  private async clearStopped(runId: string): Promise<void> {
+    this.stoppedRuns.delete(runId);
+    const [row] = await this.ctx.db
+      .select({ userId: runs.userId })
+      .from(runs)
+      .where(and(eq(runs.id, runId), isNull(runs.result)));
+    if (row) await this.ctx.redis.zrem(this.stoppedKey(row.userId), runId);
+  }
+
+  /** Idempotent on runId: the first result wins, later ones are ignored. Returns whether it applied. */
+  async finish(result: JudgeResult): Promise<boolean> {
+    const { ctx } = this;
+    const row = await this.settle(result.runId, result);
+    if (!row) {
+      await this.clearStopped(result.runId);
+      return false;
+    }
+    await this.releaseInflight(row.userId, row.id);
+    if (!(await this.announce(row))) return false;
+    const stored = storedRun(row);
     ctx.ai.trigger(row.padId, {
       type: 'run_finished',
       run: toInterviewerRun(stored),
       hiddenFailures: hiddenFailures(stored),
     });
-    ctx.log.info(
-      { runId: row.id, verdict: row.verdict, passed: pub.passed, total: pub.total },
-      'run finished',
-    );
+    ctx.log.info({ runId: row.id, verdict: row.verdict, total: row.testCount }, 'run finished');
     return true;
   }
 
@@ -424,6 +504,7 @@ export class RunService {
     } catch {
       return;
     }
+    if (this.stoppedRuns.has(parsed.runId)) return;
     let info = this.live.get(parsed.runId);
     if (!info) {
       const [row] = await this.ctx.db
@@ -449,6 +530,8 @@ export class RunService {
   /** Fails runs whose result never arrived, and reclaims results stranded on dead consumers. */
   async watchdog(): Promise<void> {
     const { ctx } = this;
+    for (const [id, deadline] of this.stoppedRuns)
+      if (deadline < Date.now()) this.stoppedRuns.delete(id);
     const overdue = await ctx.db
       .select({ id: runs.id })
       .from(runs)

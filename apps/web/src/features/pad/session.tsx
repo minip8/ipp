@@ -61,6 +61,9 @@ type PadSession = {
   selectedRunId: string | null;
   selectRun: (id: string | null) => void;
   startRun: (mode: RunMode, opts?: RunOptions) => Promise<void>;
+  stopRun: (id: string) => Promise<void>;
+  /** By this browser's clock, for the runs it started itself. */
+  runStarts: Map<string, number>;
   sendChat: (text: string, via?: 'text' | 'voice') => void;
   retryPending: (localId: string) => void;
   setLanguage: (lang: Language) => Promise<void>;
@@ -169,6 +172,7 @@ export function PadSessionProvider({
   const [selectedRunId, selectRun] = useState<string | null>(null);
   const socketRef = useRef<PadSocket | null>(null);
   const runInputs = useRef(new Map<string, CustomTest[]>()).current;
+  const runStarts = useRef(new Map<string, number>()).current;
   const localSeq = useRef(0);
 
   const getTicket = useCallback(async () => (await api.wsTicket(padId)).ticket, [padId]);
@@ -332,6 +336,7 @@ export function PadSessionProvider({
         return;
       }
       const language = s.pad.language;
+      const startedAt = Date.now();
       try {
         const run = await api.createRun(padId, {
           mode,
@@ -341,14 +346,23 @@ export function PadSessionProvider({
           customTests: mode === 'custom' ? (opts.customTests ?? []) : [],
         });
         if (mode === 'custom') runInputs.set(run.id, opts.customTests ?? []);
+        runStarts.set(run.id, startedAt);
         selectRun(null);
         dispatch({ type: 'run.upsert', run });
       } catch (e) {
         runErrorToast(e);
       }
     },
-    [padId, source, runInputs],
+    [padId, source, runInputs, runStarts],
   );
+
+  const stopRun = useCallback(async (id: string) => {
+    try {
+      dispatch({ type: 'run.upsert', run: await api.cancelRun(id) });
+    } catch (e) {
+      toast.error('Could not stop the run', { description: errorMessage(e) });
+    }
+  }, []);
 
   const sendChat = useCallback(
     (text: string, via: 'text' | 'voice' = 'text') => {
@@ -552,7 +566,7 @@ export function PadSessionProvider({
   );
   const isHost = isRoom && state.role === 'owner';
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runInputs is a stable Map instance
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runInputs and runStarts are stable Map instances
   const value = useMemo<PadSession>(
     () => ({
       state: visible,
@@ -569,6 +583,8 @@ export function PadSessionProvider({
       selectedRunId,
       selectRun,
       startRun,
+      stopRun,
+      runStarts,
       sendChat,
       retryPending,
       setLanguage,
@@ -601,6 +617,7 @@ export function PadSessionProvider({
       running,
       selectedRunId,
       startRun,
+      stopRun,
       sendChat,
       retryPending,
       setLanguage,

@@ -367,6 +367,7 @@ export const api = {
   createRun: (padId: string, body: CreateRunRequest) =>
     request(`/pads/${padId}/runs`, Run, { method: 'POST', body }),
   run: (id: string) => request(`/runs/${id}`, Run),
+  cancelRun: (id: string) => request(`/runs/${id}/cancel`, Run, { method: 'POST' }),
   wsTicket: (padId: string) =>
     request('/ws-ticket', WsTicketResponse, { method: 'POST', body: { padId } }),
   quizTopics: () => request('/quiz/topics', z.array(QuizTopicStats)),

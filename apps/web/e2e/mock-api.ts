@@ -907,6 +907,21 @@ export class MockBackend {
         return new Response(JSON.stringify(queued), { status: 201 });
       }
     }
+    r = m(/^\/api\/runs\/([0-9a-f-]{36})\/cancel$/);
+    if (r) {
+      const run = this.runs.get(r[1] ?? '');
+      if (!run) return this.status(404, 'not_found', 'Run not found.');
+      if (run.status === 'finished') return run;
+      const stopped: Run = {
+        ...run,
+        status: 'finished',
+        cancelled: true,
+        finishedAt: new Date().toISOString(),
+      };
+      this.runs.set(run.id, stopped);
+      this.push({ type: 'run.finished', run: stopped });
+      return stopped;
+    }
     r = m(/^\/api\/runs\/([0-9a-f-]{36})$/);
     if (r) return this.runs.get(r[1] ?? '') ?? this.status(404, 'not_found', 'Run not found.');
     if (path === '/api/ws-ticket')
@@ -1178,6 +1193,7 @@ export class MockBackend {
       }
     }
     await sleep(this.runDelayMs / 2);
+    if (this.runs.get(runId)?.cancelled) return;
     this.runs.set(runId, final);
     this.push({ type: 'run.finished', run: final });
   }

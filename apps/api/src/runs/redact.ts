@@ -46,8 +46,13 @@ function base(row: StoredRun): Omit<Run, 'tests' | 'passed'> {
     message: r?.message ?? null,
     createdAt: row.createdAt.toISOString(),
     finishedAt: row.finishedAt?.toISOString() ?? null,
+    ...(isCancelled(row) ? { cancelled: true } : {}),
   };
 }
+
+/** Every other way to finish, the watchdog's included, leaves a result. */
+export const isCancelled = (row: Pick<StoredRun, 'status' | 'result'>): boolean =>
+  row.status === 'finished' && row.result === null;
 
 export function toPublicRun(row: StoredRun): Run {
   const hidden = new Set(row.hiddenIds);

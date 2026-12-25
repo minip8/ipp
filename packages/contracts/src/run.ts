@@ -45,5 +45,10 @@ export const Run = z.object({
   message: z.string().nullable(),
   createdAt: IsoDate,
   finishedAt: IsoDate.nullable(),
+  /**
+   * Stopped by someone in the pad: finished, with no verdict. Not a verdict of its own, which tabs
+   * from before could not read.
+   */
+  cancelled: z.boolean().optional(),
 });
 export type Run = z.infer<typeof Run>;

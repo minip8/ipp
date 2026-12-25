@@ -240,6 +240,7 @@ export function runFact(run: Run, hiddenFailures: number | null): string {
           ? 'Custom-input run'
           : 'Program run (whole file)';
   const lang = LANGUAGE_LABELS[run.language];
+  if (run.cancelled) return `${what} in ${lang}: stopped by hand before it finished.`;
   const verdict = run.verdict ?? 'no verdict';
   if (run.mode === 'file' || run.mode === 'custom') {
     const exit = run.file

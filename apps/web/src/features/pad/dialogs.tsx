@@ -546,7 +546,9 @@ export function EndDialog({
   const elapsed = state.pad.clockWaiting
     ? 0
     : (Date.now() - Date.parse(state.pad.startedAt)) / 1000;
-  const submissions = state.runs.filter((r) => r.mode === 'submit' && r.status === 'finished');
+  const submissions = state.runs.filter(
+    (r) => r.mode === 'submit' && r.status === 'finished' && !r.cancelled,
+  );
   const lastSubmit = submissions.at(-1);
   const accepted = submissions.some((r) => r.verdict === 'accepted');
   const round = state.round;

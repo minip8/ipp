@@ -252,6 +252,8 @@ export function padReducer(state: PadState, action: PadAction): PadState {
       const runs = upsertRun(state.runs, action.run);
       const merged = runs.find((r) => r.id === action.run.id) ?? action.run;
       const progress = { ...state.progress };
+      // What a stopped run had printed is all there will be of it.
+      if (merged.cancelled) return { ...state, runs };
       if (isFinal(merged)) delete progress[merged.id];
       else
         progress[merged.id] ??= {
