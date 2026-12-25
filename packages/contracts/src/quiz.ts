@@ -315,6 +315,8 @@ export const QuizTopicStats = QuizTopic.extend({
   answered: z.int(),
   accuracy: z.number().nullable(),
   practice: PracticeProgress.optional(),
+  /** How many questions a quiz can draw on at each difficulty. */
+  practiceByDifficulty: z.record(QuizDifficulty, z.int()).optional(),
 });
 export type QuizTopicStats = z.infer<typeof QuizTopicStats>;
 

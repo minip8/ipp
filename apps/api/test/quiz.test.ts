@@ -41,6 +41,8 @@ describe('quiz', () => {
   it('practice: feedback per answer, nothing revealed for unanswered questions', async () => {
     const c = await user('Practice');
     expect((await c.post('/api/quiz/attempts', { topics: ['nope'] })).status).toBe(400);
+    const none = await c.post('/api/quiz/attempts', { topics: ['test-topic'], difficulty: 'hard' });
+    expect(none.status).toBe(404);
     const res = await c.post('/api/quiz/attempts', {
       topics: ['test-topic'],
       count: 4,
@@ -151,6 +153,7 @@ describe('quiz', () => {
           correct: 1,
           accuracy: expect.closeTo(1 / 2, 5),
         },
+        practiceByDifficulty: { easy: 3, medium: 0, hard: 0 },
       },
     ]);
   });

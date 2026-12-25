@@ -9,6 +9,7 @@ import {
   type DiscussionTurn,
   type QuizAttempt,
   type QuizAttemptSummary,
+  type QuizDifficulty,
   type QuizQuestion,
   type QuizResponse,
   type QuizTopicStats,
@@ -167,6 +168,10 @@ export function quizRoutes(ctx: Ctx) {
     const user = requireAccount(c);
     const latest = db.$with('latest').as(latestAnswers(db, user.id, { graded: true }));
     const practice = sql`${quizQuestions.active} and ${quizQuestions.type} <> 'short'`;
+    const ofDifficulty = (d: QuizDifficulty) =>
+      sql<number>`count(${quizQuestions.id}) filter (where ${practice} and ${quizQuestions.difficulty} = ${d})`.mapWith(
+        Number,
+      );
     const rows = await db
       .with(latest)
       .select({
@@ -199,6 +204,9 @@ export function quizRoutes(ctx: Ctx) {
         >`avg(${latest.score}) filter (where ${practice})`.mapWith((v) =>
           v === null ? null : Number(v),
         ),
+        easy: ofDifficulty('easy'),
+        medium: ofDifficulty('medium'),
+        hard: ofDifficulty('hard'),
       })
       .from(quizTopics)
       .leftJoin(quizQuestions, eq(quizQuestions.topic, quizTopics.slug))
@@ -206,7 +214,16 @@ export function quizRoutes(ctx: Ctx) {
       .groupBy(quizTopics.slug)
       .orderBy(quizTopics.title);
     const out: QuizTopicStats[] = rows.map(
-      ({ practiceCount, practiceAnswered, practiceCorrect, practiceAccuracy, ...t }) => ({
+      ({
+        practiceCount,
+        practiceAnswered,
+        practiceCorrect,
+        practiceAccuracy,
+        easy,
+        medium,
+        hard,
+        ...t
+      }) => ({
         ...t,
         accuracy: t.answered > 0 ? t.accuracy : null,
         practice: {
@@ -215,6 +232,7 @@ export function quizRoutes(ctx: Ctx) {
           correct: practiceCorrect,
           accuracy: practiceAccuracy,
         },
+        practiceByDifficulty: { easy, medium, hard },
       }),
     );
     return c.json(out);
@@ -258,7 +276,12 @@ export function quizRoutes(ctx: Ctx) {
           body.difficulty ? eq(quizQuestions.difficulty, body.difficulty) : undefined,
         ),
       );
-    if (pool.length === 0) throw notFound('Questions for these topics');
+    if (pool.length === 0)
+      throw new HttpError(
+        404,
+        'not_found',
+        `There are no ${body.difficulty ? `${body.difficulty} ` : ''}questions to ask on these topics`,
+      );
 
     let chosen: string[];
     if (!body.focusWeak) chosen = shuffle(pool.map((p) => p.id)).slice(0, body.count);

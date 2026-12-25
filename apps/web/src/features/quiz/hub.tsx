@@ -61,13 +61,14 @@ import {
   interviewTopics,
   LEGACY_SETUP_STORAGE_KEY,
   MODE_LABEL,
+  matchingCount,
   modeHint,
   parseSetup,
   QUIZ_COUNTS,
   type QuizSetup,
-  quizQuestionCount,
   SETUP_MODES,
   setupStorageKey,
+  setupSummary,
 } from './logic';
 import { ProblemsView } from './problems-view';
 import { useStartAttempt } from './start';
@@ -168,7 +169,7 @@ function SetupPanel({
   const start = useStartAttempt();
   const wait = useRetryCountdown(start.error);
   const chosen = topics.filter((t) => selected.includes(t.slug));
-  const available = chosen.reduce((n, t) => n + quizQuestionCount(t), 0);
+  const matching = matchingCount(chosen, difficulty);
   const interview = interviewTopics(chosen);
 
   return (
@@ -228,7 +229,7 @@ function SetupPanel({
             variant="primary"
             size="lg"
             className="w-full"
-            disabled={selected.length === 0 || isOpening(start) || wait > 0}
+            disabled={matching === 0 || isOpening(start) || wait > 0}
             onClick={() =>
               start.mutate({
                 topics: selected,
@@ -245,7 +246,7 @@ function SetupPanel({
           <p className="mt-2 text-center text-xs text-fg-muted" data-testid="setup-summary">
             {selected.length === 0
               ? 'Select one or more topics first.'
-              : `${chosen.map((t) => t.title).join(', ')} · ${plural(available, 'question')} to draw from`}
+              : `${chosen.map((t) => t.title).join(', ')} · ${setupSummary(matching, setup)}`}
           </p>
         </div>
       </div>

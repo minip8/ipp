@@ -7,6 +7,7 @@ import {
   type QuizAttemptSummary,
   type QuizMode,
   type QuizResponse,
+  type QuizTopicStats,
   type QuizTrack,
   STAGE_TOPICS_MAX,
   type Track,
@@ -404,6 +405,29 @@ export function parseSetup(raw: unknown): QuizSetup {
 
 export const quizQuestionCount = (t: { questionCount: number; shortCount: number }) =>
   t.questionCount - t.shortCount;
+
+/** How many questions a quiz with this setup can draw on. */
+export function matchingCount(
+  topics: readonly Pick<QuizTopicStats, 'questionCount' | 'shortCount' | 'practiceByDifficulty'>[],
+  difficulty: QuizSetup['difficulty'],
+): number {
+  return topics.reduce(
+    (n, t) =>
+      n +
+      (difficulty === 'any'
+        ? quizQuestionCount(t)
+        : (t.practiceByDifficulty?.[difficulty] ?? quizQuestionCount(t))),
+    0,
+  );
+}
+
+export function setupSummary(matching: number, setup: Pick<QuizSetup, 'difficulty' | 'count'>) {
+  const level = setup.difficulty === 'any' ? '' : `${setup.difficulty} `;
+  if (matching === 0) return `No ${level}questions on these topics`;
+  if (matching === 1) return `Only 1 ${level}question to ask`;
+  if (matching < Number(setup.count)) return `All ${matching} matching questions`;
+  return `${matching} ${level}questions to draw from`;
+}
 
 export function interviewTopics(
   topics: readonly (string | { slug: string; shortCount: number })[],
