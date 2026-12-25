@@ -17,11 +17,11 @@ reboot: copy them back from there, and change the paths in the scripts and the b
 |---|---|---|---|
 | #242 | #230 + #231 + #232 + #233 + #236 in one: quizzes, games, interviews, accounts | **Merged** as 82fecea; its 43 issues are closed, 101 are open | Confirm that its deploy passed (`gh run list --branch main`) |
 | #228, #229 | Rooms: notes, access, clock, names, feedback | Finished, CI green | **The owner tries them in a live room first** (steps below). #228, then #229 |
-| #237 | Quiz part two: review queue, time limit, search, marks, report a question | Finished, CI to be confirmed | `git rebase --onto origin/main b58ebc9 ux/quiz-2`, regenerate the migration, merge |
+| #237 | Quiz part two: review queue, time limit, search, marks, report a question | Finished, CI green | `git rebase --onto origin/main b58ebc9 ux/quiz-2`, regenerate the migration, merge |
 | #234 | Problem library | Finished, CI green, marked draft | Rebase (conflict in `features/problem/solve.tsx`, solution in its body), run the specs never run, merge |
 | #235 | Mock assessment | Finished, CI green, marked draft | After #234: rebase, regenerate the migration, merge |
 | #240 | Roadmap: #153, #156 | Nearly done | After #234: rerun its own spec, then quiz and tracks |
-| #227 | VS Code extension, part one | Code finished, last commit not seen on screen | Look at the screens listed in its body, merge. Users get it only with a new release |
+| #227 | VS Code extension, part one | Code finished, CI green on all three systems, last commit not seen on screen | Look at the screens listed in its body, merge. Users get it only with a new release |
 | #238 | Pads: #91, #93, #94, #95 written; #99, #90, #92 planned | Draft | Type-check web, run pad, rooms, ai-key, quant-round specs |
 | #241 | Site: #190, #180, #181 half done; #191, #178, #197 planned | Draft | Rebase, check the table in `lib/early.ts`, run `early-data.spec.ts` |
 | #239 | Quant: the design for #61, notes for #112 to #122 | Draft, no code | Start with #61, then #117 |
