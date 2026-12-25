@@ -8,9 +8,17 @@ import {
   type ProblemSummary,
 } from '@ipp/contracts';
 import { useQuery } from '@tanstack/react-query';
-import { SearchIcon, SlidersHorizontalIcon, XIcon } from 'lucide-react';
+import { ListFilterIcon, SearchIcon, SlidersHorizontalIcon, XIcon } from 'lucide-react';
+import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { type ReactNode, useDeferredValue, useEffect, useMemo, useState } from 'react';
+import {
+  type ComponentProps,
+  type ReactNode,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
 import { DifficultyBadge, LANG_LABEL } from '@/components/domain';
 import { Markdown } from '@/components/markdown';
 import { EmptyState, ErrorState } from '@/components/states';
@@ -18,7 +26,16 @@ import { PROBLEM_STATUS_LABEL, ProblemStatusIcon } from '@/components/status-ico
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
-import { Menu, MenuCheckboxItem, MenuContent, MenuLabel, MenuTrigger } from '@/components/ui/menu';
+import {
+  Menu,
+  MenuCheckboxItem,
+  MenuContent,
+  MenuLabel,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuSeparator,
+  MenuTrigger,
+} from '@/components/ui/menu';
 import { Segmented } from '@/components/ui/segmented';
 import {
   Select,
@@ -32,9 +49,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { api } from '@/lib/api';
 import { humanize } from '@/lib/format';
 import { hasNothingToShow, qk, useProblemProgress } from '@/lib/queries';
+import { problemHref } from '@/lib/track';
 import { cn } from '@/lib/utils';
 import {
   ALL,
+  activityMap,
   type CategoryFilter,
   type CompanyFilter,
   categoryCounts,
@@ -42,22 +61,32 @@ import {
   type DifficultyFilter,
   filterProblems,
   groupOptions,
+  type LibraryAddress,
   type LibraryFilters,
   loadShowCompanies,
   loadShowTopics,
-  parseCategory,
-  parseCompany,
-  parseDifficulty,
+  loadSort,
+  NO_FILTERS,
+  type ProblemSort,
+  parseLibrary,
   progressMap,
+  QUERY_MAX,
   reportedCompanies,
   restrictionLabel,
+  SORTS,
   type StatusFilter,
+  sameAddress,
+  saveLibraryList,
   saveShowCompanies,
   saveShowTopics,
+  saveSort,
+  sortProblems,
   splitSimilar,
   statusCounts,
   statusOf,
   subtopicOptions,
+  topicForQuery,
+  withLibrary,
 } from './logic';
 
 const TOUCH_SEGMENTS = 'max-sm:[&>*]:h-9';
@@ -67,33 +96,60 @@ const CATEGORY_TABS: { value: CategoryFilter; label: string }[] = [
   ...PROBLEM_CATEGORIES.map((c) => ({ value: c, label: CATEGORY_INFO[c].short })),
 ];
 
-export function useProblemLibrary() {
+/**
+ * The library's filters, order and rows. With `inAddress` the page's address holds the filters:
+ * they are written to it as they change, and followed when a link or Back changes it. Without it
+ * the address only sets where they start, as the library is then part of another page.
+ */
+export function useProblemLibrary({ inAddress = false }: { inAddress?: boolean } = {}) {
   const params = useSearchParams();
-  const [query, setQuery] = useState('');
-  const deferredQuery = useDeferredValue(query);
-  const [category, setCategory] = useState<CategoryFilter>(() =>
-    parseCategory(params.get('category')),
-  );
-  const [difficulty, setDifficulty] = useState<DifficultyFilter>(() =>
-    parseDifficulty(params.get('difficulty')),
-  );
-  const [group, setGroup] = useState<string>(ALL);
-  const [subtopic, setSubtopic] = useState<string>(ALL);
-  const [status, setStatus] = useState<StatusFilter>(ALL);
-  const [company, setCompany] = useState<CompanyFilter>(() => parseCompany(params.get('company')));
-  const [includeSimilar, setIncludeSimilar] = useState(() => params.get('similar') === '1');
+  const [address, setAddress] = useState<LibraryAddress>(() => parseLibrary(params));
   const [showTopics, setShowTopics] = useState(false);
   const [showCompanies, setShowCompanies] = useState(true);
+  const [storedSort, setStoredSort] = useState<ProblemSort | null>(null);
   useEffect(() => {
     setShowTopics(loadShowTopics());
     setShowCompanies(loadShowCompanies());
+    setStoredSort(loadSort());
   }, []);
 
+  const change = (patch: Partial<LibraryAddress>) => {
+    const next = { ...address, ...patch };
+    setAddress(next);
+    if (!inAddress) return;
+    // Refused by some browsers when called very often; the next change writes it all again.
+    try {
+      window.history.replaceState(null, '', `?${withLibrary(window.location.search, next)}`);
+    } catch {}
+  };
+  // `params` follows the address late, so while someone types it is behind what they typed: it
+  // only says that something changed, and the address itself says what to.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: see above
+  useEffect(() => {
+    if (!inAddress) return;
+    const now = parseLibrary(new URLSearchParams(window.location.search));
+    setAddress((a) => (sameAddress(a, now) ? a : now));
+  }, [inAddress, params]);
+  useEffect(() => {
+    if (inAddress) saveLibraryList(address);
+  }, [inAddress, address]);
+
+  const { query, category, difficulty, group, subtopic, company, includeSimilar } = address;
+  const deferredQuery = useDeferredValue(query);
   const problems = useQuery({ queryKey: qk.problems({}), queryFn: () => api.problems() });
   const library = useMemo(() => problems.data ?? [], [problems.data]);
   const progressQuery = useProblemProgress();
   const known = progressQuery.data !== undefined;
   const progress = useMemo(() => progressMap(progressQuery.data), [progressQuery.data]);
+  const activity = useMemo(() => activityMap(progressQuery.data), [progressQuery.data]);
+  // Without the progress there is no telling which problems these are.
+  const status = known || progressQuery.isLoading ? address.status : ALL;
+  const wanted = address.sort ?? storedSort ?? 'title';
+  const sort: ProblemSort =
+    wanted === 'recent' && !known && !progressQuery.isLoading ? 'title' : wanted;
+  const loading =
+    problems.isPending || (progressQuery.isLoading && (status !== ALL || sort === 'recent'));
+
   const filters = useMemo<LibraryFilters>(
     () => ({
       query: deferredQuery,
@@ -120,9 +176,10 @@ export function useProblemLibrary() {
       showCompanies,
     ],
   );
+  const sorted = useMemo(() => sortProblems(library, sort, activity), [library, sort, activity]);
   const filtered = useMemo(
-    () => filterProblems(library, filters, progress),
-    [library, filters, progress],
+    () => (loading ? [] : filterProblems(sorted, filters, progress)),
+    [loading, sorted, filters, progress],
   );
   const sections = useMemo(() => splitSimilar(filtered, filters), [filtered, filters]);
   const counts = useMemo(
@@ -145,16 +202,6 @@ export function useProblemLibrary() {
     subtopic !== ALL ||
     status !== ALL ||
     company !== ALL;
-  const clearFilters = () => {
-    setQuery('');
-    setCategory(ALL);
-    setDifficulty(ALL);
-    setGroup(ALL);
-    setSubtopic(ALL);
-    setStatus(ALL);
-    setCompany(ALL);
-    setIncludeSimilar(false);
-  };
   const toggleTopics = (on: boolean) => {
     setShowTopics(on);
     saveShowTopics(on);
@@ -168,6 +215,9 @@ export function useProblemLibrary() {
 
   return {
     problems,
+    loading,
+    /** The rows are there, in the order they will stay in. */
+    settled: !loading && storedSort !== null,
     library,
     filtered,
     sections,
@@ -177,27 +227,35 @@ export function useProblemLibrary() {
     subtopics,
     companies,
     known,
+    progress,
     statusFor,
     filtersActive,
-    clearFilters,
+    clearFilters: () => change(NO_FILTERS),
     toggleTopics,
     toggleCompanies,
     query,
-    setQuery,
+    setQuery: (query: string) => change({ query: query.slice(0, QUERY_MAX) }),
     category,
-    setCategory,
+    setCategory: (category: CategoryFilter) => change({ category }),
     difficulty,
-    setDifficulty,
+    setDifficulty: (difficulty: DifficultyFilter) => change({ difficulty }),
     group,
-    setGroup,
+    setGroup: (group: string) => change({ group, subtopic: ALL }),
     subtopic,
-    setSubtopic,
+    setSubtopic: (subtopic: string) => change({ subtopic }),
+    showTopic: (group: string, subtopic: string) => change({ query: '', group, subtopic }),
     status,
-    setStatus,
+    setStatus: (status: StatusFilter) => change({ status }),
     company,
-    setCompany,
+    setCompany: (company: CompanyFilter) => change({ company }),
     includeSimilar,
-    setIncludeSimilar,
+    setIncludeSimilar: (includeSimilar: boolean) => change({ includeSimilar }),
+    sort,
+    setSort: (sort: ProblemSort) => {
+      saveSort(sort);
+      setStoredSort(sort);
+      change({ sort: sort === 'title' ? null : sort });
+    },
     showTopics,
     showCompanies,
   };
@@ -210,6 +268,7 @@ function ProblemRow({
   status,
   selected,
   onSelect,
+  link,
   showCategory,
   showTopics,
   showCompanies,
@@ -218,6 +277,7 @@ function ProblemRow({
   status: ProblemStatus | null;
   selected: boolean;
   onSelect: () => void;
+  link: LibraryLinks | undefined;
   showCategory: boolean;
   showTopics: boolean;
   showCompanies: boolean;
@@ -227,35 +287,65 @@ function ProblemRow({
     ...(showCompanies ? reportedCompanies(p).map(companyTagLabel) : []),
     ...(showTopics ? p.tags.map(humanize) : []),
   ];
+  const className = cn(
+    'flex w-full items-center gap-3 border-l-2 px-4 py-2.5 text-left transition-colors focus-visible:outline-offset-[-2px] max-sm:py-3',
+    selected ? 'border-l-accent bg-accent-soft/50' : 'border-l-transparent hover:bg-surface-2',
+  );
+  const content = (
+    <>
+      {status && <ProblemStatusIcon status={status} className="shrink-0" />}
+      <span className="min-w-0 flex-1">
+        <span className="block truncate font-medium">{p.title}</span>
+        {status && <span className="sr-only">. {PROBLEM_STATUS_LABEL[status]}.</span>}
+        {details.length > 0 && (
+          <span className="mt-0.5 block truncate text-xs text-fg-muted">{details.join(' · ')}</span>
+        )}
+      </span>
+      <RestrictionBadge p={p} />
+      <DifficultyBadge difficulty={p.difficulty} />
+    </>
+  );
+  if (!link)
+    return (
+      <li>
+        <button type="button" onClick={onSelect} aria-pressed={selected} className={className}>
+          {content}
+        </button>
+      </li>
+    );
   return (
     <li>
-      <button
-        type="button"
-        onClick={onSelect}
-        aria-pressed={selected}
-        className={cn(
-          'flex w-full items-center gap-3 border-l-2 px-4 py-2.5 text-left transition-colors focus-visible:outline-offset-[-2px] max-sm:py-3',
-          selected
-            ? 'border-l-accent bg-accent-soft/50'
-            : 'border-l-transparent hover:bg-surface-2',
-        )}
+      <Link
+        id={rowId(p.slug)}
+        href={problemHref(p.slug)}
+        prefetch={false}
+        aria-current={selected ? 'true' : undefined}
+        className={className}
+        onClick={(e) => {
+          // With a modifier the browser opens the problem's page beside this one.
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+          e.preventDefault();
+          onSelect();
+        }}
       >
-        {status && <ProblemStatusIcon status={status} className="shrink-0" />}
-        <span className="min-w-0 flex-1">
-          <span className="block truncate font-medium">{p.title}</span>
-          {status && <span className="sr-only">. {PROBLEM_STATUS_LABEL[status]}.</span>}
-          {details.length > 0 && (
-            <span className="mt-0.5 block truncate text-xs text-fg-muted">
-              {details.join(' · ')}
-            </span>
-          )}
-        </span>
-        <RestrictionBadge p={p} />
-        <DifficultyBadge difficulty={p.difficulty} />
-      </button>
+        {content}
+      </Link>
+      {selected && (
+        <SkipLink onClick={link.toCard} className="mx-4 my-2">
+          Go to the chosen problem
+        </SkipLink>
+      )}
     </li>
   );
 }
+
+/** A way past the list for the keyboard, out of sight until it has the focus. */
+export function SkipLink({ className, ...props }: ComponentProps<typeof Button>) {
+  return <Button size="sm" className={cn('not-focus-visible:sr-only', className)} {...props} />;
+}
+
+const rowId = (slug: string) => `library-${slug}`;
+export const libraryRow = (slug: string) => document.getElementById(rowId(slug));
 
 /** "Solved" or "Attempted" beside the chosen problem; nothing for one never tried. */
 export function StatusNote({ status }: { status: ProblemStatus | null }) {
@@ -333,25 +423,58 @@ function DisplayMenu({ lib }: { lib: ProblemLibraryState }) {
         >
           Companies
         </MenuCheckboxItem>
+        <MenuSeparator />
+        <MenuLabel>Sort by</MenuLabel>
+        <MenuRadioGroup
+          value={lib.sort}
+          onValueChange={(v) => lib.setSort(SORTS.find((s) => s === v) ?? 'title')}
+        >
+          {SORTS.filter((s) => s !== 'recent' || lib.known).map((s) => (
+            <MenuRadioItem key={s} value={s} onSelect={(e) => e.preventDefault()}>
+              {SORT_LABEL[s]}
+            </MenuRadioItem>
+          ))}
+        </MenuRadioGroup>
       </MenuContent>
     </Menu>
   );
 }
 
+/** Rows that are links to the problems' pages. A plain click still only chooses the problem. */
+interface LibraryLinks {
+  /** Moves the keyboard on to the chosen problem's card. */
+  toCard: () => void;
+}
+
+const SORT_LABEL: Record<ProblemSort, string> = {
+  title: 'Title',
+  difficulty: 'Difficulty',
+  recent: 'Last worked on',
+};
+
 export function ProblemLibrary({
   lib,
   selected,
   onSelect,
+  link,
+  actions,
   leading,
   className,
 }: {
   lib: ProblemLibraryState;
   selected: string | null;
   onSelect: (slug: string) => void;
+  link?: LibraryLinks;
+  /** Beside the search. */
+  actions?: ReactNode;
   leading?: ReactNode;
   className?: string;
 }) {
   const { problems, filtered, sections, counts, byStatus, groups, subtopics, companies } = lib;
+  const topic =
+    !lib.loading && filtered.length === 0 && lib.group === ALL
+      ? topicForQuery(lib.query, groups)
+      : null;
   const row = (p: ProblemSummary) => (
     <ProblemRow
       key={p.slug}
@@ -359,6 +482,7 @@ export function ProblemLibrary({
       status={lib.statusFor(p.slug)}
       selected={selected === p.slug}
       onSelect={() => onSelect(p.slug)}
+      link={link}
       showCategory={lib.category === ALL}
       showTopics={lib.showTopics}
       showCompanies={lib.showCompanies}
@@ -380,7 +504,7 @@ export function ProblemLibrary({
           {CATEGORY_TABS.map((t) => (
             <TabsTrigger key={t.value} value={t.value} className="shrink-0 after:bottom-0">
               {t.label}
-              {problems.data && (
+              {problems.data && !lib.loading && (
                 <span className="hidden text-2xs font-normal text-fg-subtle tabular sm:inline">
                   {counts[t.value]}
                 </span>
@@ -417,16 +541,11 @@ export function ProblemLibrary({
                 { value: 'hard', label: 'Hard' },
               ]}
             />
+            {actions}
             <DisplayMenu lib={lib} />
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Select
-              value={lib.group}
-              onValueChange={(g) => {
-                lib.setGroup(g);
-                lib.setSubtopic(ALL);
-              }}
-            >
+            <Select value={lib.group} onValueChange={lib.setGroup}>
               <SelectTrigger className="w-auto min-w-36 max-w-full max-sm:h-10" aria-label="Topic">
                 <SelectValue />
               </SelectTrigger>
@@ -507,7 +626,7 @@ export function ProblemLibrary({
                   {
                     value: 'solved',
                     label: `Solved ${byStatus.solved}`,
-                    hint: 'An accepted submission in one of your interviews',
+                    hint: 'You had a submission accepted, here or in your editor',
                   },
                 ]}
               />
@@ -518,7 +637,7 @@ export function ProblemLibrary({
         <TabsContent value={lib.category}>
           <ul className="divide-y divide-border">
             {leading}
-            {problems.isPending &&
+            {lib.loading &&
               Array.from({ length: 6 }, (_, i) => (
                 // biome-ignore lint/suspicious/noArrayIndexKey: placeholders
                 <li key={i} className="flex items-center gap-3 px-4 py-3">
@@ -550,20 +669,32 @@ export function ProblemLibrary({
               </li>
             )}
             {sections.similar.map(row)}
-            {problems.data && problems.data.length > 0 && filtered.length === 0 && (
+            {problems.data && problems.data.length > 0 && !lib.loading && filtered.length === 0 && (
               <li>
                 <EmptyState
                   icon={SearchIcon}
                   title="No problems match these filters"
                   action={
                     lib.filtersActive && (
-                      <Button size="sm" onClick={lib.clearFilters}>
-                        <XIcon /> Clear filters
-                      </Button>
+                      <div className="flex flex-wrap justify-center gap-2">
+                        {topic && (
+                          <Button
+                            size="sm"
+                            onClick={() => lib.showTopic(topic.group, topic.subtopic)}
+                          >
+                            <ListFilterIcon /> Show the topic {topic.label}
+                          </Button>
+                        )}
+                        <Button size="sm" onClick={lib.clearFilters}>
+                          <XIcon /> Clear filters
+                        </Button>
+                      </div>
                     )
                   }
                 >
-                  Try a different search, category, topic or company.
+                  {topic
+                    ? 'The search looks at titles and companies. For a topic, use the topic filter.'
+                    : 'Try a different search, category, topic or company.'}
                 </EmptyState>
               </li>
             )}

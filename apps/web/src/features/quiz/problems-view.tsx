@@ -1,38 +1,76 @@
 'use client';
-import { BookOpenIcon, MousePointerClickIcon } from 'lucide-react';
+import type { ProblemSummary } from '@ipp/contracts';
+import { BookOpenIcon, MousePointerClickIcon, ShuffleIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CategoryBadge, DifficultyBadge } from '@/components/domain';
 import { Button } from '@/components/ui/button';
+import { pickToPractise } from '@/features/new/logic';
 import {
+  libraryRow,
   ProblemLibrary,
   ProblemPreview,
   RestrictionBadge,
+  SkipLink,
   useProblemLibrary,
 } from '@/features/new/problem-library';
-import { SolveActions, StatusLine } from '@/features/problem/solve';
+import { SolveProblem, StatusLine } from '@/features/problem/solve';
 import { useOnScreen } from '@/lib/layout-hooks';
 import { PROBLEM_PARAM, problemHref } from '@/lib/track';
 
 export function ProblemsView() {
   const params = useSearchParams();
-  const lib = useProblemLibrary();
-  const [selected, setSelected] = useState<string | null>(params.get(PROBLEM_PARAM));
-  const select = (slug: string) => {
-    setSelected(slug);
+  const lib = useProblemLibrary({ inAddress: true });
+  const selected = params.get(PROBLEM_PARAM);
+  const [announced, setAnnounced] = useState('');
+  const select = (p: ProblemSummary) => {
     const q = new URLSearchParams(window.location.search);
-    q.set(PROBLEM_PARAM, slug);
+    q.set(PROBLEM_PARAM, p.slug);
     window.history.replaceState(null, '', `?${q.toString()}`);
+    setAnnounced(`${p.title} chosen`);
   };
   const current = lib.library.find((p) => p.slug === selected);
   const status = current ? lib.statusFor(current.slug) : null;
   const card = useRef<HTMLElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const cardOnScreen = useOnScreen(card);
+
+  // Back to the place in the list: once, for the problem the page was opened with.
+  const opened = useRef(selected);
+  useEffect(() => {
+    if (!lib.settled) return;
+    if (opened.current) libraryRow(opened.current)?.scrollIntoView({ block: 'center' });
+    opened.current = null;
+  }, [lib.settled]);
+
+  const pick = () => {
+    const p = pickToPractise(lib.filtered, lib.progress, selected);
+    if (p) select(p);
+  };
 
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
-      <ProblemLibrary lib={lib} selected={selected} onSelect={select} />
+      <ProblemLibrary
+        lib={lib}
+        selected={selected}
+        onSelect={(slug) => {
+          const p = lib.library.find((x) => x.slug === slug);
+          if (p) select(p);
+        }}
+        link={{ toCard: () => heading.current?.focus() }}
+        actions={
+          <Button
+            onClick={pick}
+            disabled={lib.filtered.length === 0}
+            title="A random problem from this list, one you have not solved if there is one"
+            className="max-sm:size-10 max-sm:px-0"
+          >
+            <ShuffleIcon />
+            <span className="max-sm:sr-only">Pick for me</span>
+          </Button>
+        }
+      />
       <section
         ref={card}
         id="problem-card"
@@ -43,8 +81,15 @@ export function ProblemsView() {
         {current ? (
           <>
             <div className="space-y-2 border-b border-border p-4">
+              {lib.filtered.includes(current) && (
+                <SkipLink onClick={() => libraryRow(current.slug)?.focus()}>
+                  Back to the list
+                </SkipLink>
+              )}
               <h2
+                ref={heading}
                 id="problem-card-heading"
+                tabIndex={-1}
                 className="font-medium text-base"
                 data-testid="selected-problem"
               >
@@ -69,7 +114,7 @@ export function ProblemsView() {
               </Button>
             </div>
             <div className="border-t border-border p-4">
-              <SolveActions key={current.slug} problem={current} />
+              <SolveProblem key={current.slug} problem={current} />
             </div>
           </>
         ) : (
@@ -81,10 +126,21 @@ export function ProblemsView() {
               <h2 id="problem-card-heading" className="font-medium">
                 No problem selected
               </h2>
+              <Button
+                size="sm"
+                className="mt-3 max-sm:h-10"
+                onClick={pick}
+                disabled={lib.filtered.length === 0}
+              >
+                <ShuffleIcon /> Pick for me
+              </Button>
             </div>
           </div>
         )}
       </section>
+      <p className="sr-only" aria-live="polite">
+        {announced}
+      </p>
 
       {current && !cardOnScreen && (
         <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/95 px-4 pt-2 pb-[calc(0.5rem_+_env(safe-area-inset-bottom))] backdrop-blur-sm lg:hidden">

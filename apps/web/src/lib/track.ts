@@ -60,9 +60,10 @@ export function practiceHref(
 
 export const PROBLEM_PARAM = 'problem';
 
-/** The problem library, with a problem's card open if one is given. */
-export function libraryHref(slug?: string): string {
+/** The problem library, with a problem's card open and the given filters set (`libraryParams`). */
+export function libraryHref(slug?: string, filters?: URLSearchParams): string {
   const q = new URLSearchParams({ view: 'problems' });
+  for (const [key, value] of filters ?? []) q.set(key, value);
   if (slug) q.set(PROBLEM_PARAM, slug);
   return withQuery(tabHref('software', 'practice'), q);
 }

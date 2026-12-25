@@ -41,7 +41,16 @@ export interface LibraryFilters {
   showCompanies?: boolean;
 }
 
-export const NO_FILTERS: Omit<LibraryFilters, 'showTopics'> = {
+export const SORTS = ['title', 'difficulty', 'recent'] as const;
+export type ProblemSort = (typeof SORTS)[number];
+
+/** What the library's address holds. `sort` null: the order remembered on this device. */
+export interface LibraryAddress
+  extends Required<Omit<LibraryFilters, 'showTopics' | 'showCompanies'>> {
+  sort: ProblemSort | null;
+}
+
+export const NO_FILTERS: Omit<LibraryAddress, 'sort'> = {
   query: '',
   category: ALL,
   difficulty: ALL,
@@ -60,6 +69,10 @@ export const progressMap = (list: ProblemProgress | undefined): ProgressMap =>
 
 export const statusOf = (progress: ProgressMap, slug: string): ProblemStatus =>
   progress.get(slug) ?? 'new';
+
+/** When each problem was last worked on, as ISO dates. */
+export const activityMap = (list: ProblemProgress | undefined): ReadonlyMap<string, string> =>
+  new Map((list ?? []).map((p) => [p.slug, p.lastActivityAt]));
 
 /** How many problems the status filter would show for each status, the other filters applied. */
 export function statusCounts(
@@ -86,6 +99,72 @@ export const parseDifficulty = (v: string | null): DifficultyFilter =>
 
 export const parseCompany = (v: string | null): CompanyFilter =>
   COMPANY_SLUGS.includes(v as CompanySlug) ? (v as CompanySlug) : ALL;
+
+const parseStatus = (v: string | null): StatusFilter =>
+  v === 'new' || v === 'attempted' || v === 'solved' ? v : ALL;
+
+const parseSort = (v: unknown): ProblemSort | null => SORTS.find((s) => s === v) ?? null;
+
+export const QUERY_MAX = 100;
+
+/** The parameters `libraryParams` writes. The page keeps its own (`view`, `problem`) beside them. */
+const LIBRARY_PARAMS = [
+  'q',
+  'category',
+  'difficulty',
+  'group',
+  'tag',
+  'status',
+  'company',
+  'similar',
+  'sort',
+] as const;
+
+export function parseLibrary(params: Pick<URLSearchParams, 'get'>): LibraryAddress {
+  const group = topicGroup(params.get('group') ?? '');
+  const tag = params.get('tag');
+  return {
+    query: (params.get('q') ?? '').slice(0, QUERY_MAX),
+    category: parseCategory(params.get('category')),
+    difficulty: parseDifficulty(params.get('difficulty')),
+    group: group?.slug ?? ALL,
+    subtopic: group?.subtopics.find((s) => s.tag === tag)?.tag ?? ALL,
+    status: parseStatus(params.get('status')),
+    company: parseCompany(params.get('company')),
+    includeSimilar: params.get('similar') === '1',
+    sort: parseSort(params.get('sort')),
+  };
+}
+
+/** The address as parameters, what is at its default left out. */
+export function libraryParams(a: Partial<LibraryAddress>): URLSearchParams {
+  const q = new URLSearchParams();
+  const put = (key: (typeof LIBRARY_PARAMS)[number], value: string | null | undefined) => {
+    if (value && value !== ALL) q.set(key, value);
+  };
+  // Not `put`: "all" is a search like any other.
+  if (a.query) q.set('q', a.query);
+  put('category', a.category);
+  put('difficulty', a.difficulty);
+  put('group', a.group);
+  put('tag', a.subtopic);
+  put('status', a.status);
+  put('company', a.company);
+  put('similar', a.includeSimilar ? '1' : null);
+  put('sort', a.sort);
+  return q;
+}
+
+/** `search` with the library's own parameters replaced by those of `a`. */
+export function withLibrary(search: string, a: LibraryAddress): string {
+  const q = new URLSearchParams(search);
+  for (const key of LIBRARY_PARAMS) q.delete(key);
+  for (const [key, value] of libraryParams(a)) q.set(key, value);
+  return q.toString();
+}
+
+export const sameAddress = (a: LibraryAddress, b: LibraryAddress): boolean =>
+  libraryParams(a).toString() === libraryParams(b).toString();
 
 export const reportedCompanies = (p: ProblemSummary): ProblemSummary['companies'] =>
   p.companies.filter((c) => c.match === 'reported');
@@ -128,27 +207,50 @@ function matchesTopic(p: ProblemSummary, group: string, subtopic: string): boole
   return p.tags.some((t) => tags.includes(t));
 }
 
+/** The words of a search or a title: case, hyphens and punctuation do not matter. */
+const wordsOf = (text: string): string[] =>
+  text
+    .toLowerCase()
+    .replace(/['’]/g, '')
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean);
+
 function matchesQuery(
   p: ProblemSummary,
-  text: string,
+  words: readonly string[],
   showTopics: boolean,
   showCompanies: boolean,
 ): boolean {
-  if (!text) return true;
-  if (p.title.toLowerCase().includes(text)) return true;
-  if (
-    showCompanies &&
-    reportedCompanies(p).some((c) => {
-      const info = COMPANY_INFO[c.company];
-      return info.name.toLowerCase().includes(text) || info.short.toLowerCase().includes(text);
-    })
-  )
-    return true;
-  if (!showTopics) return false;
-  const slug = text.replace(/\s+/g, '-');
-  return p.tags.some(
-    (t) => t.includes(slug) || subtopicLabel(t)?.toLowerCase().includes(text) === true,
-  );
+  if (words.length === 0) return true;
+  const text = [p.title, p.slug];
+  if (showCompanies)
+    for (const c of reportedCompanies(p))
+      text.push(COMPANY_INFO[c.company].name, COMPANY_INFO[c.company].short);
+  if (showTopics) for (const t of p.tags) text.push(t, subtopicLabel(t) ?? '');
+  const own = wordsOf(text.join(' ')).join(' ');
+  return words.every((w) => own.includes(w));
+}
+
+/**
+ * The topic a search names. Problems are not found by a topic nobody asked to see, as that gives
+ * the approach away, so the library offers its topic filter instead.
+ */
+export function topicForQuery(
+  query: string,
+  groups: readonly TopicGroup[],
+): { group: string; subtopic: string; label: string } | null {
+  const words = wordsOf(query);
+  if (words.length === 0) return null;
+  const names = (label: string) => {
+    const own = wordsOf(label);
+    return words.every((w) => own.some((o) => o.startsWith(w)));
+  };
+  for (const g of groups)
+    if (names(g.label) || names(g.slug)) return { group: g.slug, subtopic: ALL, label: g.label };
+  for (const g of groups)
+    for (const s of g.subtopics)
+      if (names(s.label) || names(s.tag)) return { group: g.slug, subtopic: s.tag, label: s.label };
+  return null;
 }
 
 export function filterProblems(
@@ -156,7 +258,7 @@ export function filterProblems(
   f: LibraryFilters,
   progress: ProgressMap = NO_PROGRESS,
 ): ProblemSummary[] {
-  const text = f.query.trim().toLowerCase();
+  const words = wordsOf(f.query);
   const status = f.status ?? ALL;
   return problems.filter(
     (p) =>
@@ -165,8 +267,27 @@ export function filterProblems(
       (status === ALL || statusOf(progress, p.slug) === status) &&
       matchesCompany(p, f.company ?? ALL, f.includeSimilar ?? false) &&
       matchesTopic(p, f.group, f.subtopic) &&
-      matchesQuery(p, text, f.showTopics, f.showCompanies ?? true),
+      matchesQuery(p, words, f.showTopics, f.showCompanies ?? true),
   );
+}
+
+const DIFFICULTY_ORDER: Record<Difficulty, number> = { easy: 0, medium: 1, hard: 2 };
+
+/** `problems` come by title, which settles what the sort leaves equal. */
+export function sortProblems(
+  problems: readonly ProblemSummary[],
+  sort: ProblemSort,
+  activity: ReadonlyMap<string, string>,
+): ProblemSummary[] {
+  if (sort === 'difficulty')
+    return [...problems].sort(
+      (a, b) => DIFFICULTY_ORDER[a.difficulty] - DIFFICULTY_ORDER[b.difficulty],
+    );
+  if (sort === 'recent') {
+    const last = (p: ProblemSummary) => activity.get(p.slug) ?? '';
+    return [...problems].sort((a, b) => last(b).localeCompare(last(a)));
+  }
+  return [...problems];
 }
 
 /** How many problems each category tab would show with the other filters applied. */
@@ -203,6 +324,54 @@ export function pickRandom(
 ): ProblemSummary | undefined {
   const pool = candidates.length > 1 ? candidates.filter((p) => p.slug !== current) : candidates;
   return pool[Math.floor(random() * pool.length)] ?? pool[0];
+}
+
+/** A random problem to practise: one not solved yet while there is one. */
+export function pickToPractise(
+  candidates: readonly ProblemSummary[],
+  progress: ProgressMap,
+  current?: string | null,
+  random?: () => number,
+): ProblemSummary | undefined {
+  const unsolved = candidates.filter((p) => statusOf(progress, p.slug) !== 'solved');
+  return pickRandom(unsolved.length > 0 ? unsolved : candidates, current, random);
+}
+
+/**
+ * The unsolved problem after `slug` in the list the user came from, going round at its end.
+ * Working on a problem can take it out of a list filtered by status, so its own place is kept.
+ * Without a list, or from a problem that is not in it, the list is the problem's category.
+ */
+export function nextProblem(
+  library: readonly ProblemSummary[],
+  slug: string,
+  progress: ProgressMap,
+  list: {
+    filters: LibraryFilters;
+    sort: ProblemSort;
+    activity: ReadonlyMap<string, string>;
+  } | null,
+): ProblemSummary | null {
+  const current = library.find((p) => p.slug === slug);
+  if (!current) return null;
+  const inList =
+    list !== null && filterProblems([current], { ...list.filters, status: ALL }).length > 0;
+  let problems: ProblemSummary[];
+  if (inList) {
+    const listed = new Set(filterProblems(library, list.filters, progress));
+    const { reported, similar } = splitSimilar(
+      sortProblems(
+        library.filter((p) => p === current || listed.has(p)),
+        list.sort,
+        list.activity,
+      ),
+      list.filters,
+    );
+    problems = [...reported, ...similar];
+  } else problems = library.filter((p) => p.category === current.category);
+  const at = problems.indexOf(current);
+  const after = [...problems.slice(at + 1), ...problems.slice(0, at)];
+  return after.find((p) => statusOf(progress, p.slug) !== 'solved') ?? null;
 }
 
 const isLanguageRestricted = (p: Pick<ProblemSummary, 'languages'>): boolean =>
@@ -248,3 +417,25 @@ const SHOW_COMPANIES_KEY = 'ipp:library-show-companies';
 export const loadShowCompanies = (): boolean =>
   storage.get<unknown>(SHOW_COMPANIES_KEY, true) !== false;
 export const saveShowCompanies = (v: boolean) => storage.set(SHOW_COMPANIES_KEY, v);
+
+const SORT_KEY = 'ipp:library-sort';
+export const loadSort = (): ProblemSort =>
+  parseSort(storage.get<unknown>(SORT_KEY, null)) ?? 'title';
+export const saveSort = (v: ProblemSort) => storage.set(SORT_KEY, v);
+
+const LIST_KEY = 'ipp:library-list';
+
+/** The list the library last showed in this tab, for the problem pages opened from it. */
+export const saveLibraryList = (a: LibraryAddress) => {
+  try {
+    window.sessionStorage.setItem(LIST_KEY, libraryParams(a).toString());
+  } catch {}
+};
+export function loadLibraryList(): LibraryAddress | null {
+  try {
+    const raw = window.sessionStorage.getItem(LIST_KEY);
+    return raw === null ? null : parseLibrary(new URLSearchParams(raw));
+  } catch {
+    return null;
+  }
+}
