@@ -94,6 +94,8 @@ export class WebSpeechTransport implements VoiceTransport {
   private rec: SpeechRecognitionLike | null = null;
   private wantListening = false;
   private continuous = false;
+  /** Push-to-talk finals collected across recogniser sessions until release. */
+  private heard = '';
   private speakingCount = 0;
   private restartTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly deps: Deps;
@@ -133,7 +135,6 @@ export class WebSpeechTransport implements VoiceTransport {
     rec.continuous = continuous;
     rec.interimResults = true;
     rec.lang = this.deps.lang ?? 'en-US';
-    let finalText = '';
     rec.onstart = () => this.emit('listening', true);
     rec.onspeechstart = () => this.bargeIn();
     rec.onresult = (e) => {
@@ -142,14 +143,15 @@ export class WebSpeechTransport implements VoiceTransport {
         const r = e.results[i];
         if (!r) continue;
         const t = r[0].transcript;
-        if (r.isFinal) {
-          finalText += t;
-          const text = finalText.trim();
-          finalText = '';
-          if (text) this.emit('final', text);
-        } else {
+        if (!r.isFinal) {
           interim += t;
+          continue;
         }
+        const text = t.trim();
+        if (!text) continue;
+        // Push-to-talk keeps the mic held through pauses, so the utterance is sent on release.
+        if (this.continuous) this.emit('final', text);
+        else this.heard = [this.heard, text].filter(Boolean).join(' ');
       }
       if (interim.trim()) {
         this.bargeIn();
@@ -164,18 +166,23 @@ export class WebSpeechTransport implements VoiceTransport {
           (c) => c === e.error,
         ) ?? 'unknown';
       if (code === 'no-speech' || code === 'aborted') return;
-      if (code === 'not-allowed' || code === 'audio-capture') this.wantListening = false;
+      // Push-to-talk stops on any error: restarting while the button is held would loop.
+      if (code === 'not-allowed' || code === 'audio-capture' || !this.continuous)
+        this.wantListening = false;
       this.emit('error', code, messageFor(code, e.message));
     };
     rec.onend = () => {
       this.rec = null;
       this.emit('interim', '');
-      if (this.wantListening && this.continuous) {
-        // Chrome ends continuous sessions after a pause or ~60 s; keep hands-free going.
-        this.restartTimer = setTimeout(() => this.startListening({ continuous: true }), 250);
+      if (this.wantListening) {
+        // Chrome ends a session after a pause or ~60 s even while the mic is held; keep it going.
+        this.restartTimer = setTimeout(
+          () => this.startListening({ continuous: this.continuous }),
+          250,
+        );
         return;
       }
-      this.wantListening = false;
+      this.flushHeard();
       this.emit('listening', false);
     };
     this.rec = rec;
@@ -190,7 +197,16 @@ export class WebSpeechTransport implements VoiceTransport {
     this.restartTimer = null;
     // stop() (not abort) lets the recogniser deliver the final result for what was said.
     this.rec?.stop();
-    if (!this.rec) this.emit('listening', false);
+    if (!this.rec) {
+      this.flushHeard();
+      this.emit('listening', false);
+    }
+  }
+
+  private flushHeard() {
+    const text = this.heard.trim();
+    this.heard = '';
+    if (text) this.emit('final', text);
   }
 
   private bargeIn() {
@@ -233,6 +249,7 @@ export class WebSpeechTransport implements VoiceTransport {
     if (this.restartTimer) clearTimeout(this.restartTimer);
     this.rec?.abort();
     this.rec = null;
+    this.heard = '';
     this.cancelSpeech();
     for (const set of Object.values(this.listeners)) set.clear();
   }

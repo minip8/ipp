@@ -89,4 +89,20 @@ describe('WebSpeechTransport', () => {
     expect(FakeRec.last?.continuous).toBe(true);
     t.stopListening();
   });
+
+  it('keeps push-to-talk recognition running while the button is held', () => {
+    const { t } = make();
+    const finals: string[] = [];
+    t.on('final', (text) => finals.push(text));
+    t.startListening({ continuous: false });
+    const first = FakeRec.last;
+    first?.result('so the cache', true);
+    first?.onend?.();
+    vi.advanceTimersByTime(300);
+    expect(FakeRec.last).not.toBe(first);
+    FakeRec.last?.result('invalidates on write', true);
+    expect(finals).toEqual([]);
+    t.stopListening();
+    expect(finals).toEqual(['so the cache invalidates on write']);
+  });
 });
