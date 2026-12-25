@@ -24,6 +24,7 @@ import {
   presetById,
   type QuantRoundState,
   quantQuestionCount,
+  type Track,
 } from '@ipp/contracts';
 import { interviews, pads, problems, quantGames, quizTopics, reports } from '@ipp/db';
 import { and, arrayContains, desc, eq, exists, inArray, type SQL, sql } from '@ipp/db/orm';
@@ -39,6 +40,7 @@ import { GAME_STAGE_TITLE, interviewTitle, stageName, topicsTitle } from './logi
 
 type InterviewRow = typeof interviews.$inferSelect;
 
+/** Finished interviews in the list for earlier builds of the site. */
 const INTERVIEWS_LIST_LIMIT = 100;
 
 /** A canonical uuid; anything else is 404 before Postgres sees it (it would refuse it: a 500). */
@@ -103,18 +105,40 @@ export async function interviewOf(ctx: Ctx, row: InterviewRow): Promise<Intervie
   return interviewView(row, stagePads.get(row.id) ?? []);
 }
 
-export async function interviewsOf(ctx: Ctx, userId: string): Promise<Interview[]> {
-  const rows = await ctx.db
-    .select()
-    .from(interviews)
-    .where(eq(interviews.ownerId, userId))
-    .orderBy(desc(interviews.startedAt))
-    .limit(INTERVIEWS_LIST_LIMIT);
+async function viewsOf(ctx: Ctx, rows: InterviewRow[]): Promise<Interview[]> {
   const stagePads = await stagePadsOf(
     ctx,
     rows.map((r) => r.id),
   );
   return rows.map((r) => interviewView(r, stagePads.get(r.id) ?? []));
+}
+
+export async function allInterviewsOf(
+  ctx: Ctx,
+  userId: string,
+  track: Track,
+): Promise<Interview[]> {
+  const rows = await ctx.db
+    .select()
+    .from(interviews)
+    .where(and(eq(interviews.ownerId, userId), eq(interviews.track, track)));
+  return viewsOf(ctx, rows);
+}
+
+/** Every interview under way and the newest finished ones, newest first. */
+export async function recentInterviewsOf(ctx: Ctx, userId: string): Promise<Interview[]> {
+  const list = (status: InterviewRow['status']) =>
+    ctx.db
+      .select()
+      .from(interviews)
+      .where(and(eq(interviews.ownerId, userId), eq(interviews.status, status)))
+      .orderBy(desc(interviews.startedAt));
+  // In this order, or an interview that ends in between would be in neither.
+  const active = await list('active');
+  const ended = await list('ended').limit(INTERVIEWS_LIST_LIMIT);
+  const byId = new Map([...active, ...ended].map((r) => [r.id, r]));
+  const rows = [...byId.values()].sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime());
+  return viewsOf(ctx, rows);
 }
 
 async function startView(ctx: Ctx, id: string): Promise<InterviewStart> {

@@ -1,13 +1,14 @@
 'use client';
-import type { Interview, PadSummary } from '@ipp/contracts';
-import { useQueryClient } from '@tanstack/react-query';
+import type { InterviewHistoryPage, InterviewOverview, PadSummary } from '@ipp/contracts';
+import { type InfiniteData, useQueryClient } from '@tanstack/react-query';
 import {
   ConfirmDeleteDialog,
   DeleteRowButton,
 } from '@/features/delete-history/confirm-delete-dialog';
+import { withoutRow } from '@/features/interviews/logic';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
-import { alreadyGone, type DeleteTarget, deleteCopy, withoutInterview, withoutPad } from './logic';
+import { alreadyGone, type DeleteTarget, deleteCopy, withoutPad } from './logic';
 
 export function DeletePadDialog({
   target,
@@ -27,11 +28,18 @@ export function DeletePadDialog({
     } catch (e) {
       if (!alreadyGone(e)) throw e;
     }
-    if (interview) {
-      qc.setQueryData<Interview[]>(qk.interviews, (old) => withoutInterview(old, id));
-      void qc.invalidateQueries({ queryKey: qk.interviews });
-      qc.removeQueries({ queryKey: qk.interview(id) });
-    } else qc.setQueryData<PadSummary[]>(qk.pads, (old) => withoutPad(old, id));
+    qc.setQueriesData<InterviewOverview | InfiniteData<InterviewHistoryPage>>(
+      { queryKey: qk.interviews },
+      (old) =>
+        withoutRow(old, (r) =>
+          interview
+            ? r.kind !== 'pad' && r.interview.id === id
+            : r.kind === 'pad' && r.pad.id === id,
+        ),
+    );
+    void qc.invalidateQueries({ queryKey: qk.interviews });
+    if (interview) qc.removeQueries({ queryKey: qk.interview(id) });
+    else qc.setQueryData<PadSummary[]>(qk.pads, (old) => withoutPad(old, id));
     void qc.invalidateQueries({ queryKey: qk.pads });
   };
   return (

@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowRightIcon, PencilLineIcon, PlayIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { InlineError } from '@/components/states';
+import { InlineError, LoadErrorLine } from '@/components/states';
 import { PROBLEM_STATUS_LABEL, ProblemStatusIcon } from '@/components/status-icon';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
@@ -12,7 +12,7 @@ import { effectiveLanguage } from '@/features/new/logic';
 import { api } from '@/lib/api';
 import { formatRelative } from '@/lib/format';
 import { loadStartPrefs } from '@/lib/prefs';
-import { isOpening, qk } from '@/lib/queries';
+import { hasNothingToShow, isOpening, qk } from '@/lib/queries';
 import { interviewsHref } from '@/lib/track';
 import { cn } from '@/lib/utils';
 import { attemptsOn, resumable } from './logic';
@@ -68,6 +68,11 @@ export function SolveActions({ problem }: { problem: ProblemSummary }) {
   const busy = isOpening(solve);
   return (
     <div className="space-y-2">
+      {hasNothingToShow(pads) && (
+        <LoadErrorLine onRetry={() => pads.refetch()}>
+          Could not check for an unfinished attempt.
+        </LoadErrorLine>
+      )}
       {unfinished && (
         <Button asChild variant="primary" size="lg" className="w-full">
           <Link href={`/pads/${unfinished.id}`}>

@@ -49,6 +49,17 @@ export function formatTimeOfDay(iso: string): string {
   return new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
 }
 
+export function formatDateTime(iso: string): string {
+  return new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+}
+
+/** The time of day, with the date unless that is today. */
+export function formatSince(iso: string, now = Date.now()): string {
+  return new Date(iso).toDateString() === new Date(now).toDateString()
+    ? formatTimeOfDay(iso)
+    : formatDateTime(iso);
+}
+
 export function formatPercent(v: number | null | undefined): string {
   if (v === null || v === undefined) return '—';
   return `${Math.round(v * 100)}%`;

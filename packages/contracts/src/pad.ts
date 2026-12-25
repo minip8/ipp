@@ -349,6 +349,7 @@ export const PadSummary = Pad.pick({
   /** See `isSolo`. */
   solo: z.boolean().default(false),
   quantPath: QuantPath.nullable().default(null),
+  durationMin: z.int().nullable().default(null),
 });
 export type PadSummary = z.infer<typeof PadSummary>;
 

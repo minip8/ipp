@@ -11,12 +11,10 @@ import {
   type HostRoundView,
   type HostView,
   type InviteInfo,
-  isSolo,
   JoinGuestRequest,
   type Language,
   PAD_MEMBERS_MAX,
   type PadDetail,
-  type PadSummary,
   type Playback,
   PoseQuantQuestionRequest,
   PostQuantQuoteRequest,
@@ -25,7 +23,6 @@ import {
   QUANT_PATH_INFO,
   QUANT_QUEUE_MAX,
   type QuantHostStep,
-  type QuantPath,
   type QuantRefusal,
   QuantSecondOpinionRequest,
   quantPhase,
@@ -44,13 +41,12 @@ import {
   pads,
   padUpdates,
   problems,
-  quantRounds,
   reports,
   runs,
   timelineEvents,
   user as users,
 } from '@ipp/db';
-import { and, arrayContains, asc, count, desc, eq, exists, ne, type SQL, sql } from '@ipp/db/orm';
+import { and, arrayContains, asc, count, eq, ne, type SQL, sql } from '@ipp/db/orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { SessionUser } from '../auth';
@@ -59,6 +55,7 @@ import { type C, type Env, parseBody, requireAccount, requireUser } from '../htt
 import { badRequest, conflict, forbidden, HttpError, notFound, rateLimited } from '../http/errors';
 import { padInterviewOf } from '../interviews/service';
 import { insertPad, insertQuantPad, padCreateLimit } from '../pads/create';
+import { padSummaries, recentPads } from '../pads/list';
 import type { PadRow } from '../pads/service';
 import {
   assertLanguageOffered,
@@ -332,56 +329,12 @@ export function padRoutes(ctx: Ctx) {
 
   r.get('/pads', async (c) => {
     const user = requireAccount(c);
-    const accepted = exists(
-      db
-        .select({ one: sql`1` })
-        .from(runs)
-        .where(and(eq(runs.padId, pads.id), eq(runs.mode, 'submit'), eq(runs.verdict, 'accepted'))),
+    const problem = c.req.query('problem');
+    return c.json(
+      problem === undefined
+        ? await recentPads(ctx, user.id)
+        : await padSummaries(ctx, user.id, { where: eq(pads.problemSlug, problem) }),
     );
-    const interviewerSpoke = exists(
-      db
-        .select({ one: sql`1` })
-        .from(messages)
-        .where(and(eq(messages.padId, pads.id), eq(messages.role, 'interviewer'))),
-    );
-    const rows = await db
-      .select({
-        pad: pads,
-        problemTitle: problems.title,
-        difficulty: problems.difficulty,
-        accepted,
-        interviewerSpoke,
-        role: padMembers.role,
-        // Only the path: the rest of the round's state is server-only.
-        quantPath: sql<QuantPath | null>`${quantRounds.state}->>'path'`,
-      })
-      .from(pads)
-      .innerJoin(padMembers, and(eq(padMembers.padId, pads.id), eq(padMembers.userId, user.id)))
-      .leftJoin(problems, eq(problems.slug, pads.problemSlug))
-      .leftJoin(quantRounds, eq(quantRounds.padId, pads.id))
-      .orderBy(desc(pads.startedAt))
-      .limit(200);
-    const out: PadSummary[] = rows.map(
-      ({ pad, problemTitle, difficulty, accepted, interviewerSpoke, role, quantPath }) => ({
-        id: pad.id,
-        title: pad.title,
-        kind: pad.kind,
-        format: pad.format,
-        problemSlug: pad.problemSlug,
-        language: pad.language,
-        status: pad.status,
-        startedAt: pad.startedAt.toISOString(),
-        endedAt: pad.endedAt?.toISOString() ?? null,
-        interviewId: pad.interviewId,
-        problemTitle,
-        difficulty,
-        accepted: Boolean(accepted),
-        role,
-        solo: isSolo(pad, Boolean(interviewerSpoke)),
-        quantPath: pad.format === 'quant' ? quantPath : null,
-      }),
-    );
-    return c.json(out);
   });
 
   r.get('/pads/invite/:token', async (c) => {

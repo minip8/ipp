@@ -25,7 +25,7 @@ import { Switch } from '@/components/ui/switch';
 import { DeletePadDialog } from '@/features/delete-pad/delete-pad-dialog';
 import type { DeleteTarget } from '@/features/delete-pad/logic';
 import { soloRows } from '@/features/interviews/logic';
-import { ActiveRows, History } from '@/features/interviews/pad-lists';
+import { ActiveRows, SoloHistory } from '@/features/interviews/pad-lists';
 import { MinigameLobby } from '@/features/minigames/shell/lobby';
 import { api } from '@/lib/api';
 import { formatPercent, plural } from '@/lib/format';
@@ -401,7 +401,7 @@ export function QuizHub({ track }: { track: Track }) {
                 <Skeleton className="h-40 w-full" />
               </div>
             ) : (
-              <History track={track} solo rows={solo.ended} onDelete={setPadToDelete} />
+              <SoloHistory rows={solo.ended} onDelete={setPadToDelete} />
             ))}
           <QuizHistory track={track} topics={mine} />
         </PageTabPanel>

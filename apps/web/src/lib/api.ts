@@ -29,6 +29,9 @@ import {
   type HostVerdictInput,
   HostView,
   Interview,
+  InterviewHistoryPage,
+  type InterviewHistoryQuery,
+  InterviewOverview,
   InterviewStart,
   InterviewTemplate,
   InviteInfo,
@@ -231,7 +234,10 @@ export const api = {
     request('/pads', Pad, { method: 'POST', body }),
   createQuantPad: (body: z.input<typeof CreateQuantPadRequest>) =>
     request('/pads/quant', Pad, { method: 'POST', body }),
+  /** Every pad under way, and the newest finished ones (`PADS_LIST_MAX`). */
   pads: () => request('/pads', z.array(PadSummary)),
+  /** All of them, however old. */
+  padsOnProblem: (slug: string) => request(`/pads${qs({ problem: slug })}`, z.array(PadSummary)),
   pad: (id: string) => request(`/pads/${id}`, PadDetail),
   updatePad: (id: string, body: UpdatePadRequest) =>
     request(`/pads/${id}`, Pad, { method: 'PATCH', body }),
@@ -296,7 +302,10 @@ export const api = {
     request(`/pads/${id}/host/round/review`, QuantSecondOpinion, { method: 'POST', body }),
   postQuote: (id: string, body: PostQuantQuoteRequest) =>
     request(`/pads/${id}/round/quote`, QuantRoundView, { method: 'POST', body }),
-  interviews: () => request('/interviews', z.array(Interview)),
+  interviewOverview: (track: Track) =>
+    request(`/interviews/overview${qs({ track })}`, InterviewOverview),
+  interviewHistory: (query: InterviewHistoryQuery) =>
+    request(`/interviews/history${qs(query)}`, InterviewHistoryPage),
   interview: (id: string) => request(`/interviews/${id}`, Interview),
   createInterview: (body: z.input<typeof CreateInterviewRequest>) =>
     request('/interviews', InterviewStart, { method: 'POST', body }),

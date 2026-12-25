@@ -38,16 +38,19 @@ import { interviewTarget } from '@/features/delete-pad/logic';
 import { startError } from '@/features/interview-builder/logic';
 import { RecommendationBadge, RecommendationScale } from '@/features/report/scorecard';
 import { ApiRequestError, api } from '@/lib/api';
-import { formatDuration, plural } from '@/lib/format';
+import { plural } from '@/lib/format';
 import { hasNothingToShow, qk } from '@/lib/queries';
 import { interviewsHref } from '@/lib/track';
 import { useTrack } from '@/lib/track-hooks';
 import {
+  assessedStages,
+  endingSummary,
   hubAction,
   recommendationLabel,
   reportsPending,
   stageSummary,
-  timeSpentSec,
+  timeSpent,
+  timeSpentLabel,
 } from './logic';
 import { StageResult } from './stage-result';
 import { useStageNames } from './use-names';
@@ -172,8 +175,6 @@ function EndDialog({
   onOpenChange: (o: boolean) => void;
 }) {
   const moved = useMoved();
-  const left = interview.stages.filter((s) => s.status === 'upcoming').length;
-  const underWay = interview.stages.some((s) => s.status === 'active');
   const end = useMutation({
     mutationFn: () => api.endInterview(interview.id),
     onSuccess: (next) => {
@@ -186,17 +187,7 @@ function EndDialog({
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>End the interview?</DialogTitle>
-          <DialogDescription>
-            {[
-              underWay ? 'The stage under way ends and its report is written.' : null,
-              left > 0
-                ? `The ${plural(left, 'stage')} not started ${left === 1 ? 'is' : 'are'} skipped.`
-                : null,
-              'The overall result is worked out from the stages you took.',
-            ]
-              .filter(Boolean)
-              .join(' ')}
-          </DialogDescription>
+          <DialogDescription>{endingSummary(interview)}</DialogDescription>
         </DialogHeader>
         {end.isError && (
           <DialogBody>
@@ -222,7 +213,8 @@ function EndDialog({
 function Overall({ interview }: { interview: Interview }) {
   if (interview.status !== 'ended') return null;
   const overall = overallRecommendation(interview.stages);
-  const pending = reportsPending(interview);
+  const pending = interview.stages.filter((s) => s.result?.report === 'pending').length;
+  const assessed = assessedStages(interview);
   return (
     <Card className="mt-6" aria-labelledby="overall-heading" data-testid="interview-overall">
       <CardHeader>
@@ -231,7 +223,17 @@ function Overall({ interview }: { interview: Interview }) {
       <div className="grid gap-x-8 gap-y-5 px-4 pt-4 pb-5 sm:px-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <div>
           {overall ? (
-            <RecommendationScale value={overall} />
+            <>
+              <RecommendationScale value={overall} />
+              {(assessed < interview.stages.length || pending > 0) && (
+                <p className="mt-2 text-sm text-fg-muted" data-testid="overall-partial">
+                  {assessed < interview.stages.length &&
+                    `From ${assessed} of ${interview.stages.length} stages. `}
+                  {pending > 0 &&
+                    `${pending === 1 ? 'One report is' : `${pending} reports are`} still being written; this may change.`}
+                </p>
+              )}
+            </>
           ) : (
             <p className="text-sm text-fg-muted">
               {pending
@@ -358,7 +360,7 @@ export function InterviewPage({ id }: { id: string }) {
                     <span aria-hidden className="text-fg-subtle">
                       ·
                     </span>
-                    <span className="tabular">{formatDuration(timeSpentSec(q.data))} spent</span>
+                    <span className="tabular">{timeSpentLabel(timeSpent(q.data))}</span>
                   </>
                 )}
               </p>

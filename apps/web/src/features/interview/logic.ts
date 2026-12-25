@@ -12,7 +12,7 @@ import {
   stageQuestionCount,
   upcomingStage,
 } from '@ipp/contracts';
-import { DIFFICULTY_LABEL, plural } from '@/lib/format';
+import { DIFFICULTY_LABEL, formatDuration, plural } from '@/lib/format';
 
 export type Names = {
   problem: (slug: string) => string | undefined;
@@ -120,12 +120,69 @@ export const interviewHref = (interview: Interview): string => {
   return a.kind === 'continue' ? `/pads/${a.padId}` : `/interviews/${interview.id}`;
 };
 
-export function timeSpentSec(interview: Pick<Interview, 'stages'>, now = Date.now()): number {
-  return interview.stages.reduce((sum, s) => {
-    if (!s.pad) return sum;
+/**
+ * Whether a stage or pad ran so far over its plan that it was left open rather than worked on:
+ * the time between its start and its end then says nothing about how long it took.
+ */
+export const isLeftOpen = (sec: number, plannedMin: number | null) =>
+  sec > (plannedMin === null ? 4 * 3600 : (2 * plannedMin + 30) * 60);
+
+export type TimeSpent = {
+  /** Without the stages left open and an open stage that is past its plan. */
+  sec: number;
+  leftOpen: number;
+  past: { index: number; plannedMin: number } | null;
+};
+
+export function timeSpent(interview: Pick<Interview, 'stages'>, now = Date.now()): TimeSpent {
+  const out: TimeSpent = { sec: 0, leftOpen: 0, past: null };
+  for (const s of interview.stages) {
+    if (!s.pad) continue;
+    const { durationMin } = s.stage;
     const end = s.pad.endedAt ? Date.parse(s.pad.endedAt) : now;
-    return sum + Math.max(0, (end - Date.parse(s.pad.startedAt)) / 1000);
-  }, 0);
+    const sec = Math.max(0, (end - Date.parse(s.pad.startedAt)) / 1000);
+    if (!s.pad.endedAt && sec > durationMin * 60)
+      out.past = { index: s.index, plannedMin: durationMin };
+    else if (isLeftOpen(sec, durationMin)) out.leftOpen++;
+    else out.sec += sec;
+  }
+  return out;
+}
+
+export function timeSpentLabel({ sec, leftOpen, past }: TimeSpent): string {
+  return [
+    sec > 0 ? `${formatDuration(sec)} spent` : null,
+    leftOpen > 0 ? `${plural(leftOpen, 'stage')} left open` : null,
+    past ? `stage ${past.index + 1} past its ${past.plannedMin} min` : null,
+  ]
+    .filter(Boolean)
+    .join(', ');
+}
+
+/** What each stage was: what it drew once it started, its kind before that. */
+export const stageLine = (interview: Pick<Interview, 'stages'>): string =>
+  interview.stages
+    .map((s) => s.pad?.problemTitle ?? s.pad?.title ?? STAGE_KIND_INFO[s.stage.kind].label)
+    .join(' · ');
+
+/** How many stages the overall result is worked out from. */
+export const assessedStages = (interview: Pick<Interview, 'stages'>) =>
+  interview.stages.filter((s) => s.result?.recommendation).length;
+
+/** What ending an interview now does. */
+export function endingSummary(interview: Pick<Interview, 'stages'>): string {
+  const left = interview.stages.filter((s) => s.status === 'upcoming').length;
+  return [
+    interview.stages.some((s) => s.status === 'active')
+      ? 'The stage under way ends and its report is written.'
+      : null,
+    left > 0
+      ? `The ${plural(left, 'stage')} not started ${left === 1 ? 'is' : 'are'} skipped.`
+      : null,
+    'The overall result is worked out from the stages you took.',
+  ]
+    .filter(Boolean)
+    .join(' ');
 }
 
 export const reportsPending = (interview: Pick<Interview, 'stages'>) =>
