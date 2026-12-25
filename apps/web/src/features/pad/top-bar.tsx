@@ -251,7 +251,7 @@ function Home({ className }: { className?: string }) {
 }
 
 const heading = ({ pad, problem }: { pad: Pad; problem: { title: string } | null }) =>
-  pad.titled ? pad.title : (problem?.title ?? pad.title);
+  pad.kind === 'room' && pad.titled ? pad.title : (problem?.title ?? pad.title);
 
 function CompactTopBar({ onSettings, onShortcuts, onEnd, onShare }: TopBarProps) {
   const { state, readOnly, isRoom, isHost, rename } = usePad();

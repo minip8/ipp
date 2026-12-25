@@ -69,7 +69,7 @@ function RoomBadge({ p }: { p: PadSummary }) {
 }
 
 function RoomNote({ p }: { p: PadSummary }) {
-  const note = roomNote(p, p.people ?? []);
+  const note = p.kind === 'room' && roomNote(p, p.people ?? []);
   return note ? (
     <span className="max-w-64 truncate text-sm text-fg-muted" data-testid="room-note">
       {note}
