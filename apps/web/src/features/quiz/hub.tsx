@@ -73,6 +73,7 @@ import {
 import { ProblemsView } from './problems-view';
 import { useStartAttempt } from './start';
 import { TopicProgress } from './topic-progress';
+import { WeakestAreas } from './weakest-areas';
 
 const TOUCH_SEGMENTS = 'max-sm:[&>*]:h-9';
 
@@ -117,7 +118,7 @@ function TopicCard({
             {selected && <CheckIcon className="size-3" strokeWidth={3} />}
           </span>
         </span>
-        <TopicProgress t={t} className="mt-4" />
+        <TopicProgress t={t} accuracy className="mt-4" />
       </button>
       <Link
         href={bankHref(t.slug)}
@@ -481,6 +482,7 @@ export function QuizHub({ track }: { track: Track }) {
         <PageTabPanel value="start" keepMounted className="mt-5">
           <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
             <div className="min-w-0 space-y-3">
+              <WeakestAreas track={track} />
               <h2 className="sr-only">Topics</h2>
               {topics.isPending || elsewhere ? (
                 <TopicGridSkeleton />

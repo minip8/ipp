@@ -6,6 +6,7 @@ import {
   nodeState,
   optional,
   roadmapStatuses,
+  weakestAreas,
 } from './roadmap-logic';
 
 const node = (id: string, ...requires: string[]): LayoutNodeInput => ({ id, requires });
@@ -114,5 +115,25 @@ describe('nodeState', () => {
       { id: 'b', requires: ['a'], ...next },
     ]);
     expect(st.get('b')).toEqual({ state: 'not_started', next: true });
+  });
+});
+
+describe('weakestAreas', () => {
+  const area = (id: string, answered: number, accuracy: number | null) => ({
+    id,
+    title: id,
+    questionCount: 10,
+    shortCount: 2,
+    answered,
+    accuracy,
+  });
+  const ids = (...nodes: ReturnType<typeof area>[]) =>
+    weakestAreas([{ slug: 't', nodes }]).map((a) => a.id);
+
+  it('takes the lowest three with enough answers, and none before three areas have them', () => {
+    const [a, b, c, d] = [area('a', 5, 0.9), area('b', 8, 0.4), area('c', 6, 0.6), area('d', 5, 1)];
+    expect(ids(a, b, area('few', 4, 0.1))).toEqual([]);
+    expect(ids(a, b, c, d, area('few', 4, 0.1), area('new', 0, null))).toEqual(['b', 'c', 'a']);
+    expect(ids(d, { ...d, id: 'e' }, { ...d, id: 'f' })).toEqual([]);
   });
 });

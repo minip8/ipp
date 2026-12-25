@@ -501,6 +501,37 @@ export function relations(nodes: readonly { id: string; requires: readonly strin
   return { requires, leadsTo };
 }
 
+const WEAKEST_AREAS = 3;
+const WEAKEST_MIN_ANSWERS = 5;
+
+type WeakArea = { topic: string; id: string; title: string; accuracy: number };
+
+/**
+ * The areas with the lowest accuracy, among those with enough answers to tell and something left to
+ * improve. Empty until there are enough of them for "weakest" to mean anything.
+ */
+export function weakestAreas(
+  topics: readonly {
+    slug: string;
+    nodes: readonly (Counts & { id: string; title: string })[];
+  }[],
+): WeakArea[] {
+  const known = topics.flatMap((t) =>
+    t.nodes.flatMap((n) => {
+      const c = counted(n);
+      const askable = n.questionCount > (n.shortCount ?? 0);
+      return askable && c.answered >= WEAKEST_MIN_ANSWERS && c.accuracy !== null
+        ? [{ topic: t.slug, id: n.id, title: n.title, accuracy: c.accuracy }]
+        : [];
+    }),
+  );
+  if (known.length < WEAKEST_AREAS) return [];
+  return known
+    .filter((a) => a.accuracy < 1)
+    .sort((a, b) => a.accuracy - b.accuracy)
+    .slice(0, WEAKEST_AREAS);
+}
+
 type RelatedNode = { id: string; related: readonly string[] };
 
 export function relatedAreas<T extends { slug: string; nodes: readonly RelatedNode[] }>(
