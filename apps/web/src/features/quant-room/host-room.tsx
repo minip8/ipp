@@ -10,18 +10,28 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   createContext,
   type ReactNode,
+  type RefObject,
   useCallback,
   useContext,
   useEffect,
   useMemo,
-  useRef,
   useState,
 } from 'react';
 import { toast } from 'sonner';
 import { usePad } from '@/features/pad/session';
+import type { NotesHandle } from '@/features/room/host-tools';
 import { ApiRequestError, api, errorMessage } from '@/lib/api';
 import { hasNothingToShow, qk } from '@/lib/queries';
-import { EMPTY_VERDICT, newerHostRound, openQuestion, type VerdictDraft, verdictOf } from './logic';
+import { useVerdictDrafts } from './drafts';
+import {
+  EMPTY_VERDICT,
+  hasDraft,
+  isUnscoredNote,
+  newerHostRound,
+  openQuestion,
+  type VerdictDraft,
+  verdictOf,
+} from './logic';
 
 type Action = 'queue' | 'pose' | 'hint' | 'follow-up' | 'close' | 'verdict';
 
@@ -42,10 +52,15 @@ type HostRoom = {
   pose: (questionId: string) => Promise<boolean>;
   hint: (index: number, rung: number) => Promise<boolean>;
   followUp: (index: number) => Promise<boolean>;
-  close: (index: number) => Promise<boolean>;
+  /** Closes with the draft's verdict; a note without a score is moved to "My notes" first. */
+  close: (index: number, failure?: string) => Promise<boolean>;
   verdict: (index: number, d: VerdictDraft) => Promise<boolean>;
+  /** The open question's verdict so far. */
   draft: VerdictDraft;
   setDraft: (d: VerdictDraft) => void;
+  /** An unsaved edit of the verdict on a question already asked, if there is one. */
+  askedDraft: (index: number) => VerdictDraft | null;
+  setAskedDraft: (index: number, d: VerdictDraft) => void;
   confirmPose: string | null;
   cancelPose: () => void;
   bankOpen: boolean;
@@ -60,9 +75,25 @@ export function useHostRoom(): HostRoom {
   return v;
 }
 
+async function keepNote(notes: NotesHandle | null, index: number, note: string) {
+  try {
+    if (!notes) throw new Error('They have not loaded yet.');
+    await notes.append(`Question ${index + 1}: ${note}`);
+  } catch (e) {
+    throw new Error(`Your note could not be moved to My notes. ${errorMessage(e)}`);
+  }
+}
+
 const STALE = new Set(['not_open', 'wrong_index', 'already_posed', 'not_closed', 'stale']);
 
-export function HostRoomProvider({ children }: { children: ReactNode }) {
+export function HostRoomProvider({
+  notes,
+  children,
+}: {
+  /** "My notes", which own their text: a note is added through them, never beside them. */
+  notes: RefObject<NotesHandle | null>;
+  children: ReactNode;
+}) {
   const { state, readOnly } = usePad();
   const padId = state.pad.id;
   const qc = useQueryClient();
@@ -74,7 +105,7 @@ export function HostRoomProvider({ children }: { children: ReactNode }) {
   });
   const round = view.data?.round ?? null;
   const [busy, setBusy] = useState<Action | null>(null);
-  const [draft, setDraft] = useState<VerdictDraft>(EMPTY_VERDICT);
+  const drafts = useVerdictDrafts(padId);
   const [confirmPose, setConfirmPose] = useState<string | null>(null);
   const [bankOpen, setBankOpen] = useState(false);
 
@@ -86,13 +117,6 @@ export function HostRoomProvider({ children }: { children: ReactNode }) {
     if (round && memberVersion > hostVersion)
       void qc.invalidateQueries({ queryKey: qk.hostView(padId), exact: true });
   }, [memberVersion, hostVersion, round, padId, qc]);
-
-  const openIndex = round?.open ?? null;
-  const lastOpen = useRef(openIndex);
-  useEffect(() => {
-    if (lastOpen.current !== openIndex) setDraft(EMPTY_VERDICT);
-    lastOpen.current = openIndex;
-  }, [openIndex]);
 
   const apply = useCallback(
     (next: HostRoundView) => {
@@ -125,12 +149,21 @@ export function HostRoomProvider({ children }: { children: ReactNode }) {
   const value = useMemo<HostRoom>(() => {
     const pose = (questionId: string) =>
       run('pose', () => api.poseQuestion(padId, questionId), 'Could not ask that question');
-    const close = (index: number) =>
-      run(
+    const openIndex = round?.open ?? null;
+    const draft = (openIndex === null ? null : drafts.of(openIndex)) ?? EMPTY_VERDICT;
+    const close = async (index: number, failure = 'Could not close the question') => {
+      const d = drafts.of(index) ?? EMPTY_VERDICT;
+      const ok = await run(
         'close',
-        () => api.closeQuestion(padId, index, verdictOf(draft)),
-        'Could not close the question',
+        async () => {
+          if (isUnscoredNote(d)) await keepNote(notes.current, index, d.summary.trim());
+          return api.closeQuestion(padId, index, verdictOf(d));
+        },
+        failure,
       );
+      if (ok) drafts.drop(index);
+      return ok;
+    };
     return {
       padId,
       view: view.data,
@@ -152,7 +185,7 @@ export function HostRoomProvider({ children }: { children: ReactNode }) {
       pose: async (questionId) => {
         setConfirmPose(null);
         const open = openQuestion(round);
-        if (open && verdictOf(draft) && !(await close(open.index))) return false;
+        if (open && hasDraft(draft) && !(await close(open.index))) return false;
         const ok = await pose(questionId);
         if (ok) setBankOpen(false);
         return ok;
@@ -165,16 +198,26 @@ export function HostRoomProvider({ children }: { children: ReactNode }) {
       verdict: async (index, d) => {
         const v = verdictOf(d);
         if (!v) return false;
-        return run('verdict', () => api.setVerdict(padId, index, v), 'Could not save the verdict');
+        const ok = await run(
+          'verdict',
+          () => api.setVerdict(padId, index, v),
+          'Could not save the verdict',
+        );
+        if (ok) drafts.drop(index);
+        return ok;
       },
       draft,
-      setDraft,
+      setDraft: (d) => {
+        if (openIndex !== null) drafts.set(openIndex, d);
+      },
+      askedDraft: drafts.of,
+      setAskedDraft: drafts.set,
       confirmPose,
       cancelPose: () => setConfirmPose(null),
       bankOpen,
       setBankOpen,
     };
-  }, [padId, view, round, readOnly, busy, run, draft, confirmPose, bankOpen]);
+  }, [padId, view, round, readOnly, busy, run, drafts, notes, confirmPose, bankOpen]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

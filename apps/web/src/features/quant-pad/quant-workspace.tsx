@@ -28,9 +28,11 @@ import { useStage } from '@/features/pad/stage';
 import { TopBar } from '@/features/pad/top-bar';
 import { useBlurTelemetry } from '@/features/pad/use-blur-telemetry';
 import { PortalSlot, useIsDesktop, useKeyboardBox, usePortalNode } from '@/features/pad/use-layout';
+import { HostEndDialog } from '@/features/quant-room/end-dialog';
 import { HostDesk } from '@/features/quant-room/host-desk';
 import { HostRoomProvider } from '@/features/quant-room/host-room';
 import { QuantSecondOpinionPanel } from '@/features/quant-room/second-opinion';
+import type { NotesHandle } from '@/features/room/host-tools';
 import { InviteBanner } from '@/features/room/invite-banner';
 import { RoomChat } from '@/features/room/room-chat';
 import { RoomSidePanel } from '@/features/room/side-panel';
@@ -60,6 +62,7 @@ export function QuantWorkspace() {
   const { state, endPad, isRoom, isHost } = pad;
   const router = useRouter();
   const chatRef = useRef<ChatHandle>(null);
+  const notesRef = useRef<NotesHandle>(null);
   const [dialog, setDialog] = useState<null | 'end' | 'share'>(null);
   const [ending, setEnding] = useState(false);
 
@@ -134,6 +137,7 @@ export function QuantWorkspace() {
         review={<QuantSecondOpinionPanel />}
         Text={MathMarkdown}
         empty={ROOM_CHAT_EMPTY}
+        notes={notesRef}
       />
     ) : (
       <div className="flex h-full flex-col">
@@ -167,6 +171,11 @@ export function QuantWorkspace() {
     chat: chatNode,
   };
 
+  const end = {
+    open: dialog === 'end',
+    onOpenChange: (o: boolean) => setDialog(o ? 'end' : null),
+    onEnded: toReport,
+  };
   const workspace = (
     <div
       className={cn(
@@ -254,12 +263,8 @@ export function QuantWorkspace() {
           onOpenChange={(o) => setDialog(o ? 'share' : null)}
         />
       )}
-      <EndDialog
-        open={dialog === 'end'}
-        onOpenChange={(o) => setDialog(o ? 'end' : null)}
-        onEnded={toReport}
-      />
+      {isHost ? <HostEndDialog {...end} compact={compact} /> : <EndDialog {...end} />}
     </div>
   );
-  return isHost ? <HostRoomProvider>{workspace}</HostRoomProvider> : workspace;
+  return isHost ? <HostRoomProvider notes={notesRef}>{workspace}</HostRoomProvider> : workspace;
 }

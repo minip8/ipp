@@ -21,7 +21,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { api } from '@/lib/api';
 import { formatPercent, plural } from '@/lib/format';
-import { hasNothingToShow, qk } from '@/lib/queries';
+import { hasNothingToShow, isOpening, qk } from '@/lib/queries';
 import { storage } from '@/lib/storage';
 import { interviewsHref, misplacedTopic, tabHref, topicsOf } from '@/lib/track';
 import { cn } from '@/lib/utils';
@@ -383,10 +383,10 @@ function NodeDetails({
           variant="primary"
           size="lg"
           className="w-full"
-          disabled={auto === 0 || start.isPending || wait > 0}
+          disabled={auto === 0 || isOpening(start) || wait > 0}
           onClick={begin}
         >
-          {start.isPending ? <Spinner /> : <PlayIcon />}
+          {isOpening(start) ? <Spinner /> : <PlayIcon />}
           {wait > 0 ? `Try again in ${wait}s` : 'Practise'}
         </Button>
         {auto === 0 && (

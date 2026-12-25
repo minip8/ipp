@@ -4,6 +4,7 @@ import {
   type ComponentProps,
   forwardRef,
   type ReactNode,
+  type RefObject,
   useEffect,
   useImperativeHandle,
   useRef,
@@ -13,7 +14,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import type { ChatHandle } from '@/features/pad/chat-panel';
 import { usePad } from '@/features/pad/session';
 import { cn } from '@/lib/utils';
-import { PrivateNotes, SecondOpinion } from './host-tools';
+import { type NotesHandle, PrivateNotes, SecondOpinion } from './host-tools';
 import { RoomChat } from './room-chat';
 
 type RoomChatProps = ComponentProps<typeof RoomChat>;
@@ -25,8 +26,9 @@ export const RoomSidePanel = forwardRef<
     review?: ReactNode;
     Text?: RoomChatProps['Text'];
     empty?: RoomChatProps['empty'];
+    notes?: RefObject<NotesHandle | null>;
   }
->(function RoomSidePanel({ className, review, Text, empty }, ref) {
+>(function RoomSidePanel({ className, review, Text, empty, notes }, ref) {
   const { isHost, state, me } = usePad();
   const chat = useRef<ChatHandle>(null);
   const [tab, setTab] = useState('chat');
@@ -88,7 +90,7 @@ export const RoomSidePanel = forwardRef<
         hidden={tab !== 'notes'}
         className="min-h-0 flex-1 focus-visible:outline-none"
       >
-        <PrivateNotes padId={state.pad.id} />
+        <PrivateNotes padId={state.pad.id} handle={notes} />
       </TabsContent>
       <TabsContent
         value="review"

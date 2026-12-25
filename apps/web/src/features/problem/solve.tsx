@@ -12,7 +12,7 @@ import { effectiveLanguage } from '@/features/new/logic';
 import { api } from '@/lib/api';
 import { formatRelative } from '@/lib/format';
 import { loadStartPrefs } from '@/lib/prefs';
-import { qk } from '@/lib/queries';
+import { isOpening, qk } from '@/lib/queries';
 import { interviewsHref } from '@/lib/track';
 import { cn } from '@/lib/utils';
 import { attemptsOn, resumable } from './logic';
@@ -65,7 +65,7 @@ export function SolveActions({ problem }: { problem: ProblemSummary }) {
   const solve = useSolve(problem);
   const pads = useQuery({ queryKey: qk.pads, queryFn: api.pads });
   const unfinished = resumable(attemptsOn(pads.data ?? [], problem.slug));
-  const busy = solve.isPending || solve.isSuccess;
+  const busy = isOpening(solve);
   return (
     <div className="space-y-2">
       {unfinished && (

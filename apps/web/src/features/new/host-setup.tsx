@@ -13,7 +13,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { api } from '@/lib/api';
 import { useFitBelow, useOnScreen } from '@/lib/layout-hooks';
 import { loadStartPrefs, type StartPrefs, saveStartPrefs } from '@/lib/prefs';
-import { qk } from '@/lib/queries';
+import { isOpening, qk } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 import {
   effectiveLanguage,
@@ -292,10 +292,10 @@ export function HostSetup({ header }: { header?: ReactNode }) {
               size="lg"
               className="w-full"
               onClick={() => start.mutate()}
-              disabled={start.isPending || !ready}
+              disabled={isOpening(start) || !ready}
               aria-describedby={ready ? undefined : 'start-hint'}
             >
-              {start.isPending ? <Spinner /> : <UsersIcon />}
+              {isOpening(start) ? <Spinner /> : <UsersIcon />}
               Create room
             </Button>
             {!ready && (

@@ -25,6 +25,7 @@ import { COMPLETE_ACCURACY } from '@/features/quiz/roadmap-logic';
 import { useStartAttempt } from '@/features/quiz/start';
 import { TopicProgress } from '@/features/quiz/topic-progress';
 import { formatPercent } from '@/lib/format';
+import { isOpening } from '@/lib/queries';
 import { interviewsHref } from '@/lib/track';
 import { cn } from '@/lib/utils';
 import {
@@ -76,7 +77,7 @@ function TopicStep({
 }) {
   const t = step.topic;
   const auto = quizQuestionCount(t);
-  const busy = start.isPending && start.variables.topics[0] === t.slug;
+  const busy = isOpening(start) && start.variables?.topics[0] === t.slug;
   const titleId = `path-step-${t.slug}`;
   return (
     <li className="relative flex gap-3 sm:gap-4" aria-labelledby={titleId}>
@@ -188,7 +189,7 @@ function PathView({
   const steps = pathSteps(pathTopicSlugs(path, topics, track), topics);
   const start = useStartAttempt();
   const wait = useRetryCountdown(start.error);
-  const blocked = start.isPending || wait > 0;
+  const blocked = isOpening(start) || wait > 0;
   const intro = picker ? <div className="mb-4">{picker}</div> : null;
   if (steps.length === 0)
     return (

@@ -9,7 +9,7 @@ import {
   QROOM_PAD_ID,
   QROOM_TOKEN,
 } from './fixtures-quant-room';
-import { setup } from './helpers';
+import { expectLockedWhileOpening, setup } from './helpers';
 import type { MockBackend } from './mock-api';
 import type { RoomScriptLine } from './mock-quant-room';
 
@@ -224,6 +224,15 @@ test.describe('creating a quant room', () => {
     await expect(page.getByTestId('desk-idle')).toContainText('No question asked yet');
     await expect(page.getByTestId('open-bank-idle')).toBeVisible();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Quant interview');
+  });
+
+  test('one click makes one room, however long it takes to open', async ({ page }) => {
+    const backend = await setup(page, (b) => b.useRoomBank());
+    await page.goto('/quant/interviews?mode=host');
+    await expectLockedWhileOpening(page, page.getByTestId('create-quant-room'), backend, {
+      post: /^\/api\/pads$/,
+      opens: /\/pads\/[0-9a-f-]{36}$/,
+    });
   });
 
   test('switching to practise is the builder, with the switch where it was', async ({ page }) => {
@@ -532,6 +541,159 @@ test.describe('the host’s desk', () => {
     });
     await open.getByTestId('record-follow-up').click();
     await expect(page.getByText('Could not record the follow-up')).toBeVisible();
+  });
+});
+
+test.describe('the host’s verdict is never lost', () => {
+  const OPEN = { script: [{ at: 30, pose: 'rb-prob-dice-eight' }] };
+  const note = (page: Page) =>
+    page.getByTestId('open-question').getByLabel('Your note on the answer (optional)');
+  const score = (page: Page, name: string) =>
+    page.getByTestId('open-question').getByRole('radio', { name });
+  const writes = (b: MockBackend) =>
+    b.requests
+      .filter((r) => r.method !== 'GET' && /\/(host\/|end$)/.test(r.path))
+      .map((r) => [r.path.replace(/^\/api\/pads\/[^/]+/, ''), r.body]);
+
+  test('ending with a scored question open closes it with the verdict first', async ({ page }) => {
+    const backend = await openAsHost(page, OPEN);
+    await score(page, 'Good').click();
+    await note(page).fill('Counted them all');
+    await page.getByRole('button', { name: 'End interview' }).click();
+    await expect(page.getByTestId('end-round-note')).toContainText('75%');
+    await page.getByRole('button', { name: 'End and see report' }).click();
+    await expect(page).toHaveURL(/\/report$/);
+    expect(writes(backend)).toEqual([
+      ['/host/round/close', { index: 0, verdict: { score: 0.75, summary: 'Counted them all' } }],
+      ['/end', null],
+    ]);
+  });
+
+  test('when that close fails the interview goes on, and the verdict is still there', async ({
+    page,
+  }) => {
+    const backend = await openAsHost(page, OPEN);
+    await score(page, 'Good').click();
+    await note(page).fill('Counted them all');
+    backend.fail(/\/host\/round\/close$/, 500, {
+      error: { code: 'internal', message: 'The database is away' },
+    });
+    await page.getByRole('button', { name: 'End interview' }).click();
+    await page.getByRole('button', { name: 'End and see report' }).click();
+    await expect(page.getByText('The database is away')).toBeVisible();
+    expect(writes(backend).some(([path]) => path === '/end')).toBe(false);
+    await page.getByRole('button', { name: 'Keep going' }).click();
+    await expect(note(page)).toHaveValue('Counted them all');
+    await page.getByRole('button', { name: 'End interview' }).click();
+    await page.getByRole('button', { name: 'End and see report' }).click();
+    await expect(page).toHaveURL(/\/report$/);
+  });
+
+  test('a refresh keeps the draft until the question closes, for that question alone', async ({
+    page,
+  }) => {
+    await openAsHost(page, { ...OPEN, queue: ['rb-teaser-ropes'] });
+    await note(page).fill('Tries small cases');
+    await score(page, 'Partly').click();
+    await page.reload();
+    await connected(page);
+    await expect(note(page)).toHaveValue('Tries small cases');
+    await expect(page.getByTestId('close-question')).toHaveText('Close with 50%');
+    await page.getByTestId('close-question').click();
+    await page.getByTestId('ask-next').click();
+    await expect(page.getByTestId('open-question')).toContainText('Question 2');
+    await expect(note(page)).toHaveValue('');
+    expect(await page.evaluate(() => JSON.stringify(sessionStorage))).not.toContain(
+      'Tries small cases',
+    );
+  });
+
+  test('an edited verdict in Asked survives a look at the queue', async ({ page }) => {
+    await openAsHost(page, {
+      script: [
+        { at: 30, pose: 'rb-prob-dice-eight' },
+        { at: 60, close: { score: 0.5, summary: 'Half of it' } },
+      ],
+    });
+    await page.getByRole('tab', { name: /^Asked/ }).click();
+    const row = page.getByTestId('asked-item');
+    await row.locator('summary').first().click();
+    const field = row.getByLabel('Your note on the answer (optional)');
+    await field.fill('Half of it, then all of it');
+    await page.getByRole('tab', { name: /^Queue/ }).click();
+    await page.getByRole('tab', { name: /^Asked/ }).click();
+    await expect(row.getByTestId('asked-unsaved')).toBeVisible();
+    await row.locator('summary').first().click();
+    await expect(field).toHaveValue('Half of it, then all of it');
+    await row.getByTestId('save-verdict').click();
+    await expect(row.getByTestId('asked-unsaved')).toHaveCount(0);
+    await expect(field).toHaveValue('Half of it, then all of it');
+  });
+
+  for (const way of ['close', 'pose', 'end'] as const) {
+    const start = async (page: Page) => {
+      const backend = await openAsHost(page, { ...OPEN, queue: ['rb-teaser-ropes'] });
+      backend.hostNotes.set(QROOM_PAD_ID, 'Joined late');
+      await page.reload();
+      await connected(page);
+      await note(page).fill('Asked good questions');
+      if (way === 'close') await page.getByTestId('close-question').click();
+      if (way === 'pose') await page.getByTestId('ask-queued').click();
+      if (way === 'end') await page.getByRole('button', { name: 'End interview' }).click();
+      return backend;
+    };
+    const confirm = async (page: Page) => {
+      const id = { close: 'confirm-close', pose: 'confirm-pose' };
+      if (way === 'end') {
+        await page.getByRole('button', { name: 'End and see report' }).click();
+        await expect(page).toHaveURL(/\/report$/);
+      } else {
+        await page.getByTestId(id[way]).click();
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+      }
+    };
+
+    test(`a note without a score goes to My notes on ${way}`, async ({ page }) => {
+      const backend = await start(page);
+      await confirm(page);
+      const sent = writes(backend);
+      expect(sent[0]).toEqual([
+        '/host/notes',
+        { notes: 'Joined late\n\nQuestion 1: Asked good questions' },
+      ]);
+      expect(sent[1]).toEqual(['/host/round/close', { index: 0, verdict: null }]);
+      if (way !== 'end') {
+        await page.getByRole('tab', { name: 'My notes' }).click();
+        await expect(page.getByLabel('Your private notes')).toHaveValue(
+          'Joined late\n\nQuestion 1: Asked good questions',
+        );
+      }
+    });
+
+    test(`or is saved with a score chosen there, on ${way}`, async ({ page }) => {
+      const backend = await start(page);
+      await page.getByRole('dialog').getByRole('radio', { name: 'Full' }).click();
+      await confirm(page);
+      const sent = writes(backend);
+      expect(sent[0]).toEqual([
+        '/host/round/close',
+        { index: 0, verdict: { score: 1, summary: 'Asked good questions' } },
+      ]);
+      expect(sent.some(([path]) => path === '/host/notes')).toBe(false);
+    });
+  }
+
+  test('when My notes cannot be saved, the question stays open with its note', async ({ page }) => {
+    const backend = await openAsHost(page, OPEN);
+    await note(page).fill('Asked good questions');
+    backend.fail(/\/host\/notes$/, 500, { error: { code: 'internal', message: 'Away' } });
+    await page.getByTestId('close-question').click();
+    await page.getByTestId('confirm-close').click();
+    await expect(page.getByText('Could not close the question')).toBeVisible();
+    expect(writes(backend).some(([path]) => path === '/host/round/close')).toBe(false);
+    await page.getByTestId('confirm-close').click();
+    await expect(page.getByTestId('desk-idle')).toBeVisible();
+    expect(backend.hostNotes.get(QROOM_PAD_ID)).toBe('Question 1: Asked good questions');
   });
 });
 

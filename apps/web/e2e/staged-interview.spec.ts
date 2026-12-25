@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { setup } from './helpers';
+import { expectLockedWhileOpening, setup } from './helpers';
 import type { MockBackend } from './mock-api';
 
 const presets = (page: Page) => page.getByRole('radiogroup', { name: 'Presets' });
@@ -110,6 +110,18 @@ test('a whole interview: three stages, each moving on to the next, then its resu
   await expect(page.getByTestId('report-stage')).toHaveText('Stage 2 of 3');
   await page.getByRole('main').getByRole('link', { name: 'Custom interview' }).click();
   await expect(page).toHaveURL(/\/interviews\/[0-9a-f-]{36}$/);
+});
+
+test('the next stage starts once, however long its page takes to open', async ({ page }) => {
+  const b = await setup(page);
+  await startPreset(page, 'quant', 'trader');
+  await quantPad(page);
+  await endFromTopBar(page, 'End stage', 'End stage');
+  const first = new URL(page.url()).pathname;
+  await expectLockedWhileOpening(page, page.getByTestId('next-stage'), b, {
+    post: /\/next$/,
+    opens: new RegExp(`/pads/(?!${first.split('/').at(-1)})[0-9a-f-]{36}$`),
+  });
 });
 
 test('ending early: the stages not started are skipped', async ({ page }) => {

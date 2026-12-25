@@ -8,7 +8,14 @@ import {
   MessageCircleQuestionIcon,
   SparklesIcon,
 } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  type RefObject,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from 'react';
 import { CodeBlock } from '@/components/code-block';
 import { LANG_LABEL } from '@/components/domain';
 import { Markdown } from '@/components/markdown';
@@ -114,7 +121,20 @@ export function HostGuide() {
 
 type SaveState = 'saved' | 'dirty' | 'saving' | 'failed';
 
-export function PrivateNotes({ padId, className }: { padId: string; className?: string }) {
+export type NotesHandle = {
+  /** Adds a paragraph and saves; rejects when it could not. Trying again does not add it twice. */
+  append: (paragraph: string) => Promise<void>;
+};
+
+export function PrivateNotes({
+  padId,
+  handle,
+  className,
+}: {
+  padId: string;
+  handle?: RefObject<NotesHandle | null>;
+  className?: string;
+}) {
   const qc = useQueryClient();
   const view = useHostView(padId);
   const [value, setValue] = useState<string | null>(null);
@@ -139,8 +159,10 @@ export function PrivateNotes({ padId, className }: { padId: string; className?: 
       );
       void qc.invalidateQueries({ queryKey: qk.report(padId) });
       setStatus(latest.current === text ? 'saved' : 'dirty');
-    } catch {
+      return null;
+    } catch (e) {
       setStatus('failed');
+      return e;
     }
   }, [padId, qc]);
 
@@ -151,6 +173,26 @@ export function PrivateNotes({ padId, className }: { padId: string; className?: 
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => void save(), 700);
   };
+  useImperativeHandle(
+    handle,
+    () => ({
+      append: async (paragraph) => {
+        if (value === null) throw new Error('They have not loaded yet.');
+        const text = latest.current;
+        if (!text.includes(paragraph)) {
+          const next = text.trim() ? `${text.trimEnd()}\n\n${paragraph}` : paragraph;
+          if (next.length > HOST_NOTES_MAX) throw new Error('They are full.');
+          latest.current = next;
+          setValue(next);
+        }
+        if (timer.current) clearTimeout(timer.current);
+        timer.current = null;
+        const failed = await save();
+        if (failed) throw failed;
+      },
+    }),
+    [value, save],
+  );
   useEffect(
     () => () => {
       if (timer.current) {

@@ -100,6 +100,8 @@ function Hub({ interview }: { interview: Interview }) {
     },
   });
   if (interview.status !== 'active') return null;
+  // Not `isOpening`: without a pad to open, this page stays and the button must work again.
+  const opening = advance.isPending || Boolean(advance.data?.padId);
   const done = interview.stages.filter((s) => s.status === 'done').length;
   return (
     <Card className="mt-6 border-accent/40 bg-accent-soft/20" data-testid="interview-hub">
@@ -135,11 +137,11 @@ function Hub({ interview }: { interview: Interview }) {
             <Button
               variant="primary"
               className="max-w-full max-sm:h-10 max-sm:flex-1"
-              disabled={advance.isPending}
+              disabled={opening}
               onClick={() => advance.mutate(action.from)}
               data-testid="start-next-stage"
             >
-              {advance.isPending ? <Spinner /> : <ArrowRightIcon />}
+              {opening ? <Spinner /> : <ArrowRightIcon />}
               <span className="truncate">
                 Start stage {action.stage.index + 1}: {stageSummary(action.stage.stage, names)}
               </span>

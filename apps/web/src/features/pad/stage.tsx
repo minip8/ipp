@@ -22,7 +22,7 @@ import { useStageNames } from '@/features/interview/use-names';
 import { startError } from '@/features/interview-builder/logic';
 import { api } from '@/lib/api';
 import { plural } from '@/lib/format';
-import { qk } from '@/lib/queries';
+import { isOpening, qk } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 import { usePad } from './session';
 
@@ -157,11 +157,11 @@ function NextStage({
         variant="primary"
         size={size}
         className="max-w-full max-lg:h-10"
-        disabled={advance.isPending}
+        disabled={isOpening(advance)}
         onClick={() => advance.mutate()}
         data-testid="next-stage"
       >
-        {advance.isPending ? <Spinner /> : advance.isError ? <RotateCwIcon /> : <ArrowRightIcon />}
+        {isOpening(advance) ? <Spinner /> : advance.isError ? <RotateCwIcon /> : <ArrowRightIcon />}
         <span className="truncate">
           {advance.isError ? 'Try again: ' : 'Next: '}
           {stage.nextSummary}
@@ -207,7 +207,7 @@ function EndInterviewDialog({
   const end = useEndInterview(interview);
   const left = interview.total - interview.index - 1;
   return (
-    <Dialog open={open} onOpenChange={(o) => !end.isPending && onOpenChange(o)}>
+    <Dialog open={open} onOpenChange={(o) => !isOpening(end) && onOpenChange(o)}>
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>End the interview here?</DialogTitle>
@@ -223,11 +223,11 @@ function EndInterviewDialog({
           </DialogBody>
         )}
         <DialogFooter>
-          <Button variant="ghost" disabled={end.isPending} onClick={() => onOpenChange(false)}>
+          <Button variant="ghost" disabled={isOpening(end)} onClick={() => onOpenChange(false)}>
             Keep going
           </Button>
-          <Button variant="primary" disabled={end.isPending} onClick={() => end.mutate()}>
-            {end.isPending && <Spinner />}
+          <Button variant="primary" disabled={isOpening(end)} onClick={() => end.mutate()}>
+            {isOpening(end) && <Spinner />}
             End interview
           </Button>
         </DialogFooter>

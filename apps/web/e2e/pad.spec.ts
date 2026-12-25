@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { ACTIVE_PAD_ID, aiKeyStatus, ENDED_PAD_ID, PROBLEMS, RUNS } from './fixtures';
-import { collabLink, setup } from './helpers';
+import { collabLink, expectLockedWhileOpening, setup } from './helpers';
 import type { MockBackend } from './mock-api';
 
 async function openPad(page: Page, configure?: (b: MockBackend) => void) {
@@ -40,6 +40,22 @@ test('start an interview from the builder with the chosen settings', async ({ pa
   });
   await expect(page.locator('.view-lines')).toContainText('class Solution', { timeout: 20_000 });
   await expect(page.getByTestId('stage-chip')).toHaveCount(0);
+});
+
+test('Start stays locked until the pad opens, and an error frees it', async ({ page }) => {
+  const backend = await setup(page);
+  await page.goto('/software/interviews?preset=technical-screen');
+  const start = page.getByRole('button', { name: 'Start the interview' });
+  backend.fail(/^POST \/api\/interviews$/, 500, {
+    error: { code: 'internal', message: 'Something broke' },
+  });
+  await start.click();
+  await expect(page.getByTestId('start-error')).toBeVisible();
+  await expect(start).toBeEnabled();
+  await expectLockedWhileOpening(page, start, backend, {
+    post: /^\/api\/interviews$/,
+    opens: /\/pads\/[0-9a-f-]{36}$/,
+  });
 });
 
 test('a room without a time limit shows the time elapsed instead of a countdown', async ({
@@ -355,6 +371,84 @@ test('two people in the same pad see each other’s code and drawings live', asy
   await a.close();
   await b.close();
 });
+
+for (const width of [1024, 1100, 1280])
+  test.describe(`the toolbar at ${width} px`, () => {
+    test.use({ viewport: { width, height: 800 } });
+
+    test('shows every button in full, also after the side panels are widened', async ({ page }) => {
+      await openPad(page);
+      const buttons = ['Run', 'Run tests', 'Submit'].map((name) =>
+        page.getByRole('button', { name, exact: true }),
+      );
+      const expectAll = async () => {
+        for (const b of buttons) await expect(b).toBeInViewport({ ratio: 1 });
+      };
+      await expectAll();
+      const problem = page.getByRole('separator').first();
+      const chat = page.getByRole('separator').last();
+      for (const [handle, by] of [
+        [problem, 500],
+        [chat, -500],
+      ] as const) {
+        const box = await handle.boundingBox();
+        if (!box) throw new Error('no handle');
+        await page.mouse.move(box.x, box.y + 200);
+        await page.mouse.down();
+        await page.mouse.move(box.x + by, box.y + 200, { steps: 8 });
+        await page.mouse.up();
+      }
+      await expectAll();
+    });
+  });
+
+test('the toolbar still fits when a wide window with wide side panels is made narrow', async ({
+  page,
+}) => {
+  await openPad(page);
+  const chat = page.getByRole('separator').last();
+  const box = await chat.boundingBox();
+  if (!box) throw new Error('no handle');
+  await page.mouse.move(box.x, box.y + 200);
+  await page.mouse.down();
+  await page.mouse.move(box.x - 500, box.y + 200, { steps: 8 });
+  await page.mouse.up();
+  await page.setViewportSize({ width: 1024, height: 800 });
+  await expect(page.getByTestId('submit')).toBeInViewport({ ratio: 1 });
+});
+
+for (const pointer of ['mouse', 'touch'] as const)
+  test.describe(`the whiteboard's text tool with ${pointer}`, () => {
+    test.use({ hasTouch: pointer === 'touch' });
+
+    test('places what is typed, and a click elsewhere starts another text', async ({ page }) => {
+      await openPad(page);
+      await page.getByRole('tab', { name: 'Whiteboard' }).click();
+      const board = page.getByRole('img', { name: /^Whiteboard/ });
+      const box = await board.boundingBox();
+      if (!box) throw new Error('no board');
+      const press = async (x: number, y: number) => {
+        if (pointer === 'touch') return page.touchscreen.tap(box.x + x, box.y + y);
+        await page.mouse.click(box.x + x, box.y + y, { delay: 120 });
+      };
+      const input = page.getByRole('textbox', { name: 'Text', exact: true });
+      const tool = page.getByRole('button', { name: 'Text', exact: true });
+      await tool.click();
+      await press(150, 180);
+      await expect(input).toBeFocused();
+      await page.keyboard.type('root');
+      await press(150, 300);
+      await expect(input).toBeFocused();
+      await expect(input).toHaveValue('');
+      await page.keyboard.type('leaf');
+      await page.keyboard.press('Enter');
+      await expect(input).toHaveCount(0);
+      await expect(board).toHaveAccessibleName('Whiteboard with 2 shapes');
+      await expect(board).toContainText('root');
+      await expect(board).toContainText('leaf');
+      await expect(tool).toHaveAttribute('aria-pressed', 'true');
+    });
+  });
 
 test('editor: undo goes through the shared history, and run shortcuts work inside the editor', async ({
   page,
