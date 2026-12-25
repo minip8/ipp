@@ -40,7 +40,7 @@ import {
   problemText,
   providerLabel,
 } from './logic';
-import { useAiKeyMutations } from './use-ai-key';
+import { useAiKeyMutations, useExpiredKey } from './use-ai-key';
 
 export function ConsoleLink({
   provider = 'anthropic',
@@ -156,8 +156,9 @@ export function AiKeyForm({
   const [show, setShow] = useState(false);
   const [touched, setTouched] = useState(false);
   const [replacing, setReplacing] = useState(false);
-  const [provider, setProvider] = useState<AiProvider>(status?.provider ?? 'anthropic');
-  const savedProvider = status?.provider;
+  const expired = useExpiredKey();
+  const savedProvider = status?.provider ?? expired?.provider;
+  const [provider, setProvider] = useState<AiProvider>(savedProvider ?? 'anthropic');
   useEffect(() => {
     if (savedProvider) setProvider(savedProvider);
   }, [savedProvider]);
@@ -199,6 +200,15 @@ export function AiKeyForm({
   return (
     <form onSubmit={submit} noValidate className="space-y-3">
       {status?.state === 'rejected' && <RejectedNotice status={status} />}
+      {expired && (
+        <p
+          role="status"
+          className="rounded-lg border border-border bg-surface-2 px-3.5 py-3 text-sm"
+          data-testid="ai-key-expired"
+        >
+          {expired.text}
+        </p>
+      )}
       <div className="space-y-1.5">
         <Label id={`${id}-provider-label`} htmlFor={`${id}-provider`}>
           Provider

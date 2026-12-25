@@ -9,6 +9,7 @@ import {
   CreateAttemptRequest,
   CreatePadRequest,
   CreateRunRequest,
+  DeleteAccountRequest,
   DiscussionReplyRequest,
   type DiscussionTurn,
   DRILL_HISTORY_LIMIT,
@@ -31,6 +32,8 @@ import {
   type ProblemProgress,
   QuizAttempt,
   type QuizAttemptSummary,
+  QuizHistoryPage,
+  QuizHistoryQuery,
   type QuizRoadmapTopic,
   type QuizTopicStats,
   RecordDrillRunRequest,
@@ -39,8 +42,10 @@ import {
   type Run,
   ServerEvent,
   SetTrackRequest,
+  type SignInMethod,
   SubmitAnswerRequest,
   type Track,
+  topicInTrack,
   UpdateHostNotesRequest,
   UpdatePadRequest,
 } from '@ipp/contracts';
@@ -99,6 +104,8 @@ export class MockBackend {
   reviews: (string | undefined)[] = [];
   githubAuth = true;
   googleAuth = true;
+  passwordReset = true;
+  signInMethods: SignInMethod[] = ['password'];
   aiKey: AiKeyStatus = aiKeyStatus('active');
   savedKeys: string[] = [];
   savedProviders: (AiProvider | undefined)[] = [];
@@ -125,6 +132,7 @@ export class MockBackend {
   summaries: PadSummary[] = structuredClone(PAD_SUMMARIES);
   deleted: string[] = [];
   quizHistory: QuizAttemptSummary[] = structuredClone(QUIZ_HISTORY);
+  quizHistoryPage = 30;
   deletedAttempts: string[] = [];
   cleared = { quiz: 0, drill: 0 };
   localRuns: LocalRunDetail[] = [];
@@ -380,6 +388,15 @@ export class MockBackend {
     if (pad.pad.format === 'quant') this.quantRooms.joined(this, pad.pad.id, member);
   }
 
+  padList(): PadSummary[] {
+    return this.summaries.map((s) => {
+      const d = this.pads.get(s.id);
+      return d && (s.interviewId || d.pad.status === 'ended')
+        ? { ...s, status: d.pad.status, endedAt: d.pad.endedAt }
+        : s;
+    });
+  }
+
   removePad(id: string): PadSummary['role'] | null {
     const summary = this.summaries.find((p) => p.id === id);
     const detail = this.pads.get(id);
@@ -438,6 +455,15 @@ export class MockBackend {
       this.signedIn = true;
       return { token: 'tok', user: USER };
     }
+    if (path === '/api/auth/request-password-reset' && method === 'POST') return { ok: true };
+    if (path === '/api/auth/reset-password' && method === 'POST') {
+      if ((body as { token: string }).token !== 'good-token')
+        return new Response(JSON.stringify({ code: 'INVALID_TOKEN', message: 'Invalid token' }), {
+          status: 400,
+        });
+      this.signedIn = false;
+      return { status: true };
+    }
     if (path === '/api/auth/sign-out') {
       this.signedIn = false;
       return { success: true };
@@ -446,6 +472,7 @@ export class MockBackend {
       return {
         githubAuth: this.githubAuth,
         googleAuth: this.googleAuth,
+        passwordReset: this.passwordReset,
         ai: { requiresUserKey: true, model: 'claude-opus-5-5', keyTtlHours: 24 },
       };
     let inv = m(/^\/api\/pads\/invite\/([^/]+)$/);
@@ -478,6 +505,27 @@ export class MockBackend {
     if (!this.signedIn) return this.status(401, 'unauthorized', 'Sign in to continue.');
     if (path === '/api/me')
       return { user: { ...this.me, track: this.me.guest ? null : this.track } };
+    if (path === '/api/account') return { methods: this.signInMethods };
+    if (path === '/api/account/name' && method === 'PUT') {
+      this.me = { ...this.me, name: (body as { name: string }).name };
+      return { name: this.me.name };
+    }
+    if (path === '/api/account/delete' && method === 'POST') {
+      const req = DeleteAccountRequest.parse(body);
+      if (this.signInMethods.includes('password') && req.password !== 'correct-horse')
+        return this.status(403, 'wrong_password', 'That is not your password.');
+      this.signedIn = false;
+      return { ok: true };
+    }
+    if (path === '/api/auth/revoke-other-sessions') return { status: true };
+    if (path === '/api/auth/change-password') {
+      if ((body as { currentPassword: string }).currentPassword !== 'correct-horse')
+        return new Response(
+          JSON.stringify({ code: 'INVALID_PASSWORD', message: 'Invalid password' }),
+          { status: 400 },
+        );
+      return { token: 'tok', user: USER };
+    }
     if (path === '/api/me/track' && method === 'PUT') {
       if (this.me.guest)
         return this.status(403, 'account_required', 'Sign in with an account to do this');
@@ -495,7 +543,7 @@ export class MockBackend {
     )
       return this.status(403, 'account_required', 'Sign in with an account to do this');
 
-    const interviews = this.interviews.handle(method, path, body);
+    const interviews = this.interviews.handle(method, path, q, body);
     if (interviews !== undefined) return interviews;
     const minigames = this.minigames.handle(method, path, q, body);
     if (minigames !== undefined) return minigames;
@@ -639,11 +687,10 @@ export class MockBackend {
       return detail.pad;
     }
     if (path === '/api/pads/quant' && method === 'POST') return this.quant.create(body);
-    if (path === '/api/pads' && method === 'GET')
-      return this.summaries.map((s) => {
-        const d = s.interviewId ? this.pads.get(s.id) : undefined;
-        return d ? { ...s, status: d.pad.status, endedAt: d.pad.endedAt } : s;
-      });
+    if (path === '/api/pads' && method === 'GET') {
+      const problem = q.get('problem');
+      return this.padList().filter((p) => problem === null || p.problemSlug === problem);
+    }
     if (path === '/api/pads/join' && method === 'POST') {
       const token = (body as { shareToken?: string })?.shareToken ?? '';
       const room = this.padByToken(token);
@@ -829,6 +876,8 @@ export class MockBackend {
       if (!parsed.success)
         return this.status(400, 'invalid_body', parsed.error.issues[0]?.message ?? 'Invalid run');
       const req = parsed.data;
+      if (req.delivery && req.delivery.userId !== this.me.id)
+        return this.status(403, 'other_account', 'This run belongs to another account');
       const sum = (k: 'correct' | 'wrong' | 'skipped') =>
         req.byCategory.reduce((n, c) => n + c[k], 0);
       const correct = sum('correct');
@@ -874,7 +923,24 @@ export class MockBackend {
       this.quizTopics,
     );
     if (bank !== undefined) return bank;
-    if (path === '/api/quiz/attempts' && method === 'GET') return this.quizHistory;
+    if (path === '/api/quiz/history' && method === 'GET') {
+      const { track, topic, status, cursor } = QuizHistoryQuery.parse(Object.fromEntries(q));
+      const inTrack = this.quizHistory.filter((a) =>
+        this.quizTopics.some((t) => a.topics.includes(t.slug) && topicInTrack(t, track)),
+      );
+      const matching = inTrack.filter(
+        (a) => (!topic || a.topics.includes(topic)) && (!status || a.status === status),
+      );
+      const from = Number(cursor ?? 0);
+      const to = from + this.quizHistoryPage;
+      return QuizHistoryPage.parse({
+        items: matching.slice(from, to),
+        nextCursor: matching.length > to ? String(to) : null,
+        matching: matching.length,
+        inTrack: inTrack.length,
+        all: this.quizHistory.length,
+      });
+    }
     if (path === '/api/quiz/history' && method === 'DELETE') {
       const res = { attempts: this.quizHistory.length, bankAnswers: this.quizBank.answers.size };
       this.deletedAttempts.push(...this.quizHistory.map((a) => a.id));

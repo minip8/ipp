@@ -1,6 +1,7 @@
 import type { QuizTopicStats } from '@ipp/contracts';
 import { formatPercent, plural } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { counted } from './roadmap-logic';
 
 function ProgressBar({ value, className }: { value: number; className?: string }) {
   return (
@@ -21,17 +22,18 @@ export function TopicProgress({
   accuracy = false,
   className,
 }: {
-  t: Pick<QuizTopicStats, 'questionCount' | 'answered' | 'accuracy'>;
+  t: Pick<QuizTopicStats, 'questionCount' | 'shortCount' | 'answered' | 'accuracy' | 'practice'>;
   accuracy?: boolean;
   className?: string;
 }) {
-  const coverage = t.questionCount ? t.answered / t.questionCount : 0;
+  const c = counted(t);
+  const coverage = c.questionCount ? c.answered / c.questionCount : 0;
   return (
     <span className={cn('block', className)}>
       <span className="block text-xs text-fg-muted tabular">
-        {t.answered} of {plural(t.questionCount, 'question')} answered
-        {accuracy && t.answered > 0 && t.accuracy !== null && (
-          <> · {formatPercent(t.accuracy)} accuracy</>
+        {c.answered} of {plural(c.questionCount, 'question')} answered
+        {accuracy && c.answered > 0 && c.accuracy !== null && (
+          <> · {formatPercent(c.accuracy)} accuracy</>
         )}
       </span>
       <span className="mt-2 block">

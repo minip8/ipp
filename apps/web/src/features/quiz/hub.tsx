@@ -1,15 +1,13 @@
 'use client';
-import type { QuizAttemptSummary, QuizTopicStats, Track } from '@ipp/contracts';
+import type { QuizTopicStats, Track } from '@ipp/contracts';
 import { useQuery } from '@tanstack/react-query';
 import {
   ArrowRightIcon,
   CheckIcon,
-  HistoryIcon,
   LibraryIcon,
   ListChecksIcon,
   MessagesSquareIcon,
   PlayIcon,
-  Trash2Icon,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -17,32 +15,20 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { PageHeader } from '@/components/page-header';
 import { PageTabPanel, PageTabs, usePageView } from '@/components/page-tabs';
 import { EmptyState, ErrorState, InlineError, useRetryCountdown } from '@/components/states';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import { Label } from '@/components/ui/input';
 import { Segmented } from '@/components/ui/segmented';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
-import {
-  ConfirmDeleteDialog,
-  DeleteRowButton,
-} from '@/features/delete-history/confirm-delete-dialog';
-import { useClearQuizHistory, useDeleteAttempt } from '@/features/delete-history/hooks';
-import {
-  type AttemptTarget,
-  attemptDeleteCopy,
-  attemptTarget,
-  clearQuizHistoryCopy,
-} from '@/features/delete-history/logic';
 import { DeletePadDialog } from '@/features/delete-pad/delete-pad-dialog';
 import type { DeleteTarget } from '@/features/delete-pad/logic';
 import { soloRows } from '@/features/interviews/logic';
-import { ActiveRows, History } from '@/features/interviews/pad-lists';
+import { ActiveRows, SoloHistory } from '@/features/interviews/pad-lists';
 import { MinigameLobby } from '@/features/minigames/shell/lobby';
 import { api } from '@/lib/api';
-import { formatPercent, formatRelative, plural } from '@/lib/format';
+import { formatPercent, plural } from '@/lib/format';
 import { useOnScreen } from '@/lib/layout-hooks';
 import { hasNothingToShow, isOpening, qk } from '@/lib/queries';
 import { storage } from '@/lib/storage';
@@ -56,22 +42,24 @@ import {
 } from '@/lib/track';
 import { cn } from '@/lib/utils';
 import { bankHref } from './bank-logic';
+import { ContinueQuiz, QuizHistory, useQuizHistory } from './history';
 import {
-  attemptsInTrack,
   interviewTopics,
   LEGACY_SETUP_STORAGE_KEY,
   MODE_LABEL,
+  matchingCount,
   modeHint,
   parseSetup,
   QUIZ_COUNTS,
   type QuizSetup,
-  quizQuestionCount,
   SETUP_MODES,
   setupStorageKey,
+  setupSummary,
 } from './logic';
 import { ProblemsView } from './problems-view';
 import { useStartAttempt } from './start';
 import { TopicProgress } from './topic-progress';
+import { WeakestAreas } from './weakest-areas';
 
 const TOUCH_SEGMENTS = 'max-sm:[&>*]:h-9';
 
@@ -116,7 +104,7 @@ function TopicCard({
             {selected && <CheckIcon className="size-3" strokeWidth={3} />}
           </span>
         </span>
-        <TopicProgress t={t} className="mt-4" />
+        <TopicProgress t={t} accuracy className="mt-4" />
       </button>
       <Link
         href={bankHref(t.slug)}
@@ -124,7 +112,7 @@ function TopicCard({
         className="flex items-center gap-1.5 rounded-b-lg border-t border-border px-4 py-2 text-sm font-medium text-accent-text transition-colors hover:bg-surface-2 focus-visible:outline-offset-[-2px] max-sm:py-3"
       >
         <LibraryIcon className="size-3.5" />
-        Browse {plural(t.questionCount, 'question')}
+        Browse all {plural(t.questionCount, 'question')}
         <ArrowRightIcon className="ml-auto size-3.5" />
       </Link>
     </div>
@@ -168,7 +156,7 @@ function SetupPanel({
   const start = useStartAttempt();
   const wait = useRetryCountdown(start.error);
   const chosen = topics.filter((t) => selected.includes(t.slug));
-  const available = chosen.reduce((n, t) => n + quizQuestionCount(t), 0);
+  const matching = matchingCount(chosen, difficulty);
   const interview = interviewTopics(chosen);
 
   return (
@@ -228,7 +216,7 @@ function SetupPanel({
             variant="primary"
             size="lg"
             className="w-full"
-            disabled={selected.length === 0 || isOpening(start) || wait > 0}
+            disabled={matching === 0 || isOpening(start) || wait > 0}
             onClick={() =>
               start.mutate({
                 topics: selected,
@@ -245,7 +233,7 @@ function SetupPanel({
           <p className="mt-2 text-center text-xs text-fg-muted" data-testid="setup-summary">
             {selected.length === 0
               ? 'Select one or more topics first.'
-              : `${chosen.map((t) => t.title).join(', ')} · ${plural(available, 'question')} to draw from`}
+              : `${chosen.map((t) => t.title).join(', ')} · ${setupSummary(matching, setup)}`}
           </p>
         </div>
       </div>
@@ -262,134 +250,13 @@ function SetupPanel({
   );
 }
 
-function scoreTone(score: number) {
-  return score >= 0.8 ? 'text-ok-text' : score >= 0.5 ? 'text-warn-text' : 'text-bad-text';
-}
-
-function HistoryList({
-  track,
-  topics,
-  pending,
-}: {
-  track: Track;
-  topics: QuizTopicStats[];
-  pending: boolean;
-}) {
-  const attempts = useQuery({ queryKey: qk.attempts, queryFn: api.attempts });
-  const title = (slug: string) => topics.find((t) => t.slug === slug)?.title ?? slug;
-  const all = attempts.data ?? [];
-  const items = attemptsInTrack(all, topics, track);
-  const [toDelete, setToDelete] = useState<AttemptTarget | null>(null);
-  const [clearing, setClearing] = useState(false);
-  const { remove } = useDeleteAttempt();
-  const clearAll = useClearQuizHistory();
-  return (
-    <Card aria-labelledby="quiz-history-heading">
-      <CardHeader>
-        <CardTitle id="quiz-history-heading">Past quizzes</CardTitle>
-        {items.length > 0 && (
-          <span className="ml-auto flex items-center gap-2">
-            <span className="text-xs text-fg-subtle tabular">
-              {plural(items.length, 'attempt')}
-            </span>
-            <Button
-              variant="ghost"
-              size="xs"
-              className="hover:bg-bad-soft hover:text-bad-text max-sm:h-9"
-              onClick={() => setClearing(true)}
-            >
-              <Trash2Icon /> Clear history
-            </Button>
-          </span>
-        )}
-      </CardHeader>
-      {attempts.isPending || pending ? (
-        <div role="status" className="space-y-3 p-4" aria-busy="true" aria-label="Loading history">
-          <Skeleton className="h-10 w-full" />
-          <Skeleton className="h-10 w-full" />
-        </div>
-      ) : hasNothingToShow(attempts) ? (
-        <ErrorState error={attempts.error} onRetry={() => attempts.refetch()} compact />
-      ) : items.length === 0 ? (
-        <EmptyState icon={HistoryIcon} title="No quizzes yet">
-          Quizzes you take on these topics show up here with their scores.
-        </EmptyState>
-      ) : (
-        <ul className="divide-y divide-border">
-          {items.map((a: QuizAttemptSummary) => {
-            const target = attemptTarget(a, a.topics.map(title).join(', '));
-            return (
-              <li key={a.id} className="flex items-center transition-colors hover:bg-surface-2">
-                <Link
-                  href={`/quiz/${a.id}`}
-                  className="flex min-w-0 flex-1 items-center gap-4 py-3 pl-4 pr-2 focus-visible:outline-offset-[-2px]"
-                >
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium">
-                      {a.topics.map(title).join(', ')}
-                    </span>
-                    <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-muted">
-                      <Badge tone="outline">{MODE_LABEL[a.mode]}</Badge>
-                      <span>{plural(a.questionCount, 'question')}</span>
-                      <span aria-hidden>·</span>
-                      <span>{formatRelative(a.startedAt)}</span>
-                    </span>
-                  </span>
-                  {a.status === 'active' ? (
-                    <span className="inline-flex items-center gap-1 text-sm font-medium text-accent-text">
-                      Resume <ArrowRightIcon className="size-3.5" />
-                    </span>
-                  ) : (
-                    <span className="text-right">
-                      <span
-                        className={cn(
-                          'block text-base font-semibold tabular',
-                          a.score !== null && scoreTone(a.score),
-                        )}
-                      >
-                        {formatPercent(a.score)}
-                      </span>
-                      <span className="block text-2xs text-fg-subtle">score</span>
-                    </span>
-                  )}
-                </Link>
-                <DeleteRowButton
-                  action={attemptDeleteCopy(target).action}
-                  name={target.topics}
-                  onClick={() => setToDelete(target)}
-                  className="mr-3 shrink-0 max-sm:size-10 max-sm:[&_svg]:size-4"
-                />
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      <ConfirmDeleteDialog
-        copy={toDelete ? attemptDeleteCopy(toDelete) : null}
-        confirmKey={toDelete?.id ?? null}
-        toastDetail={toDelete?.topics}
-        onConfirm={async () => {
-          if (toDelete) await remove(toDelete.id);
-        }}
-        onClose={() => setToDelete(null)}
-      />
-      <ConfirmDeleteDialog
-        copy={clearing ? clearQuizHistoryCopy(all.length, all.length - items.length) : null}
-        confirmKey={clearing ? 'all' : null}
-        onConfirm={clearAll}
-        onClose={() => setClearing(false)}
-      />
-    </Card>
-  );
-}
-
 export function QuizHub({ track }: { track: Track }) {
   const views: readonly [PracticeView, ...PracticeView[]] = PRACTICE_VIEWS[track];
   const [view, setView] = usePageView(views);
   const [problemsSeen, setProblemsSeen] = useState(view === 'problems');
   if (view === 'problems' && !problemsSeen) setProblemsSeen(true);
   const topics = useQuery({ queryKey: qk.quizTopics, queryFn: api.quizTopics });
-  const attempts = useQuery({ queryKey: qk.attempts, queryFn: api.attempts });
+  const quizzes = useQuizHistory(track);
   const pads = useQuery({ queryKey: qk.pads, queryFn: api.pads, enabled: track === 'software' });
   const solo = useMemo(() => soloRows(pads.data ?? []), [pads.data]);
   const [padToDelete, setPadToDelete] = useState<DeleteTarget | null>(null);
@@ -425,10 +292,11 @@ export function QuizHub({ track }: { track: Track }) {
     const weighted = mine.reduce((s, t) => s + (t.accuracy ?? 0) * t.answered, 0);
     return { answered, accuracy: answered ? weighted / answered : null };
   }, [mine]);
-  const history =
-    attempts.data && topics.data ? attemptsInTrack(attempts.data, topics.data, track) : null;
+  const quizCount = quizzes.data?.pages[0]?.inTrack;
   const historyCount =
-    history && (track === 'quant' || pads.data) ? history.length + solo.ended.length : null;
+    quizCount !== undefined && (track === 'quant' || pads.data)
+      ? quizCount + solo.ended.length
+      : null;
   const card = (t: QuizTopicStats) => (
     <TopicCard
       key={t.slug}
@@ -480,6 +348,8 @@ export function QuizHub({ track }: { track: Track }) {
         <PageTabPanel value="start" keepMounted className="mt-5">
           <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
             <div className="min-w-0 space-y-3">
+              <ContinueQuiz track={track} topics={mine} />
+              <WeakestAreas track={track} />
               <h2 className="sr-only">Topics</h2>
               {topics.isPending || elsewhere ? (
                 <TopicGridSkeleton />
@@ -531,9 +401,9 @@ export function QuizHub({ track }: { track: Track }) {
                 <Skeleton className="h-40 w-full" />
               </div>
             ) : (
-              <History track={track} solo rows={solo.ended} onDelete={setPadToDelete} />
+              <SoloHistory rows={solo.ended} onDelete={setPadToDelete} />
             ))}
-          <HistoryList track={track} topics={topics.data ?? []} pending={topics.isPending} />
+          <QuizHistory track={track} topics={mine} />
         </PageTabPanel>
       </PageTabs>
       <DeletePadDialog target={padToDelete} onClose={() => setPadToDelete(null)} />

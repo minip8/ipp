@@ -12,7 +12,7 @@
  *   4. x: each layer placed as close as possible to its neighbours' mean, with nodes kept apart
  *      (a least-squares fit solved exactly by pool-adjacent-violators), alternating down and up.
  */
-import type { QuizProgress, Track } from '@ipp/contracts';
+import type { PracticeProgress, QuizProgress, Track } from '@ipp/contracts';
 
 export interface LayoutNodeInput {
   id: string;
@@ -424,15 +424,49 @@ export function stepFrom(
 
 export const COMPLETE_ACCURACY = 0.7;
 
+type Counts = Pick<QuizProgress, 'questionCount' | 'answered' | 'accuracy'> &
+  Partial<Pick<QuizProgress, 'shortCount' | 'correct' | 'practice'>>;
+
+/**
+ * What completion is judged on: the questions a practice quiz asks. The open ones are extra, or an
+ * area could never be completed by practising it. Where there is nothing else, they count.
+ */
+export function counted(p: Counts): PracticeProgress {
+  const all = {
+    questionCount: p.questionCount,
+    answered: p.answered,
+    correct: p.correct ?? 0,
+    accuracy: p.accuracy,
+  };
+  const questionCount = p.questionCount - (p.shortCount ?? 0);
+  if (questionCount <= 0) return all;
+  if (p.practice) return p.practice;
+  // From an API that does not split them yet.
+  return {
+    ...all,
+    questionCount,
+    answered: Math.min(all.answered, questionCount),
+    correct: Math.min(all.correct, questionCount),
+  };
+}
+
+/** The open questions left out of `counted`. */
+export function openCounts(p: Counts): { questionCount: number; answered: number } {
+  const c = counted(p);
+  return {
+    questionCount: p.questionCount - c.questionCount,
+    answered: Math.max(0, p.answered - c.answered),
+  };
+}
+
 export type NodeState = 'not_started' | 'in_progress' | 'complete';
 
-export function nodeState(
-  p: Pick<QuizProgress, 'questionCount' | 'answered' | 'accuracy'>,
-): NodeState {
+export function nodeState(p: Counts): NodeState {
+  const c = counted(p);
   if (
-    p.questionCount > 0 &&
-    p.answered >= p.questionCount &&
-    (p.accuracy ?? 0) >= COMPLETE_ACCURACY
+    c.questionCount > 0 &&
+    c.answered >= c.questionCount &&
+    (c.accuracy ?? 0) >= COMPLETE_ACCURACY
   )
     return 'complete';
   return p.answered > 0 ? 'in_progress' : 'not_started';
@@ -443,7 +477,7 @@ export interface NodeStatus {
   next: boolean;
 }
 
-type ProgressNode = Pick<QuizProgress, 'questionCount' | 'answered' | 'accuracy'> & {
+type ProgressNode = Counts & {
   id: string;
   requires: readonly string[];
 };
@@ -465,6 +499,37 @@ export function relations(nodes: readonly { id: string; requires: readonly strin
   const leadsTo = new Map(nodes.map((n) => [n.id, [] as string[]]));
   for (const n of nodes) for (const r of requires.get(n.id) ?? []) leadsTo.get(r)?.push(n.id);
   return { requires, leadsTo };
+}
+
+const WEAKEST_AREAS = 3;
+const WEAKEST_MIN_ANSWERS = 5;
+
+type WeakArea = { topic: string; id: string; title: string; accuracy: number };
+
+/**
+ * The areas with the lowest accuracy, among those with enough answers to tell and something left to
+ * improve. Empty until there are enough of them for "weakest" to mean anything.
+ */
+export function weakestAreas(
+  topics: readonly {
+    slug: string;
+    nodes: readonly (Counts & { id: string; title: string })[];
+  }[],
+): WeakArea[] {
+  const known = topics.flatMap((t) =>
+    t.nodes.flatMap((n) => {
+      const c = counted(n);
+      const askable = n.questionCount > (n.shortCount ?? 0);
+      return askable && c.answered >= WEAKEST_MIN_ANSWERS && c.accuracy !== null
+        ? [{ topic: t.slug, id: n.id, title: n.title, accuracy: c.accuracy }]
+        : [];
+    }),
+  );
+  if (known.length < WEAKEST_AREAS) return [];
+  return known
+    .filter((a) => a.accuracy < 1)
+    .sort((a, b) => a.accuracy - b.accuracy)
+    .slice(0, WEAKEST_AREAS);
 }
 
 type RelatedNode = { id: string; related: readonly string[] };
@@ -515,14 +580,12 @@ export const STATE_LABEL: Record<NodeState, string> = {
   complete: 'Complete',
 };
 
-export function nodeLabel(
-  n: { title: string } & Pick<QuizProgress, 'questionCount' | 'answered' | 'correct'>,
-  s: NodeStatus,
-): string {
+export function nodeLabel(n: { title: string } & Counts, s: NodeStatus): string {
+  const c = counted(n);
   const parts = [
     n.title,
     STATE_LABEL[s.state],
-    `${n.answered} of ${n.questionCount} answered, ${n.correct} correct`,
+    `${c.answered} of ${c.questionCount} answered, ${c.correct} correct`,
   ];
   if (s.next) parts.push('next up');
   return `${parts.join('. ')}.`;
@@ -541,6 +604,13 @@ export function pickTopic(
   if (fromUrl && slugs.includes(fromUrl)) return fromUrl;
   if (remembered && slugs.includes(remembered)) return remembered;
   return slugs[0] ?? null;
+}
+
+/** The subtopic to look for open questions in: the first with one left, or else with any. */
+export function openSubtopic(subtopics: readonly (Counts & { subtopic: string })[]): string | null {
+  const open = subtopics.map((s) => ({ ...openCounts(s), subtopic: s.subtopic }));
+  const some = open.filter((s) => s.questionCount > 0);
+  return (some.find((s) => s.answered < s.questionCount) ?? some[0])?.subtopic ?? null;
 }
 
 export function browseSubtopic(

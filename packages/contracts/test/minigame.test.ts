@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ARITHMETIC_SPRINT_TRIAL,
   digitSpan,
   isMinigame,
   MINIGAME_GRACE_MS,
   MINIGAME_GROUPS,
   MINIGAME_SPECS,
+  MINIGAME_UNTIMED_MS,
   MINIGAMES,
   minigameScore,
   RecordMinigameRunRequest,
@@ -36,7 +38,7 @@ describe('every game', () => {
         expect(mode.hint.length).toBeGreaterThan(5);
         const longest = spec.maxElapsedMs(mode.id);
         expect(longest).toBeGreaterThan(10_000);
-        expect(longest).toBeLessThanOrEqual(3_600_000);
+        expect(longest).toBeLessThanOrEqual(MINIGAME_UNTIMED_MS);
       }
       for (const junk of [null, undefined, 'x', 3, [], {}])
         expect(spec.result.safeParse(junk).success, `${game} ${JSON.stringify(junk)}`).toBe(false);
@@ -64,6 +66,8 @@ describe('recording a run', () => {
     bad({ game: 'chess' });
     bad({ mode: 'sideways' });
     bad({ mode: '' });
+    // Played on the public page only.
+    bad({ game: 'arithmetic-sprint', mode: ARITHMETIC_SPRINT_TRIAL });
     bad({ elapsedMs: -1 });
     bad({ elapsedMs: 1.5 });
     bad({ elapsedMs: digitSpan.maxElapsedMs('forward') + MINIGAME_GRACE_MS + 1 });

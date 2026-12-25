@@ -1,23 +1,26 @@
 'use client';
 import {
+  type HistoryRow,
+  historyRowKey,
   type Interview,
   overallRecommendation,
+  PADS_LIST_MAX,
   type PadSummary,
   STAGE_KIND_INFO,
-  type Track,
 } from '@ipp/contracts';
 import {
   BookOpenIcon,
   CircleCheckIcon,
   CircleDashedIcon,
   FileTextIcon,
+  FlagIcon,
   HistoryIcon,
   LayersIcon,
   PlayIcon,
   UsersIcon,
 } from 'lucide-react';
 import Link from 'next/link';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { DifficultyBadge, LanguageTag, PadTag } from '@/components/domain';
 import { EmptyState } from '@/components/states';
 import { Badge } from '@/components/ui/badge';
@@ -27,17 +30,20 @@ import { Spinner } from '@/components/ui/spinner';
 import { DeletePadButton } from '@/features/delete-pad/delete-pad-dialog';
 import { type DeleteTarget, interviewTarget } from '@/features/delete-pad/logic';
 import {
+  assessedStages,
+  hubAction,
   interviewHref,
   reportsPending,
+  stageLine,
   stagePosition,
-  timeSpentSec,
 } from '@/features/interview/logic';
 import { STAGE_ICON } from '@/features/interview/stage-icon';
 import { RecommendationBadge } from '@/features/report/scorecard';
-import { formatDuration, formatRelative } from '@/lib/format';
+import { formatDateTime, formatDuration, formatRelative } from '@/lib/format';
 import { problemHref } from '@/lib/track';
 import { cn } from '@/lib/utils';
-import { canOpenReport, padLength, padName, type Row, rowKey } from './logic';
+import { canEnd, EndRowDialog, isSoloRow } from './end-row-dialog';
+import { canOpenReport, padName, rowLength, rowPending } from './logic';
 
 type OnDelete = (t: DeleteTarget) => void;
 
@@ -51,11 +57,6 @@ const deleteTarget = (p: PadSummary): DeleteTarget => ({
 
 const padHref = (p: PadSummary) =>
   canOpenReport(p) && !p.solo ? `/pads/${p.id}/report` : `/pads/${p.id}`;
-
-const COLUMNS: Record<Track, { name: string; kind: string }> = {
-  software: { name: 'Problem', kind: 'Language' },
-  quant: { name: 'Interview', kind: 'Kind' },
-};
 
 function RoomBadge({ p }: { p: PadSummary }) {
   if (p.kind !== 'room') return null;
@@ -92,18 +93,57 @@ export function PadOutcome({ p }: { p: PadSummary }) {
   );
 }
 
+function PendingNote({ children }: { children: ReactNode }) {
+  return (
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-fg-muted">
+      <Spinner className="size-3.5" /> {children}
+    </span>
+  );
+}
+
 function InterviewOutcome({ interview }: { interview: Interview }) {
   const overall = overallRecommendation(interview.stages);
-  if (overall) return <RecommendationBadge value={overall} prefix="Overall" />;
-  if (reportsPending(interview))
+  const pending = reportsPending(interview);
+  const assessed = assessedStages(interview);
+  const total = interview.stages.length;
+  if (overall)
     return (
-      <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-fg-muted">
-        <Spinner className="size-3.5" /> Reports being written
+      <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1">
+        <RecommendationBadge value={overall} prefix="Overall" />
+        {assessed < total && (
+          <span className="text-xs whitespace-nowrap text-fg-muted" data-testid="partial">
+            {assessed} of {total} stages
+          </span>
+        )}
+        {pending && (
+          <>
+            <Spinner className="size-3.5" />
+            <span className="sr-only">A report is still being written</span>
+          </>
+        )}
       </span>
     );
+  if (pending) return <PendingNote>Reports being written</PendingNote>;
   return (
     <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-fg-muted">
       <FileTextIcon className="size-4 text-fg-subtle" aria-hidden /> Stage reports inside
+    </span>
+  );
+}
+
+function RowOutcome({ row }: { row: HistoryRow }) {
+  if (row.kind === 'interview') return <InterviewOutcome interview={row.interview} />;
+  const result = row.kind === 'single' ? row.interview.stages[0]?.result : row.result;
+  const recommendation = result?.recommendation;
+  if (!recommendation && !rowPending(row)) return <PadOutcome p={row.pad} />;
+  return (
+    <span className="inline-flex flex-wrap items-center gap-x-2.5 gap-y-1">
+      {recommendation ? (
+        <RecommendationBadge value={recommendation} />
+      ) : (
+        <PendingNote>Report being written</PendingNote>
+      )}
+      {row.pad.format === 'coding' && <PadOutcome p={row.pad} />}
     </span>
   );
 }
@@ -131,7 +171,7 @@ function SingleTag({
   row,
   className,
 }: {
-  row: Extract<Row, { kind: 'single' }>;
+  row: Extract<HistoryRow, { kind: 'single' }>;
   className?: string;
 }) {
   const stage = row.interview.stages[0]?.stage;
@@ -157,29 +197,39 @@ type RowView = {
   outcome: ReactNode;
   badges: ReactNode;
   startedAt: string;
-  lengthSec: number | null;
+  length: string | null;
+  /** What tells it from another row of the same name. */
+  detail: string | null;
 };
 
-function rowView(row: Row): RowView {
+function lengthLabel(row: HistoryRow): string | null {
+  const length = rowLength(row);
+  if (length === 'left_open') return 'Left open';
+  return length ? formatDuration(length) : null;
+}
+
+function rowView(row: HistoryRow): RowView {
   if (row.kind === 'interview') {
     const i = row.interview;
+    const line = stageLine(i);
     return {
-      key: rowKey(row),
+      key: historyRowKey(row),
       name: i.title,
       href: `/interviews/${i.id}`,
       problem: null,
       report: { href: `/interviews/${i.id}`, label: `Results of ${i.title}` },
       target: interviewTarget(i),
       tag: (className) => <StageKinds interview={i} className={className} />,
-      outcome: <InterviewOutcome interview={i} />,
+      outcome: <RowOutcome row={row} />,
       badges: null,
       startedAt: i.startedAt,
-      lengthSec: i.endedAt ? timeSpentSec(i) : null,
+      length: lengthLabel(row),
+      detail: line === i.title ? null : line,
     };
   }
   const p = row.pad;
   return {
-    key: rowKey(row),
+    key: historyRowKey(row),
     name: padName(p),
     href: padHref(p),
     problem: p.problemSlug
@@ -195,7 +245,7 @@ function rowView(row: Row): RowView {
       ) : (
         <PadTag pad={p} className={className} />
       ),
-    outcome: <PadOutcome p={p} />,
+    outcome: <RowOutcome row={row} />,
     badges: (
       <>
         {p.difficulty && <DifficultyBadge difficulty={p.difficulty} />}
@@ -203,35 +253,46 @@ function rowView(row: Row): RowView {
       </>
     ),
     startedAt: p.startedAt,
-    lengthSec: padLength(p),
+    length: lengthLabel(row),
+    detail: null,
   };
 }
 
 function ActiveInterviewLine({ interview }: { interview: Interview }) {
+  const action = hubAction(interview);
+  const done = interview.stages.filter((s) => s.status === 'done').length;
+  const between = action.kind === 'start' && done > 0;
   return (
     <>
       <Badge tone="accent">
-        <LayersIcon /> {stagePosition(interview)}
+        <LayersIcon />{' '}
+        {between ? `${done} of ${interview.stages.length} done` : stagePosition(interview)}
       </Badge>
+      {between && <span>Next: {STAGE_KIND_INFO[action.stage.stage.kind].label}</span>}
       <span>Started {formatRelative(interview.startedAt)}</span>
     </>
   );
 }
 
-export function ActiveRows({ rows, onDelete }: { rows: Row[]; onDelete: OnDelete }) {
+const ACTIVE_SHOWN = 2;
+const DAY_MS = 86_400_000;
+
+export function ActiveRows({ rows, onDelete }: { rows: HistoryRow[]; onDelete: OnDelete }) {
+  const [all, setAll] = useState(false);
+  const [ending, setEnding] = useState<HistoryRow | null>(null);
   if (rows.length === 0) return null;
+  const hidden = rows.length - ACTIVE_SHOWN;
   return (
     <section aria-labelledby="active-heading" className="mt-8">
       <h2 id="active-heading" className="mb-3 text-sm font-semibold">
         In progress
       </h2>
-      <ul className="space-y-2">
-        {rows.map((row) => {
+      <ul className="space-y-2" id="active-rows">
+        {(all ? rows : rows.slice(0, ACTIVE_SHOWN)).map((row) => {
           const staged = row.kind === 'interview';
           const v = rowView(row);
-          const href = staged
-            ? interviewHref(row.interview)
-            : `/pads/${(row as Exclude<Row, { kind: 'interview' }>).pad.id}`;
+          const href = staged ? interviewHref(row.interview) : `/pads/${row.pad.id}`;
+          const recent = Date.now() - Date.parse(v.startedAt) < DAY_MS;
           return (
             <li
               key={v.key}
@@ -239,11 +300,14 @@ export function ActiveRows({ rows, onDelete }: { rows: Row[]; onDelete: OnDelete
               className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-lg border border-accent/40 bg-accent-soft/30 px-4 py-3"
             >
               <span className="relative flex size-2.5 shrink-0" aria-hidden>
-                <span className="absolute inline-flex size-full animate-ping rounded-full bg-accent opacity-40" />
+                {recent && (
+                  <span className="absolute inline-flex size-full animate-ping rounded-full bg-accent opacity-40" />
+                )}
                 <span className="relative inline-flex size-2.5 rounded-full bg-accent" />
               </span>
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium">{v.name}</p>
+                {v.detail && <p className="truncate text-sm text-fg-muted">{v.detail}</p>}
                 <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-fg-muted">
                   {staged ? (
                     <ActiveInterviewLine interview={row.interview} />
@@ -267,6 +331,22 @@ export function ActiveRows({ rows, onDelete }: { rows: Row[]; onDelete: OnDelete
                     <PlayIcon /> {staged ? 'Continue' : 'Resume'}
                   </Link>
                 </Button>
+                {canEnd(row) && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="max-sm:h-10"
+                    onClick={() => setEnding(row)}
+                    aria-label={
+                      isSoloRow(row)
+                        ? `Finish and keep it: ${v.name}`
+                        : `End and keep the report: ${v.name}`
+                    }
+                    title={isSoloRow(row) ? 'Finish and keep it' : 'End and keep the report'}
+                  >
+                    <FlagIcon /> {isSoloRow(row) ? 'Finish' : 'End'}
+                  </Button>
+                )}
                 <DeletePadButton
                   target={v.target}
                   onClick={() => onDelete(v.target)}
@@ -277,7 +357,28 @@ export function ActiveRows({ rows, onDelete }: { rows: Row[]; onDelete: OnDelete
           );
         })}
       </ul>
+      {hidden > 0 && (
+        <Button
+          variant="ghost"
+          size="sm"
+          className="mt-2 max-sm:h-10 max-sm:w-full"
+          aria-expanded={all}
+          aria-controls="active-rows"
+          onClick={() => setAll(!all)}
+        >
+          {all ? 'Show fewer' : `Show ${hidden} more`}
+        </Button>
+      )}
+      <EndRowDialog row={ending} onClose={() => setEnding(null)} />
     </section>
+  );
+}
+
+function When({ iso }: { iso: string }) {
+  return (
+    <time dateTime={iso} title={formatDateTime(iso)}>
+      {formatRelative(iso)}
+    </time>
   );
 }
 
@@ -287,7 +388,7 @@ function HistoryCards({
   onDelete,
 }: {
   label: string;
-  rows: Row[];
+  rows: HistoryRow[];
   onDelete: OnDelete;
 }) {
   return (
@@ -303,6 +404,7 @@ function HistoryCards({
               >
                 {v.name}
               </Link>
+              {v.detail && <p className="truncate text-xs text-fg-muted">{v.detail}</p>}
               <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
                 {v.outcome}
                 {v.badges}
@@ -310,11 +412,11 @@ function HistoryCards({
               <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-xs text-fg-muted">
                 {v.tag('text-xs')}
                 <span aria-hidden>·</span>
-                <span>{formatRelative(v.startedAt)}</span>
-                {v.lengthSec !== null && (
+                <When iso={v.startedAt} />
+                {v.length && (
                   <>
                     <span aria-hidden>·</span>
-                    <span className="tabular">{formatDuration(v.lengthSec)}</span>
+                    <span className="tabular">{v.length}</span>
                   </>
                 )}
               </p>
@@ -348,22 +450,25 @@ function HistoryCards({
 }
 
 function HistoryTable({
-  track,
+  label,
+  solo,
   rows,
   onDelete,
 }: {
-  track: Track;
-  rows: Row[];
+  label: string;
+  solo: boolean;
+  rows: HistoryRow[];
   onDelete: OnDelete;
 }) {
-  const columns = COLUMNS[track];
   return (
     <div className="hidden overflow-x-auto md:block">
-      <table className="w-full text-sm">
+      <table className="w-full text-sm" aria-label={label}>
         <thead>
           <tr className="border-b border-border text-left text-xs text-fg-subtle">
-            <th className="px-4 py-2 font-medium">{columns.name}</th>
-            <th className="hidden px-4 py-2 font-medium md:table-cell">{columns.kind}</th>
+            <th className="px-4 py-2 font-medium">{solo ? 'Problem' : 'Interview'}</th>
+            <th className="hidden px-4 py-2 font-medium md:table-cell">
+              {solo ? 'Language' : 'Kind'}
+            </th>
             <th className="hidden px-4 py-2 font-medium sm:table-cell">When</th>
             <th className="hidden px-4 py-2 font-medium lg:table-cell">Length</th>
             <th className="px-4 py-2 font-medium">Outcome</th>
@@ -381,20 +486,30 @@ function HistoryTable({
                 className="border-b border-border last:border-0 hover:bg-surface-2"
                 data-testid={row.kind === 'interview' ? 'history-interview' : undefined}
               >
-                <td className="px-4 py-2.5">
+                {/* Takes the width the others leave: only so can a long name be cut short. */}
+                <td className="w-full max-w-0 px-4 py-2.5">
                   <div className="flex items-center gap-2">
-                    <Link href={v.href} className="truncate font-medium hover:underline">
+                    <Link
+                      href={v.href}
+                      title={v.name}
+                      className="truncate font-medium hover:underline"
+                    >
                       {v.name}
                     </Link>
-                    {v.badges}
+                    <span className="inline-flex shrink-0 items-center gap-2">{v.badges}</span>
                   </div>
+                  {v.detail && (
+                    <p className="truncate text-xs text-fg-muted" title={v.detail}>
+                      {v.detail}
+                    </p>
+                  )}
                 </td>
-                <td className="hidden px-4 py-2.5 md:table-cell">{v.tag()}</td>
-                <td className="hidden px-4 py-2.5 text-fg-muted sm:table-cell">
-                  {formatRelative(v.startedAt)}
+                <td className="hidden px-4 py-2.5 whitespace-nowrap md:table-cell">{v.tag()}</td>
+                <td className="hidden px-4 py-2.5 whitespace-nowrap text-fg-muted sm:table-cell">
+                  <When iso={v.startedAt} />
                 </td>
-                <td className="hidden px-4 py-2.5 text-fg-muted tabular lg:table-cell">
-                  {v.lengthSec ? formatDuration(v.lengthSec) : '—'}
+                <td className="hidden px-4 py-2.5 whitespace-nowrap text-fg-muted tabular lg:table-cell">
+                  {v.length ?? '—'}
                 </td>
                 <td className="px-4 py-2.5">{v.outcome}</td>
                 <td className="px-4 py-2.5 text-right">
@@ -402,7 +517,7 @@ function HistoryTable({
                     {v.problem && (
                       <Button asChild variant="ghost" size="xs">
                         <Link href={v.problem.href} aria-label={v.problem.label}>
-                          <BookOpenIcon /> <span className="hidden sm:inline">Problem</span>
+                          <BookOpenIcon /> <span className="hidden lg:inline">Problem</span>
                         </Link>
                       </Button>
                     )}
@@ -410,7 +525,7 @@ function HistoryTable({
                       <Button asChild variant="ghost" size="xs">
                         <Link href={v.report.href} aria-label={v.report.label}>
                           <FileTextIcon />{' '}
-                          <span className="hidden sm:inline">
+                          <span className="hidden lg:inline">
                             {row.kind === 'interview' ? 'Results' : 'Report'}
                           </span>
                         </Link>
@@ -428,53 +543,46 @@ function HistoryTable({
   );
 }
 
-const HISTORY = {
-  software: {
-    title: 'Finished interviews',
-    empty: 'No finished interviews yet',
-    hint: 'Interviews you finish show up here, each with a report.',
-  },
-  quant: {
-    title: 'Finished interviews',
-    empty: 'No finished interviews yet',
-    hint: 'Interviews and quant rooms you finish show up here, each with a report.',
-  },
-  solo: {
-    title: 'Problems on your own',
-    empty: 'No finished problems yet',
-    hint: 'Problems you solve on your own show up here once you finish them.',
-  },
-} as const;
-
-export function History({
-  track,
+export function HistoryList({
+  label,
   solo = false,
   rows,
   onDelete,
 }: {
-  track: Track;
+  label: string;
   solo?: boolean;
-  rows: Row[];
+  rows: HistoryRow[];
   onDelete: OnDelete;
 }) {
-  const copy = HISTORY[solo ? 'solo' : track];
+  return (
+    <>
+      <HistoryCards label={label} rows={rows} onDelete={onDelete} />
+      <HistoryTable label={label} solo={solo} rows={rows} onDelete={onDelete} />
+    </>
+  );
+}
+
+/** The solo pads finished, as `GET /api/pads` lists them: the newest `PADS_LIST_MAX`. */
+export function SoloHistory({ rows, onDelete }: { rows: HistoryRow[]; onDelete: OnDelete }) {
+  const title = 'Problems on your own';
   return (
     <Card aria-labelledby="history-heading">
       <CardHeader>
-        <CardTitle id="history-heading">{copy.title}</CardTitle>
+        <CardTitle id="history-heading">{title}</CardTitle>
         {rows.length > 0 && (
-          <span className="text-xs text-fg-subtle tabular">{rows.length} completed</span>
+          <span className="text-xs text-fg-subtle tabular">
+            {rows.length < PADS_LIST_MAX
+              ? `${rows.length} completed`
+              : `Showing the latest ${PADS_LIST_MAX}`}
+          </span>
         )}
       </CardHeader>
       {rows.length === 0 ? (
-        <EmptyState icon={HistoryIcon} title={copy.empty}>
-          {copy.hint}
+        <EmptyState icon={HistoryIcon} title="No finished problems yet">
+          Problems you solve on your own show up here once you finish them.
         </EmptyState>
       ) : (
-        <>
-          <HistoryCards label={copy.title} rows={rows} onDelete={onDelete} />
-          <HistoryTable track={track} rows={rows} onDelete={onDelete} />
-        </>
+        <HistoryList label={title} solo rows={rows} onDelete={onDelete} />
       )}
     </Card>
   );

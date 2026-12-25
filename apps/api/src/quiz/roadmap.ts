@@ -12,7 +12,12 @@ interface SubtopicCounts {
   answered: number;
   correct: number;
   scoreSum: number;
+  practiceAnswered: number;
+  practiceCorrect: number;
+  practiceScoreSum: number;
 }
+
+const PRACTICE = sql`${quizQuestions.type} <> 'short'`;
 
 export async function subtopicCounts(db: Db, userId: string): Promise<SubtopicCounts[]> {
   const latest = db.$with('latest').as(latestAnswers(db, userId, { graded: true }));
@@ -27,6 +32,13 @@ export async function subtopicCounts(db: Db, userId: string): Promise<SubtopicCo
       answered: sql<number>`count(${latest.questionId})`.mapWith(n),
       correct: sql<number>`count(*) filter (where ${latest.correct})`.mapWith(n),
       scoreSum: sql<number>`coalesce(sum(${latest.score}), 0)`.mapWith(n),
+      practiceAnswered: sql<number>`count(${latest.questionId}) filter (where ${PRACTICE})`.mapWith(
+        n,
+      ),
+      practiceCorrect:
+        sql<number>`count(*) filter (where ${PRACTICE} and ${latest.correct})`.mapWith(n),
+      practiceScoreSum:
+        sql<number>`coalesce(sum(${latest.score}) filter (where ${PRACTICE}), 0)`.mapWith(n),
     })
     .from(quizQuestions)
     .leftJoin(latest, eq(latest.questionId, quizQuestions.id))
@@ -40,6 +52,9 @@ const EMPTY: Omit<SubtopicCounts, 'topic' | 'subtopic'> = {
   answered: 0,
   correct: 0,
   scoreSum: 0,
+  practiceAnswered: 0,
+  practiceCorrect: 0,
+  practiceScoreSum: 0,
 };
 
 function progressOf(rows: readonly Omit<SubtopicCounts, 'topic' | 'subtopic'>[]): QuizProgress {
@@ -50,6 +65,9 @@ function progressOf(rows: readonly Omit<SubtopicCounts, 'topic' | 'subtopic'>[])
       answered: s.answered + r.answered,
       correct: s.correct + r.correct,
       scoreSum: s.scoreSum + r.scoreSum,
+      practiceAnswered: s.practiceAnswered + r.practiceAnswered,
+      practiceCorrect: s.practiceCorrect + r.practiceCorrect,
+      practiceScoreSum: s.practiceScoreSum + r.practiceScoreSum,
     }),
     EMPTY,
   );
@@ -59,6 +77,12 @@ function progressOf(rows: readonly Omit<SubtopicCounts, 'topic' | 'subtopic'>[])
     answered: t.answered,
     correct: t.correct,
     accuracy: t.answered > 0 ? t.scoreSum / t.answered : null,
+    practice: {
+      questionCount: t.questionCount - t.shortCount,
+      answered: t.practiceAnswered,
+      correct: t.practiceCorrect,
+      accuracy: t.practiceAnswered > 0 ? t.practiceScoreSum / t.practiceAnswered : null,
+    },
   };
 }
 

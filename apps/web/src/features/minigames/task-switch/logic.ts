@@ -153,6 +153,27 @@ export function trialsFor(mode: string, seed: number): Trial[] {
   return out;
 }
 
+/** One trial of each task and one more, each a switch from the one before. */
+export function practiceTrials(mode: string, seed: number): Trial[] {
+  const all = trialsFor(mode, seed);
+  const of = (task: Task) => all.filter((t) => t.task === task);
+  const [a, b] = [of(0), of(1)];
+  return [a[0], b[0], a[1]].filter((t) => t !== undefined);
+}
+
+/** Why a trial's answer is what it is. */
+export function whyOf({ task, stim }: Trial): string {
+  if (stim.kind === 'digit')
+    return task === 0
+      ? `${stim.digit} is ${stim.digit % 2 === 0 ? 'even' : 'odd'}.`
+      : `${stim.digit} is ${stim.digit > 5 ? 'above' : 'below'} 5.`;
+  if (task === 0) {
+    const sum = stim.a + stim.b;
+    return `${stim.a} + ${stim.b} is ${sum}, which is ${sum % 2 === 0 ? 'even' : 'odd'}. The arrows do not count here.`;
+  }
+  return `The rows of arrows ${stim.top === stim.bottom ? 'are the same' : 'differ in one place'}. The sum does not count here.`;
+}
+
 export type Phase = 'countdown' | 'trial' | 'blank' | 'over';
 
 export interface RunState {

@@ -575,11 +575,11 @@ test.describe('formats kept apart', () => {
     await expect(row.getByTestId('quant-badge')).toHaveText('Quant · Trader');
     await expect(row).not.toContainText('Python');
     await page.goto('/quant/interviews?view=history');
-    const table = page.getByRole('table');
+    const table = page.getByRole('table', { name: 'Finished interviews' });
     const ended = table.getByRole('row').filter({ hasText: 'Trader quant round' });
     await expect(ended.getByTestId('quant-badge')).toHaveText('Quant · Trader');
     await expect(ended).not.toContainText('Python');
-    await expect(ended).toContainText('Scored in the report');
+    await expect(ended.getByTestId('recommendation')).toHaveText('Lean hire');
     await page.goto('/software/interviews?view=history');
     await expect(table.getByRole('row').filter({ hasText: 'LRU Cache' })).toContainText('Python');
     await expect(table.getByRole('row').filter({ hasText: 'Trader quant round' })).toHaveCount(0);

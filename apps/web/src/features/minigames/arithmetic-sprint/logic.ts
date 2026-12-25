@@ -740,7 +740,7 @@ const clip = (text: string, max: number) =>
   text.length <= max ? text : `${text.slice(0, max - 1)}…`;
 
 export function resultOf(s: RunState): ArithmeticSprintResult | null {
-  if (s.answers.length === 0 || s.endedBy === null) return null;
+  if (s.answers.length === 0) return null;
   const byKind: ArithmeticSprintKindCount[] = [];
   for (const kind of ARITHMETIC_SPRINT_KINDS) {
     const xs = s.answers.filter((x) => s.questions[x.index]?.kind === kind);
@@ -766,7 +766,7 @@ export function resultOf(s: RunState): ArithmeticSprintResult | null {
       given: x.given ? clip(x.given, ARITHMETIC_SPRINT_ANSWER_MAX) : null,
     });
   }
-  return { byKind, missed, endedBy: s.endedBy, playedMs: s.playedMs };
+  return { byKind, missed, endedBy: s.endedBy ?? 'stop', playedMs: s.playedMs };
 }
 
 const KIND_TIP: Record<ArithmeticSprintKind, string> = {

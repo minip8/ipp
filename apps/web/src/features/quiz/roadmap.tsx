@@ -31,8 +31,11 @@ import { NodeBar, RoadmapGraph, StateIcon } from './roadmap-graph';
 import {
   browseSubtopic,
   COMPLETE_ACCURACY,
+  counted,
   LEGACY_ROADMAP_STORAGE_KEY,
   type NodeStatus,
+  openCounts,
+  openSubtopic,
   pickTopic,
   ROADMAP_NODE_PARAM,
   ROADMAP_TOPIC_PARAM,
@@ -66,25 +69,48 @@ function useWide() {
   );
 }
 
+/** Marks a history entry made by opening an area over its closed map, so that closing can go Back. */
+const OPENED = 'roadmapAreaOpened';
+
 function useRoadmapParams() {
   const params = useSearchParams();
-  const set = useCallback((patch: Record<string, string | null>) => {
-    const q = new URLSearchParams(window.location.search);
-    for (const [k, v] of Object.entries(patch)) {
-      if (v === null) q.delete(k);
-      else q.set(k, v);
-    }
-    const search = q.toString();
-    window.history.replaceState(
-      null,
-      '',
-      `${window.location.pathname}${search ? `?${search}` : ''}${window.location.hash}`,
-    );
-  }, []);
+  const topic = params.get(ROADMAP_TOPIC_PARAM);
+  const node = params.get(ROADMAP_NODE_PARAM);
+  // Back takes a moment to arrive; a second close in the meantime must not go back twice.
+  const closing = useRef(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: any move ends the wait
+  useEffect(() => {
+    closing.current = false;
+  }, [topic, node]);
+  const write = useCallback(
+    (patch: Record<string, string | null>, how: 'push' | 'replace', opened: boolean) => {
+      const q = new URLSearchParams(window.location.search);
+      for (const [k, v] of Object.entries(patch)) {
+        if (v === null) q.delete(k);
+        else q.set(k, v);
+      }
+      const search = q.toString();
+      const url = `${window.location.pathname}${search ? `?${search}` : ''}${window.location.hash}`;
+      const state = opened ? { [OPENED]: true } : null;
+      if (how === 'push') window.history.pushState(state, '', url);
+      else window.history.replaceState(state, '', url);
+    },
+    [],
+  );
+  const opened = () => Boolean(window.history.state?.[OPENED]);
   return {
-    topic: params.get(ROADMAP_TOPIC_PARAM),
-    node: params.get(ROADMAP_NODE_PARAM),
-    set,
+    topic,
+    node,
+    openTopic: (slug: string, area: string | null = null) =>
+      write({ [ROADMAP_TOPIC_PARAM]: slug, [ROADMAP_NODE_PARAM]: area }, 'push', false),
+    openArea: (id: string) =>
+      write({ [ROADMAP_NODE_PARAM]: id }, node ? 'replace' : 'push', node ? opened() : true),
+    closeArea: () => {
+      if (closing.current) return;
+      if (!opened()) return write({ [ROADMAP_NODE_PARAM]: null }, 'replace', false);
+      closing.current = true;
+      window.history.back();
+    },
   };
 }
 
@@ -128,7 +154,8 @@ function TopicSwitcher({
 
 function TopicChip({ t }: { t: QuizRoadmapTopic }) {
   const sum = summarise(t.nodes);
-  const answered = t.questionCount ? t.answered / t.questionCount : 0;
+  const c = counted(t);
+  const answered = c.questionCount ? c.answered / c.questionCount : 0;
   return (
     <ToggleGroup.Item
       value={t.slug}
@@ -147,9 +174,9 @@ function TopicChip({ t }: { t: QuizRoadmapTopic }) {
         </span>
       </span>
       <NodeBar
-        questionCount={t.questionCount}
-        answered={t.answered}
-        correct={t.correct}
+        questionCount={c.questionCount}
+        answered={c.answered}
+        correct={c.correct}
         complete={sum.total > 0 && sum.complete === sum.total}
       />
     </ToggleGroup.Item>
@@ -228,6 +255,7 @@ function NodeLink({
   caption?: string;
   onSelect: (id: string) => void;
 }) {
+  const c = counted(node);
   return (
     <li>
       <button
@@ -237,7 +265,7 @@ function NodeLink({
       >
         <StateIcon
           state={status.state}
-          value={node.questionCount ? node.correct / node.questionCount : 0}
+          value={c.questionCount ? c.correct / c.questionCount : 0}
           className="size-3.5 shrink-0"
         />
         <span className="min-w-0 flex-1">
@@ -254,7 +282,7 @@ function NodeLink({
           {status.next ? ', next up' : ''}
         </span>
         <span aria-hidden className="shrink-0 text-2xs text-fg-subtle tabular">
-          {node.answered}/{node.questionCount}
+          {c.answered}/{c.questionCount}
         </span>
         <ChevronRightIcon aria-hidden className="size-3.5 shrink-0 text-fg-subtle" />
       </button>
@@ -264,9 +292,10 @@ function NodeLink({
 
 function completionHint(n: QuizRoadmapNodeProgress, s: NodeStatus): string {
   if (s.state === 'complete') return 'Complete. Practise again whenever you like.';
-  if (n.questionCount > 0 && n.answered >= n.questionCount)
+  const c = counted(n);
+  if (c.questionCount > 0 && c.answered >= c.questionCount)
     return `Every question answered. Get to ${formatPercent(COMPLETE_ACCURACY)} accuracy to complete it; a practice round starts with the ones you missed.`;
-  return `Answer all ${n.questionCount} with ${formatPercent(COMPLETE_ACCURACY)} accuracy to complete it.`;
+  return `Answer all ${c.questionCount} with ${formatPercent(COMPLETE_ACCURACY)} accuracy to complete it.`;
 }
 
 function NodeDetails({
@@ -292,6 +321,9 @@ function NodeDetails({
   const { requires, leadsTo } = useMemo(() => relations(topic.nodes), [topic.nodes]);
   const byId = new Map(topic.nodes.map((n) => [n.id, n]));
   const auto = quizQuestionCount(node);
+  const c = counted(node);
+  const open = openCounts(node);
+  const openIn = openSubtopic(node.subtopics);
 
   const start = useStartAttempt();
   const begin = () =>
@@ -336,7 +368,7 @@ function NodeDetails({
         <p className="flex items-center gap-1.5 text-xs font-medium text-fg-muted">
           <StateIcon
             state={status.state}
-            value={node.questionCount ? node.correct / node.questionCount : 0}
+            value={c.questionCount ? c.correct / c.questionCount : 0}
             className="size-3.5"
           />
           {STATE_LABEL[status.state]}
@@ -355,27 +387,38 @@ function NodeDetails({
           <div>
             <dt className="text-xs text-fg-muted">Answered</dt>
             <dd className="text-base font-semibold tabular" data-testid="roadmap-answered">
-              {node.answered}
-              <span className="font-normal text-fg-subtle">/{node.questionCount}</span>
+              {c.answered}
+              <span className="font-normal text-fg-subtle">/{c.questionCount}</span>
             </dd>
           </div>
           <div>
             <dt className="text-xs text-fg-muted">Correct</dt>
-            <dd className="text-base font-semibold tabular">{node.correct}</dd>
+            <dd className="text-base font-semibold tabular">{c.correct}</dd>
           </div>
           <div>
             <dt className="text-xs text-fg-muted">Accuracy</dt>
-            <dd className="text-base font-semibold tabular">{formatPercent(node.accuracy)}</dd>
+            <dd className="text-base font-semibold tabular">{formatPercent(c.accuracy)}</dd>
           </div>
         </dl>
         <NodeBar
-          questionCount={node.questionCount}
-          answered={node.answered}
-          correct={node.correct}
+          questionCount={c.questionCount}
+          answered={c.answered}
+          correct={c.correct}
           complete={status.state === 'complete'}
           className="h-1.5"
         />
         <p className="text-xs text-fg-muted">{completionHint(node, status)}</p>
+        {open.questionCount > 0 && openIn && (
+          <p className="text-xs text-fg-muted" data-testid="roadmap-open">
+            <Link
+              href={bankHref(topic.slug, { ...DEFAULT_FILTERS, type: 'short' }, null, openIn)}
+              className="font-medium text-accent-text hover:underline"
+            >
+              {plural(open.questionCount, 'open question')}
+            </Link>
+            , optional{open.answered > 0 && ` · ${open.answered} answered`}
+          </p>
+        )}
       </div>
 
       <div className="space-y-2">
@@ -504,6 +547,7 @@ function TopicOverview({
   onSelect: (id: string) => void;
 }) {
   const sum = summarise(topic.nodes, order);
+  const c = counted(topic);
   const byId = new Map(topic.nodes.map((n) => [n.id, n]));
   return (
     <div className="space-y-5" data-testid="roadmap-overview">
@@ -522,13 +566,13 @@ function TopicOverview({
         <div>
           <dt className="text-xs text-fg-muted">Answered</dt>
           <dd className="text-base font-semibold tabular">
-            {topic.answered}
-            <span className="font-normal text-fg-subtle">/{topic.questionCount}</span>
+            {c.answered}
+            <span className="font-normal text-fg-subtle">/{c.questionCount}</span>
           </dd>
         </div>
         <div>
           <dt className="text-xs text-fg-muted">Accuracy</dt>
-          <dd className="text-base font-semibold tabular">{formatPercent(topic.accuracy)}</dd>
+          <dd className="text-base font-semibold tabular">{formatPercent(c.accuracy)}</dd>
         </div>
       </dl>
       <section aria-labelledby="roadmap-next" className="space-y-1">
@@ -602,10 +646,6 @@ export function QuizRoadmap({ track }: { track: Track }) {
     return nodes.map((n) => n.id).sort((a, b) => of(a) - of(b));
   }, [topic]);
 
-  const select = (id: string | null) => params.set({ [ROADMAP_NODE_PARAM]: id });
-  const chooseTopic = (next: string) =>
-    params.set({ [ROADMAP_TOPIC_PARAM]: next, [ROADMAP_NODE_PARAM]: null });
-
   if (roadmap.isPending || elsewhere) return <RoadmapSkeleton />;
   if (hasNothingToShow(roadmap))
     return (
@@ -631,8 +671,8 @@ export function QuizRoadmap({ track }: { track: Track }) {
       topic={topic}
       node={selected}
       statuses={statuses}
-      onSelect={select}
-      onSelectIn={(t, id) => params.set({ [ROADMAP_TOPIC_PARAM]: t, [ROADMAP_NODE_PARAM]: id })}
+      onSelect={params.openArea}
+      onSelectIn={params.openTopic}
       headingAs={wide ? 'h2' : 'dialog'}
     />
   ) : null;
@@ -641,7 +681,7 @@ export function QuizRoadmap({ track }: { track: Track }) {
     <div className="space-y-5">
       {/* Its own box: the switcher's negative margins must not cancel the spacing. */}
       <div>
-        <TopicSwitcher topics={topics} value={topic.slug} onChange={chooseTopic} />
+        <TopicSwitcher topics={topics} value={topic.slug} onChange={params.openTopic} />
       </div>
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <section
@@ -672,7 +712,7 @@ export function QuizRoadmap({ track }: { track: Track }) {
                 nodes={topic.nodes}
                 statuses={statuses}
                 selected={selected?.id ?? null}
-                onSelect={(id) => select(id === selected?.id ? null : id)}
+                onSelect={(id) => (id === selected?.id ? params.closeArea() : params.openArea(id))}
               />
             </div>
           )}
@@ -683,13 +723,18 @@ export function QuizRoadmap({ track }: { track: Track }) {
             className="min-w-0 rounded-lg border border-border bg-surface p-4 lg:sticky lg:top-20"
           >
             {details ?? (
-              <TopicOverview topic={topic} statuses={statuses} order={order} onSelect={select} />
+              <TopicOverview
+                topic={topic}
+                statuses={statuses}
+                order={order}
+                onSelect={params.openArea}
+              />
             )}
           </aside>
         )}
       </div>
       {!wide && (
-        <Dialog open={selected !== null} onOpenChange={(open) => !open && select(null)}>
+        <Dialog open={selected !== null} onOpenChange={(open) => !open && params.closeArea()}>
           <DialogContent
             className={cn(
               'stable-gutter max-w-lg overflow-y-auto p-5',

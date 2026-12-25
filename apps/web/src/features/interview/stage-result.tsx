@@ -32,11 +32,11 @@ import {
   useRequestAssessment,
 } from '@/features/report/scorecard';
 import { api } from '@/lib/api';
-import { formatTimeOfDay } from '@/lib/format';
+import { formatSince } from '@/lib/format';
 import { hasNothingToShow, qk } from '@/lib/queries';
 import { problemHref } from '@/lib/track';
 import { cn } from '@/lib/utils';
-import { type Names, STAGE_STATUS_LABEL, stageDetail } from './logic';
+import { type Names, STAGE_STATUS_LABEL, stageDetail, timeSpent } from './logic';
 import { STAGE_ICON } from './stage-icon';
 
 const STATUS_TONE: Record<StageStatus, 'accent' | 'ok' | 'neutral' | 'outline'> = {
@@ -233,7 +233,8 @@ export function StageResult({ view, names }: { view: InterviewStageView; names: 
           ) : view.status === 'active' && view.pad ? (
             <div className="flex flex-wrap items-center gap-3">
               <p className="min-w-0 flex-1 text-sm text-fg-muted">
-                Under way since {formatTimeOfDay(view.pad.startedAt)}.
+                Under way since {formatSince(view.pad.startedAt)}
+                {timeSpent({ stages: [view] }).past && `, past its ${view.stage.durationMin} min`}.
               </p>
               <Button asChild size="sm" variant="primary">
                 <Link href={`/pads/${view.pad.id}`}>

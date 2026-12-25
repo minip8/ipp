@@ -80,7 +80,7 @@ function Play({ mode, seed, onOver }: PlayProps<QuickEstimatesResult>) {
       score={runScore(state)}
       onStop={() => dispatch({ type: 'stop' })}
     >
-      <div className="mt-4 flex h-52 flex-col items-center justify-center text-center sm:mt-8 sm:h-60">
+      <div className="mt-4 flex h-52 flex-col items-center justify-center text-center short-run:mt-2 short-run:h-auto short-run:min-h-24 sm:mt-8 sm:h-60">
         {state.phase === 'countdown' ? (
           <Countdown digit={state.frame} className="h-full" />
         ) : (
@@ -88,7 +88,7 @@ function Play({ mode, seed, onOver }: PlayProps<QuickEstimatesResult>) {
             <>
               <p
                 className={cn(
-                  'pb-3 text-xs font-medium',
+                  'pb-3 text-xs font-medium short-run:pb-1',
                   q.rule === 'exact' ? 'text-accent-text' : 'text-fg-muted',
                 )}
                 data-testid="qe-tag"
@@ -116,7 +116,33 @@ function Play({ mode, seed, onOver }: PlayProps<QuickEstimatesResult>) {
         )}
       </div>
 
-      <div className="mx-auto mt-4 w-full max-w-sm">
+      <div
+        id="qe-line"
+        className="mx-auto mt-1 flex h-10 short-run:h-7 w-full max-w-md items-center justify-center text-center text-sm"
+        data-testid="qe-line"
+      >
+        {state.note ? (
+          <span
+            className="inline-flex items-center gap-1.5 font-medium text-bad-text"
+            data-testid="qe-note"
+          >
+            <AlertCircleIcon className="size-4 shrink-0" aria-hidden />
+            {state.note}
+          </span>
+        ) : mark ? (
+          <span data-testid="qe-mark" className="min-w-0">
+            <Mark outcome={mark.outcome}>{mark.text}</Mark>
+          </span>
+        ) : (
+          reading && (
+            <span className="text-fg-muted tabular" data-testid="qe-reading">
+              {reading}
+            </span>
+          )
+        )}
+      </div>
+
+      <div className="mx-auto mt-1 w-full max-w-sm">
         <input
           ref={input}
           aria-label="Your answer"
@@ -141,7 +167,7 @@ function Play({ mode, seed, onOver }: PlayProps<QuickEstimatesResult>) {
           }}
           className={cn(
             fieldClass,
-            'h-14 text-center text-2xl! font-medium tabular read-only:text-fg-muted sm:h-16 sm:text-3xl!',
+            'h-14 text-center text-2xl! font-medium tabular read-only:text-fg-muted short-run:h-12 sm:h-16 sm:text-3xl!',
           )}
         />
         <div className="mt-2 flex justify-center gap-2" data-testid="qe-suffixes">
@@ -161,33 +187,7 @@ function Play({ mode, seed, onOver }: PlayProps<QuickEstimatesResult>) {
         </div>
       </div>
 
-      <div
-        id="qe-line"
-        className="mx-auto mt-2 flex h-10 w-full max-w-md items-center justify-center text-center text-sm"
-        data-testid="qe-line"
-      >
-        {state.note ? (
-          <span
-            className="inline-flex items-center gap-1.5 font-medium text-bad-text"
-            data-testid="qe-note"
-          >
-            <AlertCircleIcon className="size-4 shrink-0" aria-hidden />
-            {state.note}
-          </span>
-        ) : mark ? (
-          <span data-testid="qe-mark" className="min-w-0">
-            <Mark outcome={mark.outcome}>{mark.text}</Mark>
-          </span>
-        ) : (
-          reading && (
-            <span className="text-fg-muted tabular" data-testid="qe-reading">
-              {reading}
-            </span>
-          )
-        )}
-      </div>
-
-      <div className="mx-auto mt-1 flex w-full max-w-sm gap-3">
+      <div className="mx-auto mt-4 flex w-full max-w-sm gap-3 short-run:mt-2">
         <Button
           variant="secondary"
           size="lg"
@@ -320,17 +320,6 @@ function Review({ result }: { mode: string; result: QuickEstimatesResult }) {
           ]}
         />
       </div>
-      <ReviewSection title="Each item">
-        <p className="pb-1 text-xs text-fg-muted">
-          The true value, your answer, how far off and the points, with the quick way under each.
-        </p>
-        <ol className="divide-y divide-border" data-testid="qe-rows">
-          {v.rows.map((r, i) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: a finished run's items never reorder
-            <Row key={i} r={r} />
-          ))}
-        </ol>
-      </ReviewSection>
       <ReviewSection title="What to work on">
         <div className="space-y-2 text-fg-muted" data-testid="qe-lesson">
           {lesson.map((p) => (
@@ -349,6 +338,17 @@ function Review({ result }: { mode: string; result: QuickEstimatesResult }) {
             </ul>
           )}
         </div>
+      </ReviewSection>
+      <ReviewSection title="Each item">
+        <p className="pb-1 text-xs text-fg-muted">
+          The true value, your answer, how far off and the points, with the quick way under each.
+        </p>
+        <ol className="divide-y divide-border" data-testid="qe-rows">
+          {v.rows.map((r, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: a finished run's items never reorder
+            <Row key={i} r={r} />
+          ))}
+        </ol>
       </ReviewSection>
     </>
   );

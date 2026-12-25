@@ -123,7 +123,7 @@ function Play({ mode, seed, onOver }: PlayProps<DigitSpanResult>) {
           : marked
             ? `${marked.correct ? 'Right' : 'Wrong'}: ${[...marked.expected].join(' ')}.`
             : state.phase === 'showing'
-              ? `Sequence of ${state.shown.length} digits.`
+              ? digit
               : ''}
       </LiveRegion>
     </PlayFrame>
@@ -144,6 +144,17 @@ function Review({ mode, result }: { mode: string; result: DigitSpanResult }) {
           ]}
         />
       </div>
+      <ReviewSection title="What to work on">
+        <p className="text-fg-muted">
+          {s.span >= 9
+            ? 'A span of nine or more is well above the usual seven or so: you are grouping the digits. Try a harder mode.'
+            : mode === 'forward'
+              ? 'Most people hold about seven digits. Group them as they appear, in threes or fours, and rehearse the groups, not the digits.'
+              : mode === 'reverse'
+                ? 'Reverse spans run a digit or two shorter than forward ones. Hold the digits in small groups and read each group back to front, last group first.'
+                : 'Sorting is easier with a running count: keep the digits in order as each arrives, and note any that repeat.'}
+        </p>
+      </ReviewSection>
       <ReviewSection title="Each sequence">
         <ul className="divide-y divide-border" data-testid="span-trials">
           {s.trials.map((t, i) => {
@@ -173,17 +184,6 @@ function Review({ mode, result }: { mode: string; result: DigitSpanResult }) {
             );
           })}
         </ul>
-      </ReviewSection>
-      <ReviewSection title="What to work on">
-        <p className="text-fg-muted">
-          {s.span >= 9
-            ? 'A span of nine or more is well above the usual seven or so: you are grouping the digits. Try a harder mode.'
-            : mode === 'forward'
-              ? 'Most people hold about seven digits. Group them as they appear, in threes or fours, and rehearse the groups, not the digits.'
-              : mode === 'reverse'
-                ? 'Reverse spans run a digit or two shorter than forward ones. Hold the digits in small groups and read each group back to front, last group first.'
-                : 'Sorting is easier with a running count: keep the digits in order as each arrives, and note any that repeat.'}
-        </p>
       </ReviewSection>
     </>
   );

@@ -6,6 +6,7 @@ import {
   oldDiscussion,
   oldDiscussionSummary,
   QUIZ_ATTEMPT_ID,
+  QUIZ_FEEDBACK,
 } from './fixtures';
 import { QUIZ_BANK_LONG, QUIZ_BANK_TOPIC } from './fixtures-quiz-bank';
 import { setup } from './helpers';
@@ -15,7 +16,7 @@ test.describe('quizzes', () => {
     const backend = await setup(page);
     await page.goto('/software/practice');
     await expect(page.getByRole('button', { name: /^Computer architecture/ })).toContainText(
-      '0 of 40 questions answered',
+      '0 of 30 questions answered',
     );
     const start = page.getByRole('button', { name: 'Start quiz' });
     await expect(start).toBeDisabled();
@@ -314,6 +315,242 @@ test.describe('quiz setup', () => {
       'Probability · 3 questions · 20 min',
     ]);
     await expect(page.getByRole('button', { name: 'Start the interview' })).toBeEnabled();
+  });
+});
+
+test.describe('a quiz interrupted', () => {
+  test('an unsent answer survives a reload, until it is sent', async ({ page }) => {
+    await setup(page);
+    await page.goto(`/quiz/${QUIZ_ATTEMPT_ID}`);
+    const choice = page.getByRole('radio', { name: /TLB/ });
+    await choice.click();
+    await page.getByRole('button', { name: 'Question 4: Not answered' }).click();
+    await page.getByLabel('Your answer').fill('So the final ACK can be sent again.');
+    await page.reload();
+    await expect(choice).toHaveAttribute('aria-checked', 'true');
+    await page.getByRole('button', { name: 'Question 4: Not answered' }).click();
+    await expect(page.getByLabel('Your answer')).toHaveValue('So the final ACK can be sent again.');
+    await page.getByTestId('quiz-primary').click();
+    await expect(page.getByRole('region', { name: 'Feedback' })).toBeVisible();
+    const kept = () =>
+      page.evaluate(() => Object.keys(localStorage).filter((k) => k.includes('.draft.')));
+    expect(await kept()).toHaveLength(1);
+    await page.getByRole('button', { name: 'Account menu' }).click();
+    await page.getByRole('menuitem', { name: 'Sign out' }).click();
+    await expect(page).not.toHaveURL(/\/quiz\//);
+    expect(await kept()).toEqual([]);
+  });
+
+  test('shows the answer and feedback when another tab answered first', async ({ page }) => {
+    const backend = await setup(page);
+    await page.goto(`/quiz/${QUIZ_ATTEMPT_ID}`);
+    await page.getByRole('radio', { name: /TLB/ }).click();
+    const attempt = backend.attempts.get(QUIZ_ATTEMPT_ID);
+    const response = { type: 'single' as const, choice: 'a' };
+    const id = 'os-virtual-memory-002';
+    const feedback = QUIZ_FEEDBACK[id]?.(response);
+    if (!attempt || !feedback) throw new Error('no attempt');
+    attempt.responses[id] = response;
+    attempt.feedback = [feedback];
+    backend.fail(/POST .*\/answers$/, 409, {
+      error: { code: 'already_answered', message: 'This question has already been answered' },
+    });
+    await page.getByTestId('quiz-primary').click();
+    await expect(page.getByRole('region', { name: 'Feedback' })).toContainText('Correct');
+    await expect(page.getByRole('radio', { name: /page fault/ })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    await expect(page.locator('p[role=alert]')).toHaveCount(0);
+    await expect(page.getByTestId('quiz-primary')).toHaveText(/Continue/);
+  });
+
+  test('shows the results when another tab finished it', async ({ page }) => {
+    const backend = await setup(page);
+    await page.goto(`/quiz/${QUIZ_ATTEMPT_ID}`);
+    await page.getByRole('radio', { name: /TLB/ }).click();
+    await page.evaluate(
+      (id) => fetch(`/api/quiz/attempts/${id}/finish`, { method: 'POST' }),
+      QUIZ_ATTEMPT_ID,
+    );
+    backend.fail(/POST .*\/answers$/, 409, {
+      error: { code: 'attempt_finished', message: 'This attempt is finished' },
+    });
+    await page.getByTestId('quiz-primary').click();
+    await expect(page.getByTestId('quiz-score')).toBeVisible();
+  });
+
+  test('a failure stays with its question', async ({ page }) => {
+    const backend = await setup(page);
+    await page.goto(`/quiz/${QUIZ_ATTEMPT_ID}`);
+    backend.fail(/POST .*\/answers$/, 500, { error: { code: 'internal', message: 'Broken.' } });
+    await page.getByRole('radio', { name: /TLB/ }).click();
+    await page.getByTestId('quiz-primary').click();
+    const alert = page.locator('p[role=alert]');
+    await expect(alert).toBeVisible();
+    await page.getByRole('button', { name: 'Skip' }).click();
+    await expect(page.getByTestId('quiz-counter')).toHaveText('Question 2 of 4');
+    await expect(alert).toHaveCount(0);
+  });
+});
+
+test.describe('from the keyboard', () => {
+  test('arrows move the choice, and Enter on it submits', async ({ page }) => {
+    await setup(page);
+    await page.goto(`/quiz/${QUIZ_ATTEMPT_ID}`);
+    const radios = page.getByRole('radio');
+    await radios.first().focus();
+    await page.keyboard.press('ArrowDown');
+    await expect(radios.nth(1)).toBeFocused();
+    await expect(radios.nth(1)).toHaveAttribute('aria-checked', 'true');
+    await page.keyboard.press('ArrowLeft');
+    await expect(radios.first()).toBeFocused();
+    await page.keyboard.press('ArrowUp');
+    await expect(radios.last()).toBeFocused();
+    await expect(page.getByTestId('quiz-counter')).toHaveText('Question 1 of 4');
+    // One Tab stop: the next one is past the whole group.
+    await page.keyboard.press('Tab');
+    expect(await page.evaluate(() => document.activeElement?.getAttribute('role'))).not.toBe(
+      'radio',
+    );
+    await page.keyboard.press('Shift+Tab');
+    await expect(radios.last()).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('region', { name: 'Feedback' })).toBeVisible();
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('quiz-counter')).toHaveText('Question 2 of 4');
+  });
+
+  test('typing a number goes to the answer, and it survives a reload', async ({ page }) => {
+    await setup(page);
+    await page.goto('/quiz/topics/probability?question=prob-dice-sum');
+    const field = page.getByRole('textbox', { name: 'Your answer' });
+    await expect(field).toBeVisible();
+    await expect(field).not.toBeFocused();
+    await page.keyboard.type('0.139');
+    await expect(field).toHaveValue('0.139');
+    await page.reload();
+    await expect(field).toHaveValue('0.139');
+    await page.getByTestId('bank-primary').click();
+    await expect(page.getByRole('region', { name: 'Feedback' })).toBeVisible();
+    // A second go is a draft too, and does not come back as the answer given.
+    await page.getByRole('button', { name: 'Answer again' }).click();
+    await page.keyboard.type('.5');
+    await expect(field).toHaveValue('.5');
+    await page.reload();
+    await expect(field).toHaveValue('.5');
+    await expect(page.getByTestId('bank-primary')).toHaveText(/Submit answer/);
+  });
+});
+
+test.describe('the Practice page', () => {
+  test('offers the unfinished quiz and one on the weakest areas', async ({ page }) => {
+    const backend = await setup(page);
+    await page.goto('/software/practice');
+    const unfinished = page.getByTestId('continue-quiz');
+    await expect(unfinished).toContainText('Python');
+    await expect(unfinished).toContainText('3 of 10 answered');
+    await expect(unfinished.getByRole('link', { name: 'Resume' })).toHaveAttribute(
+      'href',
+      /^\/quiz\//,
+    );
+    const weakest = page.getByTestId('weakest-areas');
+    await expect(weakest.getByRole('listitem')).toHaveCount(3);
+    await weakest.getByRole('button', { name: 'Practise these' }).click();
+    await expect(page).toHaveURL(/\/quiz\/[0-9a-f-]{36}$/);
+    const create = backend.requests.find(
+      (r) => r.method === 'POST' && r.path === '/api/quiz/attempts',
+    );
+    expect((create?.body as { nodes?: string[] } | undefined)?.nodes).toHaveLength(3);
+  });
+
+  test('counts the questions of the chosen difficulty', async ({ page }) => {
+    await setup(page, (b) => {
+      b.quizTopics = b.quizTopics.map((t) =>
+        t.slug === 'networking'
+          ? { ...t, practiceByDifficulty: { easy: 20, medium: 14, hard: 0 } }
+          : t,
+      );
+    });
+    await page.goto('/software/practice');
+    await page.getByRole('button', { name: /^Networking/ }).click();
+    const summary = page.getByTestId('setup-summary');
+    const start = page.getByRole('button', { name: 'Start quiz' });
+    await page.getByRole('radio', { name: '20', exact: true }).click();
+    await page.getByRole('radio', { name: 'Medium' }).click();
+    await expect(summary).toContainText('14');
+    await expect(start).toBeEnabled();
+    await page.getByRole('radio', { name: 'Hard' }).click();
+    await expect(start).toBeDisabled();
+  });
+
+  test('history shows every quiz a page at a time, and filters them', async ({ page }) => {
+    const backend = await setup(page, (b) => {
+      b.quizHistoryPage = 2;
+    });
+    await page.goto('/software/practice?view=history');
+    const history = page.getByRole('region', { name: 'Past quizzes' });
+    const rows = history.getByRole('listitem');
+    await expect(rows).toHaveCount(2);
+    await expect(page.getByTestId('quiz-history-count')).toHaveText('3 attempts');
+    await history.getByRole('button', { name: 'Show older quizzes' }).click();
+    await expect(rows).toHaveCount(3);
+    await expect(history.getByRole('button', { name: 'Show older quizzes' })).toHaveCount(0);
+
+    await history.getByRole('combobox', { name: 'Status' }).click();
+    await page.getByRole('option', { name: 'Unfinished' }).click();
+    await expect(rows).toHaveCount(1);
+    await expect(rows).toContainText('3 of 10 answered');
+    await rows.getByRole('button', { name: /Delete/ }).click();
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: /Delete/ })
+      .click();
+    await expect(history).toContainText('No quizzes match');
+    expect(backend.quizHistory).toHaveLength(2);
+    await history.getByRole('button', { name: 'Show all quizzes' }).click();
+    await expect(rows).toHaveCount(2);
+  });
+});
+
+test.describe('topic maps', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('Back closes an area; closing one leaves nothing behind to go back to', async ({ page }) => {
+    await setup(page);
+    await page.goto('/software/roadmap');
+    await page.getByRole('tab', { name: 'Topic maps' }).click();
+    const sheet = page.getByRole('dialog');
+    const node = page.getByTestId('roadmap-node');
+    const maps = /\/software\/roadmap\?view=maps$/;
+
+    await node.first().click();
+    await expect(sheet).toBeVisible();
+    await sheet.getByRole('region', { name: 'Leads to' }).getByRole('button').first().click();
+    await expect(sheet).toBeVisible();
+    await page.goBack();
+    await expect(sheet).toHaveCount(0);
+    await expect(page).toHaveURL(maps);
+
+    await node.first().click();
+    await expect(sheet).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(sheet).toHaveCount(0);
+    await expect(page).toHaveURL(maps);
+
+    await page.getByRole('radio', { name: /^Python/ }).click();
+    await expect(page).toHaveURL(/roadmap=python/);
+    await page.goBack();
+    await expect(page).toHaveURL(maps);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/software\/roadmap$/);
+
+    // Linked to directly, there is no closed map before it to go back to.
+    await page.goto('/software/roadmap?view=maps&roadmap=cpp&node=cpp-initialization');
+    await expect(sheet).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(sheet).toHaveCount(0);
+    await expect(page).toHaveURL(/view=maps&roadmap=cpp$/);
   });
 });
 

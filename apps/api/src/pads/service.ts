@@ -7,6 +7,7 @@ import {
   type Report,
 } from '@ipp/contracts';
 import {
+  type Db,
   interviews,
   messages,
   padMembers,
@@ -300,6 +301,27 @@ export async function generateAssessment(ctx: Ctx, pad: PadRow): Promise<void> {
 
 const PAD_GONE = { code: 4404, reason: 'pad-deleted' } as const;
 
+/** Deletes those of the guests who are in no room any more. */
+export async function deleteStrandedGuests(q: Pick<Db, 'delete'>, guestIds: string[]) {
+  if (guestIds.length === 0) return;
+  await q
+    .delete(user)
+    .where(
+      and(
+        inArray(user.id, guestIds),
+        eq(user.isAnonymous, true),
+        sql`not exists (select 1 from pad_members m where m.user_id = ${user.id})`,
+      ),
+    );
+}
+
+/** After its row is gone: everything of a pad that is still in memory, live sockets above all. */
+export function forgetPad(ctx: Ctx, padId: string): void {
+  ctx.rooms.close(padId, PAD_GONE.code, PAD_GONE.reason);
+  ctx.collab.deletePad(padId);
+  ctx.ai.forget(padId);
+}
+
 export async function deletePad(ctx: Ctx, padId: string): Promise<boolean> {
   const unfinished = await ctx.db
     .select({ id: runs.id, userId: runs.userId })
@@ -312,23 +334,11 @@ export async function deletePad(ctx: Ctx, padId: string): Promise<boolean> {
     .where(and(eq(padMembers.padId, padId), eq(user.isAnonymous, true)));
   const deleted = await ctx.db.delete(pads).where(eq(pads.id, padId)).returning({ id: pads.id });
   if (deleted.length === 0) return false;
-  if (guests.length)
-    await ctx.db
-      .delete(user)
-      .where(
-        and(
-          inArray(
-            user.id,
-            guests.map((g) => g.id),
-          ),
-          eq(user.isAnonymous, true),
-          sql`not exists (select 1 from pad_members m where m.user_id = ${user.id})`,
-        ),
-      )
-      .catch((err) => ctx.log.warn({ err, padId }, 'removing guests of a deleted pad failed'));
-  ctx.rooms.close(padId, PAD_GONE.code, PAD_GONE.reason);
-  ctx.collab.deletePad(padId);
-  ctx.ai.forget(padId);
+  await deleteStrandedGuests(
+    ctx.db,
+    guests.map((g) => g.id),
+  ).catch((err) => ctx.log.warn({ err, padId }, 'removing guests of a deleted pad failed'));
+  forgetPad(ctx, padId);
   await ctx.runs
     .forget(unfinished)
     .catch((err) => ctx.log.warn({ err, padId }, 'releasing runs of a deleted pad failed'));

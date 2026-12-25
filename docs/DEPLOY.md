@@ -79,6 +79,26 @@ A Google sign-in whose email already has a password account is refused rather th
 (emails are not verified, so merging would let someone pre-register another person's address).
 The sign-in page tells the user to use their password instead.
 
+## Password reset by email (optional)
+
+Without this there is no "Forgot password?", and someone who forgets their password cannot get back in.
+
+1. Create an account with a mail service that takes Resend's request format
+   (`POST` of `{"from", "to", "subject", "text"}` with a bearer token). Resend is the default.
+2. Add your sending domain there and create the DNS records it asks for (SPF and DKIM). Mail from a
+   domain that is not verified is refused or lands in spam.
+3. Create an API key that may only send.
+4. Put these in `.env.prod` and re-run `setup-app.sh`:
+
+   ```sh
+   MAIL_API_KEY=<the key>
+   MAIL_FROM="interview++ <no-reply@interview.example.com>"
+   # MAIL_API_URL=<endpoint>   # only for a service other than Resend
+   ```
+
+5. Reset the password of an account of your own. The site gives everyone the same answer, so a mail
+   that could not be sent shows only in the API's log (`password reset mail not sent`).
+
 ## Go-live checks
 
 ```sh

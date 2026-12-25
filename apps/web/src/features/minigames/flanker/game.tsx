@@ -5,22 +5,25 @@ import {
   type FlankerDir,
   type FlankerResult,
   flanker,
+  flankerOuterDir,
 } from '@ipp/contracts';
 import { ArrowLeftIcon, ArrowRightIcon } from 'lucide-react';
-import { useCallback, useReducer } from 'react';
+import { useCallback, useLayoutEffect, useReducer, useState } from 'react';
 import {
-  ChoiceButton,
   Countdown,
   LiveRegion,
   Mark,
   now,
   PlayFrame,
+  PressButton,
   ReviewSection,
   ReviewStats,
   useGameKeys,
   useReportOver,
+  useTickAt,
   useTicker,
 } from '../shell/kit';
+import { PracticeFrame, type PracticeProps } from '../shell/practice';
 import { defineMinigameModule, type PlayProps } from '../shell/types';
 import {
   accuracyPct,
@@ -28,7 +31,10 @@ import {
   currentRow,
   type FlankerRow,
   initRun,
+  nextEventAt,
+  practiceRows,
   resultOf,
+  rowAnswer,
   runReducer,
   runScore,
   summarize,
@@ -54,18 +60,18 @@ function Arrow({ x, dir, outlined }: { x: number; dir: FlankerDir; outlined: boo
   );
 }
 
+const rowWords = (row: FlankerRow) =>
+  `${row.style === FLANKER_OUTLINED ? 'Outlined' : 'Solid'} arrows: the middle one points ${dirWord(row.middle)}, the outer ones ${dirWord(flankerOuterDir(row.middle, row.congruent))}`;
+
 function ArrowRow({ row }: { row: FlankerRow | null }) {
   const outlined = row?.style === FLANKER_OUTLINED;
-  const outer = row ? (row.congruent ? row.middle : (-row.middle as FlankerDir)) : 1;
-  const label = row
-    ? `${outlined ? 'Outlined' : 'Solid'} arrows: the middle one points ${dirWord(row.middle)}, the outer ones ${dirWord(outer)}`
-    : 'Fixation dot';
+  const outer = row ? flankerOuterDir(row.middle, row.congruent) : 1;
   return (
     <svg
       viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
       className="w-full max-w-[460px]"
       role="img"
-      aria-label={label}
+      aria-label={row ? rowWords(row) : 'Fixation dot'}
     >
       {row ? (
         [0, 1, 2, 3, 4].map((i) => (
@@ -108,17 +114,53 @@ function Prompt({ mode }: { mode: string }) {
 
 const MARK_TEXT = { right: 'Right', wrong: 'Wrong', timeout: 'Too slow' } as const;
 
+const KEY_DIR: Record<string, FlankerDir> = { ArrowLeft: -1, ArrowRight: 1 };
+
+function Sides({ onPress }: { onPress: (dir: FlankerDir) => void }) {
+  return (
+    <div className="mx-auto mt-4 grid max-w-md grid-cols-2 gap-3">
+      <PressButton
+        keys="←"
+        className="min-h-16 text-lg"
+        onPress={() => onPress(-1)}
+        data-testid="flanker-left"
+      >
+        <ArrowLeftIcon className="size-5" aria-hidden />
+        Left
+      </PressButton>
+      <PressButton
+        keys="→"
+        className="min-h-16 text-lg"
+        onPress={() => onPress(1)}
+        data-testid="flanker-right"
+      >
+        Right
+        <ArrowRightIcon className="size-5" aria-hidden />
+      </PressButton>
+    </div>
+  );
+}
+
 function Play({ mode, seed, onOver }: PlayProps<FlankerResult>) {
   const [state, dispatch] = useReducer(runReducer, null, () => initRun(mode, seed, now()));
-  useTicker(useCallback((t: number) => dispatch({ type: 'tick', now: t }), []));
+  const tick = useCallback((t: number) => dispatch({ type: 'tick', now: t }), []);
+  useTicker(tick);
+
+  useTickAt(nextEventAt(state), tick);
+  const shown = state.phase === 'row' ? state.index : null;
+  useLayoutEffect(() => {
+    if (shown === null) return;
+    const id = requestAnimationFrame(() => dispatch({ type: 'drawn', index: shown, now: now() }));
+    return () => cancelAnimationFrame(id);
+  }, [shown]);
 
   useReportOver(state, resultOf, onOver);
 
   const answer = (dir: FlankerDir) => dispatch({ type: 'press', dir, now: now() });
   useGameKeys((key) => {
-    if (key === 'ArrowLeft') answer(-1);
-    else if (key === 'ArrowRight') answer(1);
-    else return false;
+    const dir = KEY_DIR[key];
+    if (!dir) return false;
+    answer(dir);
     return true;
   });
 
@@ -160,28 +202,63 @@ function Play({ mode, seed, onOver }: PlayProps<FlankerResult>) {
           </Mark>
         )}
       </div>
-      <div className="mx-auto mt-4 grid max-w-md grid-cols-2 gap-3">
-        <ChoiceButton
-          keys="←"
-          className="min-h-16 text-lg"
-          onClick={() => answer(-1)}
-          data-testid="flanker-left"
-        >
-          <ArrowLeftIcon className="size-5" aria-hidden />
-          Left
-        </ChoiceButton>
-        <ChoiceButton
-          keys="→"
-          className="min-h-16 text-lg"
-          onClick={() => answer(1)}
-          data-testid="flanker-right"
-        >
-          Right
-          <ArrowRightIcon className="size-5" aria-hidden />
-        </ChoiceButton>
-      </div>
-      <LiveRegion>{last ? `${MARK_TEXT[last.outcome]}.` : ''}</LiveRegion>
+      <Sides onPress={answer} />
+      <LiveRegion>
+        {row ? `${rowWords(row)}.` : last ? `${MARK_TEXT[last.outcome]}.` : ''}
+      </LiveRegion>
     </PlayFrame>
+  );
+}
+
+function Practice({ mode, seed, onStart, onLeave }: PracticeProps) {
+  const [rows] = useState(() => practiceRows(seed, mode));
+  const [index, setIndex] = useState(0);
+  const [given, setGiven] = useState<FlankerDir | null>(null);
+  const row = rows[index] as FlankerRow;
+  const press = (dir: FlankerDir) => {
+    if (given === null) setGiven(dir);
+  };
+  useGameKeys((key) => {
+    const dir = KEY_DIR[key];
+    if (!dir) return false;
+    press(dir);
+    return true;
+  });
+  const right = rowAnswer(row);
+  return (
+    <PracticeFrame
+      title={flanker.title}
+      index={index}
+      spoken={`${rowWords(row)}.`}
+      mark={
+        given && {
+          outcome: given === right ? 'right' : 'wrong',
+          text: `${given === right ? 'Right' : 'Wrong'}: the answer is ${dirWord(right)}`,
+          why:
+            row.style === FLANKER_OUTLINED
+              ? `The arrows are outlined, so the outer four count. They point ${dirWord(right)}.`
+              : `${mode === 'rule' ? 'The arrows are solid, so the middle one counts. It points' : 'Only the middle arrow counts. It points'} ${dirWord(right)}.`,
+        }
+      }
+      onNext={() => {
+        setIndex(index + 1);
+        setGiven(null);
+      }}
+      onStart={onStart}
+      onLeave={onLeave}
+    >
+      <div className="mt-6 flex min-h-10 items-center justify-center text-center sm:mt-10">
+        <Prompt mode={mode} />
+      </div>
+      <div
+        className="mt-2 flex h-36 items-center justify-center sm:h-44"
+        data-testid="flanker-stage"
+        data-style={row.style}
+      >
+        <ArrowRow row={row} />
+      </div>
+      <Sides onPress={press} />
+    </PracticeFrame>
   );
 }
 
@@ -237,6 +314,17 @@ function Review({ mode, result }: { mode: string; result: FlankerResult }) {
           ]}
         />
       </div>
+      <ReviewSection title="What to work on">
+        <div className="space-y-2 text-fg-muted" data-testid="flanker-advice">
+          {tips.map((tip) => (
+            <p key={tip}>{tip}</p>
+          ))}
+          <p className="text-fg-subtle">
+            {TYPICAL}
+            {s.interferenceMs !== null && ` Yours was ${ms(s.interferenceMs)}.`}
+          </p>
+        </div>
+      </ReviewSection>
       <ReviewSection title="Where the misses were">
         <div className="overflow-x-auto">
           <table className="w-full text-sm" data-testid="flanker-breakdown">
@@ -271,17 +359,6 @@ function Review({ mode, result }: { mode: string; result: FlankerResult }) {
           </p>
         )}
       </ReviewSection>
-      <ReviewSection title="What to work on">
-        <div className="space-y-2 text-fg-muted" data-testid="flanker-advice">
-          {tips.map((tip) => (
-            <p key={tip}>{tip}</p>
-          ))}
-          <p className="text-fg-subtle">
-            {TYPICAL}
-            {s.interferenceMs !== null && ` Yours was ${ms(s.interferenceMs)}.`}
-          </p>
-        </div>
-      </ReviewSection>
     </>
   );
 }
@@ -290,6 +367,7 @@ export default defineMinigameModule<FlankerResult>({
   spec: flanker,
   Play,
   Review,
+  Practice,
   summarize(result) {
     const s = summarize(result);
     const parts = [`${s.all.total} rows`, `${pct(s.all)} right`];

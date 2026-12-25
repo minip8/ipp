@@ -33,8 +33,9 @@ export class MockMinigames {
   runs: MinigameRun[] = [];
   recorded: { game: Minigame; mode: string; result: unknown; elapsedMs: number }[] = [];
   failNextRecord: number | null = null;
+  private readonly byClient = new Map<string, MinigameRun>();
 
-  constructor(private readonly host: { me: { guest?: boolean } }) {
+  constructor(private readonly host: { me: { id: string; guest?: boolean } }) {
     this.add('digit-span', 'forward', digitSpanResult(7), iso(-3600 * 4), uuid(9101));
     this.add('digit-span', 'reverse', digitSpanResult(5, 'reverse'), iso(-86400), uuid(9102));
     this.add('digit-span', 'forward', digitSpanResult(6), iso(-86400 * 2), uuid(9103));
@@ -131,6 +132,11 @@ export class MockMinigames {
             parsed.error.issues[0]?.message ?? 'Invalid run',
           );
         const req = parsed.data;
+        if (req.delivery && req.delivery.userId !== this.host.me.id)
+          return response(403, 'other_account', 'This run belongs to another account');
+        const { delivery } = req;
+        const known = delivery && this.byClient.get(delivery.clientId);
+        if (known) return { run: known, newBest: false, previousBest: null };
         this.recorded.push(req);
         const previousBest = this.bests(req.game).find((b) => b.mode === req.mode)?.score ?? null;
         const run: MinigameRun = {
@@ -140,8 +146,9 @@ export class MockMinigames {
           score: minigameScore(req.game, req.mode, req.result),
           result: req.result,
           elapsedMs: req.elapsedMs,
-          finishedAt: new Date().toISOString(),
+          finishedAt: new Date(Date.now() - (delivery?.finishedAgoMs ?? 0)).toISOString(),
         };
+        if (delivery) this.byClient.set(delivery.clientId, run);
         this.runs = [run, ...this.runs];
         const res: RecordMinigameRunResponse = {
           run,

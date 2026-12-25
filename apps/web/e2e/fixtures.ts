@@ -1123,6 +1123,13 @@ export const QUIZ_TOPICS = QuizTopicStats.array().parse([
   },
 ]);
 
+for (const t of QUIZ_TOPICS) {
+  const n = t.questionCount - t.shortCount;
+  const easy = Math.round(n * 0.4);
+  const hard = Math.round(n * 0.2);
+  t.practiceByDifficulty = { easy, medium: n - easy - hard, hard };
+}
+
 export const QUIZ_TOPICS_QUANT = QUIZ_TOPICS.filter((t) => t.track === 'quant');
 
 export const QUIZ_TOPICS_FUNDAMENTALS = QUIZ_TOPICS.filter((t) => t.track === 'fundamentals');

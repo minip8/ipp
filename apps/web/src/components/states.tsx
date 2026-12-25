@@ -139,7 +139,16 @@ export function ErrorState({
   );
 }
 
-export function InlineError({ error, className }: { error: unknown; className?: string }) {
+export function InlineError({
+  error,
+  className,
+  children,
+}: {
+  error: unknown;
+  className?: string;
+  /** What to do about it, after the message. */
+  children?: React.ReactNode;
+}) {
   if (!error) return null;
   if (isQuantInterviewGuard(error))
     return (
@@ -166,7 +175,38 @@ export function InlineError({ error, className }: { error: unknown; className?: 
       )}
     >
       <AlertTriangleIcon className="mt-0.5 size-4 shrink-0" />
-      <span>{errorMessage(error)}</span>
+      <span>
+        {errorMessage(error)}
+        {children && <> {children}</>}
+      </span>
     </p>
+  );
+}
+
+/** One line for a part of the page that failed to load, where the rest can still be used. */
+export function LoadErrorLine({
+  children,
+  onRetry,
+  className,
+}: {
+  children: React.ReactNode;
+  onRetry: () => void;
+  className?: string;
+}) {
+  return (
+    <div
+      role="alert"
+      data-testid="load-error"
+      className={cn(
+        'flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-md border border-bad/30 bg-bad-soft px-3 py-2 text-sm text-bad-text',
+        className,
+      )}
+    >
+      <AlertTriangleIcon className="size-4 shrink-0" aria-hidden />
+      <span className="min-w-0 flex-1">{children}</span>
+      <Button size="xs" onClick={onRetry} className="max-sm:h-9">
+        <RotateCwIcon /> Try again
+      </Button>
+    </div>
   );
 }

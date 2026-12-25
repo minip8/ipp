@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { Id, IsoDate } from './common';
+import { RunDelivery } from './run-delivery';
 
 export const DRILL_CATEGORIES = [
   'add-subtract',
@@ -69,6 +70,7 @@ export const RecordDrillRunRequest = z
     config: DrillConfig,
     byCategory: z.array(DrillCategoryResult).max(DRILL_CATEGORIES.length),
     elapsedMs: z.int().min(0),
+    delivery: RunDelivery.optional(),
   })
   .superRefine((r, ctx) => {
     const seen = new Set<string>();

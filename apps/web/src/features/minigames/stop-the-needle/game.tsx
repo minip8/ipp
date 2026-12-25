@@ -7,7 +7,7 @@ import {
   stopTheNeedleRounds,
   stopTheNeedleTurns,
 } from '@ipp/contracts';
-import { type PointerEvent, useCallback, useId, useLayoutEffect, useReducer, useRef } from 'react';
+import { useCallback, useId, useLayoutEffect, useReducer, useRef } from 'react';
 import { Kbd } from '@/components/ui/kbd';
 import { cn } from '@/lib/utils';
 import {
@@ -16,6 +16,7 @@ import {
   Mark,
   now,
   PlayFrame,
+  pressHandlers,
   ReviewSection,
   ReviewStats,
   useGameKeys,
@@ -238,13 +239,6 @@ function Play({ mode, seed, onOver }: PlayProps<StopTheNeedleResult>) {
   const n = dials.length;
   const lastDone = state.phase === 'result' ? state.done.at(-1) : undefined;
 
-  // A pointer press is taken as the pointer goes down, the moment it is meant; a click with no
-  // pointer (a screen reader, Enter on a focused dial) presses too. A second press of a stopped
-  // dial changes nothing, so the two never count twice.
-  const onPointerDown = (k: number) => (e: PointerEvent) => {
-    if (e.button === 0) press(k);
-  };
-
   return (
     <PlayFrame
       title={stopTheNeedle.title}
@@ -295,10 +289,7 @@ function Play({ mode, seed, onOver }: PlayProps<StopTheNeedleResult>) {
                     type="button"
                     aria-label={`Dial ${k + 1}${stop ? ', stopped' : ''}`}
                     className="relative aspect-square w-full touch-manipulation rounded-full focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
-                    onPointerDown={onPointerDown(k)}
-                    onClick={(e) => {
-                      if (e.detail === 0) press(k);
-                    }}
+                    {...pressHandlers(() => press(k))}
                     data-testid={`stn-dial-${k}`}
                     data-state={stop === null ? 'sweeping' : stopTheNeedleOutcome(d, stop.pressMs)}
                   >
@@ -459,6 +450,14 @@ function Review({ mode, result }: { mode: string; result: StopTheNeedleResult })
           ]}
         />
       </div>
+      <ReviewSection title="What to work on">
+        <div className="space-y-2 text-fg-muted" data-testid="stn-advice">
+          {advice(s, mode).map((tip) => (
+            <p key={tip}>{tip}</p>
+          ))}
+          <p className="text-fg-subtle">{TYPICAL}</p>
+        </div>
+      </ReviewSection>
       <ReviewSection title={multi ? 'Each round' : 'Each dial'}>
         <DialsSection s={s} multi={multi} />
         <p className="mt-3 text-xs text-fg-subtle">
@@ -496,14 +495,6 @@ function Review({ mode, result }: { mode: string; result: StopTheNeedleResult })
           </table>
         </div>
       </ReviewSection>
-      <ReviewSection title="What to work on">
-        <div className="space-y-2 text-fg-muted" data-testid="stn-advice">
-          {advice(s, mode).map((tip) => (
-            <p key={tip}>{tip}</p>
-          ))}
-          <p className="text-fg-subtle">{TYPICAL}</p>
-        </div>
-      </ReviewSection>
     </>
   );
 }
@@ -526,5 +517,6 @@ export default defineMinigameModule<StopTheNeedleResult>({
     mode === 'multi'
       ? '10 rounds: five of two dials, then five of three. Each dial stops once; the round ends when all have.'
       : '20 dials, one at a time. Speed, direction and zone change every dial, and the needles get faster and the zones narrower as you go.',
+    'This game needs sight: a moving needle cannot be read out in time.',
   ],
 });

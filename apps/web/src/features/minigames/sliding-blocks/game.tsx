@@ -472,6 +472,18 @@ function Review({ mode, result }: { mode: string; result: SlidingBlocksResult })
           ]}
         />
       </div>
+      <ReviewSection title="What to work on">
+        <div className="space-y-2 text-fg-muted" data-testid="sb-advice">
+          {s.advice.length > 0 ? (
+            s.advice.map((a) => <p key={a}>{a}</p>)
+          ) : (
+            <p>
+              Solid run. To go further, aim for the fewest moves on the deepest puzzles: before the
+              first slide, trace back from the key block which block must move first.
+            </p>
+          )}
+        </div>
+      </ReviewSection>
       <ReviewSection title="Each puzzle">
         <ol className="grid gap-x-6 gap-y-4 lg:grid-cols-2" data-testid="sb-puzzles">
           {s.puzzles.map((p, i) => (
@@ -520,18 +532,6 @@ function Review({ mode, result }: { mode: string; result: SlidingBlocksResult })
             </li>
           ))}
         </ol>
-      </ReviewSection>
-      <ReviewSection title="What to work on">
-        <div className="space-y-2 text-fg-muted" data-testid="sb-advice">
-          {s.advice.length > 0 ? (
-            s.advice.map((a) => <p key={a}>{a}</p>)
-          ) : (
-            <p>
-              Solid run. To go further, aim for the fewest moves on the deepest puzzles: before the
-              first slide, trace back from the key block which block must move first.
-            </p>
-          )}
-        </div>
       </ReviewSection>
     </>
   );

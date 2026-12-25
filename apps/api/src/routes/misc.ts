@@ -60,6 +60,7 @@ export function miscRoutes(ctx: Ctx) {
     c.json({
       githubAuth: ctx.config.github !== null,
       googleAuth: ctx.config.google !== null,
+      passwordReset: ctx.config.mail !== null,
       ai: {
         requiresUserKey: true as const,
         model: ctx.config.interviewerModel,

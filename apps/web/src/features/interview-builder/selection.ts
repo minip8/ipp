@@ -186,10 +186,24 @@ export function edit(
   };
 }
 
-export function discard(b: Builder, track: Track): Builder {
-  const selection = defaultSelection(track);
+/** What the draft was started from, to go back to when it is discarded. */
+function originSelection(b: Builder, ctx: Ctx): Persistent {
+  const saved = draftOrigin(b, ctx);
+  if (saved) return savedSelection(saved);
+  const preset = trackPreset(b.draft?.preset ?? null, ctx.track);
+  return preset ? presetSelection(preset) : defaultSelection(ctx.track);
+}
+
+export const originLabel = (b: Builder, ctx: Ctx, names: Names) =>
+  selectionLabel({ ...b, selection: originSelection(b, ctx) }, ctx, names);
+
+export function discard(b: Builder, ctx: Ctx): Builder {
+  const selection = originSelection(b, ctx);
   return { ...b, selection, stored: selection, draft: null };
 }
+
+/** The draft shown, whatever is selected: what "Save it first" saves. */
+export const onDraft = (b: Builder): Builder => ({ ...b, selection: { kind: 'custom' } });
 
 export function saveOffer(b: Builder, ctx: Ctx): { update: SavedPlan | null } | null {
   if (isKept(shownPlan(b, ctx).stages, ctx)) return null;
@@ -524,3 +538,20 @@ export const loadBuilder = (track: Track, language: Language) =>
 
 export const saveBuilder = (track: Track, b: Builder) =>
   storage.set(builderKey(track), toStored(b));
+
+/** What is stored now, to compare with later: another tab may have written since. */
+export const storedBuilder = (track: Track): string =>
+  JSON.stringify(storage.get<unknown>(builderKey(track), null));
+
+export const isBuilderKey = (key: string | null, track: Track) => key === builderKey(track);
+
+/**
+ * The draft another tab stored, taken over: a user has one custom draft, and a tab that kept an
+ * older copy would write it back over the newer. What is selected here stays, so a draft that is
+ * shown here and was discarded there stays too.
+ */
+export function takeDraft(b: Builder, other: Builder): Builder {
+  if (!other.draft && b.selection.kind === 'custom') return b;
+  if (JSON.stringify(other.draft) === JSON.stringify(b.draft)) return b;
+  return { ...b, draft: other.draft };
+}

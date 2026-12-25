@@ -33,16 +33,19 @@ import { rejectedTitle } from '@/features/ai-key/logic';
 import { DeleteAttemptButton } from '@/features/delete-history/delete-attempt-button';
 import { ApiRequestError, api, errorMessage } from '@/lib/api';
 import { humanize, plural } from '@/lib/format';
-import { hasNothingToShow, qk, useAiKey } from '@/lib/queries';
+import { hasNothingToShow, qk, useAiKey, useMe } from '@/lib/queries';
 import { practiceHref } from '@/lib/track';
 import { useTrack } from '@/lib/track-hooks';
 import { cn } from '@/lib/utils';
 import { DiscussionFlow } from './discussion';
+import { attemptDrafts, forgetAttemptDrafts } from './drafts';
 import {
   type Draft,
   draftForKey,
   draftFromResponse,
+  isEmptyDraft,
   isUnsendable,
+  newsIn,
   outcomeOf,
   resumeIndex,
   toResponse,
@@ -58,6 +61,8 @@ import {
   QuestionCode,
   QuestionHeader,
   revealOnNarrow,
+  takesEnter,
+  typesNumber,
 } from './question';
 import { QuizResults } from './results';
 
@@ -103,7 +108,13 @@ function AttemptSkeleton() {
 export function QuizAttemptView({ id }: { id: string }) {
   const attempt = useQuery({ queryKey: qk.attempt(id), queryFn: () => api.attempt(id) });
   const back = practiceHref(useTrack());
-  if (attempt.isPending) return <AttemptSkeleton />;
+  // Whose drafts to restore, which happens once, when the quiz opens.
+  const me = useMe();
+  const finished = attempt.data?.status === 'finished';
+  useEffect(() => {
+    if (finished) forgetAttemptDrafts(id);
+  }, [finished, id]);
+  if (attempt.isPending || me.isPending) return <AttemptSkeleton />;
   if (hasNothingToShow(attempt)) {
     const notFound = attempt.error instanceof ApiRequestError && attempt.error.isNotFound;
     return (
@@ -126,7 +137,7 @@ export function QuizAttemptView({ id }: { id: string }) {
   if (attempt.data.status === 'finished') return <QuizResults attempt={attempt.data} />;
   if (attempt.data.mode === 'discussion')
     return <DiscussionRoute key={attempt.data.id} attempt={attempt.data} />;
-  return <QuizFlow key={attempt.data.id} attempt={attempt.data} />;
+  return <QuizFlow key={attempt.data.id} attempt={attempt.data} userId={me.data?.id} />;
 }
 
 export function isTyping(el: EventTarget | null) {
@@ -138,12 +149,16 @@ export function isTyping(el: EventTarget | null) {
   );
 }
 
+/** The server has an answer, or an end, that this page does not know of. */
+const isBehind = (e: unknown) =>
+  e instanceof ApiRequestError && (e.code === 'already_answered' || e.code === 'attempt_finished');
+
 function DiscussionRoute({ attempt }: { attempt: QuizAttempt }) {
   const titleOf = useTopicTitles();
   return <DiscussionFlow attempt={attempt} topicLine={attempt.topics.map(titleOf).join(', ')} />;
 }
 
-function QuizFlow({ attempt }: { attempt: QuizAttempt }) {
+function QuizFlow({ attempt, userId }: { attempt: QuizAttempt; userId: string | undefined }) {
   const qc = useQueryClient();
   const back = practiceHref(useTrack());
   const aiKey = useAiKey();
@@ -154,8 +169,16 @@ function QuizFlow({ attempt }: { attempt: QuizAttempt }) {
   const [feedback, setFeedback] = useState<Record<string, AnswerFeedback>>(() =>
     Object.fromEntries(attempt.feedback.map((f) => [f.questionId, f])),
   );
+  const kept = useMemo(() => attemptDrafts(userId, attempt.id), [userId, attempt.id]);
   const [drafts, setDrafts] = useState<Record<string, Draft>>(() =>
-    Object.fromEntries(qs.map((q) => [q.id, draftFromResponse(q, attempt.responses[q.id])])),
+    Object.fromEntries(
+      qs.map((q) => {
+        const r = attempt.responses[q.id];
+        // Practice takes one answer to a question: with one recorded there is nothing left to send.
+        const unsent = r && !exam ? null : kept.load(q, r);
+        return [q.id, unsent ?? draftFromResponse(q, r)];
+      }),
+    ),
   );
   const [index, setIndex] = useState(() =>
     resumeIndex(qs, attempt.responses, attempt.feedback, attempt.mode),
@@ -204,21 +227,57 @@ function QuizFlow({ attempt }: { attempt: QuizAttempt }) {
     ? unanswered === 0
     : qs.every((qq) => feedback[qq.id] && !feedback[qq.id]?.needsSelfGrade);
 
+  const resetFinish = useRef(() => {});
   const go = useCallback(
     (i: number) => {
       const next = Math.max(0, Math.min(qs.length - 1, i));
       setIndex(next);
       setGrading(null);
+      resetFinish.current();
       requestAnimationFrame(() => mainRef.current?.focus({ preventScroll: false }));
     },
     [qs.length],
   );
 
-  const syncCache = (patch: Partial<QuizAttempt>) =>
-    qc.setQueryData<QuizAttempt>(qk.attempt(attempt.id), (old) =>
-      old ? { ...old, ...patch } : old,
-    );
-  const recordResponse = (id: string, r: QuizResponse) => {
+  // Answers recorded somewhere else (another tab, or a submission whose reply was lost) arrive with
+  // the attempt when it is read again. What this page already has stays: it may be newer.
+  useEffect(() => {
+    const news = newsIn(attempt, { responses, feedback });
+    if (!news) return;
+    setResponses((all) => ({ ...all, ...news.responses }));
+    setFeedback((all) => ({ ...all, ...news.feedback }));
+    setDrafts((all) => {
+      const next = { ...all };
+      for (const qq of qs) {
+        const r = news.responses[qq.id];
+        // An exam's answer can still be changed, so one being typed here is left alone.
+        if (r && (!exam || isEmptyDraft(qq, all[qq.id]))) next[qq.id] = draftFromResponse(qq, r);
+      }
+      return next;
+    });
+    if (!exam) for (const id of Object.keys(news.responses)) kept.drop(id);
+  }, [attempt, responses, feedback, qs, exam, kept]);
+
+  /** Whether `e` said that this page is behind, and it has caught up. */
+  const caughtUp = async (e: unknown) => {
+    if (!isBehind(e)) return false;
+    try {
+      const now = await qc.fetchQuery({
+        queryKey: qk.attempt(attempt.id),
+        queryFn: () => api.attempt(attempt.id),
+        staleTime: 0,
+      });
+      if (now.status === 'finished') void qc.invalidateQueries({ queryKey: qk.attempts });
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  const recordResponse = (question: PublicQuizQuestion, r: QuizResponse) => {
+    const id = question.id;
+    if (exam) kept.sent(question, r);
+    else kept.drop(id);
     setResponses((all) => ({ ...all, [id]: r }));
     qc.setQueryData<QuizAttempt>(qk.attempt(attempt.id), (old) =>
       old ? { ...old, responses: { ...old.responses, [id]: r } } : old,
@@ -231,7 +290,8 @@ function QuizFlow({ attempt }: { attempt: QuizAttempt }) {
     scope: { id: `quiz-answers-${attempt.id}` },
     mutationFn: ({ question, response: r }: UnsavedAnswer) =>
       api.submitAnswer(attempt.id, { questionId: question.id, response: r }),
-    onSuccess: (_, { question, response: r }) => recordResponse(question.id, r),
+    onSuccess: (_, { question, response: r }) => recordResponse(question, r),
+    onError: (e) => void caughtUp(e),
   });
   const leaveFor = (i: number) => {
     const here = unsaved.find((u) => u.question.id === q.id);
@@ -264,7 +324,7 @@ function QuizFlow({ attempt }: { attempt: QuizAttempt }) {
     onSuccess: (res, { question, response: r }) => {
       if (question.type === 'short') void qc.invalidateQueries({ queryKey: qk.aiKey });
       const nextResponses = { ...responses, [question.id]: r };
-      recordResponse(question.id, r);
+      recordResponse(question, r);
       if ('recorded' in res) {
         if (onScreen.current !== question.id) return;
         const after = qs.findIndex((qq, i) => i > index && !nextResponses[qq.id]);
@@ -272,19 +332,35 @@ function QuizFlow({ attempt }: { attempt: QuizAttempt }) {
         const target = after !== -1 ? after : before;
         if (target !== -1) go(target);
       } else {
-        const nextFeedback = { ...feedback, [question.id]: res };
-        setFeedback(nextFeedback);
-        syncCache({ feedback: Object.values(nextFeedback) });
+        setFeedback((all) => ({ ...all, [question.id]: res }));
+        qc.setQueryData<QuizAttempt>(qk.attempt(attempt.id), (old) =>
+          old
+            ? {
+                ...old,
+                feedback: [...old.feedback.filter((f) => f.questionId !== question.id), res],
+              }
+            : old,
+        );
       }
       setGrading(null);
     },
-    onError: () => setGrading(null),
+    onError: async (e) => {
+      setGrading(null);
+      if (await caughtUp(e)) submit.reset();
+    },
   });
+  // Another question's failure would read as this one's.
+  const submitError = submit.variables?.question.id === q.id ? submit.error : null;
   const submitWait = useRetryCountdown(submit.error);
 
   const finish = useMutation({
     mutationFn: async () => {
-      for (const u of unsaved) await autosave.mutateAsync(u);
+      try {
+        for (const u of unsaved) await autosave.mutateAsync(u);
+      } catch (e) {
+        // Finished somewhere else already: finishing again answers with its results.
+        if (!isBehind(e)) throw e;
+      }
       return api.finishAttempt(attempt.id);
     },
     onSuccess: (a) => {
@@ -295,7 +371,14 @@ function QuizFlow({ attempt }: { attempt: QuizAttempt }) {
     },
   });
 
-  const setDraft = (d: Draft) => setDrafts((all) => ({ ...all, [q.id]: d }));
+  resetFinish.current = () => {
+    if (finish.isError) finish.reset();
+  };
+
+  const setDraft = (d: Draft) => {
+    setDrafts((all) => ({ ...all, [q.id]: d }));
+    kept.save(q, d, responses[q.id]);
+  };
 
   const fbKey = fb ? String(fb.needsSelfGrade) : '';
   const seenFb = useRef({ id: q.id, key: fbKey });
@@ -348,7 +431,7 @@ function QuizFlow({ attempt }: { attempt: QuizAttempt }) {
       if (typing || e.metaKey || e.ctrlKey) return;
       const target = e.target as HTMLElement | null;
       if (e.key === 'Enter') {
-        if (target?.tagName === 'BUTTON' || target?.tagName === 'A') return;
+        if (takesEnter(target)) return;
         e.preventDefault();
         primary();
         return;
@@ -364,7 +447,7 @@ function QuizFlow({ attempt }: { attempt: QuizAttempt }) {
         leaveFor(e.key === 'ArrowRight' || e.key === 'j' ? index + 1 : index - 1);
         return;
       }
-      if (locked) return;
+      if (locked || typesNumber(q, e.key)) return;
       const next = draftForKey(q, draft, e.key);
       if (next) {
         e.preventDefault();
@@ -501,7 +584,7 @@ function QuizFlow({ attempt }: { attempt: QuizAttempt }) {
           </div>
         )}
 
-        <InlineError error={submit.error ?? finish.error} className="mt-4" />
+        <InlineError error={submitError ?? finish.error} className="mt-4" />
         {leftUnsaved > 0 && !autosave.isPending && (
           <div
             role="alert"

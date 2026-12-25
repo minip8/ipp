@@ -1,4 +1,5 @@
 'use client';
+import type { HistoryFilters, Track } from '@ipp/contracts';
 import {
   queryOptions,
   type UseMutationResult,
@@ -12,6 +13,7 @@ import { sessionEnded, sessionRestored } from './session';
 export const qk = {
   me: ['me'] as const,
   config: ['config'] as const,
+  account: ['account'] as const,
   aiKey: ['ai-key'] as const,
   aiModels: ['ai-models'] as const,
   aiUsage: ['ai-usage'] as const,
@@ -23,8 +25,13 @@ export const qk = {
   editors: ['editors'] as const,
   editorConnect: (code: string) => ['editor-connect', code] as const,
   pads: ['pads'] as const,
+  padsOnProblem: (slug: string) => ['pads', 'problem', slug] as const,
   pad: (id: string) => ['pad', id] as const,
+  /** Matches the two below, to refetch or change them together. */
   interviews: ['interviews'] as const,
+  interviewOverview: (track: Track) => ['interviews', 'overview', track] as const,
+  interviewHistory: (track: Track, filters: HistoryFilters) =>
+    ['interviews', 'history', track, filters] as const,
   interview: (id: string) => ['interview', id] as const,
   interviewTemplates: ['interview-templates'] as const,
   hostView: (id: string) => ['pad', id, 'host'] as const,
@@ -35,6 +42,7 @@ export const qk = {
   quizTopics: ['quiz', 'topics'] as const,
   quizRoadmap: ['quiz', 'roadmap'] as const,
   attempts: ['quiz', 'attempts'] as const,
+  quizHistory: (q: object) => ['quiz', 'attempts', q] as const,
   attempt: (id: string) => ['quiz', 'attempt', id] as const,
   quizBank: (topic: string) => ['quiz', 'bank', topic] as const,
   quizBankQuestion: (id: string) => ['quiz', 'question', id] as const,

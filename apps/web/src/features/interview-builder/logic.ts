@@ -12,11 +12,12 @@ import {
   presetsOf,
   type QuizTrack,
   quantQuestionCount,
+  STAGE_KIND_INFO,
   STAGE_TOPICS_MAX,
   type StageKind,
   type Track,
 } from '@ipp/contracts';
-import { type Names, problemLabel } from '@/features/interview/logic';
+import { type Names, problemLabel, topicsLabel } from '@/features/interview/logic';
 import { effectiveLanguage } from '@/features/new/logic';
 import { ApiRequestError, errorMessage, formatRetry } from '@/lib/api';
 import { plural } from '@/lib/format';
@@ -163,13 +164,23 @@ export function questionsShape(durationMin: number): string {
   return `${plural(n, 'question')}, about ${plural(Math.round(durationMin / n), 'minute')} each`;
 }
 
+const TITLE_MAX = 120;
+
+function stageTitle(stage: InterviewStage, names: Names): string {
+  if (stage.kind === 'coding')
+    return stage.problemSlug ? problemLabel(stage, names) : STAGE_KIND_INFO.coding.label;
+  if (stage.kind === 'game') return STAGE_KIND_INFO.game.label;
+  const [first, ...more] = stage.topics;
+  const topic = topicsLabel(first ? [first] : [], names);
+  return more.length > 0 ? `${topic} + ${more.length} more` : topic;
+}
+
+/** A plan that is no preset is called after its stages, so that two of them can be told apart. */
 export function interviewTitle(plan: Plan, track: Track, names: Names): string {
   const preset = matchingPreset(plan.stages, track);
   if (preset) return preset.label;
-  const [only, ...rest] = plan.stages;
-  if (only?.kind === 'coding' && only.problemSlug && rest.length === 0)
-    return problemLabel(only, names);
-  return 'Custom interview';
+  const title = plan.stages.map((s) => stageTitle(s, names)).join(', ');
+  return title.length > TITLE_MAX ? `${title.slice(0, TITLE_MAX - 1).trimEnd()}…` : title;
 }
 
 export function createRequest(

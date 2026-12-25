@@ -5,7 +5,8 @@
  * report code know nothing of it beyond a pad's `interviewId`.
  *
  *   POST /api/interviews            create it and start stage 0            -> InterviewStart
- *   GET  /api/interviews            the user's interviews, newest first    -> Interview[]
+ *   GET  /api/interviews            all under way, the newest finished     -> Interview[]
+ *                                   (the site reads `interview-history.ts` instead)
  *   GET  /api/interviews/:id                                               -> Interview
  *   POST /api/interviews/:id/next   end the stage under way and start the  -> InterviewStart
  *                                   one after it; after the last, end the
@@ -202,7 +203,14 @@ export const upcomingStage = (
     ? (interview.stages.find((s) => s.status === 'upcoming') ?? null)
     : null;
 
-const RECOMMENDATIONS = ['no_hire', 'lean_no_hire', 'lean_hire', 'hire', 'strong_hire'] as const;
+/** Worst first. */
+export const RECOMMENDATIONS = [
+  'no_hire',
+  'lean_no_hire',
+  'lean_hire',
+  'hire',
+  'strong_hire',
+] as const;
 
 export function overallRecommendation(
   stages: readonly Pick<InterviewStageView, 'stage' | 'result'>[],

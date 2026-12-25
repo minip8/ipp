@@ -20,10 +20,13 @@ import {
 } from '@/features/delete-history/confirm-delete-dialog';
 import { useClearDrillHistory, useDeleteDrillRun } from '@/features/delete-history/hooks';
 import { clearDrillHistoryCopy, drillRunDeleteCopy } from '@/features/delete-history/logic';
+import { RunFilter, RunRow } from '@/features/minigames/shell/history';
+import { ScoreTrend } from '@/features/minigames/shell/trend';
 import { formatPercent, formatRelative, plural } from '@/lib/format';
 import { hasNothingToShow } from '@/lib/queries';
+import { DRILL_HREF } from '@/lib/track';
 import { cn } from '@/lib/utils';
-import { bestFor, DURATION_LABEL, runAccuracy, setupLabel } from './logic';
+import { bestFor, DURATION_LABEL, runAccuracy, sameSetup, setupLabel } from './logic';
 
 const RECENT = 6;
 
@@ -80,12 +83,15 @@ export function DrillHistoryPanel({
   config: DrillConfig;
 }) {
   const [showAll, setShowAll] = useState(false);
+  const [allSetups, setAllSetups] = useState(false);
   const [toDelete, setToDelete] = useState<DrillRun | null>(null);
   const [clearing, setClearing] = useState(false);
   const deleteRun = useDeleteDrillRun();
   const clearAll = useClearDrillHistory();
   const data = history.data;
-  const runs = data ? (showAll ? data.runs : data.runs.slice(0, RECENT)) : [];
+  const ofSetup = data?.runs.filter((r) => sameSetup(r.config, config)) ?? [];
+  const listed = allSetups ? (data?.runs ?? []) : ofSetup;
+  const runs = showAll ? listed : listed.slice(0, RECENT);
   return (
     <Card aria-labelledby="drill-history-heading" className="min-w-0">
       <CardHeader>
@@ -133,24 +139,36 @@ export function DrillHistoryPanel({
             )}
           </section>
           <section aria-label="Recent runs" className="border-t border-border">
-            <ul className="divide-y divide-border" data-testid="drill-runs">
+            <ScoreTrend runs={ofSetup} label={setupLabel(config)} />
+            <RunFilter
+              all={allSetups}
+              onChange={setAllSetups}
+              one="This setup"
+              every="All setups"
+            />
+            {listed.length === 0 && (
+              <p className="border-t border-border px-4 py-3 text-sm text-fg-muted">
+                No recent runs with this setup.
+              </p>
+            )}
+            <ul className="divide-y divide-border border-t border-border" data-testid="drill-runs">
               {runs.map((r) => {
                 const acc = runAccuracy(r);
                 return (
                   <li key={r.id} className="flex items-center gap-4 py-2.5 pr-2 pl-4">
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium">
-                        {setupLabel(r.config)}
-                      </span>
-                      <span className="mt-0.5 block text-xs text-fg-muted">
-                        {formatRelative(r.finishedAt)}
-                        {acc !== null && <> · {formatPercent(acc)} accuracy</>}
-                      </span>
-                    </span>
-                    <span className="text-right">
-                      <span className="block text-base font-semibold tabular">{r.score}</span>
-                      <span className="block text-2xs text-fg-subtle">score</span>
-                    </span>
+                    <RunRow
+                      href={DRILL_HREF}
+                      run={r.id}
+                      title={setupLabel(r.config)}
+                      detail={
+                        <>
+                          {formatRelative(r.finishedAt)}
+                          {acc !== null && <> · {formatPercent(acc)} accuracy</>}
+                        </>
+                      }
+                      score={r.score}
+                      unit="score"
+                    />
                     <DeleteRowButton
                       action="Delete run"
                       name={`${setupLabel(r.config)}, ${formatRelative(r.finishedAt)}`}
@@ -161,10 +179,10 @@ export function DrillHistoryPanel({
                 );
               })}
             </ul>
-            {data.runs.length > RECENT && (
+            {listed.length > RECENT && (
               <div className="border-t border-border px-2 py-1.5">
                 <Button variant="ghost" size="sm" onClick={() => setShowAll((v) => !v)}>
-                  {showAll ? 'Show fewer' : `Show all ${data.runs.length}`}
+                  {showAll ? 'Show fewer' : `Show all ${listed.length}`}
                 </Button>
               </div>
             )}

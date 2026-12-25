@@ -278,6 +278,18 @@ function Review({ mode, result }: { mode: string; result: TowerResult }) {
           ]}
         />
       </div>
+      <ReviewSection title="What to work on">
+        <div className="space-y-2 text-fg-muted" data-testid="tower-advice">
+          {s.advice.length > 0 ? (
+            s.advice.map((a) => <p key={a}>{a}</p>)
+          ) : (
+            <p>
+              Solid run. To go further, aim for the fewest moves on the deepest puzzles: picture the
+              target's bottom discs first and what must move out of their way.
+            </p>
+          )}
+        </div>
+      </ReviewSection>
       <ReviewSection title="Each puzzle">
         <table className="w-full text-left tabular" data-testid="tower-puzzles">
           <thead className="text-xs text-fg-muted">
@@ -314,18 +326,6 @@ function Review({ mode, result }: { mode: string; result: TowerResult }) {
             ))}
           </tbody>
         </table>
-      </ReviewSection>
-      <ReviewSection title="What to work on">
-        <div className="space-y-2 text-fg-muted" data-testid="tower-advice">
-          {s.advice.length > 0 ? (
-            s.advice.map((a) => <p key={a}>{a}</p>)
-          ) : (
-            <p>
-              Solid run. To go further, aim for the fewest moves on the deepest puzzles: picture the
-              target's bottom discs first and what must move out of their way.
-            </p>
-          )}
-        </div>
       </ReviewSection>
     </>
   );

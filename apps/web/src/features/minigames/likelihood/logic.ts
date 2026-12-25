@@ -262,6 +262,12 @@ export function runReducer(s: RunState, a: RunAction): RunState {
   }
 }
 
+/** Practice is a run whose clock stands still, moved on by hand. */
+export const practiceRun = (mode: string, seed: number) => ask(initRun(mode, seed, 0), 0, 0);
+
+export const practiceReducer = (s: RunState, a: RunAction | { type: 'next' }): RunState =>
+  a.type === 'next' ? ask(s, s.index + 1, 0) : runReducer(s, 'now' in a ? { ...a, now: 0 } : a);
+
 export const resultOf = (s: RunState): LikelihoodResult | null =>
   s.answers.length > 0 ? { questions: s.answers } : null;
 

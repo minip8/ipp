@@ -16,6 +16,7 @@ export type Me = z.infer<typeof MeResponse>['user'];
 export const ConfigResponse = z.object({
   githubAuth: z.boolean(),
   googleAuth: z.boolean(),
+  passwordReset: z.boolean().default(false),
   ai: z.object({
     requiresUserKey: z.literal(true),
     model: z.string(),
@@ -24,5 +25,7 @@ export const ConfigResponse = z.object({
 });
 
 export const JoinResponse = z.object({ padId: z.string() });
+
+export const OkResponse = z.object({ ok: z.literal(true) });
 
 export const RecordedResponse = z.object({ recorded: z.literal(true) });

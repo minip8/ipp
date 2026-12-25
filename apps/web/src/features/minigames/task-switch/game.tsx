@@ -1,24 +1,27 @@
 'use client';
 import { TASK_SWITCH_DURATION_MS, type TaskSwitchResult, taskSwitch } from '@ipp/contracts';
 import { ArrowLeftIcon, ArrowRightIcon } from 'lucide-react';
-import { useCallback, useEffect, useReducer } from 'react';
+import { useCallback, useReducer, useState } from 'react';
 import { cn } from '@/lib/utils';
 import {
-  ChoiceButton,
   Countdown,
   LiveRegion,
   Mark,
   now,
   PlayFrame,
+  PressButton,
   ReviewSection,
   ReviewStats,
   useGameKeys,
   useReportOver,
+  useTickAt,
   useTicker,
 } from '../shell/kit';
+import { PracticeFrame, type PracticeProps } from '../shell/practice';
 import { defineMinigameModule, type PlayProps } from '../shell/types';
 import {
   advice,
+  answerOf,
   cue,
   cues,
   currentTrial,
@@ -28,6 +31,7 @@ import {
   labels,
   nextEventAt,
   percent,
+  practiceTrials,
   resultOf,
   runReducer,
   type Side,
@@ -36,6 +40,7 @@ import {
   type Task,
   type Trial,
   taskNames,
+  whyOf,
 } from './logic';
 
 const KEYS: Record<string, Side> = {
@@ -147,19 +152,54 @@ function Stage({ mode, trial }: { mode: string; trial: Trial | null }) {
   );
 }
 
+function Sides({
+  mode,
+  task,
+  on,
+  onPress,
+}: {
+  mode: string;
+  task: Task;
+  on: boolean;
+  onPress: (side: Side) => void;
+}) {
+  const [left, right] = labels(mode, task);
+  return (
+    <div className="mt-3 grid grid-cols-2 gap-3">
+      {(
+        [
+          ['left', left, 'ArrowLeft'],
+          ['right', right, 'ArrowRight'],
+        ] as const
+      ).map(([side, word, key]) => (
+        <PressButton
+          key={side}
+          keys={key === 'ArrowLeft' ? '←' : '→'}
+          className="h-16 text-lg"
+          disabled={!on}
+          onPress={() => onPress(side)}
+          data-testid={`ts-${side}`}
+          aria-label={on ? word : side === 'left' ? 'Left answer' : 'Right answer'}
+        >
+          <span className={cn(!on && 'invisible')}>{word}</span>
+        </PressButton>
+      ))}
+    </div>
+  );
+}
+
+const spokenOf = (mode: string, { task, stim }: Trial) => {
+  if (stim.kind === 'digit') return `${cue(mode, task)} ${stim.digit}`;
+  const row = (r: string) => [...r].map((c) => (c === 'L' ? 'left' : 'right')).join(' ');
+  return `${cue(mode, task)} ${task === 0 ? `${stim.a} plus ${stim.b}` : `${row(stim.top)}; ${row(stim.bottom)}`}`;
+};
+
 function Play({ mode, seed, onOver }: PlayProps<TaskSwitchResult>) {
   const [state, dispatch] = useReducer(runReducer, null, () => initRun(mode, seed, now()));
-  useTicker(useCallback((t: number) => dispatch({ type: 'tick', now: t }), []));
+  const tick = useCallback((t: number) => dispatch({ type: 'tick', now: t }), []);
+  useTicker(tick);
 
-  const due = nextEventAt(state);
-  useEffect(() => {
-    if (due === null) return;
-    const id = window.setTimeout(
-      () => dispatch({ type: 'tick', now: now() }),
-      Math.max(0, due - now()),
-    );
-    return () => window.clearTimeout(id);
-  }, [due]);
+  useTickAt(nextEventAt(state), tick);
 
   useReportOver(state, resultOf, onOver);
 
@@ -173,7 +213,6 @@ function Play({ mode, seed, onOver }: PlayProps<TaskSwitchResult>) {
 
   const trial = currentTrial(state);
   const shownTask = (trial ?? state.deck[state.index])?.task ?? 0;
-  const [left, right] = labels(mode, shownTask);
   const mark = state.mark;
 
   return (
@@ -198,37 +237,55 @@ function Play({ mode, seed, onOver }: PlayProps<TaskSwitchResult>) {
           </Mark>
         )}
       </div>
-      <div className="mt-3 grid grid-cols-2 gap-3">
-        {(
-          [
-            ['left', left, 'ArrowLeft'],
-            ['right', right, 'ArrowRight'],
-          ] as const
-        ).map(([side, word, key]) => (
-          <ChoiceButton
-            key={side}
-            keys={key === 'ArrowLeft' ? '←' : '→'}
-            className="h-16 text-lg"
-            disabled={!trial}
-            onClick={() => answer(side)}
-            data-testid={`ts-${side}`}
-            aria-label={trial ? word : side === 'left' ? 'Left answer' : 'Right answer'}
-          >
-            <span className={cn(!trial && 'invisible')}>{word}</span>
-          </ChoiceButton>
-        ))}
-      </div>
+      <Sides mode={mode} task={shownTask} on={!!trial} onPress={answer} />
       <p className="mt-3 text-center text-xs text-fg-subtle max-sm:hidden">
         Left and right arrow keys, or F and J
       </p>
-      <LiveRegion>
-        {trial
-          ? trial.stim.kind === 'digit'
-            ? `${cue(mode, trial.task)} ${trial.stim.digit}`
-            : `${cue(mode, trial.task)} ${trial.task === 0 ? `${trial.stim.a} plus ${trial.stim.b}` : 'Compare the rows of arrows.'}`
-          : ''}
-      </LiveRegion>
+      <LiveRegion>{trial ? spokenOf(mode, trial) : ''}</LiveRegion>
     </PlayFrame>
+  );
+}
+
+function Practice({ mode, seed, onStart, onLeave }: PracticeProps) {
+  const [deck] = useState(() => practiceTrials(mode, seed));
+  const [index, setIndex] = useState(0);
+  const [given, setGiven] = useState<Side | null>(null);
+  const trial = deck[index] as Trial;
+  const press = (side: Side) => {
+    if (given === null) setGiven(side);
+  };
+  useGameKeys((key) => {
+    const side = KEYS[key];
+    if (!side) return false;
+    press(side);
+    return true;
+  });
+  const right = answerOf(trial);
+  const word = labels(mode, trial.task)[right === 'left' ? 0 : 1];
+  return (
+    <PracticeFrame
+      title={taskSwitch.title}
+      index={index}
+      spoken={spokenOf(mode, trial)}
+      mark={
+        given && {
+          outcome: given === right ? 'right' : 'wrong',
+          text: `${given === right ? 'Right' : 'Wrong'}: the answer is ${word}`,
+          why: whyOf(trial),
+        }
+      }
+      onNext={() => {
+        setIndex(index + 1);
+        setGiven(null);
+      }}
+      onStart={onStart}
+      onLeave={onLeave}
+    >
+      <div className="mt-6 sm:mt-10">
+        <Stage mode={mode} trial={trial} />
+      </div>
+      <Sides mode={mode} task={trial.task} on onPress={press} />
+    </PracticeFrame>
   );
 }
 
@@ -272,6 +329,13 @@ function Review({ mode, result }: { mode: string; result: TaskSwitchResult }) {
           ]}
         />
       </div>
+      <ReviewSection title="What to work on">
+        <div className="space-y-2 text-fg-muted" data-testid="ts-advice">
+          {advice(s).map((p) => (
+            <p key={p}>{p}</p>
+          ))}
+        </div>
+      </ReviewSection>
       <ReviewSection title="Switch and repeat trials">
         <table className="w-full text-sm tabular" data-testid="ts-groups">
           <thead>
@@ -297,13 +361,6 @@ function Review({ mode, result }: { mode: string; result: TaskSwitchResult }) {
           The first trial is neither a switch nor a repeat. Times are of right answers.
         </p>
       </ReviewSection>
-      <ReviewSection title="What to work on">
-        <div className="space-y-2 text-fg-muted" data-testid="ts-advice">
-          {advice(s).map((p) => (
-            <p key={p}>{p}</p>
-          ))}
-        </div>
-      </ReviewSection>
     </>
   );
 }
@@ -312,6 +369,7 @@ export default defineMinigameModule<TaskSwitchResult>({
   spec: taskSwitch,
   Play,
   Review,
+  Practice,
   summarize(result) {
     const s = summarize(result);
     return `${s.all.right} of ${s.all.n} right · switch cost ${ms(s.switchCost)}`;

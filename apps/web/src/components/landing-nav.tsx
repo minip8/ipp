@@ -22,7 +22,7 @@ export function LandingHeader() {
   const { loading, account } = useAccount();
   if (account) return <AppHeader />;
   return (
-    <header className="mx-auto flex h-14 max-w-6xl items-center px-4 sm:px-6">
+    <header className="mx-auto flex h-14 max-w-6xl items-center px-4 short-run:hidden sm:px-6">
       <Logo />
       <nav className="ml-auto flex items-center gap-1.5" aria-label="Account">
         <ThemeToggle />
@@ -59,11 +59,16 @@ export function LandingActions() {
           </Button>
         </>
       ) : (
-        <Button asChild variant="primary" size="lg">
-          <Link href="/sign-up">
-            Create an account <ArrowRightIcon />
-          </Link>
-        </Button>
+        <>
+          <Button asChild variant="primary" size="lg">
+            <Link href="/sign-up">
+              Create an account <ArrowRightIcon />
+            </Link>
+          </Button>
+          <Button asChild variant="secondary" size="lg">
+            <Link href="/try">Try a one-minute test</Link>
+          </Button>
+        </>
       )}
       {!loading && !account && (
         <Button asChild variant="ghost" size="lg">

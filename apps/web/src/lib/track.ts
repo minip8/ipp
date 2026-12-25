@@ -11,6 +11,7 @@ export const TAB_LABEL: Record<Tab, string> = {
 
 export const GAMES_HREF = '/quant/practice?view=games';
 export const DRILL_HREF = '/quant/practice/drill';
+export const MIXED_SET_HREF = '/quant/practice/games/mixed';
 export const gameHref = (game: string) => `/quant/practice/games/${game}`;
 
 export const ROADMAP_VIEWS = ['path', 'maps'] as const;

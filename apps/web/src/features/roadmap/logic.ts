@@ -1,5 +1,5 @@
 import { QUANT_PATH_INFO, QUANT_PATHS, type QuizTopicStats, type Track } from '@ipp/contracts';
-import { bankHref } from '@/features/quiz/bank-logic';
+import { type BankFilters, bankHref, DEFAULT_FILTERS } from '@/features/quiz/bank-logic';
 import { interviewTopics } from '@/features/quiz/logic';
 import { type NodeState, nodeState } from '@/features/quiz/roadmap-logic';
 import { roadmapHref, topicsOf } from '@/lib/track';
@@ -70,7 +70,8 @@ export function interviewPool(steps: readonly PathStep[]): { topics: string[]; t
   return { topics, titles };
 }
 
-export const topicBankHref = (slug: string) => bankHref(slug);
+export const topicBankHref = (slug: string, type: BankFilters['type'] = 'all') =>
+  bankHref(slug, { ...DEFAULT_FILTERS, type });
 
 export const topicRoadmapHref = (track: Track, slug: string) =>
   roadmapHref(track, { view: 'maps', topic: slug });

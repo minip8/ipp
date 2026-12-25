@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils';
 import {
   ChoiceButton,
   Countdown,
+  FoldList,
   LiveRegion,
   Mark,
   now,
@@ -244,6 +245,13 @@ function Review({ mode, result }: { mode: string; result: MissingShapeResult }) 
           ]}
         />
       </div>
+      <ReviewSection title="What to work on">
+        <div className="space-y-2 text-fg-muted" data-testid="ms-advice">
+          {s.advice.map((a) => (
+            <p key={a}>{a}</p>
+          ))}
+        </div>
+      </ReviewSection>
       <ReviewSection title="By difficulty">
         <dl className="grid grid-cols-3 gap-4 tabular" data-testid="ms-levels">
           {s.byLevel.map((l) => (
@@ -265,8 +273,8 @@ function Review({ mode, result }: { mode: string; result: MissingShapeResult }) 
         {s.missed.length === 0 ? (
           <p className="text-fg-muted">Every grid you reached was answered right.</p>
         ) : (
-          <ol className="divide-y divide-border" data-testid="ms-missed">
-            {missed.map((m) => (
+          <FoldList ordered items={missed} className="divide-y divide-border" testId="ms-missed">
+            {(m) => (
               <li
                 key={m.index}
                 className="flex flex-col gap-3 py-3 first:pt-0 sm:flex-row sm:items-start"
@@ -291,21 +299,14 @@ function Review({ mode, result }: { mode: string; result: MissingShapeResult }) 
                   {m.explanation && <Deduction e={m.explanation} side={side} />}
                 </div>
               </li>
-            ))}
-          </ol>
+            )}
+          </FoldList>
         )}
         {s.missed.length > MISSED_SHOWN && (
           <p className="mt-2 text-xs text-fg-muted">
             And {s.missed.length - MISSED_SHOWN} more missed.
           </p>
         )}
-      </ReviewSection>
-      <ReviewSection title="What to work on">
-        <div className="space-y-2 text-fg-muted" data-testid="ms-advice">
-          {s.advice.map((a) => (
-            <p key={a}>{a}</p>
-          ))}
-        </div>
       </ReviewSection>
     </>
   );

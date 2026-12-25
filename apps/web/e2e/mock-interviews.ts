@@ -2,8 +2,12 @@ import {
   AdvanceInterviewRequest,
   type AiKeyStatus,
   CreateInterviewRequest,
+  filterHistory,
+  historyPage,
+  historyRows,
   INTERVIEW_TEMPLATES_MAX,
   type Interview,
+  InterviewHistoryQuery,
   type InterviewSettings,
   type InterviewStage,
   type InterviewStageView,
@@ -11,12 +15,16 @@ import {
   type PadDetail,
   type PadInterview,
   type PadSummary,
+  QUANT_REPORT_DIMENSIONS,
   type QuantPick,
   quantQuestionCount,
   quantSubject,
+  REPORT_DIMENSIONS,
   type Recommendation,
   type Report,
   SaveInterviewTemplateRequest,
+  scoredPads,
+  solvedCount,
   stageStatuses,
   type Track,
   UpdateInterviewTemplateRequest,
@@ -29,6 +37,7 @@ import { QUANT_ASSESSMENT } from './mock-quant-round';
 export interface InterviewHost {
   pads: Map<string, PadDetail>;
   summaries: PadSummary[];
+  padList(): PadSummary[];
   aiKey: AiKeyStatus;
   me: { id: string; guest?: boolean };
   quant: MockQuantRounds;
@@ -76,6 +85,8 @@ export class MockInterviews {
   list: Stored[] = [];
   reports = new Map<string, ReportState>();
   recommendations = new Map<string, Recommendation>();
+  /** A pad's five scores, in the order of its format's dimensions. */
+  scores = new Map<string, number[]>();
   unavailable = new Set<number>();
   templates: InterviewTemplate[] = [];
 
@@ -260,6 +271,7 @@ export class MockInterviews {
         role: 'owner',
         solo: false,
         quantPath: null,
+        durationMin: stage.durationMin,
       });
     } else {
       const questions = stage.kind === 'questions';
@@ -416,12 +428,59 @@ export class MockInterviews {
     return undefined;
   }
 
-  handle(method: string, path: string, body: unknown): Response | object | undefined {
+  private rows(track: Track) {
+    const pads = this.host.padList();
+    const ended = new Map(pads.map((p) => [p.id, p]));
+    return {
+      pads,
+      ...historyRows(
+        track,
+        this.list.map((s) => this.view(s)),
+        pads,
+        (id) => {
+          const p = ended.get(id);
+          return p?.status === 'ended' ? this.result(id, p.format) : null;
+        },
+      ),
+    };
+  }
+
+  private handleLists(path: string, q: URLSearchParams): Response | object | undefined {
+    const parsed = InterviewHistoryQuery.safeParse(Object.fromEntries(q));
+    if (!parsed.success) return response(400, 'bad_request', 'Invalid query');
+    const { track, cursor, ...filters } = parsed.data;
+    const { active, ended, pads } = this.rows(track);
+    if (path === '/api/interviews/overview')
+      return { active, finished: ended.length, solved: solvedCount(ended, pads) };
+    const matching = filterHistory(ended, filters);
+    return {
+      ...historyPage(matching, cursor),
+      total: matching.length,
+      scores: cursor
+        ? null
+        : scoredPads(ended).map((x) => ({
+            ...x,
+            scores: (this.scores.get(x.padId) ?? [3, 3, 2, 3, 3]).map((score, i) => ({
+              dimension: (x.format === 'coding' ? REPORT_DIMENSIONS : QUANT_REPORT_DIMENSIONS)[i],
+              score,
+            })),
+          })),
+    };
+  }
+
+  handle(
+    method: string,
+    path: string,
+    q: URLSearchParams,
+    body: unknown,
+  ): Response | object | undefined {
     if (path === '/api/interview-templates' || path.startsWith('/api/interview-templates/'))
       return this.handleTemplates(method, path, body);
     if (!path.startsWith('/api/interviews')) return undefined;
     if (this.host.me.guest)
       return response(403, 'account_required', 'Sign in with an account to do this');
+    if (path === '/api/interviews/overview' || path === '/api/interviews/history')
+      return this.handleLists(path, q);
     if (path === '/api/interviews' && method === 'GET') return this.list.map((s) => this.view(s));
     if (path === '/api/interviews' && method === 'POST') {
       const parsed = CreateInterviewRequest.safeParse(body);

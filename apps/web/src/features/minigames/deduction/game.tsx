@@ -311,6 +311,13 @@ function Review({ result }: { mode: string; result: DeductionResult }) {
           ]}
         />
       </div>
+      <ReviewSection title="What to work on">
+        <div className="space-y-2 text-fg-muted" data-testid="ded-advice">
+          {s.advice.map((a) => (
+            <p key={a}>{a}</p>
+          ))}
+        </div>
+      </ReviewSection>
       <ReviewSection title="Each round: your guesses, and how many figures were still possible after each">
         <ol className="divide-y divide-border" data-testid="ded-review-rounds">
           {s.rounds.map((r, i) => (
@@ -318,13 +325,6 @@ function Review({ result }: { mode: string; result: DeductionResult }) {
             <RoundBlock key={i} r={r} index={i} />
           ))}
         </ol>
-      </ReviewSection>
-      <ReviewSection title="What to work on">
-        <div className="space-y-2 text-fg-muted" data-testid="ded-advice">
-          {s.advice.map((a) => (
-            <p key={a}>{a}</p>
-          ))}
-        </div>
       </ReviewSection>
     </>
   );

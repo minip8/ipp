@@ -9,11 +9,14 @@ import { PadOutcome } from '@/features/interviews/pad-lists';
 import { api } from '@/lib/api';
 import { formatRelative } from '@/lib/format';
 import { hasNothingToShow, qk } from '@/lib/queries';
-import { attemptLabel, attemptsOn } from './logic';
+import { attemptLabel } from './logic';
 
 export function Attempts({ slug }: { slug: string }) {
-  const pads = useQuery({ queryKey: qk.pads, queryFn: api.pads });
-  const attempts = attemptsOn(pads.data ?? [], slug);
+  const pads = useQuery({
+    queryKey: qk.padsOnProblem(slug),
+    queryFn: () => api.padsOnProblem(slug),
+  });
+  const attempts = pads.data ?? [];
   if (pads.isPending || (!hasNothingToShow(pads) && attempts.length === 0)) return null;
   return (
     <Card aria-labelledby="attempts-heading" data-testid="attempts">

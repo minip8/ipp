@@ -1,19 +1,23 @@
 import { ChevronRightIcon, TrophyIcon } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { Skeleton } from '@/components/ui/skeleton';
 
 export function GameTile({
   href,
   testId,
   title,
   blurb,
-  best,
+  loading,
+  played,
 }: {
   href: string;
   testId: string;
   title: string;
   blurb: string;
-  best: ReactNode | null;
+  loading?: boolean;
+  /** What was played, null when nothing was. Left out while that is not known. */
+  played?: { best: boolean; text: ReactNode } | null;
 }) {
   return (
     <li>
@@ -31,13 +35,15 @@ export function GameTile({
         </span>
         <span className="mt-1 block text-sm text-fg-muted">{blurb}</span>
         <span className="mt-auto flex items-center gap-1.5 pt-3 text-xs text-fg-muted">
-          {best ? (
+          {loading ? (
+            <Skeleton className="h-4.5 w-32" />
+          ) : played ? (
             <>
-              <TrophyIcon className="size-3.5 shrink-0 text-warn" aria-hidden />
-              <span>{best}</span>
+              {played.best && <TrophyIcon className="size-3.5 shrink-0 text-warn" aria-hidden />}
+              <span>{played.text}</span>
             </>
           ) : (
-            <span className="text-fg-subtle">Not played yet</span>
+            played === null && <span className="text-fg-subtle">Not played yet</span>
           )}
         </span>
       </Link>

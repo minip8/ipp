@@ -2,16 +2,25 @@
  * Better Auth, mounted at /api/auth. The browser reaches it through the web origin's `/api/*`
  * rewrite, so the base URL (cookies, OAuth callbacks) is WEB_ORIGIN.
  */
+import { AccountName, PASSWORD_MAX, PASSWORD_MIN } from '@ipp/contracts';
 import { authSchema, type Db, messages, padMembers, runs } from '@ipp/db';
 import { eq, sql } from '@ipp/db/orm';
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
+import { APIError, createAuthMiddleware } from 'better-auth/api';
 import { anonymous } from 'better-auth/plugins';
 import type { Logger } from 'pino';
 import type { Config } from './config';
+import { sendPasswordReset } from './mail';
 
-export function createAuth(config: Config, db: Db, log: Logger) {
+export function createAuth(
+  config: Config,
+  db: Db,
+  log: Logger,
+  onPasswordReset: (userId: string) => Promise<void>,
+) {
   const authLog = log.child({ component: 'auth' });
+  const { mail } = config;
   return betterAuth({
     logger: {
       level: 'warn',
@@ -26,9 +35,36 @@ export function createAuth(config: Config, db: Db, log: Logger) {
     emailAndPassword: {
       enabled: true,
       autoSignIn: true,
-      minPasswordLength: 8,
-      maxPasswordLength: 128,
+      minPasswordLength: PASSWORD_MIN,
+      maxPasswordLength: PASSWORD_MAX,
       requireEmailVerification: false,
+      revokeSessionsOnPasswordReset: true,
+      onPasswordReset: ({ user }) => onPasswordReset(user.id),
+      ...(mail
+        ? {
+            sendResetPassword: async ({ user, token }) => {
+              if ((user as { isAnonymous?: boolean | null }).isAnonymous) return;
+              await sendPasswordReset(mail, config.webOrigin, user.email, token).catch((err) =>
+                log.error({ err: String(err), userId: user.id }, 'password reset mail not sent'),
+              );
+            },
+          }
+        : {}),
+    },
+    verification: {
+      storeIdentifier: { default: 'plain', overrides: { 'reset-password': 'hashed' } },
+    },
+    // Replaced by routes of ours: `request-password-reset` answers later for an address that has an
+    // account, and `update-user` takes any name and any picture URL.
+    disabledPaths: ['/request-password-reset', '/update-user'],
+    hooks: {
+      before: createAuthMiddleware(async (c) => {
+        if (c.path !== '/sign-up/email') return;
+        const name = AccountName.safeParse(c.body?.name);
+        if (!name.success)
+          throw new APIError('BAD_REQUEST', { code: 'INVALID_NAME', message: 'Enter your name' });
+        return { context: { body: { name: name.data } } };
+      }),
     },
     // A social sign-in whose email already belongs to a password account is NOT linked to it
     // automatically: Better Auth requires the local email to be verified first, and we do not

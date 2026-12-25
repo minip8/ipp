@@ -82,6 +82,8 @@ export interface MinigameSpec<R = unknown> {
   check?(result: R, mode: string, elapsedMs: number): string[];
   score(result: R, mode: string): number;
   scoreUnit: string;
+  /** From Start to the end of the run. The game page reports no more than this, however long the
+   * tab slept. */
   maxElapsedMs(mode: string): number;
 }
 
@@ -102,3 +104,6 @@ export const minigameMode = (spec: Pick<MinigameSpec, 'modes'>, id: string) =>
   spec.modes.find((m) => m.id === id) ?? null;
 
 export const MINIGAME_GRACE_MS = 5_000;
+
+/** The longest run of a game with no clock, where a player may stop for a break. */
+export const MINIGAME_UNTIMED_MS = 12 * 60 * 60_000;

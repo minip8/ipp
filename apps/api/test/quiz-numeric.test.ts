@@ -1,4 +1,4 @@
-import { AnswerFeedback, QuizBankQuestion, QuizQuestion } from '@ipp/contracts';
+import { AnswerFeedback, QuizAttempt, QuizBankQuestion, QuizQuestion } from '@ipp/contracts';
 import { quizAttempts, quizQuestions, quizStandaloneAnswers, quizTopics } from '@ipp/db';
 import { arrayOverlaps, eq, inArray } from '@ipp/db/orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -149,7 +149,9 @@ describe('numeric questions in the question bank', () => {
         right,
         right ? 1 : 0,
       ]);
-      expect(fb).toMatchObject({ gradedBy: 'auto', needsSelfGrade: false, feedback: null });
+      expect(fb).toMatchObject({ gradedBy: 'auto', needsSelfGrade: false });
+      // Only the value that three figures would have made right is said to be close.
+      expect(fb.feedback !== null, `${id} ${value}`).toBe(id === 'nq-frac' && value === '0.14');
     }
 
     const tol = QuizBankQuestion.parse((await c.get('/api/quiz/questions/nq-tol')).json);
@@ -160,6 +162,23 @@ describe('numeric questions in the question bank', () => {
     expect(frac.feedback).toMatchObject({ correctAnswer: '5/36', explanation: 'EXPLAIN-FRAC' });
     const count = QuizBankQuestion.parse((await c.get('/api/quiz/questions/nq-count')).json);
     expect(count.feedback?.correctAnswer).toBe('45');
+  });
+});
+
+describe('an over-rounded number in an exam', () => {
+  it('is said to be close only once the exam is finished', async () => {
+    const c = await user('Rounded');
+    const { id } = QuizAttempt.parse(
+      (await c.post('/api/quiz/attempts', { topics: [TOPIC], mode: 'exam', count: 10 })).json,
+    );
+    const answer = { questionId: 'nq-frac', response: numeric('0.14') };
+    expect((await c.post(`/api/quiz/attempts/${id}/answers`, answer)).json).toEqual({
+      recorded: true,
+    });
+    expect((await c.get(`/api/quiz/attempts/${id}`)).text).not.toContain('Close');
+    const done = QuizAttempt.parse((await c.post(`/api/quiz/attempts/${id}/finish`)).json);
+    const fb = done.feedback.find((f) => f.questionId === 'nq-frac');
+    expect(fb).toMatchObject({ correct: false, feedback: expect.stringContaining('Close') });
   });
 });
 

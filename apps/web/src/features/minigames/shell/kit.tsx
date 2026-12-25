@@ -8,11 +8,12 @@
  */
 import { CheckIcon, MinusIcon, TimerIcon, XIcon } from 'lucide-react';
 import type * as React from 'react';
-import { type RefObject, useEffect, useLayoutEffect, useRef } from 'react';
+import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
 import { formatClock } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { useAtStake, useStopQuestion } from './run-guard';
 
 export const now = () => performance.now();
 
@@ -30,6 +31,20 @@ export function useTicker(onTick: (now: number) => void, everyMs = 100) {
   }, [onTick, everyMs]);
 }
 
+/**
+ * Ticks at the moment the game's next event is due. Left to the ticker, what the player answers
+ * would come up to a tick late, and the delay would count as theirs.
+ */
+export function useTickAt(due: number | null, onTick: (now: number) => void) {
+  useEffect(() => {
+    if (due === null) return;
+    // Rounded up: a timer drops the fraction, and a tick before the event does nothing.
+    const wait = Math.max(0, Math.ceil(due - performance.now()));
+    const id = window.setTimeout(() => onTick(performance.now()), wait);
+    return () => window.clearTimeout(id);
+  }, [due, onTick]);
+}
+
 export function useReportOver<S extends { phase: string }, R>(
   state: S,
   resultOf: (s: S) => R,
@@ -41,6 +56,7 @@ export function useReportOver<S extends { phase: string }, R>(
     reported.current = true;
     onOver(resultOf(state));
   }, [state, resultOf, onOver]);
+  useAtStake(() => state.phase !== 'over' && resultOf(state) !== null);
 }
 
 export function useKeepFocus(input: RefObject<HTMLInputElement | null>, on = true) {
@@ -90,6 +106,8 @@ export function useGameKeys(
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+      // The keys of a dialog or menu open over the game are its own.
+      if (e.target instanceof Element && e.target.closest('[role="dialog"], [role="menu"]')) return;
       const pressing = pressesFocused(e);
       if (e.repeat) {
         // The browser clicks a button again for every repeat of a held Enter.
@@ -109,13 +127,43 @@ interface FrameClock {
   totalMs: number;
 }
 
+/** Below this a phone's keyboard is open, or the phone lies on its side. */
+const SHORT_PX = 500;
+
+/**
+ * Marks the page while a run has little height to play in, for the `short-run:` styles, with that
+ * height as `--run-h`. A media query cannot tell: browsers lay the keyboard over the page and
+ * shrink only the visual viewport.
+ */
+export function useShortScreen() {
+  useLayoutEffect(() => {
+    const view = window.visualViewport;
+    const root = document.documentElement;
+    const measure = () => {
+      // Pinching in makes the visual viewport smaller too.
+      const height = view ? view.height * view.scale : window.innerHeight;
+      root.toggleAttribute('data-short-run', height < SHORT_PX);
+      root.style.setProperty('--run-h', `${Math.round(height)}px`);
+    };
+    measure();
+    const target = view ?? window;
+    target.addEventListener('resize', measure);
+    return () => {
+      target.removeEventListener('resize', measure);
+      root.removeAttribute('data-short-run');
+      root.style.removeProperty('--run-h');
+    };
+  }, []);
+}
+
 /**
  * The play screen every game is built on: a top line with the clock (when the game has one),
  * where the run is ("Sequence 3 · 5 digits"), the running score (when it shows one) and Stop;
  * a bar for the clock or the progress; then the game. Text is not selectable, so fast taps and
  * drags never select the page.
  *
- * Escape is Stop, unless the game has something to close first (`onEscape`).
+ * Escape is Stop, unless the game has something to close first (`onEscape`). In a long run that
+ * holds answers Stop asks first, here or, with `asksItself`, in the game.
  */
 export function PlayFrame({
   title,
@@ -125,6 +173,7 @@ export function PlayFrame({
   score,
   onStop,
   onEscape,
+  asksItself,
   wide,
   children,
 }: {
@@ -135,14 +184,18 @@ export function PlayFrame({
   score?: number;
   onStop: () => void;
   onEscape?: () => void;
+  asksItself?: boolean;
   wide?: boolean;
   children: React.ReactNode;
 }) {
   const seconds = clock ? Math.ceil(clock.remainingMs / 1000) : 0;
   const bar = clock ? clock.remainingMs / clock.totalMs : progress;
+  const { request, question } = useStopQuestion(onStop);
+  useShortScreen();
+  const stop = asksItself ? onStop : request;
   useGameKeys((key) => {
     if (key !== 'Escape') return false;
-    (onEscape ?? onStop)();
+    (onEscape ?? stop)();
     return true;
   });
   // A click must not leave focus on a button, or the game's Enter and Space would press it again.
@@ -154,7 +207,7 @@ export function PlayFrame({
       aria-label={`${title} run`}
       data-testid="mg-play"
       className={cn(
-        'mx-auto px-4 pt-4 pb-[calc(1.5rem_+_env(safe-area-inset-bottom))] select-none sm:px-6 sm:pt-10',
+        'mx-auto px-4 pt-4 pb-[calc(1.5rem_+_env(safe-area-inset-bottom))] select-none short-run:pt-2 short-run:pb-2 sm:px-6 sm:pt-10',
         wide ? 'max-w-4xl' : 'max-w-2xl',
       )}
       onMouseDown={keepFocus}
@@ -175,30 +228,34 @@ export function PlayFrame({
             {formatClock(seconds)}
           </div>
         )}
-        {status != null && (
-          <p className="min-w-0 truncate text-sm text-fg-muted" data-testid="mg-status">
-            {status}
-          </p>
+        {question ?? (
+          <>
+            {status != null && (
+              <p className="min-w-0 truncate text-sm text-fg-muted" data-testid="mg-status">
+                {status}
+              </p>
+            )}
+            {score !== undefined && (
+              <div className="flex items-baseline gap-1.5 text-sm text-fg-muted">
+                Score
+                <span data-testid="mg-score" className="text-lg font-semibold text-fg tabular">
+                  {score}
+                </span>
+              </div>
+            )}
+            <Button
+              variant="ghost"
+              size="sm"
+              className="ml-auto max-sm:h-9"
+              onClick={stop}
+              aria-keyshortcuts="Escape"
+              data-testid="mg-stop"
+            >
+              Stop
+              <Kbd keys="Escape" className="max-sm:hidden" aria-hidden />
+            </Button>
+          </>
         )}
-        {score !== undefined && (
-          <div className="flex items-baseline gap-1.5 text-sm text-fg-muted">
-            Score
-            <span data-testid="mg-score" className="text-lg font-semibold text-fg tabular">
-              {score}
-            </span>
-          </div>
-        )}
-        <Button
-          variant="ghost"
-          size="sm"
-          className="ml-auto max-sm:h-9"
-          onClick={onStop}
-          aria-keyshortcuts="Escape"
-          data-testid="mg-stop"
-        >
-          Stop
-          <Kbd keys="Escape" className="max-sm:hidden" aria-hidden />
-        </Button>
       </div>
       <div className="mt-2 h-1 overflow-hidden rounded-full bg-surface-3" aria-hidden>
         {bar !== undefined && (
@@ -318,6 +375,28 @@ export function ChoiceButton({
   );
 }
 
+/**
+ * A choice whose timing counts: a pointer press answers as it goes down, the moment it is meant.
+ * A click with no pointer behind it (a screen reader, Enter on the focused button) answers too.
+ */
+export function PressButton({
+  onPress,
+  ...props
+}: Omit<React.ComponentProps<typeof ChoiceButton>, 'onClick' | 'onPointerDown'> & {
+  onPress: () => void;
+}) {
+  return <ChoiceButton {...props} {...pressHandlers(onPress)} />;
+}
+
+export const pressHandlers = (onPress: () => void) => ({
+  onPointerDown: (e: React.PointerEvent) => {
+    if (e.button === 0) onPress();
+  },
+  onClick: (e: React.MouseEvent) => {
+    if (e.detail === 0) onPress();
+  },
+});
+
 export function Keypad({
   onDigit,
   onBackspace,
@@ -405,5 +484,46 @@ export function ReviewSection({ title, children }: { title: string; children: Re
       <h3 className="px-4 pt-3 text-xs font-medium text-fg-muted sm:px-5">{title}</h3>
       <div className="px-4 pt-2 pb-4 text-sm sm:px-5">{children}</div>
     </section>
+  );
+}
+
+const FOLD_AT = 5;
+
+/** A list of a review that may run to dozens of items: the first few, and the rest on request. */
+export function FoldList<T>({
+  items,
+  ordered,
+  className,
+  testId,
+  children,
+}: {
+  items: readonly T[];
+  ordered?: boolean;
+  className?: string;
+  testId?: string;
+  /** Renders an item as a keyed `li`. */
+  children: (item: T, index: number) => React.ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const List = ordered ? 'ol' : 'ul';
+  // Folding a single item away would save nothing.
+  const folds = items.length > FOLD_AT + 1;
+  return (
+    <>
+      <List className={className} data-testid={testId}>
+        {(folds && !open ? items.slice(0, FOLD_AT) : items).map(children)}
+      </List>
+      {folds && (
+        <Button
+          variant="secondary"
+          size="sm"
+          className="mt-3 max-sm:h-10 max-sm:w-full"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
+          {open ? 'Show fewer' : `Show all ${items.length}`}
+        </Button>
+      )}
+    </>
   );
 }

@@ -60,6 +60,10 @@ export class LspGateway {
     });
   }
 
+  closeUser(userId: string, code: number, reason: string): void {
+    for (const ws of [...(this.open.get(userId) ?? [])]) ws.close(code, reason);
+  }
+
   private relay(browser: WebSocket, path: string): void {
     const server = new WebSocket(`ws+unix:${path}`, { maxPayload: MAX_ANSWER_BYTES });
     const waiting: string[] = [];

@@ -506,7 +506,7 @@ const runCounts = (s: Pick<RunState, 'answers'>) => ({
 export const runScore = (s: Pick<RunState, 'answers'>) => fairStakeScore(runCounts(s));
 
 export function resultOf(s: RunState): FairStakeResult | null {
-  if (s.answers.length === 0 || s.endedBy === null) return null;
+  if (s.answers.length === 0) return null;
   const bets: FairStakeBet[] = [];
   for (const x of s.answers) {
     const b = s.bets[x.index];
@@ -521,7 +521,7 @@ export function resultOf(s: RunState): FairStakeResult | null {
       ms: x.ms,
     });
   }
-  return { bets, endedBy: s.endedBy, playedMs: s.playedMs };
+  return { bets, endedBy: s.endedBy ?? 'stop', playedMs: s.playedMs };
 }
 
 const ODDS_TIP =

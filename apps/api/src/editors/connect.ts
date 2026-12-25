@@ -19,6 +19,7 @@ interface Pending {
   label: string;
   status: 'pending' | 'denied' | 'approved';
   userId?: string;
+  decidedAt?: number;
 }
 
 const UNUSED_DAYS = 90;
@@ -28,6 +29,13 @@ const TOKEN = /^ippe_[A-Za-z0-9_-]{43}$/;
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
 const deviceKey = (ctx: Ctx, hash: string) => `${ctx.config.redisPrefix}edc:d:${hash}`;
 const userKey = (ctx: Ctx, code: string) => `${ctx.config.redisPrefix}edc:u:${code}`;
+const voidKey = (ctx: Ctx, userId: string) => `${ctx.config.redisPrefix}edc:void:${userId}`;
+
+/** Disconnects the user's editors, and those approved whose token was not collected yet. */
+export async function revokeEditors(ctx: Ctx, userId: string): Promise<void> {
+  await ctx.redis.set(voidKey(ctx, userId), Date.now(), 'EX', EDITOR_CONNECT.expiresInSec);
+  await ctx.db.delete(editorTokens).where(eq(editorTokens.userId, userId));
+}
 
 function newUserCode(): string {
   const letters = Array.from(
@@ -73,6 +81,7 @@ export async function decideConnect(
     label: (JSON.parse(raw) as Pending).label,
     status: approve ? 'approved' : 'denied',
     userId,
+    decidedAt: Date.now(),
   };
   const set = await ctx.redis.set(
     deviceKey(ctx, hash),
@@ -93,6 +102,8 @@ export async function claimToken(ctx: Ctx, deviceCode: string): Promise<ClaimEdi
   if (!raw) return { status: 'expired' };
   const p = JSON.parse(raw) as Pending;
   if (p.status !== 'approved' || !p.userId) return { status: 'denied' };
+  const voided = Number(await ctx.redis.get(voidKey(ctx, p.userId)));
+  if (voided >= (p.decidedAt ?? 0) && voided > 0) return { status: 'denied' };
   const [owner] = await ctx.db
     .select({ id: user.id, name: user.name })
     .from(user)

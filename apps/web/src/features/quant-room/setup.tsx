@@ -194,6 +194,7 @@ export function QuantRoomSetup({
       }),
     onSuccess: (pad) => {
       void qc.invalidateQueries({ queryKey: qk.pads });
+      void qc.invalidateQueries({ queryKey: qk.interviews });
       if (onCreated) onCreated(pad);
       else router.push(`/pads/${pad.id}`);
     },
@@ -257,7 +258,7 @@ export function QuantRoomSetup({
         className="stable-gutter min-w-0 rounded-lg border border-border bg-surface max-lg:order-1 lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto"
         data-testid="quant-room-setup"
       >
-        {header && <div className="border-b border-border p-4">{header}</div>}
+        {header && <div className="border-b border-border p-4 max-lg:hidden">{header}</div>}
         <div className="border-b border-border p-4">
           <div className="flex items-baseline justify-between gap-2">
             <h2
