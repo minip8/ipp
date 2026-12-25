@@ -1,8 +1,9 @@
 'use client';
 import type { DrillHistory } from '@ipp/contracts';
 import { type QueryClient, useQueryClient } from '@tanstack/react-query';
+import { forgetAttemptDrafts, forgetDraftsOf } from '@/features/quiz/drafts';
 import { api } from '@/lib/api';
-import { qk } from '@/lib/queries';
+import { qk, useKnownMe } from '@/lib/queries';
 import {
   alreadyGone,
   NO_HISTORY,
@@ -27,6 +28,7 @@ export function useDeleteAttempt() {
       } catch (e) {
         if (!alreadyGone(e)) throw e;
       }
+      forgetAttemptDrafts(id);
       qc.setQueriesData<QuizHistoryPages>({ queryKey: qk.attempts }, (old) =>
         withoutAttempt(old, id),
       );
@@ -37,8 +39,10 @@ export function useDeleteAttempt() {
 
 export function useClearQuizHistory() {
   const qc = useQueryClient();
+  const me = useKnownMe();
   return async () => {
     await api.clearQuizHistory();
+    if (me) forgetDraftsOf(me.id);
     qc.setQueriesData<QuizHistoryPages>({ queryKey: qk.attempts }, NO_HISTORY);
     qc.removeQueries({ queryKey: ['quiz', 'attempt'] });
     qc.removeQueries({ queryKey: ['quiz', 'question'] });

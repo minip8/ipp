@@ -33,7 +33,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { AiKeyPrompt } from '@/features/ai-key/ai-key-prompt';
 import { ApiRequestError, api } from '@/lib/api';
 import { formatRelative, humanize, plural } from '@/lib/format';
-import { hasNothingToShow, qk, useAiKey } from '@/lib/queries';
+import { hasNothingToShow, qk, useAiKey, useMe } from '@/lib/queries';
 import { practiceHref, topicsOf, trackForTopic } from '@/lib/track';
 import { useTrack } from '@/lib/track-hooks';
 import { cn } from '@/lib/utils';
@@ -59,6 +59,7 @@ import {
   subtopicNeighbours,
   summariseSubtopics,
 } from './bank-logic';
+import { bankDrafts, type DraftStore } from './drafts';
 import {
   type Draft,
   draftForKey,
@@ -146,6 +147,8 @@ export function QuestionBank({ topic }: { topic: string }) {
   const [keep, setKeep] = useState<Set<string>>(() => new Set(selected ? [selected] : []));
   const [session, setSession] = useState<Record<string, Local>>({});
   const [query, setQuery] = useState('');
+  const me = useMe();
+  const kept = useMemo(() => bankDrafts(me.data?.id), [me.data?.id]);
 
   const items = bank.data?.items ?? [];
   const list = useMemo(
@@ -538,6 +541,7 @@ export function QuestionBank({ topic }: { topic: string }) {
                         [item.question.id]: { ...s[item.question.id], ...patch },
                       }))
                     }
+                    kept={kept}
                     focus={focusId === item.question.id}
                     onGo={(id) => open(id, 'replace')}
                     onAnswered={onAnswered}
@@ -585,6 +589,7 @@ function QuestionPane({
   practise,
   local,
   setLocal,
+  kept,
   focus,
   onGo,
   onAnswered,
@@ -597,6 +602,7 @@ function QuestionPane({
   practise: string | null;
   local: Local;
   setLocal: (patch: Local) => void;
+  kept: DraftStore;
   focus: boolean;
   onGo: (id: string) => void;
   onAnswered: (questionId: string, response: QuizResponse, feedback: AnswerFeedback) => void;
@@ -614,10 +620,26 @@ function QuestionPane({
   const waitingForPrior =
     item.status !== 'unanswered' && detail.isPending && !local.feedback && !local.retry;
 
-  const prior = local.retry ? undefined : detail.data;
+  // What a draft would replace; undefined until that is known.
+  const recorded = detail.data
+    ? detail.data.response
+    : item.status === 'unanswered'
+      ? null
+      : undefined;
+  const untouched = !local.draft && !local.feedback && local.retry === undefined;
+  const restored = useMemo(
+    () => (untouched && recorded !== undefined ? kept.load(q, recorded) : null),
+    [untouched, recorded, kept, q],
+  );
+  // An unsent draft on a question answered before was a second go at it.
+  const retry = local.retry || Boolean(restored && recorded);
+
+  const prior = retry ? undefined : detail.data;
   const feedback = local.feedback ?? prior?.feedback ?? undefined;
   const draft =
-    local.draft ?? (prior?.response ? draftFromResponse(q, prior.response) : emptyDraft(q));
+    local.draft ??
+    restored ??
+    (prior?.response ? draftFromResponse(q, prior.response) : emptyDraft(q));
   const locked = Boolean(feedback);
   const settled = Boolean(feedback && !feedback.needsSelfGrade);
   const response = toResponse(draft);
@@ -638,6 +660,7 @@ function QuestionPane({
     mutationFn: (r: QuizResponse) => api.answerQuestion(q.id, r),
     onSuccess: (fb, r) => {
       if (q.type === 'short') void qc.invalidateQueries({ queryKey: qk.aiKey });
+      kept.drop(q.id);
       onAnswered(q.id, r, fb);
       setGrading(null);
       requestAnimationFrame(() => revealOnNarrow(feedbackRef.current));
@@ -652,7 +675,10 @@ function QuestionPane({
   useEffect(() => {
     if (focus) headingRef.current?.focus({ preventScroll: true });
   }, [focus]);
-  const setDraft = (d: Draft) => setLocal({ draft: d });
+  const setDraft = (d: Draft) => {
+    setLocal({ draft: d, retry: retry || undefined });
+    if (recorded !== undefined) kept.save(q, d, recorded);
+  };
   const again = () => {
     submit.reset();
     setLocal({ retry: true, feedback: undefined, draft: emptyDraft(q) });

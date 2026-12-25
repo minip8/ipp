@@ -1,6 +1,7 @@
 import {
   type AnswerFeedback,
   type Language,
+  NUMERIC_INPUT_MAX,
   type OutputAnswer,
   type PublicQuizQuestion,
   parseNumeric,
@@ -46,6 +47,36 @@ export function isEmptyDraft(q: PublicQuizQuestion, d: Draft | undefined): boole
   if (d.type === 'short') return !d.text.trim();
   if (d.type === 'numeric') return !d.value.trim();
   return JSON.stringify(d) === JSON.stringify(emptyDraft(q));
+}
+
+/** A draft read back from storage, or null when it does not fit the question as it is now. */
+export function parseDraft(q: PublicQuizQuestion, raw: unknown): Draft | null {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  if (r.type !== q.type) return null;
+  const isChoice = (v: unknown): v is string =>
+    typeof v === 'string' && Boolean(q.choices?.some((c) => c.id === v));
+  switch (q.type) {
+    case 'single':
+      return isChoice(r.choice) ? { type: 'single', choice: r.choice } : null;
+    case 'multiple':
+      return Array.isArray(r.choices) && r.choices.every(isChoice)
+        ? { type: 'multiple', choices: r.choices }
+        : null;
+    case 'output': {
+      const kind = outputKindsFor(q.code?.language ?? 'cpp').find((k) => k.kind === r.kind)?.kind;
+      return kind && typeof r.output === 'string'
+        ? { type: 'output', kind, output: r.output }
+        : null;
+    }
+    case 'short':
+      return typeof r.text === 'string'
+        ? { type: 'short', text: r.text.slice(0, SHORT_MAX) }
+        : null;
+    case 'numeric':
+      return typeof r.value === 'string'
+        ? { type: 'numeric', value: r.value.slice(0, NUMERIC_INPUT_MAX) }
+        : null;
+  }
 }
 
 export function draftFromResponse(q: PublicQuizQuestion, r: QuizResponse | undefined): Draft {
@@ -117,14 +148,14 @@ export function unsavedAnswers(
   return questions.flatMap((question) => {
     const draft = drafts[question.id];
     const response = draft ? toResponse(draft) : null;
-    const same = JSON.stringify(response) === JSON.stringify(savedForm(question, saved));
+    const same = JSON.stringify(response) === answerForm(question, saved[question.id]);
     return response && !same ? [{ question, response }] : [];
   });
 }
 
-/** What the server holds, in the form `toResponse` gives, so that the two compare. */
-const savedForm = (q: PublicQuizQuestion, saved: Readonly<Record<string, QuizResponse>>) =>
-  toResponse(draftFromResponse(q, saved[q.id]));
+/** A recorded answer as the JSON of what `toResponse` gives, so that the two compare. */
+export const answerForm = (q: PublicQuizQuestion, r: QuizResponse | null | undefined) =>
+  r ? JSON.stringify(toResponse(draftFromResponse(q, r))) : null;
 
 /** The answers and feedback in `attempt` that `known` lacks, or null when there are none. */
 export function newsIn(
