@@ -86,6 +86,44 @@ export function quizRoutes(ctx: Ctx) {
     return new Map(rows.map((a) => [a.questionId, a]));
   }
 
+  /**
+   * Open questions are left out (they are talked through in an interview now), and so is what the
+   * bank has dropped since.
+   */
+  async function retryAttempt(id: string, userId: string): Promise<AttemptRow> {
+    const from = await loadAttempt(id, userId);
+    if (from.status !== 'finished')
+      throw conflict('attempt_active', 'Finish this quiz before practising what it missed');
+    const answers = await answersOf(from.id);
+    const missed = from.questionIds.filter((q) => !answers.get(q)?.correct);
+    const rows = missed.length
+      ? await db
+          .select({ id: quizQuestions.id, topic: quizQuestions.topic })
+          .from(quizQuestions)
+          .where(
+            and(
+              inArray(quizQuestions.id, missed),
+              eq(quizQuestions.active, true),
+              ne(quizQuestions.type, 'short'),
+            ),
+          )
+      : [];
+    if (rows.length === 0)
+      throw conflict('nothing_to_retry', 'None of the missed questions can be practised again');
+    const topicOf = new Map(rows.map((q) => [q.id, q.topic]));
+    const [attempt] = await db
+      .insert(quizAttempts)
+      .values({
+        userId,
+        mode: 'practice',
+        topics: [...new Set(topicOf.values())],
+        questionIds: missed.filter((q) => topicOf.has(q)),
+      })
+      .returning();
+    if (!attempt) throw new Error('attempt insert failed');
+    return attempt;
+  }
+
   async function view(attempt: AttemptRow): Promise<QuizAttempt> {
     const [qs, answers] = await Promise.all([
       questionsOf(attempt.questionIds),
@@ -173,6 +211,10 @@ export function quizRoutes(ctx: Ctx) {
   r.post('/quiz/attempts', async (c) => {
     const user = requireAccount(c);
     const body = await parseBody(c, CreateAttemptRequest);
+    if ('retryOf' in body) {
+      await refuseDuringQuantInterview(ctx, user.id);
+      return c.json(await view(await retryAttempt(body.retryOf, user.id)));
+    }
     const topics = [...new Set(body.topics)];
     const known = await db
       .select({ slug: quizTopics.slug })

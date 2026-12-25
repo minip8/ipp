@@ -29,6 +29,7 @@ import { useTrack } from '@/lib/track-hooks';
 import { cn } from '@/lib/utils';
 import { questionHref } from './bank-logic';
 import {
+  draftFromResponse,
   formatCorrect,
   formatResponse,
   GRADED_BY_LABEL,
@@ -42,7 +43,7 @@ import {
   summarySegments,
   TYPE_LABEL,
 } from './logic';
-import { PHONE_FIT, QuestionCode } from './question';
+import { ChoiceList, PHONE_FIT, QuestionCode } from './question';
 
 type RowOutcome = Outcome | 'unanswered';
 
@@ -131,6 +132,8 @@ function ReviewItem({
   const outcome = rowOutcome(q, attempt, f);
   const [open, setOpen] = useState(outcome !== 'correct');
   const yours = formatResponse(q, attempt.responses[q.id]);
+  const draft = draftFromResponse(q, attempt.responses[q.id]);
+  const chosen = draft.type === 'single' || draft.type === 'multiple' ? draft : null;
   const mono = q.type === 'output';
   const yoursAs = mono ? 'mono' : q.type === 'short' ? 'plain' : 'text';
   const showFullPrompt =
@@ -167,24 +170,33 @@ function ReviewItem({
         <div className="space-y-4 px-4 pb-5 sm:pl-13 max-sm:px-3">
           {showFullPrompt && <MathMarkdown className="text-base">{q.prompt}</MathMarkdown>}
           {q.code && <QuestionCode q={q} />}
-          <div className="grid gap-3 sm:grid-cols-2">
-            <AnswerBlock
-              label="Your answer"
-              text={yours}
-              as={yoursAs}
-              tone={outcome === 'correct' ? 'ok' : outcome === 'unanswered' ? undefined : 'bad'}
-            />
-            {f && (
+          {chosen ? (
+            <div>
+              {outcome === 'unanswered' && (
+                <p className="mb-2 text-sm text-fg-subtle italic">You did not answer</p>
+              )}
+              <ChoiceList q={q} draft={chosen} feedback={f} locked />
+            </div>
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2">
               <AnswerBlock
-                label={q.type === 'short' ? 'Reference answer' : 'Correct answer'}
-                text={formatCorrect(q, f)}
-                as={
-                  mono ? 'mono' : q.type === 'short' || q.type === 'numeric' ? 'markdown' : 'text'
-                }
-                tone="ok"
+                label="Your answer"
+                text={yours}
+                as={yoursAs}
+                tone={outcome === 'correct' ? 'ok' : outcome === 'unanswered' ? undefined : 'bad'}
               />
-            )}
-          </div>
+              {f && (
+                <AnswerBlock
+                  label={q.type === 'short' ? 'Reference answer' : 'Correct answer'}
+                  text={formatCorrect(q, f)}
+                  as={
+                    mono ? 'mono' : q.type === 'short' || q.type === 'numeric' ? 'markdown' : 'text'
+                  }
+                  tone="ok"
+                />
+              )}
+            </div>
+          )}
           {f?.feedback && (
             <div>
               <p className="mb-1 text-2xs font-medium tracking-wider text-fg-subtle uppercase">
@@ -236,7 +248,7 @@ export function QuizResults({ attempt }: { attempt: QuizAttempt }) {
   const score =
     attempt.score ??
     (rows.length ? rows.reduce((s, r) => s + (r.f?.score ?? 0), 0) / rows.length : 0);
-  const missed = rows.filter((r) => r.outcome !== 'correct');
+  const missed = rows.filter((r) => r.outcome !== 'correct' && r.q.type !== 'short');
   const duration = attempt.finishedAt
     ? (Date.parse(attempt.finishedAt) - Date.parse(attempt.startedAt)) / 1000
     : null;
@@ -256,13 +268,7 @@ export function QuizResults({ attempt }: { attempt: QuizAttempt }) {
   const discussion = attempt.mode === 'discussion';
   const interview = interviewTopics(attempt.topics);
   const retry = useMutation({
-    mutationFn: () =>
-      api.createAttempt({
-        topics: [...new Set(missed.map((r) => r.q.topic))],
-        mode: 'practice',
-        count: Math.max(missed.length, 3),
-        focusWeak: true,
-      }),
+    mutationFn: () => api.createAttempt({ retryOf: attempt.id }),
     onSuccess: (a) => {
       qc.setQueryData(qk.attempt(a.id), a);
       qc.invalidateQueries({ queryKey: qk.attempts });
@@ -365,7 +371,7 @@ export function QuizResults({ attempt }: { attempt: QuizAttempt }) {
                 disabled={retry.isPending}
               >
                 {retry.isPending ? <Spinner /> : <RotateCcwIcon />}
-                Practice missed questions
+                Practice {plural(missed.length, 'missed question')}
               </Button>
             )
           )}

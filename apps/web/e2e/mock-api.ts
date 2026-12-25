@@ -862,6 +862,16 @@ export class MockBackend {
     }
     if (path === '/api/quiz/attempts' && method === 'POST') {
       const req = CreateAttemptRequest.parse(body);
+      if ('retryOf' in req) {
+        const from = this.attempts.get(req.retryOf);
+        if (!from) return this.status(404, 'not_found', 'Attempt not found');
+        const right = new Set(from.feedback.filter((f) => f.correct).map((f) => f.questionId));
+        const questions = from.questions.filter((q) => q.type !== 'short' && !right.has(q.id));
+        const topics = [...new Set(questions.map((q) => q.topic))];
+        const a = makeAttempt({ id: uuid(), mode: 'practice', topics, questions });
+        this.attempts.set(a.id, a);
+        return a;
+      }
       const onTopics = new Set(
         this.quizRoadmap
           .filter((t) => req.topics.includes(t.slug))

@@ -307,4 +307,39 @@ describe('quiz', () => {
     );
     expect(random.questions).toHaveLength(3);
   });
+
+  it('a retry asks exactly what a finished attempt of the same user missed', async () => {
+    const c = await user('Retry');
+    const a = QuizAttempt.parse(
+      (await c.post('/api/quiz/attempts', { topics: ['test-topic'], mode: 'exam', count: 4 })).json,
+    );
+    await c.post(`/api/quiz/attempts/${a.id}/answers`, {
+      questionId: 'tq-single',
+      response: { type: 'single', choice: 'a' },
+    });
+    await c.post(`/api/quiz/attempts/${a.id}/answers`, {
+      questionId: 'tq-output',
+      response: RIGHT['tq-output'],
+    });
+    const retry = (who: Client) => who.post('/api/quiz/attempts', { retryOf: a.id });
+    // While the exam is open, a retry would tell which answers are wrong.
+    expect((await retry(c)).status).toBe(409);
+    await c.post(`/api/quiz/attempts/${a.id}/finish`);
+    expect((await retry(await user('Other', false))).status).toBe(404);
+
+    const res = await retry(c);
+    const next = QuizAttempt.parse(res.json);
+    expect(next).toMatchObject({ mode: 'practice', status: 'active', topics: ['test-topic'] });
+    expect(next.questions.map((q) => q.id).sort()).toEqual(['tq-multiple', 'tq-single']);
+    noLeak(res.text);
+
+    for (const id of ['tq-multiple', 'tq-single'] as const)
+      await c.post(`/api/quiz/attempts/${next.id}/answers`, {
+        questionId: id,
+        response: RIGHT[id],
+      });
+    await c.post(`/api/quiz/attempts/${next.id}/finish`);
+    const nothing = await c.post('/api/quiz/attempts', { retryOf: next.id });
+    expect(nothing.status).toBe(409);
+  });
 });

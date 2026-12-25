@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { toast } from 'sonner';
 import { MathMarkdown } from '@/components/math-markdown';
 import { ErrorState, InlineError, useRetryCountdown } from '@/components/states';
 import { Badge } from '@/components/ui/badge';
@@ -30,7 +31,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { AiKeyPrompt } from '@/features/ai-key/ai-key-prompt';
 import { rejectedTitle } from '@/features/ai-key/logic';
 import { DeleteAttemptButton } from '@/features/delete-history/delete-attempt-button';
-import { ApiRequestError, api } from '@/lib/api';
+import { ApiRequestError, api, errorMessage } from '@/lib/api';
 import { humanize, plural } from '@/lib/format';
 import { hasNothingToShow, qk, useAiKey } from '@/lib/queries';
 import { practiceHref } from '@/lib/track';
@@ -45,6 +46,8 @@ import {
   outcomeOf,
   resumeIndex,
   toResponse,
+  type UnsavedAnswer,
+  unsavedAnswers,
 } from './logic';
 import { ProgressSegments, type SegState } from './progress';
 import {
@@ -170,8 +173,13 @@ function QuizFlow({ attempt }: { attempt: QuizAttempt }) {
   const response = toResponse(draft);
   // A typed number that cannot be sent: Submit explains why instead of sending it.
   const unsendable = isUnsendable(draft);
-  const savedSame =
-    exam && response !== null && JSON.stringify(responses[q.id]) === JSON.stringify(response);
+  const unsaved = useMemo(
+    () => (exam ? unsavedAnswers(qs, drafts, responses) : []),
+    [exam, qs, drafts, responses],
+  );
+  const savedSame = exam && response !== null && !unsaved.some((u) => u.question.id === q.id);
+  /** Left behind on another question, so nothing on screen offers to save them. */
+  const leftUnsaved = unsaved.filter((u) => u.question.id !== q.id).length;
 
   const stateOf = useCallback(
     (qq: PublicQuizQuestion): SegState => {
@@ -190,6 +198,8 @@ function QuizFlow({ attempt }: { attempt: QuizAttempt }) {
     return c;
   }, [qs, stateOf]);
   const unanswered = qs.length - counts.answered;
+  // Finishing saves what was chosen, so only the rest is really left out.
+  const blank = unanswered - unsaved.filter((u) => !responses[u.question.id]).length;
   const allSettled = exam
     ? unanswered === 0
     : qs.every((qq) => feedback[qq.id] && !feedback[qq.id]?.needsSelfGrade);
@@ -208,6 +218,45 @@ function QuizFlow({ attempt }: { attempt: QuizAttempt }) {
     qc.setQueryData<QuizAttempt>(qk.attempt(attempt.id), (old) =>
       old ? { ...old, ...patch } : old,
     );
+  const recordResponse = (id: string, r: QuizResponse) => {
+    setResponses((all) => ({ ...all, [id]: r }));
+    qc.setQueryData<QuizAttempt>(qk.attempt(attempt.id), (old) =>
+      old ? { ...old, responses: { ...old.responses, [id]: r } } : old,
+    );
+  };
+
+  // An exam's answers can be changed until it is finished, so a chosen one is saved whenever its
+  // question is left. One at a time: a changed answer must not arrive before the one it replaces.
+  const autosave = useMutation({
+    scope: { id: `quiz-answers-${attempt.id}` },
+    mutationFn: ({ question, response: r }: UnsavedAnswer) =>
+      api.submitAnswer(attempt.id, { questionId: question.id, response: r }),
+    onSuccess: (_, { question, response: r }) => recordResponse(question.id, r),
+  });
+  const leaveFor = (i: number) => {
+    const here = unsaved.find((u) => u.question.id === q.id);
+    if (here) autosave.mutate(here);
+    go(i);
+  };
+  const onScreen = useRef<string | null>(q.id);
+  onScreen.current = q.id;
+  const leaving = useRef(unsaved);
+  leaving.current = unsaved;
+  useEffect(
+    () => () => {
+      // Left through a link: nobody is here to retry, so say when it did not work.
+      for (const u of leaving.current)
+        void api
+          .submitAnswer(attempt.id, { questionId: u.question.id, response: u.response })
+          .then(() => qc.invalidateQueries({ queryKey: qk.attempt(attempt.id) }))
+          .catch((e) => {
+            // The attempt was deleted or finished: there is nothing left to save it to.
+            if (e instanceof ApiRequestError && (e.isNotFound || e.status === 409)) return;
+            toast.error('An answer of your exam was not saved', { description: errorMessage(e) });
+          });
+    },
+    [attempt.id, qc],
+  );
 
   const submit = useMutation({
     mutationFn: (vars: { question: PublicQuizQuestion; response: QuizResponse }) =>
@@ -215,9 +264,9 @@ function QuizFlow({ attempt }: { attempt: QuizAttempt }) {
     onSuccess: (res, { question, response: r }) => {
       if (question.type === 'short') void qc.invalidateQueries({ queryKey: qk.aiKey });
       const nextResponses = { ...responses, [question.id]: r };
-      setResponses(nextResponses);
+      recordResponse(question.id, r);
       if ('recorded' in res) {
-        syncCache({ responses: nextResponses });
+        if (onScreen.current !== question.id) return;
         const after = qs.findIndex((qq, i) => i > index && !nextResponses[qq.id]);
         const before = qs.findIndex((qq) => !nextResponses[qq.id]);
         const target = after !== -1 ? after : before;
@@ -225,7 +274,7 @@ function QuizFlow({ attempt }: { attempt: QuizAttempt }) {
       } else {
         const nextFeedback = { ...feedback, [question.id]: res };
         setFeedback(nextFeedback);
-        syncCache({ responses: nextResponses, feedback: Object.values(nextFeedback) });
+        syncCache({ feedback: Object.values(nextFeedback) });
       }
       setGrading(null);
     },
@@ -234,7 +283,10 @@ function QuizFlow({ attempt }: { attempt: QuizAttempt }) {
   const submitWait = useRetryCountdown(submit.error);
 
   const finish = useMutation({
-    mutationFn: () => api.finishAttempt(attempt.id),
+    mutationFn: async () => {
+      for (const u of unsaved) await autosave.mutateAsync(u);
+      return api.finishAttempt(attempt.id);
+    },
     onSuccess: (a) => {
       qc.setQueryData(qk.attempt(a.id), a);
       qc.invalidateQueries({ queryKey: qk.attempts });
@@ -309,7 +361,7 @@ function QuizFlow({ attempt }: { attempt: QuizAttempt }) {
         return;
       if (e.key === 'ArrowRight' || e.key === 'j' || e.key === 'ArrowLeft' || e.key === 'k') {
         e.preventDefault();
-        go(e.key === 'ArrowRight' || e.key === 'j' ? index + 1 : index - 1);
+        leaveFor(e.key === 'ArrowRight' || e.key === 'j' ? index + 1 : index - 1);
         return;
       }
       if (locked) return;
@@ -353,7 +405,9 @@ function QuizFlow({ attempt }: { attempt: QuizAttempt }) {
         >
           <ArrowLeftIcon className="size-3.5" /> Practice
         </Link>
-        <span className="text-xs text-fg-subtle">Progress is saved</span>
+        <span className="text-xs text-fg-subtle">
+          {autosave.isPending ? 'Saving…' : leftUnsaved > 0 ? null : 'Progress is saved'}
+        </span>
         <DeleteAttemptButton
           attempt={attempt}
           topics={topicLine}
@@ -381,7 +435,7 @@ function QuizFlow({ attempt }: { attempt: QuizAttempt }) {
           </span>
         </div>
         <div className="mt-3">
-          <ProgressSegments questions={qs} index={index} stateOf={stateOf} onJump={go} />
+          <ProgressSegments questions={qs} index={index} stateOf={stateOf} onJump={leaveFor} />
         </div>
         <p className="mt-2.5 text-xs text-fg-muted tabular">
           {exam
@@ -448,13 +502,32 @@ function QuizFlow({ attempt }: { attempt: QuizAttempt }) {
         )}
 
         <InlineError error={submit.error ?? finish.error} className="mt-4" />
+        {leftUnsaved > 0 && !autosave.isPending && (
+          <div
+            role="alert"
+            className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-bad/30 bg-bad-soft px-3 py-2 text-sm text-bad-text"
+          >
+            <span className="min-w-0 flex-1">
+              {plural(leftUnsaved, 'answer')} on other questions could not be saved.
+            </span>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => {
+                for (const u of unsaved) autosave.mutate(u);
+              }}
+            >
+              Save now
+            </Button>
+          </div>
+        )}
 
         <div className={cn('mt-6 flex items-center gap-2 border-t border-border pt-4', ACTION_BAR)}>
           <Button
             variant="ghost"
             size="sm"
             className="max-sm:h-10 max-sm:px-3"
-            onClick={() => go(index - 1)}
+            onClick={() => leaveFor(index - 1)}
             disabled={index === 0}
             aria-label="Previous question"
           >
@@ -475,7 +548,7 @@ function QuizFlow({ attempt }: { attempt: QuizAttempt }) {
               variant="ghost"
               size="sm"
               className="max-sm:h-10 max-sm:px-3"
-              onClick={() => go(index + 1)}
+              onClick={() => leaveFor(index + 1)}
               aria-label="Next question"
             >
               <span className="hidden sm:inline">Next</span> <ChevronRightIcon />
@@ -541,8 +614,8 @@ function QuizFlow({ attempt }: { attempt: QuizAttempt }) {
           <DialogHeader>
             <DialogTitle>Finish this quiz?</DialogTitle>
             <DialogDescription>
-              {unanswered > 0
-                ? `You have ${plural(unanswered, 'unanswered question')}. Unanswered questions count as incorrect.`
+              {blank > 0
+                ? `You have ${plural(blank, 'unanswered question')}. Unanswered questions count as incorrect.`
                 : exam
                   ? 'You have answered every question. You will see your score and the explanations next.'
                   : 'You will see your score and a review of every answer.'}

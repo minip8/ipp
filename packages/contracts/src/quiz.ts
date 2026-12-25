@@ -192,7 +192,7 @@ export const DiscussionTurn = z.object({
 });
 export type DiscussionTurn = z.infer<typeof DiscussionTurn>;
 
-export const CreateAttemptRequest = z.object({
+export const NewAttemptRequest = z.object({
   topics: z.array(Slug).min(1),
   difficulty: QuizDifficulty.optional(),
   count: z.int().min(1).max(50).default(10),
@@ -206,6 +206,12 @@ export const CreateAttemptRequest = z.object({
    */
   nodes: z.array(Slug).min(1).max(20).optional(),
 });
+export type NewAttemptRequest = z.infer<typeof NewAttemptRequest>;
+
+/** A practice quiz of the questions a finished attempt did not get right. The server picks them. */
+const RetryAttemptRequest = z.strictObject({ retryOf: z.uuid() });
+
+export const CreateAttemptRequest = z.union([RetryAttemptRequest, NewAttemptRequest]);
 export type CreateAttemptRequest = z.infer<typeof CreateAttemptRequest>;
 
 export const QuizResponse = z.discriminatedUnion('type', [

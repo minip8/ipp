@@ -97,7 +97,58 @@ test.describe('quizzes', () => {
 
     await expect(page.getByTestId('quiz-score')).toBeVisible();
     await expect(page.getByText('3 of 4 questions correct')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Practice missed questions' })).toBeVisible();
+    await page.getByRole('button', { name: 'Practice 1 missed question' }).click();
+    await expect(page.getByTestId('quiz-counter')).toHaveText('Question 1 of 1');
+    await expect(page.getByRole('checkbox', { name: /opposite orders/ })).toBeVisible();
+  });
+
+  test('an exam saves a chosen answer by whichever way its question is left', async ({ page }) => {
+    const backend = await setup(page, (b) => {
+      b.quizMode = 'exam';
+    });
+    await page.goto(`/quiz/${QUIZ_ATTEMPT_ID}`);
+    const saved = () =>
+      backend.requests
+        .filter((r) => r.path.endsWith('/answers'))
+        .map((r) => (r.body as { questionId: string }).questionId);
+
+    await page.getByRole('radio', { name: /page fault/ }).click();
+    backend.fail(/POST .*\/answers$/, 429, { error: { code: 'rate_limited', message: 'Wait.' } });
+    await page.getByRole('button', { name: 'Next question' }).click();
+    await expect(page.getByTestId('quiz-counter')).toHaveText('Question 2 of 4');
+    await expect(page.getByText('1 answer on other questions could not be saved.')).toBeVisible();
+    await page.getByRole('button', { name: 'Save now' }).click();
+    await expect(page.getByRole('button', { name: 'Question 1: Answered' })).toBeVisible();
+
+    await page.getByRole('checkbox', { name: /opposite orders/ }).click();
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByRole('button', { name: 'Question 2: Answered' })).toBeVisible();
+    // Going past an answer that is saved already sends nothing.
+    await page.getByRole('button', { name: 'Question 1: Answered' }).click();
+    await page.getByRole('button', { name: 'Question 3: Not answered' }).click();
+    expect(saved()).toHaveLength(3);
+
+    await page.getByRole('radio', { name: /Undefined behaviour/ }).click();
+    await page.getByRole('button', { name: 'Finish quiz' }).first().click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toContainText('1 unanswered question');
+    await dialog.getByRole('button', { name: 'Finish quiz' }).click();
+    await expect(page.getByTestId('quiz-score')).toBeVisible();
+    expect(saved()).toHaveLength(4);
+  });
+
+  test('an exam answer chosen last is saved when the page is left through a link', async ({
+    page,
+  }) => {
+    const backend = await setup(page, (b) => {
+      b.quizMode = 'exam';
+    });
+    await page.goto(`/quiz/${QUIZ_ATTEMPT_ID}`);
+    await page.getByRole('radio', { name: /page fault/ }).click();
+    await page.getByRole('link', { name: 'Practice', exact: true }).first().click();
+    await expect
+      .poll(() => backend.requests.filter((r) => r.path.endsWith('/answers')).length)
+      .toBe(1);
   });
 
   test('exam mode withholds feedback until the end', async ({ page }) => {

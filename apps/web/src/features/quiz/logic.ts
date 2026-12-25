@@ -99,6 +99,26 @@ export function numericProblem(value: string): string | null {
 }
 
 /** Something is typed that Submit cannot send: it shows `numericProblem` instead. */
+export type UnsavedAnswer = { question: PublicQuizQuestion; response: QuizResponse };
+
+/** The answers of an exam that could be sent and differ from what the server has. */
+export function unsavedAnswers(
+  questions: readonly PublicQuizQuestion[],
+  drafts: Readonly<Record<string, Draft>>,
+  saved: Readonly<Record<string, QuizResponse>>,
+): UnsavedAnswer[] {
+  return questions.flatMap((question) => {
+    const draft = drafts[question.id];
+    const response = draft ? toResponse(draft) : null;
+    const same = JSON.stringify(response) === JSON.stringify(savedForm(question, saved));
+    return response && !same ? [{ question, response }] : [];
+  });
+}
+
+/** What the server holds, in the form `toResponse` gives, so that the two compare. */
+const savedForm = (q: PublicQuizQuestion, saved: Readonly<Record<string, QuizResponse>>) =>
+  toResponse(draftFromResponse(q, saved[q.id]));
+
 export const isUnsendable = (d: Draft) => d.type === 'numeric' && numericProblem(d.value) !== null;
 
 /** A value with the question's unit (always a word, never `%`) after it: `6 rolls`. */
