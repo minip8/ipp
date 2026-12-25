@@ -1,6 +1,7 @@
 import {
   type AnswerFeedback,
   numericMatches,
+  numericOverRounded,
   type OutputAnswer,
   type PublicQuizQuestion,
   parseNumeric,
@@ -60,7 +61,11 @@ function outputAnswersMatch(expected: OutputAnswer, given: OutputAnswer): boolea
 interface AutoGrade {
   score: number;
   correct: boolean;
+  /** Shown with the verdict, never before it: an exam holds both back until it is finished. */
+  feedback?: string;
 }
+
+const OVER_ROUNDED = 'Close: give at least 3 significant figures.';
 
 export function gradeAuto(q: QuizQuestion, r: QuizResponse): AutoGrade | null {
   if (q.type === 'single' && r.type === 'single') {
@@ -84,6 +89,8 @@ export function gradeAuto(q: QuizQuestion, r: QuizResponse): AutoGrade | null {
     const expected = parseNumeric(String(q.answer));
     const given = parseNumeric(r.value);
     const correct = !!expected && !!given && numericMatches(expected, given, q.tolerance);
+    if (!correct && expected && given && numericOverRounded(expected, given, q.tolerance))
+      return { score: 0, correct, feedback: OVER_ROUNDED };
     return { score: correct ? 1 : 0, correct };
   }
   return null;

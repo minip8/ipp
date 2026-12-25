@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { NUMERIC_INPUT_MAX, numericMatches, numericToNumber, parseNumeric } from '../src';
+import {
+  NUMERIC_INPUT_MAX,
+  numericMatches,
+  numericOverRounded,
+  numericToNumber,
+  parseNumeric,
+} from '../src';
 
 const p = (s: string) => {
   const v = parseNumeric(s);
@@ -96,5 +102,43 @@ describe('numericMatches', () => {
     expect(matches('0.5', '11/20', { abs: 0.05 })).toBe(true);
     expect(matches('0.5', '0.56', { abs: 0.05 })).toBe(false);
     expect(matches('100', '104', { abs: 1, rel: 0.05 })).toBe(true);
+  });
+});
+
+describe('numericOverRounded', () => {
+  const over = (answer: string, given: string, tolerance?: { abs?: number; rel?: number }) =>
+    numericOverRounded(p(answer), p(given), tolerance);
+
+  it('is the answer to one or two significant figures, whatever its size or sign', () => {
+    for (const [answer, given] of [
+      ['0.367879', '0.37'],
+      ['0.367879', '0.4'],
+      ['0.367879', '37%'],
+      ['-0.367879', '-0.37'],
+      ['5/36', '0.14'],
+      ['1234.5', '1200'],
+      ['12.34', '12'],
+      ['0.0951', '0.1'],
+      ['1/300', '0.0033'],
+      ['2.25', '2.3'],
+    ] as const)
+      expect(over(answer, given), `${given} for ${answer}`).toBe(true);
+  });
+
+  it('is not any other wrong answer, nor one that three figures would not have saved', () => {
+    for (const [answer, given] of [
+      ['0.367879', '0.36'],
+      ['0.367879', '5'],
+      ['0.367879', '-0.37'],
+      ['0.367879', '3.7'],
+      ['0.367879', '37/100'],
+      ['0.367879', '0.368'],
+      ['0.5001', '0.5'],
+      ['1234', '1200'],
+      ['0', '0.1'],
+      ['1/3', '0'],
+    ] as const)
+      expect(over(answer, given), `${given} for ${answer}`).toBe(false);
+    expect(over('0.367879', '0.37', { abs: 0.001 })).toBe(false);
   });
 });
