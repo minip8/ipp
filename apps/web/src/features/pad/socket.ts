@@ -164,11 +164,28 @@ export class PadSocket {
     this.stopPing();
     this.pingTimer = setInterval(() => {
       if (Date.now() - this.lastMessageAt > this.o.silenceMs) {
-        this.ws?.close(4000, 'silent');
+        this.drop();
         return;
       }
       this.send({ type: 'ping' });
     }, this.o.pingMs);
+  }
+
+  /** Gives up on a link that went dead: its close event can take a minute to come. */
+  private drop() {
+    const ws = this.ws;
+    if (!ws) return;
+    ws.onclose = null;
+    ws.onmessage = null;
+    this.ws = null;
+    this.stopPing();
+    ws.close(4000, 'silent');
+    this.scheduleRetry();
+  }
+
+  /** Something sent at `since` was never answered: reconnect, unless the server is still talking. */
+  dropIfSilentSince(since: number) {
+    if (this.status === 'open' && this.lastMessageAt < since) this.drop();
   }
 
   private stopPing() {

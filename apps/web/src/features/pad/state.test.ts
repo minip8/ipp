@@ -290,3 +290,91 @@ describe('quant rounds', () => {
     expect(s.round?.questions.at(-1)?.prompt).toBe('Question 3');
   });
 });
+
+describe('catching up after the socket was down', () => {
+  const id = (n: number) => `00000000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`;
+  const at = (min: number) => `2026-01-01T00:${String(min).padStart(2, '0')}:00.000Z`;
+  const mine = (n: number, text: string) =>
+    msg({ id: id(n), role: 'candidate', userId: 'me', text, createdAt: at(n) });
+  const theirs = (n: number, text: string) => msg({ id: id(n), text, createdAt: at(n) });
+  const texts = (s: Parameters<typeof chatItems>[0]) =>
+    chatItems(s).map((i) =>
+      i.kind === 'message'
+        ? i.message.text
+        : i.kind === 'pending'
+          ? `${i.pending.text} (${i.pending.status})`
+          : `${i.text}…`,
+    );
+  const pending = (localId: string, text: string, status: 'sending' | 'queued') => ({
+    type: 'pending.add' as const,
+    message: { localId, text, via: 'text' as const, createdAt: at(0), status },
+  });
+  const play = (
+    state: ReturnType<typeof initPadState>,
+    actions: Parameters<typeof padReducer>[1][],
+  ) => actions.reduce(padReducer, state);
+
+  it('puts missed messages in their place and settles what was being sent', () => {
+    const s = play(initPadState({ ...detail, messages: [theirs(1, 'one')] }, 'me'), [
+      pending('a', 'arrived', 'sending'),
+      pending('b', 'lost', 'sending'),
+      { type: 'socket.dropped' },
+      pending('c', 'typed offline', 'queued'),
+      { type: 'catchup.start' },
+      // Live, after the reconnect and before the answer.
+      { type: 'event', event: { type: 'message.created', message: theirs(9, 'nine') } },
+      {
+        type: 'catchup.done',
+        detail: {
+          ...detail,
+          messages: [theirs(1, 'one'), mine(2, 'arrived'), theirs(3, 'three')],
+        },
+      },
+    ]);
+    expect(texts(s)).toEqual([
+      'one',
+      'arrived',
+      'lost (failed)',
+      'typed offline (queued)',
+      'three',
+      'nine',
+    ]);
+  });
+
+  it('keeps a change that arrived while the older answer was on its way', () => {
+    const joined = { userId: 'u2', name: 'Bo', role: 'collaborator' as const, guest: true };
+    const s = play(initPadState(detail, 'me'), [
+      { type: 'socket.dropped' },
+      { type: 'catchup.start' },
+      { type: 'event', event: { type: 'member.joined', member: joined } },
+      { type: 'pad.patch', patch: { language: 'python' } },
+      { type: 'catchup.done', detail: { ...detail, pad: { ...detail.pad, title: 'New' } } },
+    ]);
+    expect(s.pad).toMatchObject({ title: 'New', language: 'python' });
+    expect(s.members).toEqual([joined]);
+  });
+
+  it('never brings an ended pad back', () => {
+    const ended = { ...detail.pad, status: 'ended' as const, endedAt: at(5) };
+    const s = play(initPadState(detail, 'me'), [
+      { type: 'socket.dropped' },
+      { type: 'catchup.start' },
+      { type: 'pad.set', pad: { ...detail.pad, language: 'java' } },
+      { type: 'catchup.done', detail: { ...detail, pad: ended } },
+    ]);
+    expect(s.pad).toMatchObject({ status: 'ended', endedAt: at(5) });
+  });
+
+  it('does not undo a finished run, nor keep a reply that was cut off', () => {
+    const r = run({ status: 'finished' });
+    const s = play(initPadState(detail, 'me'), [
+      { type: 'event', event: { type: 'message.delta', messageId: id(7), delta: 'Half a rep' } },
+      { type: 'socket.dropped' },
+      { type: 'catchup.start' },
+      { type: 'event', event: { type: 'run.finished', run: r } },
+      { type: 'catchup.done', detail: { ...detail, runs: [{ ...r, status: 'running' }] } },
+    ]);
+    expect(s.runs).toEqual([r]);
+    expect(texts(s)).toEqual([]);
+  });
+});

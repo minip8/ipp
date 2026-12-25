@@ -1,7 +1,13 @@
 import { expect, type Page, test } from '@playwright/test';
-import { ENDED_PAD_ID, QUIZ_ATTEMPT_ID, REPORT_READY } from './fixtures';
+import {
+  ACTIVE_PAD_ID,
+  ENDED_PAD_ID,
+  makeMessage,
+  QUIZ_ATTEMPT_ID,
+  REPORT_READY,
+} from './fixtures';
 import { QROOM_GUEST, QROOM_HOST, QROOM_PAD_ID, QROOM_TOKEN } from './fixtures-quant-room';
-import { setup } from './helpers';
+import { collabLink, setup } from './helpers';
 import type { MockBackend } from './mock-api';
 
 const DOWN = { error: { code: 'bad_gateway', message: 'The server is not reachable right now.' } };
@@ -77,4 +83,79 @@ test('a failed assessment can be written again', async ({ page }) => {
   await expect(page.getByRole('list', { name: /Recommendation scale/ })).toBeVisible({
     timeout: 10_000,
   });
+});
+
+test.describe('a pad whose connection drops', () => {
+  const connected = (page: Page) =>
+    expect(page.getByRole('status', { name: 'Connected' })).toBeVisible({ timeout: 40_000 });
+  const missed = () => makeMessage({ role: 'interviewer', text: 'Said while you were away.' });
+
+  test('shows what happened meanwhile, and that the interview ended', async ({ page }) => {
+    const backend = await setup(page);
+    await page.goto(`/pads/${ACTIVE_PAD_ID}`);
+    await connected(page);
+    const d = backend.pads.get(ACTIVE_PAD_ID);
+    if (!d) throw new Error('no pad');
+    backend.pads.set(ACTIVE_PAD_ID, {
+      ...d,
+      messages: [...d.messages, missed()],
+      pad: { ...d.pad, status: 'ended', endedAt: new Date().toISOString() },
+    });
+    for (const ws of backend.sockets) await ws.close({ code: 1006 });
+    await expect(page.getByText('Said while you were away.').first()).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(page.locator('footer')).toContainText('Read-only');
+    await expect(page.getByTestId('submit')).toBeDisabled();
+  });
+
+  test('says when a chat message did not arrive, and sends it again', async ({ page }) => {
+    const backend = await setup(page);
+    await page.goto(`/pads/${ACTIVE_PAD_ID}`);
+    await connected(page);
+    backend.deaf = true;
+    const box = page.getByRole('textbox', { name: /message/i });
+    await box.fill('Can you hear me?');
+    await box.press('Enter');
+    await expect(page.getByText('Sending…')).toBeVisible();
+    for (const ws of backend.sockets) await ws.close({ code: 1006 });
+    await expect(page.getByText('Not sent')).toBeVisible({ timeout: 15_000 });
+    backend.deaf = false;
+    await page.getByRole('button', { name: 'Retry', exact: true }).click();
+    await expect(page.getByText('Not sent')).toHaveCount(0);
+    await expect(page.getByText('Sending…')).toHaveCount(0);
+    await expect(page.getByText('Can you hear me?')).toHaveCount(1);
+  });
+
+  test('gets its editor back although a ticket request failed', async ({ page }) => {
+    const link = await collabLink(page);
+    const backend = await setup(page);
+    await page.goto(`/pads/${ACTIVE_PAD_ID}`);
+    await connected(page);
+    await link.cut();
+    await page.locator('.view-lines').click();
+    await page.keyboard.type('x');
+    backend.fail(/POST .*\/ws-ticket$/, 503, DOWN, 2);
+    link.restore();
+    await expect(page.getByTestId('save-status')).toHaveAttribute('data-state', 'saved', {
+      timeout: 40_000,
+    });
+    await connected(page);
+  });
+});
+
+test('a pad opened again from inside the site is fetched again', async ({ page }) => {
+  const backend = await setup(page);
+  await page.goto(`/pads/${ACTIVE_PAD_ID}`);
+  await expect(page.getByRole('status', { name: 'Connected' })).toBeVisible({ timeout: 20_000 });
+  await page.goto('/software/interviews');
+  await page.locator(`a[href="/pads/${ACTIVE_PAD_ID}"]`).first().click();
+  await expect(page.getByRole('status', { name: 'Connected' })).toBeVisible({ timeout: 20_000 });
+  await page.locator('header a[href*="/interviews"], header a[href="/"]').first().click();
+  await expect(page).not.toHaveURL(/pads/);
+  // Nobody is connected, so only a new request can tell.
+  backend.store(makeMessage({ role: 'interviewer', text: 'Said while you were away.' }));
+  backend.failSockets = true;
+  await page.goBack();
+  await expect(page.getByText('Said while you were away.').first()).toBeVisible();
 });

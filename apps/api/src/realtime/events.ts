@@ -66,8 +66,8 @@ export class EventsGateway {
   }
 
   /**
-   * A quant pad's round as it is now, to a socket that just connected: the web never refetches
-   * after a drop, and the question panel reads the round, so a reconnect must not leave it stale.
+   * A quant pad's round as it is now, to a socket that just connected. The web fetches the pad
+   * again too, but the question panel should not wait for that to show the round it is timing.
    */
   private async sendRound(padId: string, client: RoomClient): Promise<void> {
     const round = await roundView(this.ctx, padId);

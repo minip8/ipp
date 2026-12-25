@@ -251,7 +251,7 @@ test.describe('the quant pad', () => {
       .toBe(true);
   });
 
-  test('a reconnect shows the current question, though its messages were missed', async ({
+  test('a reconnect brings the current question and the messages missed meanwhile', async ({
     page,
   }) => {
     const b = await openQuantPad(page);
@@ -264,7 +264,7 @@ test.describe('the quant pad', () => {
     for (const ws of b.sockets) await ws.close({ code: 4000, reason: 'dropped' });
     await expect(heading(page)).toHaveText('Question 2 of 4', { timeout: 15_000 });
     await expect(page.getByTestId('question-prompt')).toContainText('two ropes');
-    await expect(page.getByTestId('question-message')).toHaveCount(1);
+    await expect(page.getByTestId('question-message')).toHaveCount(2);
   });
 
   for (const order of ['after', 'before'] as const) {
