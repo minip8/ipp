@@ -39,7 +39,7 @@ import { startError } from '@/features/interview-builder/logic';
 import { RecommendationBadge, RecommendationScale } from '@/features/report/scorecard';
 import { ApiRequestError, api } from '@/lib/api';
 import { formatDuration, plural } from '@/lib/format';
-import { qk } from '@/lib/queries';
+import { hasNothingToShow, qk } from '@/lib/queries';
 import { interviewsHref } from '@/lib/track';
 import { useTrack } from '@/lib/track-hooks';
 import {
@@ -302,7 +302,7 @@ export function InterviewPage({ id }: { id: string }) {
         </p>
       ) : q.isPending ? (
         <PageSkeleton />
-      ) : q.isError ? (
+      ) : hasNothingToShow(q) ? (
         <>
           {back}
           <Card className="mt-4">

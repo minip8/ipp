@@ -8,19 +8,19 @@ import { Card, CardHeader, CardTitle } from '@/components/ui/card';
 import { PadOutcome } from '@/features/interviews/pad-lists';
 import { api } from '@/lib/api';
 import { formatRelative } from '@/lib/format';
-import { qk } from '@/lib/queries';
+import { hasNothingToShow, qk } from '@/lib/queries';
 import { attemptLabel, attemptsOn } from './logic';
 
 export function Attempts({ slug }: { slug: string }) {
   const pads = useQuery({ queryKey: qk.pads, queryFn: api.pads });
   const attempts = attemptsOn(pads.data ?? [], slug);
-  if (pads.isPending || (!pads.isError && attempts.length === 0)) return null;
+  if (pads.isPending || (!hasNothingToShow(pads) && attempts.length === 0)) return null;
   return (
     <Card aria-labelledby="attempts-heading" data-testid="attempts">
       <CardHeader>
         <CardTitle id="attempts-heading">Your attempts</CardTitle>
       </CardHeader>
-      {pads.isError ? (
+      {hasNothingToShow(pads) ? (
         <ErrorState error={pads.error} onRetry={() => pads.refetch()} compact />
       ) : (
         <ul className="divide-y divide-border">

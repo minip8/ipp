@@ -7,7 +7,7 @@ import { Card, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { DailyLimitSection } from '@/features/ai-usage/daily-limit';
 import { loadStartPrefs, saveStartPrefs } from '@/lib/prefs';
-import { useAiKey } from '@/lib/queries';
+import { hasNothingToShow, useAiKey } from '@/lib/queries';
 import { KeyFacts } from './ai-key-dialog';
 import { AiKeyForm, ConsoleLink } from './ai-key-form';
 import { PROVIDER_ORDER, providerLabel } from './logic';
@@ -67,7 +67,7 @@ export function AiKeySettings() {
               <Skeleton className="h-4 w-24" />
               <Skeleton className="h-9 w-full" />
             </div>
-          ) : status.isError ? (
+          ) : hasNothingToShow(status) ? (
             <ErrorState error={status.error} onRetry={() => status.refetch()} compact />
           ) : (
             <AiKeyForm status={status.data} />

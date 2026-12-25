@@ -22,7 +22,7 @@ import {
 import { alreadyGone } from '@/features/delete-history/logic';
 import { api } from '@/lib/api';
 import { formatRelative } from '@/lib/format';
-import { qk } from '@/lib/queries';
+import { hasNothingToShow, qk } from '@/lib/queries';
 import { MODE_LABEL, RUN_VERDICT } from '@/lib/verdict';
 
 const summary = (r: LocalRun) => `${RUN_VERDICT[r.verdict].label}, ${r.passed} of ${r.total}`;
@@ -50,7 +50,7 @@ function RunCode({ run }: { run: LocalRun }) {
         <Skeleton className="h-40 w-full" />
       </div>
     );
-  if (detail.isError)
+  if (hasNothingToShow(detail))
     return <ErrorState error={detail.error} onRetry={() => detail.refetch()} compact />;
   return <CodeBlock code={detail.data.source} language={run.language} lineNumbers />;
 }

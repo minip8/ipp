@@ -13,6 +13,8 @@ the contracts' schemas.
   a different thing), and do not group by track inside a page.
 - A pad renders each panel once into a portal node, so crossing the phone breakpoint does not
   remount the editor. `features/quant-pad` is loaded only for a quant pad, Monaco only for a coding one.
+- Show a query's error in place of its content only when `hasNothingToShow(query)` (`src/lib/queries.ts`),
+  never on `isError`: a failed background refetch would unmount what the user is typing in.
 - In the interview builder only the user's own edit may replace the custom draft, after a confirmation
   when it would lose work.
 

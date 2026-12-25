@@ -12,6 +12,7 @@ import type { Ctx } from './context';
 import { createHttpApp, originAllowed } from './http/app';
 import { type InterviewerFactory, InterviewerHost } from './interviewer/host';
 import { defaultModelLister, type KeyVerifier, type ModelLister } from './interviewer/wiring';
+import { settleInterruptedReports } from './pads/service';
 import { readDbClock } from './pg';
 import { startQuantSweeper } from './quant/sweeper';
 import { RateLimiter } from './ratelimit';
@@ -76,6 +77,7 @@ export async function createApi(opts: ApiOptions): Promise<Api> {
   const app = createHttpApp(ctx);
 
   await ctx.runs.start();
+  await settleInterruptedReports(ctx);
 
   const livePads = () => {
     const padIds = new Set(ctx.rooms.pads());

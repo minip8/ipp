@@ -12,7 +12,7 @@ import { FieldHint, Input, Label } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { api, errorMessage, formatRetry } from '@/lib/api';
-import { qk, useAiKey } from '@/lib/queries';
+import { hasNothingToShow, qk, useAiKey } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 import {
   activeCaps,
@@ -357,7 +357,7 @@ export function DailyLimitSection() {
             <Skeleton className="h-4 w-32" />
             <Skeleton className="h-9 w-full" />
           </div>
-        ) : query.isError ? (
+        ) : hasNothingToShow(query) ? (
           <ErrorState error={query.error} onRetry={() => query.refetch()} compact />
         ) : !status ? null : (
           <>

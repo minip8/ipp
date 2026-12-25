@@ -241,6 +241,25 @@ export async function changeProblem(
   return { pad: padView(row, null), problem };
 }
 
+/**
+ * An assessment is written by a promise of this process, so one still pending when the API starts
+ * was cut off by the restart and nothing will ever finish it. Failing it lets its owner ask again.
+ * With the interviewer off there was no assessment to write, and the report is complete.
+ */
+export async function settleInterruptedReports(ctx: Ctx): Promise<void> {
+  const rows = await ctx.db
+    .update(reports)
+    .set({
+      status: sql`case when ${pads.kind} = 'room' or (${pads.interviewer}->>'enabled')::boolean
+        then 'failed' else 'ready' end`,
+      generatedAt: new Date(),
+    })
+    .from(pads)
+    .where(and(eq(pads.id, reports.padId), eq(reports.status, 'pending')))
+    .returning({ padId: reports.padId });
+  if (rows.length) ctx.log.warn({ reports: rows.length }, 'settled reports cut off by a restart');
+}
+
 export async function generateAssessment(ctx: Ctx, pad: PadRow): Promise<void> {
   const stats = await computeStats(ctx, pad);
   let status: Report['status'] = 'ready';

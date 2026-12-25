@@ -31,7 +31,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { api } from '@/lib/api';
 import { humanize } from '@/lib/format';
-import { qk, useProblemProgress } from '@/lib/queries';
+import { hasNothingToShow, qk, useProblemProgress } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 import {
   ALL,
@@ -299,7 +299,7 @@ export function ProblemPreview({ slug, unavailable }: { slug: string; unavailabl
         <Skeleton className="h-4 w-2/3" />
       </div>
     );
-  if (q.isError) return <p className="text-sm text-fg-muted">{unavailable}</p>;
+  if (hasNothingToShow(q)) return <p className="text-sm text-fg-muted">{unavailable}</p>;
   return (
     <div className="relative max-h-56 overflow-hidden">
       <Markdown className="text-sm">{q.data.statement}</Markdown>
@@ -570,7 +570,7 @@ export function ProblemLibrary({
           </ul>
         </TabsContent>
       </Tabs>
-      {problems.isError && (
+      {hasNothingToShow(problems) && (
         <ErrorState error={problems.error} onRetry={() => problems.refetch()} compact />
       )}
     </section>

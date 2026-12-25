@@ -19,7 +19,7 @@ import { Card, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { api, errorMessage } from '@/lib/api';
-import { qk } from '@/lib/queries';
+import { hasNothingToShow, qk } from '@/lib/queries';
 import { storage } from '@/lib/storage';
 import { GAMES_HREF } from '@/lib/track';
 import { cn } from '@/lib/utils';
@@ -121,7 +121,7 @@ export function MinigamePage({ game }: { game: Minigame }) {
     />
   );
 
-  if (module.isError)
+  if (hasNothingToShow(module))
     return (
       <div className={PAGE}>
         <BackToGames />

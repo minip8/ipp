@@ -31,7 +31,7 @@ import { type DeleteTarget, deleteCopy } from '@/features/delete-pad/logic';
 import { soloDetail } from '@/features/problem/logic';
 import { PrivateNotes } from '@/features/room/host-tools';
 import { ApiRequestError, api } from '@/lib/api';
-import { qk, useMe } from '@/lib/queries';
+import { hasNothingToShow, qk, useMe } from '@/lib/queries';
 import { interviewsHref, practiceHref, problemHref } from '@/lib/track';
 import { useTrack } from '@/lib/track-hooks';
 import { Player } from './player';
@@ -167,7 +167,7 @@ export function ReportPage({ id }: { id: string }) {
         </p>
       ) : pad.isPending ? (
         <ReportSkeleton />
-      ) : pad.isError ? (
+      ) : hasNothingToShow(pad) ? (
         <>
           <BackLink track={track} />
           <Card className="mt-4">
@@ -290,7 +290,7 @@ export function ReportPage({ id }: { id: string }) {
                   <SectionSkeleton className="h-[74px] w-full" />
                   <SectionSkeleton className="h-80 w-full" />
                 </>
-              ) : report.isError ? (
+              ) : hasNothingToShow(report) ? (
                 <Card>
                   <ErrorState
                     error={report.error}
@@ -310,16 +310,11 @@ export function ReportPage({ id }: { id: string }) {
                     <Assessment
                       report={report.data}
                       pad={pad.data}
-                      onRetry={() => report.refetch()}
                       dimensions={QUANT_REPORT_DIMENSIONS}
                       Text={LazyMathMarkdown}
                     />
                   ) : (
-                    <Assessment
-                      report={report.data}
-                      pad={pad.data}
-                      onRetry={() => report.refetch()}
-                    />
+                    <Assessment report={report.data} pad={pad.data} />
                   )}
                   {report.data.quant && (
                     <QuantReview
@@ -343,7 +338,7 @@ export function ReportPage({ id }: { id: string }) {
 
               {playback.isPending ? (
                 <SectionSkeleton className="h-[600px] w-full" />
-              ) : playback.isError ? (
+              ) : hasNothingToShow(playback) ? (
                 <Card>
                   <ErrorState
                     error={playback.error}

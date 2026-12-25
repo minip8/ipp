@@ -19,7 +19,7 @@ import {
   RotateCwIcon,
   SparklesIcon,
 } from 'lucide-react';
-import type { ComponentType, ReactNode } from 'react';
+import { type ComponentType, type ReactNode, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Markdown } from '@/components/markdown';
 import { Button } from '@/components/ui/button';
@@ -421,11 +421,15 @@ function Notice({
 const isNothingToAssess = (e: unknown) =>
   e instanceof ApiRequestError && e.code === 'nothing_to_assess';
 
-function useRequestAssessment(padId: string) {
+export function useRequestAssessment(padId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: () => api.requestAssessment(padId),
-    onSuccess: (r) => qc.setQueryData(qk.report(padId), r),
+    onSuccess: (r) => {
+      qc.setQueryData(qk.report(padId), r);
+      // A stage's interview page shows the state of its report too.
+      void qc.invalidateQueries({ queryKey: ['interview'] });
+    },
     onError: (e) => {
       if (isNothingToAssess(e)) return;
       toast.error('Could not start the assessment', { description: errorMessage(e) });
@@ -498,8 +502,16 @@ function NoAssessment({ report, pad }: { report: Report; pad: PadDetail }) {
   if (why === 'failed')
     return (
       <Notice
-        icon={<BotOffIcon className="size-4" />}
-        title="No AI assessment"
+        icon={
+          report.status === 'failed' ? (
+            <CircleAlertIcon className="size-4 text-bad" />
+          ) : (
+            <BotOffIcon className="size-4" />
+          )
+        }
+        title={
+          report.status === 'failed' ? 'The assessment could not be generated' : 'No AI assessment'
+        }
         action={
           owner && (
             <Button
@@ -508,12 +520,16 @@ function NoAssessment({ report, pad }: { report: Report; pad: PadDetail }) {
               onClick={() => ask.mutate()}
               disabled={ask.isPending}
             >
-              {ask.isPending ? <Spinner /> : <RotateCwIcon />} Write the assessment
+              {ask.isPending ? <Spinner /> : <RotateCwIcon />}{' '}
+              {report.status === 'failed' ? 'Try again' : 'Write the assessment'}
             </Button>
           )
         }
       >
-        No assessment was produced for this interview. {below}
+        {report.status === 'failed'
+          ? 'Something went wrong while it was being written.'
+          : 'No assessment was produced for this interview.'}{' '}
+        {below}
       </Notice>
     );
   const rejected = why === 'key_rejected';
@@ -546,40 +562,36 @@ function NoAssessment({ report, pad }: { report: Report; pad: PadDetail }) {
   );
 }
 
+const SLOW_MS = 2 * 60_000;
+
+/** Stops promising "under a minute" to someone who has already waited longer. */
+export function PendingHint() {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setSlow(true), SLOW_MS);
+    return () => clearTimeout(t);
+  }, []);
+  return slow
+    ? 'This one is taking longer than usual. You can leave this page and come back later.'
+    : 'This usually takes under a minute; the page updates by itself.';
+}
+
 export function Assessment({
   report,
   pad,
-  onRetry,
   dimensions = REPORT_DIMENSIONS,
   Text,
 }: {
   report: Report;
   pad: PadDetail;
-  onRetry: () => void;
   dimensions?: readonly ReportDimension[];
   Text?: ItemText;
 }) {
   if (report.status === 'pending') {
     return (
       <Notice icon={<Spinner className="text-accent-text" />} title="Writing your assessment…">
-        {pad.pad.kind === 'room' ? 'The AI' : 'The interviewer'} is reviewing the session. This
-        usually takes under a minute; the page updates by itself.
-      </Notice>
-    );
-  }
-  if (report.status === 'failed') {
-    return (
-      <Notice
-        icon={<CircleAlertIcon className="size-4 text-bad" />}
-        title="The assessment could not be generated"
-        action={
-          <Button size="sm" onClick={onRetry}>
-            <RotateCwIcon /> Check again
-          </Button>
-        }
-      >
-        Your stats, transcript and playback are below. The written assessment is missing for this
-        interview.
+        {pad.pad.kind === 'room' ? 'The AI' : 'The interviewer'} is reviewing the session.{' '}
+        <PendingHint />
       </Notice>
     );
   }

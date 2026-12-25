@@ -11,7 +11,7 @@ import { ErrorState } from '@/components/states';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Skeleton } from '@/components/ui/skeleton';
 import { api } from '@/lib/api';
-import { qk } from '@/lib/queries';
+import { hasNothingToShow, qk } from '@/lib/queries';
 import { topicChoices } from './logic';
 
 function TopicRow({
@@ -56,7 +56,7 @@ export function TopicPicker({
         <Skeleton className="h-5 w-3/5" />
       </div>
     );
-  if (topics.isError)
+  if (hasNothingToShow(topics))
     return <ErrorState error={topics.error} onRetry={() => topics.refetch()} compact />;
   const { mine, more } = topicChoices(topics.data, track);
   const full = value.length >= STAGE_TOPICS_MAX;

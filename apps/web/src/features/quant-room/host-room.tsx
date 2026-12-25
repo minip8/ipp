@@ -20,7 +20,7 @@ import {
 import { toast } from 'sonner';
 import { usePad } from '@/features/pad/session';
 import { ApiRequestError, api, errorMessage } from '@/lib/api';
-import { qk } from '@/lib/queries';
+import { hasNothingToShow, qk } from '@/lib/queries';
 import { EMPTY_VERDICT, newerHostRound, openQuestion, type VerdictDraft, verdictOf } from './logic';
 
 type Action = 'queue' | 'pose' | 'hint' | 'follow-up' | 'close' | 'verdict';
@@ -30,7 +30,10 @@ type HostRoom = {
   view: HostView | undefined;
   round: HostRoundView | null;
   loading: boolean;
+  /** Set only when there is no desk to show. */
   error: unknown;
+  /** The desk on screen is the last one loaded: refreshing it failed. */
+  outdated: boolean;
   refetch: () => void;
   ended: boolean;
   busy: Action | null;
@@ -133,7 +136,8 @@ export function HostRoomProvider({ children }: { children: ReactNode }) {
       view: view.data,
       round,
       loading: view.isPending,
-      error: view.error,
+      error: hasNothingToShow(view) ? view.error : null,
+      outdated: view.isError,
       refetch: () => void view.refetch(),
       ended: readOnly || round?.ended === true,
       busy,

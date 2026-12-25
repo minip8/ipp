@@ -21,6 +21,7 @@ import {
 import { useClearDrillHistory, useDeleteDrillRun } from '@/features/delete-history/hooks';
 import { clearDrillHistoryCopy, drillRunDeleteCopy } from '@/features/delete-history/logic';
 import { formatPercent, formatRelative, plural } from '@/lib/format';
+import { hasNothingToShow } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 import { bestFor, DURATION_LABEL, runAccuracy, setupLabel } from './logic';
 
@@ -109,7 +110,7 @@ export function DrillHistoryPanel({
           <Skeleton className="h-10 w-full" />
           <Skeleton className="h-10 w-full" />
         </div>
-      ) : history.isError ? (
+      ) : hasNothingToShow(history) ? (
         <ErrorState error={history.error} onRetry={() => history.refetch()} compact />
       ) : !data || data.runs.length === 0 ? (
         <EmptyState icon={TimerIcon} title="No runs yet">

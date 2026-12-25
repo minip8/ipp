@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useId, useState } from 'react';
 import { cleanGuestName } from '@/features/room/logic';
 import { ApiRequestError, api } from '@/lib/api';
-import { qk, useMe } from '@/lib/queries';
+import { hasNothingToShow, qk, useMe } from '@/lib/queries';
 import type { Me } from '@/lib/schemas';
 import { tabHref } from '@/lib/track';
 import { useTrack } from '@/lib/track-hooks';
@@ -170,7 +170,7 @@ function Invite({ token }: { token: string }) {
         <Spinner /> Opening the invite…
       </p>
     );
-  if (invite.isError)
+  if (hasNothingToShow(invite))
     return invite.error instanceof ApiRequestError && invite.error.isNotFound ? (
       <Shell title="This invite link does not work">
         <p className="mt-2 text-sm text-fg-muted">

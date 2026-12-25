@@ -22,7 +22,7 @@ import { AiKeyPrompt } from '@/features/ai-key/ai-key-prompt';
 import { usePad } from '@/features/pad/session';
 import { api } from '@/lib/api';
 import { formatTimeOfDay } from '@/lib/format';
-import { qk, useAiKey } from '@/lib/queries';
+import { hasNothingToShow, qk, useAiKey } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 import { REVIEW_VERDICT } from './logic';
 
@@ -56,7 +56,8 @@ export function HostGuide() {
         <Skeleton className="h-3 w-5/6" />
       </div>
     );
-  if (view.isError) return <ErrorState error={view.error} onRetry={() => view.refetch()} compact />;
+  if (hasNothingToShow(view))
+    return <ErrorState error={view.error} onRetry={() => view.refetch()} compact />;
   const guide = view.data.problem;
   if (!guide)
     return (
@@ -160,7 +161,8 @@ export function PrivateNotes({ padId, className }: { padId: string; className?: 
     [padId],
   );
 
-  if (view.isError) return <ErrorState error={view.error} onRetry={() => view.refetch()} compact />;
+  if (hasNothingToShow(view))
+    return <ErrorState error={view.error} onRetry={() => view.refetch()} compact />;
   return (
     <div className={cn('flex h-full flex-col', className)}>
       <label htmlFor="host-notes" className="sr-only">

@@ -25,10 +25,15 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { questionHref } from '@/features/quiz/bank-logic';
-import { RecommendationBadge, ScoreBars } from '@/features/report/scorecard';
+import {
+  PendingHint,
+  RecommendationBadge,
+  ScoreBars,
+  useRequestAssessment,
+} from '@/features/report/scorecard';
 import { api } from '@/lib/api';
 import { formatTimeOfDay } from '@/lib/format';
-import { qk } from '@/lib/queries';
+import { hasNothingToShow, qk } from '@/lib/queries';
 import { problemHref } from '@/lib/track';
 import { cn } from '@/lib/utils';
 import { type Names, STAGE_STATUS_LABEL, stageDetail } from './logic';
@@ -66,22 +71,22 @@ function Note({
   );
 }
 
-function Brief({ report, onRetry }: { report: Report; onRetry: () => void }) {
+function Brief({ report }: { report: Report }) {
+  const ask = useRequestAssessment(report.padId);
   if (report.status === 'pending')
     return (
       <Note icon={<Spinner className="text-accent-text" />} title="Writing the assessment…">
-        The interviewer is reviewing this stage. This usually takes under a minute; the page updates
-        by itself.
+        The interviewer is reviewing this stage. <PendingHint />
       </Note>
     );
-  if (report.status === 'failed')
+  if (report.status === 'failed' && report.assessmentUnavailable === 'failed')
     return (
       <Note
         icon={<CircleAlertIcon className="size-4 text-bad" />}
         title="The assessment could not be generated"
         action={
-          <Button size="sm" onClick={onRetry}>
-            <RotateCwIcon /> Check again
+          <Button size="sm" onClick={() => ask.mutate()} disabled={ask.isPending}>
+            {ask.isPending ? <Spinner /> : <RotateCwIcon />} Try again
           </Button>
         }
       >
@@ -144,7 +149,7 @@ function StageReport({ padId }: { padId: string }) {
         <Skeleton className="h-4 w-5/6" />
       </div>
     );
-  if (report.isError)
+  if (hasNothingToShow(report))
     return (
       <ErrorState
         error={report.error}
@@ -155,7 +160,7 @@ function StageReport({ padId }: { padId: string }) {
     );
   return (
     <div className="space-y-4">
-      <Brief report={report.data} onRetry={() => report.refetch()} />
+      <Brief report={report.data} />
       <QuestionLinks report={report.data} />
     </div>
   );

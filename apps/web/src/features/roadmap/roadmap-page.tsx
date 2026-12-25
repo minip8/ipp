@@ -9,7 +9,7 @@ import { Card } from '@/components/ui/card';
 import { QuizRoadmap } from '@/features/quiz/roadmap';
 import { nodeState } from '@/features/quiz/roadmap-logic';
 import { api } from '@/lib/api';
-import { qk } from '@/lib/queries';
+import { hasNothingToShow, qk } from '@/lib/queries';
 import { ROADMAP_VIEWS, topicsOf } from '@/lib/track';
 import { PathSkeleton, StudyPathView } from './study-path';
 
@@ -51,7 +51,7 @@ export function RoadmapPage({ track }: { track: Track }) {
         <PageTabPanel value="path" className="mt-5">
           {topics.isPending ? (
             <PathSkeleton />
-          ) : topics.isError ? (
+          ) : hasNothingToShow(topics) ? (
             <Card>
               <ErrorState error={topics.error} onRetry={() => topics.refetch()} />
             </Card>

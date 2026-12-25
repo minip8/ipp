@@ -21,7 +21,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { progressMap, statusOf } from '@/features/new/logic';
 import { usePad } from '@/features/pad/session';
 import { api } from '@/lib/api';
-import { qk, useProblemProgress } from '@/lib/queries';
+import { hasNothingToShow, qk, useProblemProgress } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 
 const BLANK = '';
@@ -129,7 +129,7 @@ export function ChangeProblemDialog({
                 <Skeleton className="h-5 w-1/2" />
                 <Skeleton className="h-5 w-3/5" />
               </div>
-            ) : problems.isError ? (
+            ) : hasNothingToShow(problems) ? (
               <ErrorState error={problems.error} onRetry={() => problems.refetch()} compact />
             ) : list.length === 0 ? (
               <p className="px-3 py-6 text-center text-sm text-fg-muted">No problem matches.</p>

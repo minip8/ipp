@@ -44,7 +44,7 @@ import { MinigameLobby } from '@/features/minigames/shell/lobby';
 import { api } from '@/lib/api';
 import { formatPercent, formatRelative, plural } from '@/lib/format';
 import { useOnScreen } from '@/lib/layout-hooks';
-import { qk } from '@/lib/queries';
+import { hasNothingToShow, qk } from '@/lib/queries';
 import { storage } from '@/lib/storage';
 import {
   interviewsHref,
@@ -308,7 +308,7 @@ function HistoryList({
           <Skeleton className="h-10 w-full" />
           <Skeleton className="h-10 w-full" />
         </div>
-      ) : attempts.isError ? (
+      ) : hasNothingToShow(attempts) ? (
         <ErrorState error={attempts.error} onRetry={() => attempts.refetch()} compact />
       ) : items.length === 0 ? (
         <EmptyState icon={HistoryIcon} title="No quizzes yet">
@@ -483,7 +483,7 @@ export function QuizHub({ track }: { track: Track }) {
               <h2 className="sr-only">Topics</h2>
               {topics.isPending || elsewhere ? (
                 <TopicGridSkeleton />
-              ) : topics.isError ? (
+              ) : hasNothingToShow(topics) ? (
                 <Card>
                   <ErrorState error={topics.error} onRetry={() => topics.refetch()} />
                 </Card>
@@ -522,7 +522,7 @@ export function QuizHub({ track }: { track: Track }) {
         )}
         <PageTabPanel value="history" className="mt-5 space-y-6">
           {track === 'software' &&
-            (pads.isError ? (
+            (hasNothingToShow(pads) ? (
               <Card>
                 <ErrorState error={pads.error} onRetry={() => pads.refetch()} compact />
               </Card>

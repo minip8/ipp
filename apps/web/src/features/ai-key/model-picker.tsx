@@ -15,7 +15,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
-import { useAiKey, useAiModels } from '@/lib/queries';
+import { hasNothingToShow, useAiKey, useAiModels } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 import { choiceFor, DEFAULT_MODEL_VALUE, pickerOptions, pickerValue, providerLabel } from './logic';
 
@@ -61,7 +61,7 @@ export function ModelPicker({
         use…
       </span>
     );
-  else if (models.isError || models.data?.source === 'fallback')
+  else if (hasNothingToShow(models) || models.data?.source === 'fallback')
     hint = `Could not get the model list from ${providerLabel(provider)}; the default is used unless you pick another.`;
   else if (stale)
     hint = `Your earlier choice (${stale.id}) was for ${providerLabel(stale.provider)}; with your ${providerLabel(provider)} key the default is used.`;
