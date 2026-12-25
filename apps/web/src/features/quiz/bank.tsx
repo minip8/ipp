@@ -76,6 +76,8 @@ import {
   QuestionCode,
   QuestionHeader,
   revealOnNarrow,
+  takesEnter,
+  typesNumber,
 } from './question';
 
 interface Local {
@@ -705,7 +707,7 @@ function QuestionPane({
       if (isTyping(e.target) || e.metaKey || e.ctrlKey) return;
       const target = e.target as HTMLElement | null;
       if (e.key === 'Enter') {
-        if (target?.tagName === 'BUTTON' || target?.tagName === 'A') return;
+        if (takesEnter(target)) return;
         e.preventDefault();
         primary();
         return;
@@ -726,7 +728,7 @@ function QuestionPane({
         again();
         return;
       }
-      if (locked || waitingForPrior) return;
+      if (locked || waitingForPrior || typesNumber(q, e.key)) return;
       const d = draftForKey(q, draft, e.key);
       if (d) {
         e.preventDefault();

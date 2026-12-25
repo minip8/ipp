@@ -61,6 +61,8 @@ import {
   QuestionCode,
   QuestionHeader,
   revealOnNarrow,
+  takesEnter,
+  typesNumber,
 } from './question';
 import { QuizResults } from './results';
 
@@ -429,7 +431,7 @@ function QuizFlow({ attempt, userId }: { attempt: QuizAttempt; userId: string | 
       if (typing || e.metaKey || e.ctrlKey) return;
       const target = e.target as HTMLElement | null;
       if (e.key === 'Enter') {
-        if (target?.tagName === 'BUTTON' || target?.tagName === 'A') return;
+        if (takesEnter(target)) return;
         e.preventDefault();
         primary();
         return;
@@ -445,7 +447,7 @@ function QuizFlow({ attempt, userId }: { attempt: QuizAttempt; userId: string | 
         leaveFor(e.key === 'ArrowRight' || e.key === 'j' ? index + 1 : index - 1);
         return;
       }
-      if (locked) return;
+      if (locked || typesNumber(q, e.key)) return;
       const next = draftForKey(q, draft, e.key);
       if (next) {
         e.preventDefault();
