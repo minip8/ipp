@@ -7,7 +7,7 @@ import {
   stopTheNeedleRounds,
   stopTheNeedleTurns,
 } from '@ipp/contracts';
-import { type PointerEvent, useCallback, useId, useLayoutEffect, useReducer, useRef } from 'react';
+import { useCallback, useId, useLayoutEffect, useReducer, useRef } from 'react';
 import { Kbd } from '@/components/ui/kbd';
 import { cn } from '@/lib/utils';
 import {
@@ -16,6 +16,7 @@ import {
   Mark,
   now,
   PlayFrame,
+  pressHandlers,
   ReviewSection,
   ReviewStats,
   useGameKeys,
@@ -238,13 +239,6 @@ function Play({ mode, seed, onOver }: PlayProps<StopTheNeedleResult>) {
   const n = dials.length;
   const lastDone = state.phase === 'result' ? state.done.at(-1) : undefined;
 
-  // A pointer press is taken as the pointer goes down, the moment it is meant; a click with no
-  // pointer (a screen reader, Enter on a focused dial) presses too. A second press of a stopped
-  // dial changes nothing, so the two never count twice.
-  const onPointerDown = (k: number) => (e: PointerEvent) => {
-    if (e.button === 0) press(k);
-  };
-
   return (
     <PlayFrame
       title={stopTheNeedle.title}
@@ -295,10 +289,7 @@ function Play({ mode, seed, onOver }: PlayProps<StopTheNeedleResult>) {
                     type="button"
                     aria-label={`Dial ${k + 1}${stop ? ', stopped' : ''}`}
                     className="relative aspect-square w-full touch-manipulation rounded-full focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
-                    onPointerDown={onPointerDown(k)}
-                    onClick={(e) => {
-                      if (e.detail === 0) press(k);
-                    }}
+                    {...pressHandlers(() => press(k))}
                     data-testid={`stn-dial-${k}`}
                     data-state={stop === null ? 'sweeping' : stopTheNeedleOutcome(d, stop.pressMs)}
                   >

@@ -7,18 +7,19 @@ import {
   flanker,
 } from '@ipp/contracts';
 import { ArrowLeftIcon, ArrowRightIcon } from 'lucide-react';
-import { useCallback, useReducer } from 'react';
+import { useCallback, useLayoutEffect, useReducer } from 'react';
 import {
-  ChoiceButton,
   Countdown,
   LiveRegion,
   Mark,
   now,
   PlayFrame,
+  PressButton,
   ReviewSection,
   ReviewStats,
   useGameKeys,
   useReportOver,
+  useTickAt,
   useTicker,
 } from '../shell/kit';
 import { defineMinigameModule, type PlayProps } from '../shell/types';
@@ -28,6 +29,7 @@ import {
   currentRow,
   type FlankerRow,
   initRun,
+  nextEventAt,
   resultOf,
   runReducer,
   runScore,
@@ -110,7 +112,16 @@ const MARK_TEXT = { right: 'Right', wrong: 'Wrong', timeout: 'Too slow' } as con
 
 function Play({ mode, seed, onOver }: PlayProps<FlankerResult>) {
   const [state, dispatch] = useReducer(runReducer, null, () => initRun(mode, seed, now()));
-  useTicker(useCallback((t: number) => dispatch({ type: 'tick', now: t }), []));
+  const tick = useCallback((t: number) => dispatch({ type: 'tick', now: t }), []);
+  useTicker(tick);
+
+  useTickAt(nextEventAt(state), tick);
+  const shown = state.phase === 'row' ? state.index : null;
+  useLayoutEffect(() => {
+    if (shown === null) return;
+    const id = requestAnimationFrame(() => dispatch({ type: 'drawn', index: shown, now: now() }));
+    return () => cancelAnimationFrame(id);
+  }, [shown]);
 
   useReportOver(state, resultOf, onOver);
 
@@ -161,24 +172,24 @@ function Play({ mode, seed, onOver }: PlayProps<FlankerResult>) {
         )}
       </div>
       <div className="mx-auto mt-4 grid max-w-md grid-cols-2 gap-3">
-        <ChoiceButton
+        <PressButton
           keys="←"
           className="min-h-16 text-lg"
-          onClick={() => answer(-1)}
+          onPress={() => answer(-1)}
           data-testid="flanker-left"
         >
           <ArrowLeftIcon className="size-5" aria-hidden />
           Left
-        </ChoiceButton>
-        <ChoiceButton
+        </PressButton>
+        <PressButton
           keys="→"
           className="min-h-16 text-lg"
-          onClick={() => answer(1)}
+          onPress={() => answer(1)}
           data-testid="flanker-right"
         >
           Right
           <ArrowRightIcon className="size-5" aria-hidden />
-        </ChoiceButton>
+        </PressButton>
       </div>
       <LiveRegion>{last ? `${MARK_TEXT[last.outcome]}.` : ''}</LiveRegion>
     </PlayFrame>

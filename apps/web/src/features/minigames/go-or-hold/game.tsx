@@ -11,19 +11,20 @@ import {
   goOrHoldPoints,
   goOrHoldTiming,
 } from '@ipp/contracts';
-import { useCallback, useEffect, useReducer, useRef } from 'react';
+import { useCallback, useReducer, useRef } from 'react';
 import { cn } from '@/lib/utils';
 import {
-  ChoiceButton,
   Countdown,
   LiveRegion,
   Mark,
   now,
   PlayFrame,
+  PressButton,
   ReviewSection,
   ReviewStats,
   useGameKeys,
   useReportOver,
+  useTickAt,
   useTicker,
 } from '../shell/kit';
 import { defineMinigameModule, type PlayProps } from '../shell/types';
@@ -84,17 +85,10 @@ const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
 
 function Play({ mode, seed, onOver }: PlayProps<GoOrHoldResult>) {
   const [state, dispatch] = useReducer(runReducer, null, () => initRun(mode, seed, now()));
-  useTicker(useCallback((t: number) => dispatch({ type: 'tick', now: t }), []));
+  const tick = useCallback((t: number) => dispatch({ type: 'tick', now: t }), []);
+  useTicker(tick);
 
-  const due = nextEventAt(state);
-  useEffect(() => {
-    if (due === null) return;
-    const id = window.setTimeout(
-      () => dispatch({ type: 'tick', now: now() }),
-      Math.max(0, due - now()),
-    );
-    return () => window.clearTimeout(id);
-  }, [due]);
+  useTickAt(nextEventAt(state), tick);
 
   useReportOver(state, resultOf, onOver);
 
@@ -172,15 +166,15 @@ function Play({ mode, seed, onOver }: PlayProps<GoOrHoldResult>) {
         )}
       </div>
       <div className="mx-auto mt-4 max-w-md">
-        <ChoiceButton
+        <PressButton
           keys="Space"
           className="min-h-20 w-full text-xl"
           ref={go}
-          onClick={press}
+          onPress={press}
           data-testid="goh-go"
         >
           Go
-        </ChoiceButton>
+        </PressButton>
       </div>
       <p className="mt-3 text-center text-xs text-fg-subtle max-sm:hidden">
         Space for a target; do nothing for any other shape

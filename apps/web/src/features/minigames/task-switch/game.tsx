@@ -1,19 +1,20 @@
 'use client';
 import { TASK_SWITCH_DURATION_MS, type TaskSwitchResult, taskSwitch } from '@ipp/contracts';
 import { ArrowLeftIcon, ArrowRightIcon } from 'lucide-react';
-import { useCallback, useEffect, useReducer } from 'react';
+import { useCallback, useReducer } from 'react';
 import { cn } from '@/lib/utils';
 import {
-  ChoiceButton,
   Countdown,
   LiveRegion,
   Mark,
   now,
   PlayFrame,
+  PressButton,
   ReviewSection,
   ReviewStats,
   useGameKeys,
   useReportOver,
+  useTickAt,
   useTicker,
 } from '../shell/kit';
 import { defineMinigameModule, type PlayProps } from '../shell/types';
@@ -149,17 +150,10 @@ function Stage({ mode, trial }: { mode: string; trial: Trial | null }) {
 
 function Play({ mode, seed, onOver }: PlayProps<TaskSwitchResult>) {
   const [state, dispatch] = useReducer(runReducer, null, () => initRun(mode, seed, now()));
-  useTicker(useCallback((t: number) => dispatch({ type: 'tick', now: t }), []));
+  const tick = useCallback((t: number) => dispatch({ type: 'tick', now: t }), []);
+  useTicker(tick);
 
-  const due = nextEventAt(state);
-  useEffect(() => {
-    if (due === null) return;
-    const id = window.setTimeout(
-      () => dispatch({ type: 'tick', now: now() }),
-      Math.max(0, due - now()),
-    );
-    return () => window.clearTimeout(id);
-  }, [due]);
+  useTickAt(nextEventAt(state), tick);
 
   useReportOver(state, resultOf, onOver);
 
@@ -205,17 +199,17 @@ function Play({ mode, seed, onOver }: PlayProps<TaskSwitchResult>) {
             ['right', right, 'ArrowRight'],
           ] as const
         ).map(([side, word, key]) => (
-          <ChoiceButton
+          <PressButton
             key={side}
             keys={key === 'ArrowLeft' ? '←' : '→'}
             className="h-16 text-lg"
             disabled={!trial}
-            onClick={() => answer(side)}
+            onPress={() => answer(side)}
             data-testid={`ts-${side}`}
             aria-label={trial ? word : side === 'left' ? 'Left answer' : 'Right answer'}
           >
             <span className={cn(!trial && 'invisible')}>{word}</span>
-          </ChoiceButton>
+          </PressButton>
         ))}
       </div>
       <p className="mt-3 text-center text-xs text-fg-subtle max-sm:hidden">

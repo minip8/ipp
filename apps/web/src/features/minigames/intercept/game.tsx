@@ -12,12 +12,12 @@ import { CrosshairIcon } from 'lucide-react';
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 import {
-  ChoiceButton,
   Countdown,
   LiveRegion,
   Mark,
   now,
   PlayFrame,
+  PressButton,
   ReviewSection,
   ReviewStats,
   useGameKeys,
@@ -292,16 +292,16 @@ function Play({ mode, seed, onOver }: PlayProps<InterceptResult>) {
         ) : null}
       </div>
       <div className="mx-auto mt-2 max-w-md">
-        <ChoiceButton
+        <PressButton
           keys="Space"
           className="h-16 w-full text-lg"
           ref={fire}
-          onClick={shoot}
+          onPress={shoot}
           data-testid="intercept-fire"
         >
           <CrosshairIcon className="size-5" aria-hidden />
           Fire
-        </ChoiceButton>
+        </PressButton>
       </div>
       <LiveRegion>
         {last

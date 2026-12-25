@@ -11,6 +11,7 @@ import {
   flankerRows,
   initRun,
   MAX_STYLE_RUN,
+  nextEventAt,
   type RunState,
   resultOf,
   rowAnswer,
@@ -111,5 +112,19 @@ describe('the run', () => {
       }
     }
     expect(problems).toEqual([]);
+  });
+
+  it('times a response from the frame its row was drawn on, once', () => {
+    let s = tick(initRun('classic', 4, 0), COUNTDOWN_MS);
+    const due = nextEventAt(s) as number;
+    expect(tick(s, due - 1).phase).toBe('fixation');
+    s = tick(s, due);
+    expect(s.phase).toBe('row');
+    s = runReducer(s, { type: 'drawn', index: 0, now: due + 30 });
+    s = runReducer(s, { type: 'drawn', index: 0, now: due + 90 });
+    s = press(s, 1, due + 330);
+    expect(s.trials[0]?.ms).toBe(300);
+    const later = runReducer(s, { type: 'drawn', index: 0, now: due + 400 });
+    expect(later).toBe(s);
   });
 });

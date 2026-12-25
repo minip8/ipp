@@ -77,11 +77,15 @@ export interface RunState {
   startAt: number;
   secondsLeft: number;
   index: number;
+  /** The row whose drawing has been reported. */
+  drawn: number | null;
   trials: FlankerTrial[];
 }
 
 type RunAction =
   | { type: 'tick'; now: number }
+  /** The first frame with row `index` on it, from which its response is timed. */
+  | { type: 'drawn'; index: number; now: number }
   | { type: 'press'; dir: FlankerDir; now: number }
   | { type: 'stop' };
 
@@ -97,6 +101,7 @@ export const initRun = (mode: string, seed: number, now: number): RunState => ({
   startAt: now + COUNTDOWN_MS,
   secondsLeft: CLOCK_SECONDS,
   index: 0,
+  drawn: null,
   trials: [],
 });
 
@@ -104,6 +109,15 @@ export const currentRow = (s: RunState): FlankerRow | null =>
   s.phase === 'row' ? (s.rows[s.index] ?? null) : null;
 
 export const runScore = (s: RunState) => flankerScore(s.trials);
+
+export function nextEventAt(s: RunState): number | null {
+  if (s.phase === 'over') return null;
+  if (s.phase === 'countdown') return s.startAt;
+  const row = s.rows[s.index];
+  if (!row) return null;
+  const due = s.phaseAt + (s.phase === 'fixation' ? row.fixationMs : FLANKER_WINDOW_MS);
+  return Math.min(due, s.startAt + FLANKER_CLOCK_MS);
+}
 
 function record(s: RunState, trial: FlankerTrial, at: number): RunState {
   const index = s.index + 1;
@@ -145,6 +159,9 @@ export function runReducer(s: RunState, a: RunAction): RunState {
   switch (a.type) {
     case 'tick':
       return tick(s, a.now);
+    case 'drawn':
+      if (s.phase !== 'row' || s.index !== a.index || s.drawn === a.index) return s;
+      return { ...s, drawn: a.index, phaseAt: Math.max(s.phaseAt, a.now) };
     case 'press': {
       const at = tick(s, a.now);
       const row = currentRow(at);
