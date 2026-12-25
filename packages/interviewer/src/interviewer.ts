@@ -180,6 +180,11 @@ export interface InterviewerOptions {
   modelClient?: ModelClient;
   clientCache?: { max?: number; idleMs?: number };
   trace?: (padId: string, event: TraceEvent) => void;
+  /**
+   * For a host that shows a failed coding reply itself: what was streamed of it is discarded, and the
+   * interviewer does not apologise in the conversation.
+   */
+  onReplyFailed?: (padId: string, error: ModelError) => void;
   voiceSettleMs?: number;
 }
 
@@ -746,6 +751,11 @@ export function createInterviewer(
       if (e.kind === 'aborted' || rt.released) return;
       if (e.keyFailure && e.keyFailure !== 'rate_limited') {
         await keyRejectedNotice(rt, key);
+        return;
+      }
+      if (options.onReplyFailed) {
+        if (streamed) deps.emit(rt.padId, { type: 'message.discarded', messageId });
+        options.onReplyFailed(rt.padId, e);
         return;
       }
       if (streamed.trim().length >= 40) text = `${streamed.trim()} …`;

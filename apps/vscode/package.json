@@ -46,6 +46,34 @@
         "category": "interview++"
       },
       {
+        "command": "interviewpp.pastInterviews",
+        "title": "Past interviews",
+        "category": "interview++"
+      },
+      {
+        "command": "interviewpp.runSamples",
+        "title": "Run samples",
+        "category": "interview++",
+        "icon": "$(play)"
+      },
+      {
+        "command": "interviewpp.submit",
+        "title": "Submit",
+        "category": "interview++",
+        "icon": "$(run-all)"
+      },
+      {
+        "command": "interviewpp.stopRun",
+        "title": "Stop the run",
+        "category": "interview++",
+        "icon": "$(debug-stop)"
+      },
+      {
+        "command": "interviewpp.talk",
+        "title": "Talk to the interviewer",
+        "category": "interview++"
+      },
+      {
         "command": "interviewpp.stopEverything",
         "title": "Stop everything",
         "category": "interview++"
@@ -81,6 +109,65 @@
         "category": "interview++"
       }
     ],
+    "keybindings": [
+      {
+        "command": "interviewpp.runSamples",
+        "key": "ctrl+'",
+        "mac": "cmd+'",
+        "when": "interviewpp.open && !interviewpp.running && resourcePath in interviewpp.solutionFiles || activeWebviewPanelId == 'interviewpp'"
+      },
+      {
+        "command": "interviewpp.submit",
+        "key": "ctrl+shift+'",
+        "mac": "cmd+shift+'",
+        "when": "interviewpp.open && !interviewpp.running && resourcePath in interviewpp.solutionFiles || activeWebviewPanelId == 'interviewpp'"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "interviewpp.runSamples",
+          "group": "navigation@1",
+          "when": "resourcePath in interviewpp.solutionFiles && !interviewpp.running"
+        },
+        {
+          "command": "interviewpp.submit",
+          "group": "navigation@2",
+          "when": "resourcePath in interviewpp.solutionFiles && !interviewpp.running"
+        },
+        {
+          "command": "interviewpp.stopRun",
+          "group": "navigation@1",
+          "when": "resourcePath in interviewpp.solutionFiles && interviewpp.running"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "interviewpp.startOver",
+          "when": "interviewpp.open"
+        },
+        {
+          "command": "interviewpp.stopEverything",
+          "when": "interviewpp.open"
+        },
+        {
+          "command": "interviewpp.runSamples",
+          "when": "interviewpp.open && !interviewpp.running"
+        },
+        {
+          "command": "interviewpp.submit",
+          "when": "interviewpp.open && !interviewpp.running"
+        },
+        {
+          "command": "interviewpp.stopRun",
+          "when": "interviewpp.running"
+        },
+        {
+          "command": "interviewpp.talk",
+          "when": "interviewpp.talking"
+        }
+      ]
+    },
     "configuration": {
       "title": "interview++",
       "properties": {

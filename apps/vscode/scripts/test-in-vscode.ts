@@ -24,7 +24,12 @@ async function main() {
     format: 'cjs',
     target: 'node22',
     external: ['vscode'],
-    define: { PROBLEM: JSON.stringify(loadProblem('top-k-frequent-words')) },
+    define: {
+      PROBLEM: JSON.stringify(loadProblem('top-k-frequent-words')),
+      STORAGE: JSON.stringify(
+        join(temp, 'data', 'User', 'globalStorage', 'minip8.interview-plus-plus-vscode'),
+      ),
+    },
   });
   const vscode = await downloadAndUnzipVSCode();
   const folders = ['--user-data-dir', join(temp, 'data'), '--extensions-dir', join(temp, 'ext')];
@@ -50,6 +55,9 @@ async function main() {
     JSON.stringify({
       'extensions.confirmedUriHandlerExtensionIds': ['minip8.interview-plus-plus-vscode'],
       'interviewpp.solutionsFolder': join(temp, 'solutions'),
+      // As if neither were installed: the test practises without an interviewer.
+      'interviewpp.claudePath': join(temp, 'none'),
+      'interviewpp.codexPath': join(temp, 'none'),
     }),
   );
   // Tests have to belong to an extension under development, so there is an empty one.

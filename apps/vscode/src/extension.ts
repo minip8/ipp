@@ -14,15 +14,17 @@ import {
   type AgentId,
   type AgentPaths,
   agentEnv,
+  agentMissing,
   findBinary,
   launchSpec,
 } from './interviewer/agents';
 import { LANGUAGE, runsHere } from './languages';
 import { problemInLink } from './link';
-import { type Host, Practice, type PracticeStart, VIEW } from './practice';
+import { MissingTool } from './missing';
+import { type Host, type Interviewer, Practice, type PracticeStart, VIEW } from './practice';
 import type { BundledProblem } from './problem';
 import { sweepRunDirs } from './runner/run-dirs';
-import { removeToolchain } from './runner/toolchain';
+import { findMissing, removeToolchain } from './runner/toolchain';
 import { SavedSessions, type SessionState, withoutGap } from './saved-sessions';
 import { starterCode } from './session';
 import { SiteError, siteOrigin } from './site/client';
@@ -52,7 +54,7 @@ type Item<T> = vscode.QuickPickItem & { value?: T };
 
 async function choose<T>(
   items: Item<T>[],
-  options: { title: string; placeHolder?: string },
+  options: { title: string; placeHolder?: string; ignoreFocusOut?: boolean },
 ): Promise<T | undefined> {
   const picked = await vscode.window.showQuickPick(items, {
     ...options,
@@ -72,6 +74,7 @@ class App implements Host {
   private readonly site: Site;
   private starting = false;
   private signingIn = false;
+  private logins = new Map<vscode.Terminal, AgentId>();
 
   constructor(private readonly context: vscode.ExtensionContext) {
     this.extensionUri = context.extensionUri;
@@ -95,12 +98,22 @@ class App implements Host {
     } catch (err) {
       this.output.warn(`Clean-up failed: ${String(err)}`);
     }
-    const guarded = async (run: () => unknown) => {
+    const guarded = async (run: () => unknown): Promise<void> => {
       try {
         await run();
       } catch (err) {
         this.output.error(err as Error);
-        void vscode.window.showErrorMessage(`interview++: ${(err as Error).message}`);
+        const message = `interview++: ${(err as Error).message}`;
+        if (!(err instanceof MissingTool)) {
+          void vscode.window.showErrorMessage(message);
+          return;
+        }
+        const how = { install: 'How to install', settings: 'Open settings', again: 'Try again' };
+        void vscode.window.showErrorMessage(message, ...Object.values(how)).then((picked) => {
+          if (picked === how.again) void guarded(run);
+          if (picked === how.install) void this.fix(err, 'install');
+          if (picked === how.settings) void this.fix(err, 'settings');
+        });
       }
     };
     const command = (id: string, run: () => unknown) =>
@@ -111,10 +124,18 @@ class App implements Host {
       command('interviewpp.start', () => this.start()),
       command('interviewpp.chooseProblem', () => this.oneAtATime(() => this.chooseProblem())),
       command('interviewpp.startOver', () => this.oneAtATime(() => this.startOver())),
+      command('interviewpp.pastInterviews', () => this.oneAtATime(() => this.pastInterviews())),
+      command('interviewpp.runSamples', () => this.opened().run('samples')),
+      command('interviewpp.submit', () => this.opened().run('submit')),
+      command('interviewpp.stopRun', () => this.practice?.stopRun()),
+      command('interviewpp.talk', () => this.opened().talk()),
       command('interviewpp.stopEverything', () => this.practice?.dispose()),
       command('interviewpp.signInAgent', async () => {
-        const agent = await this.pickAgent();
-        if (agent) this.signInAgent(agent);
+        const agent = await this.pickInterviewer(
+          ['claude', 'codex'],
+          'Which one do you want to sign in to?',
+        );
+        if (agent && agent !== 'none') this.signInAgent(agent);
       }),
       command('interviewpp.signIn', () => this.signInSite()),
       command('interviewpp.signOut', () => this.signOutSite()),
@@ -129,6 +150,11 @@ class App implements Host {
       }),
       vscode.workspace.onDidRenameFiles(({ files }) => {
         for (const { oldUri, newUri } of files) this.moved(oldUri.fsPath, newUri.fsPath);
+      }),
+      vscode.window.onDidCloseTerminal((terminal) => {
+        const agent = this.logins.get(terminal);
+        this.logins.delete(terminal);
+        if (agent) void guarded(() => this.practice?.agentLoginClosed(agent));
       }),
       new vscode.Disposable(() => clearInterval(timer)),
     );
@@ -163,23 +189,79 @@ class App implements Host {
   }
 
   closed(practice: Practice): void {
-    if (this.practice === practice) this.practice = null;
+    if (this.practice !== practice) return;
+    this.practice = null;
+    this.site.forgetUnclaimed();
+    this.changed();
+  }
+
+  /** What the `when` clauses in package.json look at. */
+  changed(): void {
+    const { practice } = this;
+    const context = {
+      open: practice !== null,
+      running: practice?.busy ?? false,
+      talking: practice?.talking ?? false,
+      solutionFiles: practice ? [vscode.Uri.file(practice.file).fsPath] : [],
+    };
+    for (const [key, value] of Object.entries(context))
+      void vscode.commands.executeCommand('setContext', `interviewpp.${key}`, value);
+  }
+
+  installed(agent: AgentId): boolean {
+    return findBinary(agent, this.paths()) !== null;
+  }
+
+  async fix(missing: MissingTool, how: 'install' | 'settings'): Promise<void> {
+    if (how === 'install') await this.openPage(missing.help);
+    else
+      await vscode.commands.executeCommand(
+        'workbench.action.openSettings',
+        `interviewpp.${missing.setting}`,
+      );
+  }
+
+  async next(what: 'choose' | 'again' | 'site', slug: string): Promise<void> {
+    if (what === 'site')
+      await this.openPage(`${siteOrigin(setting('site'))}/software/practice/problems/${slug}`);
+    else
+      await vscode.commands.executeCommand(
+        what === 'choose' ? 'interviewpp.chooseProblem' : 'interviewpp.startOver',
+      );
+  }
+
+  cutShort(id: string, title: string): void {
+    const open = 'Open it again';
+    void vscode.window
+      .showInformationMessage(
+        `interview++: the feedback on ${title} was still being written, and has stopped.`,
+        open,
+      )
+      .then((picked) => {
+        if (picked === open)
+          void this.oneAtATime(() => this.openPast(id)).catch((err) => this.output.error(err));
+      });
+  }
+
+  private opened(): Practice {
+    if (!this.practice) throw new Error('Start a problem first.');
+    return this.practice;
   }
 
   /** The agent's own login, in a terminal: interview++ never sees the credentials. */
   signInAgent(agent: AgentId): void {
     const binary = findBinary(agent, this.paths());
-    if (!binary) throw new Error(AGENTS[agent].install);
+    if (!binary) throw agentMissing(agent);
     const env = agentEnv(agent, this.paths());
     if (env.CODEX_HOME) mkdirSync(env.CODEX_HOME, { recursive: true, mode: 0o700 });
-    vscode.window
-      .createTerminal({
-        name: `Sign in to ${AGENTS[agent].label}`,
-        shellPath: binary,
-        shellArgs: agent === 'claude' ? ['auth', 'login'] : ['login'],
-        env: env.CODEX_HOME ? { CODEX_HOME: env.CODEX_HOME } : {},
-      })
-      .show();
+    const terminal = vscode.window.createTerminal({
+      name: `Sign in to ${AGENTS[agent].label}`,
+      shellPath: binary,
+      shellArgs: agent === 'claude' ? ['auth', 'login'] : ['login'],
+      env: env.CODEX_HOME ? { CODEX_HOME: env.CODEX_HOME } : {},
+    });
+    this.logins.set(terminal, agent);
+    terminal.show();
   }
 
   async record(run: Run, source: string): Promise<SyncState> {
@@ -258,7 +340,7 @@ class App implements Host {
     if (await vscode.env.openExternal(vscode.Uri.parse(url, true))) return;
     const copy = 'Copy link';
     const picked = await vscode.window.showInformationMessage(
-      'interview++: open the sign-in link in your browser.',
+      'interview++: open this link in your browser.',
       copy,
     );
     if (picked === copy) await vscode.env.clipboard.writeText(url);
@@ -420,12 +502,15 @@ class App implements Host {
   }
 
   private async open(start: PracticeStart): Promise<void> {
-    await vscode.window.showTextDocument(vscode.Uri.file(start.file), {
-      viewColumn: vscode.ViewColumn.One,
-      preview: false,
-    });
+    // The file of an interview that is over may be gone.
+    if (!start.restore || existsSync(start.file))
+      await vscode.window.showTextDocument(vscode.Uri.file(start.file), {
+        viewColumn: vscode.ViewColumn.One,
+        preview: false,
+      });
     this.practice?.dispose();
     this.practice = new Practice(this, start);
+    this.changed();
   }
 
   private revive(panel: vscode.WebviewPanel, state: unknown): void {
@@ -447,6 +532,7 @@ class App implements Host {
       },
       panel,
     );
+    this.changed();
   }
 
   private moved(from: string, to: string): void {
@@ -508,12 +594,26 @@ class App implements Host {
     return (await this.site.account())?.token ? this.loadProblem(slug) : undefined;
   }
 
-  private async mayLeave(next: BundledProblem): Promise<boolean> {
-    if (!this.practice || this.practice.ended) return true;
+  /** `next`: the title of what a link opens, which nobody chose here. */
+  private async mayLeave(next?: string): Promise<boolean> {
+    const { practice } = this;
+    if (!practice) return true;
+    const { title } = practice.problem;
     const leave = 'Leave it';
-    const { title } = this.practice.problem;
+    if (practice.writingFeedback) {
+      const picked = await vscode.window.showWarningMessage(
+        `Leave while your feedback on ${title} is being written?`,
+        {
+          modal: true,
+          detail: 'It stops. You can ask for it again under "interview++: Past interviews".',
+        },
+        leave,
+      );
+      return picked === leave;
+    }
+    if (practice.ended || !next) return true;
     const picked = await vscode.window.showWarningMessage(
-      `Leave your interview on ${title} to open ${next.title}?`,
+      `Leave ${title} to open ${next}?`,
       { modal: true, detail: `It is saved. Choose ${title} again to continue it.` },
       leave,
     );
@@ -527,9 +627,9 @@ class App implements Host {
           process.platform === 'win32' ? ' or in WSL' : ''
         }.`,
       );
-    if (askToLeave && !(await this.mayLeave(problem))) return;
+    if (!(await this.mayLeave(askToLeave ? problem.title : undefined))) return;
     const language = await this.pickLanguage(problem);
-    if (!language) return;
+    if (!language || !(await this.canRun(language))) return;
 
     const { slug } = problem;
     const title = `${problem.title} in ${LANGUAGE[language].label}`;
@@ -547,13 +647,19 @@ class App implements Host {
       const picked = await choose<How>(
         [
           ...(earlier
-            ? [{ label: 'Continue the interview you left', value: 'continue' as const }]
+            ? [
+                {
+                  label: 'Continue where you left off',
+                  description: withWhom(earlier.agent),
+                  value: 'continue' as const,
+                },
+              ]
             : []),
           ...(hasCode
-            ? [{ label: 'New interview, with the code you have', value: 'keep' as const }]
+            ? [{ label: 'Start again, with the code you have', value: 'keep' as const }]
             : []),
           {
-            label: 'New interview, in a new file',
+            label: 'Start again, in a new file',
             description: hasCode ? 'your earlier file is kept' : '',
             value: 'fresh' as const,
           },
@@ -586,14 +692,61 @@ class App implements Host {
   }
 
   private async startOver(): Promise<void> {
-    if (!this.practice) throw new Error('Start a problem first.');
-    await this.begin(this.practice.problem, this.practice.language, true);
+    const { problem, language } = this.opened();
+    if (await this.mayLeave()) await this.begin(problem, language, true);
+  }
+
+  private async pastInterviews(): Promise<void> {
+    const past = this.sessions.all();
+    if (past.length === 0) {
+      void vscode.window.showInformationMessage('interview++: there are no interviews yet.');
+      return;
+    }
+    const id = await choose(
+      past.map((s) => ({
+        label: s.pad.title,
+        description: [
+          LANGUAGE[s.pad.language].label,
+          new Date(s.pad.endedAt ?? s.savedAt).toLocaleDateString(undefined, {
+            dateStyle: 'medium',
+          }),
+          ...(s.agent === 'none' ? [withWhom(s.agent)] : []),
+          ...(s.assessment
+            ? [s.assessment.recommendation.replaceAll('_', ' ')]
+            : s.pad.status === 'ended'
+              ? ['no feedback yet']
+              : ['not finished']),
+        ].join(' · '),
+        value: s.pad.id,
+      })),
+      { title: 'Past interviews' },
+    );
+    if (id) await this.openPast(id);
+  }
+
+  private async openPast(id: string): Promise<void> {
+    if (this.practice?.id === id) {
+      await this.practice.reveal();
+      return;
+    }
+    if (!(await this.mayLeave())) return;
+    const saved = this.sessions.load(id);
+    if (!saved) throw new Error('That interview could not be read.');
+    const { state, problem } = saved;
+    if (state.pad.status === 'active') {
+      await this.resume(state);
+      return;
+    }
+    const { language } = state.pad;
+    const file = existsSync(state.file)
+      ? state.file
+      : (this.solutions.current(problem.slug, language) ?? state.file);
+    await this.open({ problem, language, agent: state.agent, file, restore: state });
   }
 
   private async begin(problem: BundledProblem, language: Language, fresh: boolean): Promise<void> {
-    const agent = await this.pickAgent();
+    const agent = await this.pickInterviewer(['claude', 'codex', 'none'], 'Who interviews you?');
     if (!agent) return;
-    if (!findBinary(agent, this.paths())) throw new Error(AGENTS[agent].install);
     const file = await this.solutionFile(problem, language, fresh);
     if (file) await this.open({ problem, language, agent, file });
   }
@@ -613,19 +766,73 @@ class App implements Host {
     return language;
   }
 
-  private async pickAgent(): Promise<AgentId | undefined> {
-    const items: Item<AgentId>[] = [
-      { label: 'Claude', description: 'through Claude Code', value: 'claude' },
-      { label: 'ChatGPT', description: 'through Codex', value: 'codex' },
-    ];
-    const last = this.context.globalState.get<AgentId>(LAST_AGENT);
-    items.sort((a, b) => Number(b.value === last) - Number(a.value === last));
+  private async pickInterviewer(
+    from: Interviewer[],
+    title: string,
+  ): Promise<Interviewer | undefined> {
+    const last = this.context.globalState.get<Interviewer>(LAST_AGENT);
+    const usable = (a: Interviewer) => a === 'none' || this.installed(a);
+    const rank = (a: Interviewer) => (!usable(a) ? 2 : a === last ? 0 : 1);
+    const items = [...from]
+      .sort((a, b) => rank(a) - rank(b))
+      .map((a) =>
+        a === 'none'
+          ? { label: 'No interviewer', description: 'just the problem and its tests', value: a }
+          : {
+              label: AGENTS[a].label,
+              description: `through ${AGENTS[a].program}${usable(a) ? '' : ' · not installed'}`,
+              value: a,
+            },
+      );
     const agent = await choose(items, {
-      title: 'Who interviews you?',
-      placeHolder: 'Uses your own subscription',
+      title,
+      placeHolder: 'Claude and ChatGPT use your own subscription',
     });
-    if (agent) await this.context.globalState.update(LAST_AGENT, agent);
+    if (!agent) return undefined;
+    if (agent !== 'none' && !usable(agent)) {
+      await this.fix(agentMissing(agent), 'install');
+      while (!usable(agent)) if (!(await this.waitFor(agentMissing(agent)))) return undefined;
+    }
+    await this.context.globalState.update(LAST_AGENT, agent);
     return agent;
+  }
+
+  /** Whether to go on. Without a compiler the first run would fail, in the middle of the interview. */
+  private async canRun(language: Language): Promise<boolean> {
+    for (;;) {
+      const missing = await findMissing(language, this.tools());
+      if (!missing) return true;
+      const how = await this.waitFor(missing, 'Go on, although tests cannot run');
+      if (how !== 'again') return how === 'anyway';
+    }
+  }
+
+  /** Stays open while the user installs it somewhere else. */
+  private async waitFor(
+    missing: MissingTool,
+    anyway?: string,
+  ): Promise<'again' | 'anyway' | undefined> {
+    for (;;) {
+      const picked = await choose<'again' | 'install' | 'settings' | 'anyway'>(
+        [
+          { label: '$(refresh) Try again', detail: missing.how, value: 'again' },
+          {
+            label: '$(link-external) How to install',
+            description: missing.help,
+            value: 'install',
+          },
+          {
+            label: '$(gear) Open settings',
+            description: `interviewpp.${missing.setting}`,
+            value: 'settings',
+          },
+          ...(anyway ? [{ label: anyway, value: 'anyway' as const }] : []),
+        ],
+        { title: missing.what, placeHolder: 'What do you want to do?', ignoreFocusOut: true },
+      );
+      if (picked !== 'install' && picked !== 'settings') return picked;
+      await this.fix(missing, picked);
+    }
   }
 
   private async solutionFile(
@@ -729,6 +936,9 @@ class App implements Host {
     );
   }
 }
+
+const withWhom = (agent: Interviewer) =>
+  agent === 'none' ? 'no interviewer' : `with ${AGENTS[agent].label}`;
 
 function problemItems({ problems, progress }: EditorLibrary): Item<string>[] {
   const status = new Map(progress.map((p) => [p.slug, p.status]));

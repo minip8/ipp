@@ -42,8 +42,7 @@ let heard = () => {};
 const session = new PracticeSession({
   problem,
   language: 'python',
-  model,
-  provider: AGENTS[agent].provider,
+  interviewer: { model, provider: AGENTS[agent].provider },
   readCode: () => code,
   onEvent: (e) => {
     if (e.type !== 'message') return;

@@ -1,12 +1,13 @@
 /** What the extension and its panel say to each other. */
-import type { Message, ReportAssessment, Run } from '@ipp/contracts';
+import type { Message, ReportAssessment } from '@ipp/contracts';
+import type { RunView, TestView } from './results';
 
-export interface HiddenTest {
-  id: string;
-  input: string;
-  expected: string;
-  /** Null when it has not run since the panel was restored, or never got an answer. */
-  got: string | null;
+/** Why the interviewer said nothing, and what can be done about it. */
+export interface Trouble {
+  text: string;
+  signIn: boolean;
+  /** Another interviewer that is installed. */
+  other: string | null;
 }
 
 export type ToPanel =
@@ -16,30 +17,41 @@ export type ToPanel =
       difficulty: string;
       /** Rendered with HTML in the source disabled. */
       statementHtml: string;
-      agent: string;
+      /** Null without an interviewer. */
+      agent: string | null;
       /** Kept by the webview, so VS Code can bring the panel back after a reload. */
       session: string;
       ended: boolean;
     }
   | { type: 'message'; message: Pick<Message, 'id' | 'role' | 'text'>; html: string }
-  | { type: 'delta'; id: string; delta: string }
+  /** All that has arrived of a message so far. */
+  | { type: 'stream'; id: string; html: string }
   | { type: 'discard'; id: string }
   | { type: 'thinking'; active: boolean }
-  | { type: 'notice'; text: string; signIn: boolean }
+  | { type: 'trouble'; trouble: Trouble | null }
   | { type: 'running'; done: number; total: number; stage: string | null }
-  | { type: 'run'; run: Run }
-  | { type: 'runFailed'; text: string }
-  | { type: 'revealed'; test: HiddenTest }
+  | { type: 'run'; run: RunView }
+  /** `fixable`: something is not installed. */
+  | { type: 'runFailed'; mode: 'samples' | 'submit'; text: string; fixable: boolean }
+  | { type: 'revealed'; nth: number; test: TestView }
   | { type: 'saved'; text: string; signIn: boolean }
   | { type: 'finishing' }
-  | { type: 'feedback'; assessment: ReportAssessment | null };
+  /** Null: it could not be written. */
+  | { type: 'feedback'; assessment: ReportAssessment | null }
+  | { type: 'focusInput' };
 
 export type FromPanel =
   | { type: 'ready' }
   | { type: 'say'; text: string }
   | { type: 'run'; mode: 'samples' | 'submit' }
   | { type: 'stop' }
-  | { type: 'reveal'; id: string }
+  | { type: 'fix'; with: 'install' | 'settings' }
+  | { type: 'reveal'; nth: number }
   | { type: 'signIn' }
   | { type: 'signInSite' }
-  | { type: 'finish' };
+  | { type: 'retry' }
+  | { type: 'switchAgent' }
+  | { type: 'showLog' }
+  | { type: 'finish' }
+  | { type: 'copyFeedback' }
+  | { type: 'next'; what: 'choose' | 'again' | 'site' };

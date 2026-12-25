@@ -6,6 +6,7 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
+import { MissingTool } from '../missing';
 
 export type AgentId = 'claude' | 'codex';
 
@@ -33,7 +34,9 @@ export interface AgentInfo {
   label: string;
   provider: 'anthropic' | 'openai';
   binary: string;
-  install: string;
+  /** The program it is. */
+  program: string;
+  help: string;
 }
 
 export const AGENTS: Record<AgentId, AgentInfo> = {
@@ -41,13 +44,15 @@ export const AGENTS: Record<AgentId, AgentInfo> = {
     label: 'Claude',
     provider: 'anthropic',
     binary: 'claude',
-    install: 'Install Claude Code first: https://code.claude.com',
+    program: 'Claude Code',
+    help: 'https://code.claude.com',
   },
   codex: {
     label: 'ChatGPT',
     provider: 'openai',
     binary: 'codex',
-    install: 'Install Codex first: https://developers.openai.com/codex',
+    program: 'Codex',
+    help: 'https://developers.openai.com/codex',
   },
 };
 
@@ -167,6 +172,16 @@ export function findBinary(agent: AgentId, paths: AgentPaths): string | null {
   return null;
 }
 
+export function agentMissing(agent: AgentId): MissingTool {
+  const { program, binary, help } = AGENTS[agent];
+  return new MissingTool(
+    `${program} is not installed.`,
+    `Install it, or set interviewpp.${binary}Path if it is somewhere else.`,
+    `${binary}Path`,
+    help,
+  );
+}
+
 export function agentEnv(agent: AgentId, paths: AgentPaths): Record<string, string> {
   const env: Record<string, string> = {};
   for (const name of PASSED_ON) {
@@ -184,7 +199,7 @@ const adapter = (agent: AgentId, extension: string) =>
 
 export function launchSpec(agent: AgentId, paths: AgentPaths): AgentLaunch {
   const binary = findBinary(agent, paths);
-  if (!binary) throw new Error(AGENTS[agent].install);
+  if (!binary) throw agentMissing(agent);
   const cwd = join(paths.storage, 'empty');
   mkdirSync(cwd, { recursive: true, mode: 0o700 });
   const env: Record<string, string> = {

@@ -157,6 +157,54 @@ describe('saving runs', () => {
   });
 });
 
+describe('runs made while signed out', () => {
+  const connects = (got: string[]) => {
+    answer = (path, body, req) => {
+      if (path === '/connect')
+        return [
+          200,
+          {
+            deviceCode: 'd'.repeat(43),
+            userCode: 'BCDF-GHJK',
+            url: `${origin}/connect`,
+            intervalSec: 0,
+            expiresInSec: 60,
+          },
+        ];
+      if (path === '/connect/token')
+        return [200, { status: 'approved', token: 'new', user: { id: 'ann', name: 'ann' } }];
+      got.push(`${(body as { id: string }).id} ${req.headers.authorization}`);
+      return [200, { ok: true }];
+    };
+  };
+  const signIn = (site: Site) => site.signIn('test', () => {}, new AbortController().signal);
+
+  it('are sent once the user signs in, and nothing else is called saved', async () => {
+    const got: string[] = [];
+    connects(got);
+    const site = window();
+    await signIn(site);
+    expect(await site.send()).toEqual({ state: 'nothing' });
+    stored.clear();
+    const runs = [run(), run()];
+    for (const r of runs) expect(await site.record(r)).toEqual({ state: 'signedOut' });
+    await signIn(site);
+    expect(await site.send()).toEqual({ state: 'saved' });
+    expect(got.sort()).toEqual(runs.map((r) => `${r.id} Bearer new`).sort());
+  });
+
+  it('are not sent after their interview was closed', async () => {
+    const got: string[] = [];
+    connects(got);
+    const site = window();
+    await site.record(run());
+    site.forgetUnclaimed();
+    await signIn(site);
+    expect(await site.send()).toEqual({ state: 'nothing' });
+    expect(got).toEqual([]);
+  });
+});
+
 describe('problems', () => {
   it('come from the saved copy offline, but not to a candidate being interviewed on it', async () => {
     signedIn('ann');

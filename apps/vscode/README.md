@@ -2,17 +2,18 @@
 
 Practise coding interviews in your own editor. The tests run on your machine, and an AI interviewer
 watches you work, asks questions and gives feedback, on the Claude or ChatGPT subscription you already
-have.
+have. You can also practise without an interviewer.
 
 ## Start
 
-1. Install [Claude Code](https://code.claude.com) or [Codex](https://developers.openai.com/codex) and
-   sign in to it.
+1. For an interviewer, install [Claude Code](https://code.claude.com) or
+   [Codex](https://developers.openai.com/codex) and sign in to it.
 2. Open the Command Palette and run **interview++: Start practice**.
 3. Sign in to [interview++](https://ipp.minip8.com) to get all the problems, or try the one that comes
    with the extension.
 
-Write your solution in the file that opens. **Run samples** and **Submit** are in the panel beside it.
+Write your solution in the file that opens. **Run samples** (`Ctrl+'`) and **Submit** (`Ctrl+Shift+'`) are
+in the panel beside it and above the editor; on macOS, use `Cmd`.
 
 ## What you need
 
@@ -32,6 +33,7 @@ The first C++ run prepares your compiler, which takes some seconds and about 160
 - **It works offline** for problems you have opened, or saved with **Save problems for offline use**.
   The interviewer needs a connection. Solves made offline are sent later.
 - **Interviews survive a reload.** Choose the same problem again to continue one you left.
+- **Feedback is kept.** **Past interviews** opens your last 20 interviews.
 - **Your code runs with your permissions.** Time, memory and processes are limited to stop accidents,
   but it is not a sandbox.
 

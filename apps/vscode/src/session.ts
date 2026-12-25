@@ -17,13 +17,14 @@ import {
   createInterviewer,
   type InterviewerRuntime,
   type ModelClient,
+  type ModelError,
   type NewMessage,
 } from '@ipp/interviewer';
 import type { BundledProblem } from './problem';
 import type { SessionState } from './saved-sessions';
 
 const TICK_MS = 5000;
-const RECENT_RUNS = 10;
+export const RECENT_RUNS = 10;
 const USER = 'local';
 
 export type SessionEvent =
@@ -31,20 +32,22 @@ export type SessionEvent =
   | { type: 'delta'; id: string; delta: string }
   | { type: 'discard'; id: string }
   | { type: 'thinking'; active: boolean }
-  | { type: 'problem'; text: string };
+  | { type: 'failed'; error: ModelError };
+
+type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 
 export interface SessionOptions {
   problem: BundledProblem;
   language: Language;
-  model: ModelClient;
-  provider: 'anthropic' | 'openai';
+  /** Null: only the problem and its tests. */
+  interviewer: { model: ModelClient; provider: 'anthropic' | 'openai' } | null;
   readCode: () => string;
   /** An earlier session to carry on with. */
-  restore?: Pick<SessionState, 'pad' | 'transcript' | 'runs' | 'notes' | 'assessment'>;
+  restore?: Pick<SessionState, 'pad' | 'transcript' | 'runs' | 'notes' | 'assessment' | 'endCode'>;
   /** Something worth saving changed. */
   onChange?: () => void;
   onEvent: (e: SessionEvent) => void;
-  log?: (line: string) => void;
+  log?: (level: LogLevel, line: string) => void;
 }
 
 export class PracticeSession {
@@ -54,7 +57,9 @@ export class PracticeSession {
   readonly runs: Run[];
   readonly notes: string[];
   assessment: ReportAssessment | null;
-  private readonly interviewer: InterviewerRuntime;
+  /** The file goes on changing after the interview, and its feedback may be asked for later. */
+  endCode: string | null;
+  private readonly interviewer: InterviewerRuntime | null;
   private tick: NodeJS.Timeout | undefined;
 
   constructor(private readonly o: SessionOptions) {
@@ -63,6 +68,7 @@ export class PracticeSession {
     this.runs = [...(from?.runs ?? [])];
     this.notes = [...(from?.notes ?? [])];
     this.assessment = from?.assessment ?? null;
+    this.endCode = from?.endCode ?? null;
     this.pad = from?.pad ?? {
       id: randomUUID(),
       ownerId: USER,
@@ -73,26 +79,43 @@ export class PracticeSession {
       language: o.language,
       status: 'active',
       durationMin: null,
-      interviewer: { enabled: true, style: 'neutral', proactivity: 'normal', voice: false },
+      interviewer: {
+        enabled: o.interviewer !== null,
+        style: 'neutral',
+        proactivity: 'normal',
+        voice: false,
+      },
       shareToken: null,
       startedAt: new Date().toISOString(),
       endedAt: null,
       interviewId: null,
     };
-    const log = (level: string) => (obj: object, msg?: string) =>
-      o.log?.(`${level} ${msg ?? ''} ${JSON.stringify(obj)}`);
-    this.interviewer = createInterviewer(
-      { model: o.model.model },
+    this.interviewer = o.interviewer && this.hire(o.interviewer);
+    if (this.ended || !this.interviewer) return;
+    if (this.transcript.length === 0)
+      this.interviewer.handle(this.pad.id, { type: 'session_started' });
+    this.tick = setInterval(() => this.interviewer?.handle(this.pad.id, { type: 'tick' }), TICK_MS);
+  }
+
+  private hire({
+    model,
+    provider,
+  }: NonNullable<SessionOptions['interviewer']>): InterviewerRuntime {
+    const { o } = this;
+    const log = (level: LogLevel) => (obj: object, msg?: string) =>
+      o.log?.(level, `${msg ?? ''} ${JSON.stringify(obj)}`);
+    return createInterviewer(
+      { model: model.model },
       {
         now: () => new Date(),
         // There is no key: the agent holds the login. The interviewer only asks whether it may speak.
-        resolveKey: async () => ({ ok: true, keyId: USER, provider: o.provider, apiKey: '' }),
+        resolveKey: async () => ({ ok: true, keyId: USER, provider, apiKey: '' }),
         keyRejected: async () => {},
         loadContext: async () => ({
           pad: this.pad,
           problem: o.problem,
           language: this.pad.language,
-          code: o.readCode(),
+          code: (this.ended ? this.endCode : null) ?? o.readCode(),
           notes: '',
           transcript: [...this.transcript],
           recentRuns: [...this.runs],
@@ -114,22 +137,36 @@ export class PracticeSession {
         log: { info: log('info'), warn: log('warn'), error: log('error') },
       },
       {
-        modelClient: o.model,
-        trace: (_, e) => {
-          if (e.type === 'error' && e.kind !== 'aborted')
-            o.onEvent({ type: 'problem', text: e.message });
-          o.log?.(`trace ${JSON.stringify(e)}`);
-        },
+        modelClient: model,
+        trace: (_, e) => o.log?.('debug', `trace ${JSON.stringify(e)}`),
+        onReplyFailed: (_, error) => o.onEvent({ type: 'failed', error }),
       },
     );
-    if (this.ended) return;
-    if (this.transcript.length === 0)
-      this.interviewer.handle(this.pad.id, { type: 'session_started' });
-    this.tick = setInterval(() => this.interviewer.handle(this.pad.id, { type: 'tick' }), TICK_MS);
   }
 
   get ended(): boolean {
     return this.pad.status === 'ended';
+  }
+
+  /** Asks again for the greeting or the reply that failed. */
+  retry(): void {
+    if (this.ended || !this.interviewer) return;
+    const last = this.transcript.at(-1);
+    if (last?.role === 'candidate') this.ask(last.text);
+    else if (!last) {
+      // The interviewer counts a greeting as given once it has tried.
+      this.interviewer.release(this.pad.id);
+      this.interviewer.handle(this.pad.id, { type: 'session_started' });
+    }
+  }
+
+  private ask(text: string): void {
+    this.interviewer?.handle(this.pad.id, {
+      type: 'candidate_message',
+      text,
+      via: 'text',
+      userId: USER,
+    });
   }
 
   private add(role: Message['role'], m: Omit<NewMessage, 'intent'> & Partial<NewMessage>): Message {
@@ -153,29 +190,24 @@ export class PracticeSession {
   say(text: string): void {
     if (this.ended) return;
     this.add('candidate', { kind: 'chat', text });
-    this.interviewer.handle(this.pad.id, {
-      type: 'candidate_message',
-      text,
-      via: 'text',
-      userId: USER,
-    });
+    this.ask(text);
   }
 
   codeChanged(): void {
-    this.interviewer.handle(this.pad.id, { type: 'code_changed' });
+    this.interviewer?.handle(this.pad.id, { type: 'code_changed' });
   }
 
   pasted(chars: number): void {
-    this.interviewer.handle(this.pad.id, { type: 'telemetry', kind: 'paste', chars });
+    this.interviewer?.handle(this.pad.id, { type: 'telemetry', kind: 'paste', chars });
   }
 
   runFinished(result: JudgeResult, mode: RunMode): Run {
     const run = toRun(result, mode, this.pad, this.o.problem);
+    if (this.ended) return run; // the feedback is about the interview, not what came after
     this.runs.unshift(run);
     this.runs.length = Math.min(this.runs.length, RECENT_RUNS);
     this.o.onChange?.();
-    if (this.ended) return run;
-    this.interviewer.handle(this.pad.id, {
+    this.interviewer?.handle(this.pad.id, {
       type: 'run_finished',
       run,
       hiddenFailures: run.tests.filter((t) => t.hidden && t.verdict !== 'pass').length,
@@ -185,7 +217,9 @@ export class PracticeSession {
 
   /** Ends the interview and asks for the written feedback. Again, if it could not be written. */
   async finish(): Promise<ReportAssessment | null> {
+    if (!this.interviewer) return null;
     if (!this.ended) {
+      this.endCode = this.o.readCode();
       this.dispose();
       this.pad.status = 'ended';
       this.pad.endedAt = new Date().toISOString();
@@ -198,8 +232,8 @@ export class PracticeSession {
 
   dispose(): void {
     clearInterval(this.tick);
-    this.interviewer.handle(this.pad.id, { type: 'session_ended' });
-    this.interviewer.release(this.pad.id);
+    this.interviewer?.handle(this.pad.id, { type: 'session_ended' });
+    this.interviewer?.release(this.pad.id);
   }
 }
 

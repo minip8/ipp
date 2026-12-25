@@ -2,22 +2,29 @@
 import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { JudgeResult, Language, Run } from '@ipp/contracts';
+import type { JudgeTestResult, Language, Run } from '@ipp/contracts';
 import MarkdownIt from 'markdown-it';
 import * as vscode from 'vscode';
+import { feedbackMarkdown } from './feedback';
 import { AcpModelClient } from './interviewer/acp-model';
 import { AGENTS, type AgentId, type AgentLaunch } from './interviewer/agents';
-import type { FromPanel, ToPanel } from './messages';
+import { explain } from './interviewer/trouble';
+import type { FromPanel, ToPanel, Trouble } from './messages';
+import { MissingTool } from './missing';
 import type { BundledProblem } from './problem';
+import { hiddenTest, type RunView, runView } from './results';
 import { RunCancelled, runTests } from './runner/run-tests';
 import type { SavedSessions, SessionState } from './saved-sessions';
-import { PracticeSession } from './session';
+import { PracticeSession, RECENT_RUNS, type SessionEvent } from './session';
 import type { SyncState } from './site/site';
 import { movedPath } from './solutions';
 
 export const VIEW = 'interviewpp';
 const PASTE_CHARS = 100;
+const STREAM_MS = 100;
 const markdown = new MarkdownIt({ html: false, linkify: false });
+
+export type Interviewer = SessionState['agent'];
 
 export interface Host {
   extensionUri: vscode.Uri;
@@ -29,16 +36,25 @@ export interface Host {
   storage: string;
   launch(agent: AgentId): AgentLaunch;
   signInAgent(agent: AgentId): void;
+  installed(agent: AgentId): boolean;
   signInSite(): Promise<void>;
+  /** Opens the page that says how to install it, or its setting. */
+  fix(missing: MissingTool, how: 'install' | 'settings'): Promise<void>;
+  /** From an interview that is over to the next one. */
+  next(what: 'choose' | 'again' | 'site', slug: string): Promise<void>;
+  /** The panel was closed while the feedback was being written. */
+  cutShort(id: string, title: string): void;
   /** Saves a run to the user's account, now or later. */
   record(run: Run, source: string): Promise<SyncState>;
+  /** Something that decides which commands make sense. */
+  changed(): void;
   closed(practice: Practice): void;
 }
 
 export interface PracticeStart {
   problem: BundledProblem;
   language: Language;
-  agent: AgentId;
+  agent: Interviewer;
   file: string;
   restore?: SessionState;
 }
@@ -46,16 +62,23 @@ export interface PracticeStart {
 export class Practice {
   readonly problem: BundledProblem;
   readonly language: Language;
-  readonly agent: AgentId;
-  private file: string;
+  private agent: Interviewer;
+  file: string;
   private readonly panel: vscode.WebviewPanel;
-  private readonly model: AcpModelClient;
+  /** Null without an interviewer. */
+  private model: AcpModelClient | null;
   private readonly subscriptions: vscode.Disposable[] = [];
-  private readonly session: PracticeSession;
+  private session: PracticeSession;
   private running: AbortController | null = null;
   private progress = { done: 0, total: 0, stage: null as string | null };
   private finishing = false;
-  private lastRun: JudgeResult | null = null;
+  private asking = false;
+  private trouble: Trouble | null = null;
+  private streaming: { id: string; text: string; timer: NodeJS.Timeout | undefined } | null = null;
+  private missing: MissingTool | null = null;
+  private shown: RunView | null = null;
+  /** Of the run that is shown, with what the hidden tests got. */
+  private results: JudgeTestResult[] = [];
   private lastCode = '';
   private saved: ToPanel | null = null;
   private disposed = false;
@@ -80,16 +103,16 @@ export class Practice {
         { ...options, retainContextWhenHidden: true },
       );
     this.panel.webview.options = options;
-    // Launched afresh for each session, so a changed setting applies.
-    this.model = new AcpModelClient(
-      AGENTS[agent].label,
-      () => host.launch(agent),
-      (line) => host.output.info(`agent: ${line}`),
-    );
+    this.model = this.connect(agent);
     this.session = this.open(restore);
+    if (this.session.runs[0]) this.shown = runView(this.session.runs[0], problem);
     if (!restore) host.sessions.create(problem, this.state());
     this.subscriptions.push(
-      this.panel.onDidDispose(() => this.dispose()),
+      this.panel.onDidDispose(() => {
+        const cut = this.finishing && !this.disposed;
+        this.dispose();
+        if (cut) host.cutShort(this.id, problem.title);
+      }),
       this.panel.webview.onDidReceiveMessage((m: FromPanel) => this.receive(m)),
       vscode.workspace.onDidChangeTextDocument((e) => this.edited(e)),
     );
@@ -104,13 +127,38 @@ export class Practice {
     return this.running !== null;
   }
 
+  get writingFeedback(): boolean {
+    return this.finishing;
+  }
+
+  /** There is someone to write to. */
+  get talking(): boolean {
+    return this.agent !== 'none' && !this.ended;
+  }
+
   get id(): string {
     return this.session.pad.id;
+  }
+
+  /** The agent is started afresh for each session, so a changed setting applies. */
+  private connect(agent: Interviewer): AcpModelClient | null {
+    if (agent === 'none') return null;
+    return new AcpModelClient(
+      AGENTS[agent].label,
+      () => this.host.launch(agent),
+      (line) => this.host.output.info(`agent: ${line}`),
+    );
+  }
+
+  talk(): void {
+    this.panel.reveal(undefined, false);
+    this.post({ type: 'focusInput' });
   }
 
   async reveal(): Promise<void> {
     this.panel.reveal(undefined, true);
     // With the solution closed, the panel has moved to the first column: do not cover it.
+    if (this.ended && !existsSync(this.file)) return;
     const alone = this.panel.viewColumn === vscode.ViewColumn.One;
     await vscode.window.showTextDocument(vscode.Uri.file(this.file), {
       viewColumn: alone ? vscode.ViewColumn.Beside : vscode.ViewColumn.One,
@@ -122,10 +170,11 @@ export class Practice {
     if (!file) return;
     this.file = file;
     this.save();
+    this.host.changed();
   }
 
   private state(): SessionState {
-    const { pad, transcript, runs, notes, assessment } = this.session;
+    const { pad, transcript, runs, notes, assessment, endCode } = this.session;
     return {
       v: 1,
       agent: this.agent,
@@ -136,10 +185,12 @@ export class Practice {
       runs,
       notes,
       assessment,
+      endCode,
     };
   }
 
   private save(): void {
+    if (this.disposed) return; // its data may have been removed since
     try {
       this.host.sessions.save(this.state());
     } catch (err) {
@@ -186,19 +237,40 @@ export class Practice {
         await this.run(m.mode);
         break;
       case 'stop':
-        this.running?.abort();
+        this.stopRun();
+        break;
+      case 'fix':
+        if (this.missing) await this.host.fix(this.missing, m.with);
         break;
       case 'reveal':
-        this.revealTest(m.id);
+        this.revealTest(m.nth);
         break;
       case 'signIn':
-        this.host.signInAgent(this.agent);
+        if (this.agent !== 'none') this.host.signInAgent(this.agent);
+        break;
+      case 'retry':
+        await this.retry();
+        break;
+      case 'switchAgent':
+        await this.switchAgent();
+        break;
+      case 'showLog':
+        this.host.output.show();
         break;
       case 'signInSite':
         await this.host.signInSite();
         break;
       case 'finish':
         await this.finish();
+        break;
+      case 'copyFeedback':
+        if (this.session.assessment)
+          await vscode.env.clipboard.writeText(
+            feedbackMarkdown(this.problem.title, this.session.assessment),
+          );
+        break;
+      case 'next':
+        await this.host.next(m.what, this.problem.slug);
         break;
     }
   }
@@ -211,38 +283,136 @@ export class Practice {
       title: this.problem.title,
       difficulty: this.problem.difficulty,
       statementHtml: markdown.render(this.problem.statement),
-      agent: AGENTS[this.agent].label,
+      agent: this.agent === 'none' ? null : AGENTS[this.agent].label,
       session: this.id,
       ended: session.ended,
     });
     for (const { id, role, text } of session.transcript)
       this.post({ type: 'message', message: { id, role, text }, html: markdown.render(text) });
     if (this.running) this.post({ type: 'running', ...this.progress });
-    else if (session.runs[0]) this.post({ type: 'run', run: session.runs[0] });
+    else if (this.shown) this.post({ type: 'run', run: this.shown });
     if (this.saved) this.post(this.saved);
+    if (this.trouble) this.post({ type: 'trouble', trouble: this.trouble });
     if (this.finishing) this.post({ type: 'finishing' });
     else if (session.assessment) this.post({ type: 'feedback', assessment: session.assessment });
   }
 
+  private async confirmEnd(): Promise<boolean> {
+    const { runs, pad } = this.session;
+    const min = Math.floor((Date.now() - Date.parse(pad.startedAt)) / 60_000);
+    const last = runs.find((r) => r.mode === 'submit');
+    const end = 'End and get feedback';
+    const picked = await vscode.window.showWarningMessage(
+      `End the interview on ${this.problem.title}?`,
+      {
+        modal: true,
+        detail: [
+          last
+            ? last.verdict === 'accepted'
+              ? 'Your last submission passed every test.'
+              : 'Your last submission did not pass every test.'
+            : runs.length < RECENT_RUNS
+              ? 'You have not submitted yet.'
+              : '',
+          `You have worked for ${min === 1 ? '1 minute' : `${min} minutes`}. The conversation cannot be continued afterwards.`,
+        ]
+          .filter(Boolean)
+          .join('\n\n'),
+      },
+      end,
+    );
+    return picked === end;
+  }
+
   private async finish(): Promise<void> {
-    if (this.finishing) return;
+    if (this.agent === 'none' || this.finishing || this.asking) return;
+    if (!this.ended) {
+      this.asking = true;
+      const sure = await this.confirmEnd().finally(() => {
+        this.asking = false;
+      });
+      if (!sure || this.disposed) return;
+    }
     this.finishing = true;
+    this.endStream();
+    this.setTrouble(null);
     this.post({ type: 'finishing' });
     let assessment = null;
     try {
-      assessment = await this.session.finish();
+      const work = this.session.finish();
+      this.host.changed();
+      assessment = await work;
     } finally {
       this.finishing = false;
       this.post({ type: 'feedback', assessment });
+      if (!assessment) this.failed(this.model?.lastError ?? null, 'The feedback was not written.');
     }
+  }
+
+  /** `error`: null when the agent did answer, but not with something that can be used. */
+  private failed(error: Error | null, first = ''): void {
+    if (this.agent === 'none' || this.disposed) return;
+    const { label } = AGENTS[this.agent];
+    if (error) this.host.output.warn(`${label}: ${error.message}`);
+    const { text, signIn } = explain(label, error);
+    const other = this.other();
+    this.setTrouble({
+      text: [first, text].filter(Boolean).join(' '),
+      signIn,
+      other: other && AGENTS[other].label,
+    });
+  }
+
+  private setTrouble(trouble: Trouble | null): void {
+    this.trouble = trouble;
+    this.post({ type: 'trouble', trouble });
+  }
+
+  private other(): AgentId | null {
+    const other = this.agent === 'claude' ? 'codex' : 'claude';
+    return this.host.installed(other) ? other : null;
+  }
+
+  /** The user may have signed in to it since. */
+  async agentLoginClosed(agent: AgentId): Promise<void> {
+    if (agent === this.agent && this.trouble?.signIn) await this.retry();
+  }
+
+  private async retry(): Promise<void> {
+    // Pressed twice, it would ask twice.
+    if (!this.trouble) return;
+    // A new process reads a login the user has made since.
+    if (this.trouble.signIn) this.model?.dispose();
+    this.setTrouble(null);
+    if (this.ended) await this.finish();
+    else this.session.retry();
+  }
+
+  private async switchAgent(): Promise<void> {
+    const other = this.other();
+    if (!other || !this.trouble) return;
+    const state = this.state();
+    if (!this.ended) this.session.dispose();
+    this.model?.dispose();
+    this.agent = other;
+    this.model = this.connect(other);
+    this.endStream();
+    this.session = this.open({ ...state, agent: other });
+    if (!this.ended) this.save();
+    // A greeting that is still owed is given by the new session itself.
+    if (state.transcript.length === 0 && !this.ended) this.setTrouble(null);
+    this.fill();
+    await this.retry();
   }
 
   private open(restore: SessionState | undefined): PracticeSession {
     return new PracticeSession({
       problem: this.problem,
       language: this.language,
-      model: this.model,
-      provider: AGENTS[this.agent].provider,
+      interviewer:
+        this.model && this.agent !== 'none'
+          ? { model: this.model, provider: AGENTS[this.agent].provider }
+          : null,
       ...(restore ? { restore } : {}),
       readCode: () => {
         try {
@@ -252,20 +422,53 @@ export class Practice {
         }
       },
       onChange: () => this.save(),
-      log: (line) => this.host.output.debug(line),
-      onEvent: (e) => {
-        if (e.type === 'message') {
-          const { id, role, text } = e.message;
-          this.post({ type: 'message', message: { id, role, text }, html: markdown.render(text) });
-        } else if (e.type === 'problem')
-          this.post({
-            type: 'notice',
-            text: e.text,
-            signIn: /not signed in|log ?in|\bauth(entication|orization)?\b|\b401\b/i.test(e.text),
-          });
-        else this.post(e);
-      },
+      log: (level, line) => this.host.output[level](line),
+      onEvent: (e) => this.happened(e),
     });
+  }
+
+  private happened(e: SessionEvent): void {
+    // Ending the interview cuts off a reply; what still arrives of it is not worth showing.
+    if (this.finishing) return;
+    switch (e.type) {
+      case 'message': {
+        const { id, role, text } = e.message;
+        if (role === 'interviewer') this.endStream();
+        if (this.trouble) this.setTrouble(null);
+        this.post({ type: 'message', message: { id, role, text }, html: markdown.render(text) });
+        break;
+      }
+      case 'delta':
+        if (this.streaming?.id !== e.id) {
+          this.endStream();
+          this.streaming = { id: e.id, text: '', timer: undefined };
+        }
+        this.streaming.text += e.delta;
+        this.streaming.timer ??= setTimeout(() => this.showStream(), STREAM_MS);
+        break;
+      case 'discard':
+        this.endStream();
+        this.post(e);
+        break;
+      case 'thinking':
+        this.post(e);
+        break;
+      case 'failed':
+        this.failed(e.error);
+        break;
+    }
+  }
+
+  private showStream(): void {
+    if (!this.streaming) return;
+    const { id, text } = this.streaming;
+    this.streaming.timer = undefined;
+    this.post({ type: 'stream', id, html: markdown.render(text) });
+  }
+
+  private endStream(): void {
+    clearTimeout(this.streaming?.timer);
+    this.streaming = null;
   }
 
   private edited(e: vscode.TextDocumentChangeEvent): void {
@@ -276,8 +479,14 @@ export class Practice {
     if (added >= PASTE_CHARS) this.session.pasted(added);
   }
 
-  private async run(mode: 'samples' | 'submit'): Promise<void> {
+  stopRun(): void {
+    this.running?.abort();
+  }
+
+  async run(mode: 'samples' | 'submit'): Promise<void> {
     if (this.running) return;
+    this.missing = null;
+    if (!this.panel.visible) this.panel.reveal(undefined, true);
     const tests = this.problem.tests.filter((t) => mode === 'submit' || !t.hidden);
     this.running = new AbortController();
     const onProgress = (done: number, total: number, stage: string | null = null) => {
@@ -285,6 +494,7 @@ export class Practice {
       this.post({ type: 'running', ...this.progress });
     };
     onProgress(0, tests.length);
+    this.host.changed();
     let run: Run;
     let source: string;
     try {
@@ -302,15 +512,23 @@ export class Practice {
         onProgress,
         onStage: (stage) => onProgress(0, tests.length, stage),
       });
-      this.lastRun = result;
+      this.results = result.tests;
       run = this.session.runFinished(result, mode);
-      this.post({ type: 'run', run });
+      this.shown = runView(run, this.problem);
+      this.post({ type: 'run', run: this.shown });
     } catch (err) {
       if (!(err instanceof RunCancelled)) this.host.output.error(err as Error);
-      this.post({ type: 'runFailed', text: (err as Error).message });
+      if (err instanceof MissingTool) this.missing = err;
+      this.post({
+        type: 'runFailed',
+        mode,
+        text: (err as Error).message,
+        fixable: this.missing !== null,
+      });
       return;
     } finally {
       this.running = null;
+      this.host.changed();
     }
     this.synced(await this.host.record(run, source));
   }
@@ -324,33 +542,20 @@ export class Practice {
     this.post(this.saved);
   }
 
-  private revealTest(id: string): void {
-    const test = this.problem.tests.find((t) => t.id === id);
-    if (!test) return;
-    const got = this.lastRun?.tests.find((t) => t.id === id);
-    const clip = (v: unknown) => {
-      const s = JSON.stringify(v);
-      return s.length > 2000 ? `${s.slice(0, 2000)}… (${s.length} characters)` : s;
-    };
-    this.post({
-      type: 'revealed',
-      test: {
-        id,
-        input: clip(test.calls.map((c) => c.args)),
-        expected: clip(test.expected),
-        got: got?.actual ? clip(got.actual) : (got?.message ?? null),
-      },
-    });
+  private revealTest(nth: number): void {
+    const test = hiddenTest(nth, this.problem, this.results);
+    if (test) this.post({ type: 'revealed', nth, test });
   }
 
   /** Ends everything that runs. The panel stays, so VS Code can bring it back after a reload. */
   stop(): void {
     if (this.disposed) return;
+    if (!this.ended) this.save();
     this.disposed = true;
     this.running?.abort();
-    if (!this.ended) this.save();
+    this.endStream();
     this.session.dispose();
-    this.model.dispose();
+    this.model?.dispose();
     for (const s of this.subscriptions) s.dispose();
     this.host.closed(this);
   }
@@ -365,13 +570,15 @@ function syncLine(s: SyncState): string {
   const runs = (n: number) => (n === 1 ? '1 run' : `${n} runs`);
   switch (s.state) {
     case 'signedOut':
-      return 'Sign in to the website to save your solves.';
+      return 'Not saved yet. Sign in to the website to save your solves.';
     case 'expired':
       return `The website signed you out. Sign in again to save ${runs(s.waiting)}.`;
     case 'waiting':
       return `${runs(s.waiting)} not saved to your account yet. This is tried again on its own.`;
     case 'saved':
       return 'Saved to your account.';
+    case 'nothing':
+      return 'You are signed in. Your runs are saved to your account from now on.';
     case 'refused':
       return `Not saved to your account: ${s.reason}`;
   }
@@ -392,14 +599,17 @@ function page(webview: vscode.Webview, dist: vscode.Uri): string {
 <main>
 <section><h1 id="title"></h1><span id="difficulty" class="difficulty"></span><div id="statement"></div></section>
 <section id="tests">
-<div class="bar"><button id="samples">Run samples</button><button id="submit">Submit</button><button id="stop" class="quiet" hidden>Stop</button><button id="finish" class="quiet">Finish and get feedback</button></div>
+<div class="bar"><button id="samples">Run samples</button><button id="submit">Submit</button><button id="stop" class="quiet" hidden>Stop</button><button id="finish" class="quiet" hidden>Finish and get feedback</button></div>
 <div id="results" aria-live="polite"></div>
 <p id="saved" aria-live="polite"></p>
 </section>
-<section id="chat">
+<section id="chat" hidden>
 <div id="log" aria-live="polite"></div>
-<div id="thinking" class="bar" hidden></div>
+<div id="thinking" class="line" hidden></div>
+<div id="writing" class="line" hidden>Writing your feedback. This can take a minute or two…</div>
+<div id="trouble" class="line" aria-live="polite" hidden></div>
 <form id="form"><textarea id="input" rows="2" aria-label="Message to the interviewer" placeholder="Talk to the interviewer"></textarea><button>Send</button></form>
+<div id="next" class="line" hidden></div>
 </section>
 </main>
 <script nonce="${nonce}" src="${file('webview.js')}"></script>
