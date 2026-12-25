@@ -6,7 +6,7 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 're
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import type { Collab } from '../collab';
-import { MonacoBinding } from './binding';
+import { MonacoBinding, undoableStep, undoManagerOf } from './binding';
 import { parseDiagnostics } from './diagnostics';
 import { attachLanguageServer } from './language-server';
 import { loadKeymap, loadMonaco, type Monaco } from './monaco-loader';
@@ -17,7 +17,8 @@ type Editor = MonacoNS.editor.IStandaloneCodeEditor;
 export type EditorHandle = {
   focus(): void;
   revealLine(line: number, column?: number): void;
-  replaceAll(text: string): void;
+  /** Returns what brings the replaced text back, also from another language. */
+  replaceAll(text: string): () => void;
   layout(): void;
 };
 
@@ -166,6 +167,8 @@ export const CodeEditor = forwardRef<
   onPasteRef.current = onPaste;
   const onCursorRef = useRef(onCursor);
   onCursorRef.current = onCursor;
+  const readOnlyRef = useRef(readOnly);
+  readOnlyRef.current = readOnly;
   const { resolvedTheme } = useTheme();
 
   useImperativeHandle(ref, () => ({
@@ -178,11 +181,14 @@ export const CodeEditor = forwardRef<
     },
     replaceAll: (text) => {
       const model = editor?.getModel();
-      if (!editor || !model) return;
-      editor.pushUndoStop();
-      editor.executeEdits('reset', [{ range: model.getFullModelRange(), text }]);
-      editor.pushUndoStop();
+      if (!editor || !model || !collab) return () => {};
+      const undo = undoableStep(collab.doc.getText(YDOC.code(language)), () => {
+        editor.executeEdits('reset', [{ range: model.getFullModelRange(), text }]);
+      });
       editor.setPosition({ lineNumber: 1, column: 1 });
+      return () => {
+        if (!readOnlyRef.current) undo();
+      };
     },
     layout: () => editor?.layout(),
   }));
@@ -348,9 +354,10 @@ export const CodeEditor = forwardRef<
       if (prevLang) viewStates.current.set(prevLang, editor.saveViewState());
     }
     editor.setModel(model);
+    const ytext = collab.doc.getText(YDOC.code(language));
     const binding = new MonacoBinding(
       monaco,
-      collab.doc.getText(YDOC.code(language)),
+      ytext,
       model,
       editor,
       collab.awareness,
@@ -362,10 +369,10 @@ export const CodeEditor = forwardRef<
     const origUndo = m.undo.bind(m);
     const origRedo = m.redo.bind(m);
     m.undo = () => {
-      binding.undoManager.undo();
+      undoManagerOf(ytext).undo();
     };
     m.redo = () => {
-      binding.undoManager.redo();
+      undoManagerOf(ytext).redo();
     };
     const vs = viewStates.current.get(language);
     if (vs) editor.restoreViewState(vs);

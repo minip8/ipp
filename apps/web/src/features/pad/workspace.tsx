@@ -1,5 +1,5 @@
 'use client';
-import { BLANK_SCAFFOLDS, LANGUAGES, type Language } from '@ipp/contracts';
+import { BLANK_SCAFFOLDS, LANGUAGES, type Language, YDOC } from '@ipp/contracts';
 import {
   CodeXmlIcon,
   FileCode2Icon,
@@ -38,6 +38,7 @@ import { cn } from '@/lib/utils';
 import { type ChatHandle, ChatPanel } from './chat-panel';
 import { ConsolePanel, compileAll, useConsoleState } from './console/console-panel';
 import { EndDialog, ResetDialog, SettingsDialog, ShareDialog, ShortcutsDialog } from './dialogs';
+import { undoManagerOf } from './editor/binding';
 import { CodeEditor, type EditorCommand, type EditorHandle } from './editor/code-editor';
 import { savedEditorSettingKeys, useEditorSettings } from './editor/settings';
 import {
@@ -64,6 +65,8 @@ import { PortalSlot, useIsDesktop, useKeyboardBox, usePortalNode } from './use-l
 import { Whiteboard } from './whiteboard';
 
 const storage = typeof window === 'undefined' ? undefined : window.localStorage;
+
+const RESET_TOAST = 'code-reset';
 
 function CompactRunButtons({
   onRun,
@@ -405,6 +408,13 @@ export function Workspace() {
   );
 
   useBlurTelemetry();
+  const problemSlug = state.pad.problemSlug;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the history of one problem's code must not be undone into another's
+  useEffect(() => {
+    if (!collab) return;
+    for (const l of LANGUAGES) undoManagerOf(collab.doc.getText(YDOC.code(l))).clear();
+    return () => void toast.dismiss(RESET_TOAST);
+  }, [collab, problemSlug]);
 
   const viewTab = (v: 'code' | 'board') =>
     cn(
@@ -687,8 +697,17 @@ export function Workspace() {
         onOpenChange={(o) => setDialog(o ? 'reset' : null)}
         onConfirm={() => {
           const starter = problem ? problem.scaffolds[lang] : BLANK_SCAFFOLDS[lang];
-          if (starter !== undefined) editorRef.current?.replaceAll(starter);
+          if (starter === undefined) return;
+          const undo = editorRef.current?.replaceAll(starter);
+          if (undo)
+            toast.message('Code reset', {
+              id: RESET_TOAST,
+              duration: 15_000,
+              action: { label: 'Undo', onClick: undo },
+            });
         }}
+        // Not on a phone, where the focus would bring up the keyboard over the code.
+        onReset={() => !compact && editorRef.current?.focus()}
       />
       {pad.isHost && (
         <ChangeProblemDialog

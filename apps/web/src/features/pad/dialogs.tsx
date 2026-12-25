@@ -474,21 +474,34 @@ export function ResetDialog({
   open,
   onOpenChange,
   onConfirm,
+  onReset,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
   onConfirm: () => void;
+  /** Once the dialog has closed after a reset: the place to move the focus. */
+  onReset: () => void;
 }) {
   const { state } = usePad();
+  const confirmed = useRef(false);
   const lang = LANG_LABEL[state.pad.language];
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-sm" role="alertdialog">
+      <DialogContent
+        className="max-w-sm"
+        role="alertdialog"
+        onCloseAutoFocus={(e) => {
+          if (!confirmed.current) return;
+          confirmed.current = false;
+          e.preventDefault();
+          onReset();
+        }}
+      >
         <DialogHeader>
           <DialogTitle>Reset {lang} to the starter code?</DialogTitle>
           <DialogDescription>
             Your {lang} code is replaced for everyone in this pad. Code in other languages is kept.
-            You can undo with <Kbd keys="Mod+Z" />.
+            You can undo this.
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
@@ -498,6 +511,7 @@ export function ResetDialog({
           <Button
             variant="danger"
             onClick={() => {
+              confirmed.current = true;
               onConfirm();
               onOpenChange(false);
             }}
