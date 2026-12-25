@@ -1,7 +1,8 @@
 import type { Minigame } from '@ipp/contracts';
+import { queryOptions } from '@tanstack/react-query';
 import type { AnyMinigameModule } from './types';
 
-export const MINIGAME_LOADERS: Record<Minigame, () => Promise<AnyMinigameModule>> = {
+const MINIGAME_LOADERS: Record<Minigame, () => Promise<AnyMinigameModule>> = {
   'arithmetic-sprint': () => import('../arithmetic-sprint/game').then((m) => m.default),
   sequences: () => import('../sequences/game').then((m) => m.default),
   'fair-stake': () => import('../fair-stake/game').then((m) => m.default),
@@ -27,3 +28,11 @@ export const MINIGAME_LOADERS: Record<Minigame, () => Promise<AnyMinigameModule>
   'order-book': () => import('../order-book/game').then((m) => m.default),
   'best-bet': () => import('../best-bet/game').then((m) => m.default),
 };
+
+export const moduleQuery = (game: Minigame) =>
+  queryOptions({
+    queryKey: ['minigame-module', game],
+    queryFn: MINIGAME_LOADERS[game],
+    staleTime: Number.POSITIVE_INFINITY,
+    gcTime: Number.POSITIVE_INFINITY,
+  });

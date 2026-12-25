@@ -59,6 +59,8 @@ export interface RunSaver {
   /** Of the last run given to `save`. */
   state: SaveState;
   waiting: number;
+  /** How many the server has refused since the page opened. */
+  refused: number;
   sending: boolean;
 }
 
@@ -70,6 +72,7 @@ export function useRunSaver(): RunSaver {
   const [state, setState] = useState<SaveState>(PENDING);
   const [waiting, setWaiting] = useState(0);
   const [sending, setSending] = useState(false);
+  const [refusals, setRefusals] = useState(0);
   const last = useRef<UnsavedRun | null>(null);
   const busy = useRef(false);
   const later = useRef(0);
@@ -100,7 +103,10 @@ export function useRunSaver(): RunSaver {
       } catch (error) {
         const verdict = verdictOf(statusOf(error));
         const refused = verdict === 'refused';
-        if (refused) dropUnsaved(run);
+        if (refused) {
+          dropUnsaved(run);
+          setRefusals((n) => n + 1);
+        }
         if (isLast()) setState({ status: 'failed', error, refused });
         else if (refused) toast.error(`An earlier run could not be saved: ${errorMessage(error)}`);
         if (verdict === 'blocked') {
@@ -150,6 +156,7 @@ export function useRunSaver(): RunSaver {
     },
     state,
     waiting,
+    refused: refusals,
     sending,
   };
 }
