@@ -464,7 +464,7 @@ export const ChatPanel = forwardRef<ChatHandle, ChatPanelProps>(function ChatPan
   },
   ref,
 ) {
-  const { state, sendChat, readOnly, updateInterviewer, socketStatus } = usePad();
+  const { state, sendChat, readOnly, updateInterviewer, socketStatus, assessment } = usePad();
   const [modelDialog, setModelDialog] = useState(false);
   const [keyDialog, setKeyDialog] = useState(false);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -621,7 +621,7 @@ export const ChatPanel = forwardRef<ChatHandle, ChatPanelProps>(function ChatPan
         <div className="m-3 flex items-center gap-2 rounded-md border border-border bg-surface-2 px-3 py-2 text-xs text-fg-muted">
           <BotOffIcon className="size-4 shrink-0" aria-hidden />
           <span className="flex-1">The interviewer is off for this pad.</span>
-          {!readOnly && (
+          {!readOnly && !assessment && (
             <Button size="xs" onClick={() => updateInterviewer({ enabled: true })}>
               Turn on
             </Button>

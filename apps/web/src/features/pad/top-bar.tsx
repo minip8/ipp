@@ -34,6 +34,7 @@ import { storage } from '@/lib/storage';
 import { interviewsHref } from '@/lib/track';
 import { useTrack } from '@/lib/track-hooks';
 import { cn } from '@/lib/utils';
+import { AssessmentChip } from './assessment-chip';
 import { SharePopover } from './dialogs';
 import { People } from './people';
 import { usePad, useSaveState } from './session';
@@ -220,20 +221,16 @@ type TopBarProps = {
  * back to its problem.
  */
 function Home({ className }: { className?: string }) {
-  const { me, state, interview } = usePad();
+  const { me, state, interview, assessment } = usePad();
   const remembered = useTrack();
   const staged = interview && interview.total > 1;
-  const solo = soloDetail(state);
+  const solo = soloDetail(state) ? soloHome({ pad: state.pad, assessment }) : null;
   const href = staged
     ? `/interviews/${interview.id}`
     : solo
-      ? soloHome(state.pad)
+      ? solo.href
       : interviewsHref(state.pad.interviewId ? remembered : padTrack(state.pad));
-  const label = staged
-    ? 'Back to the interview'
-    : solo
-      ? 'Back to the problem'
-      : 'Back to interviews';
+  const label = staged ? 'Back to the interview' : solo ? solo.label : 'Back to interviews';
   return me.guest ? (
     <span className={cn('p-1', className)}>
       <LogoMark />
@@ -266,6 +263,7 @@ function CompactTopBar({ onSettings, onShortcuts, onEnd, onShare }: TopBarProps)
       <Home className="flex size-9 shrink-0 items-center justify-center" />
       <h1 className="min-w-0 flex-1 truncate text-sm font-semibold">{heading(state)}</h1>
       <StageChip compact />
+      <AssessmentChip compact />
       <div className="flex shrink-0 items-center gap-0.5">
         <Connection />
         <People max={2} />
@@ -361,6 +359,7 @@ export function TopBar(props: TopBarProps) {
           </>
         )}
         <StageChip />
+        <AssessmentChip />
         {state.problem && <DifficultyBadge difficulty={state.problem.difficulty} />}
         {state.round && <RoundBadge round={state.round} />}
         {isRoom ? (

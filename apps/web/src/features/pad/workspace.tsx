@@ -700,7 +700,11 @@ export function Workspace() {
         open={dialog === 'end'}
         onOpenChange={(o) => setDialog(o ? 'end' : null)}
         onEnded={() =>
-          router.push(soloDetail(state) ? soloHome(state.pad) : `/pads/${state.pad.id}/report`)
+          router.push(
+            soloDetail(state)
+              ? soloHome({ pad: state.pad, assessment: pad.assessment }).href
+              : `/pads/${state.pad.id}/report`,
+          )
         }
       />
     </div>

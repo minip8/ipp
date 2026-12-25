@@ -47,6 +47,8 @@ export const qk = {
   quizSearch: (q: object) => ['quiz', 'search', q] as const,
   quizBank: (topic: string) => ['quiz', 'bank', topic] as const,
   quizBankQuestion: (id: string) => ['quiz', 'question', id] as const,
+  assessments: ['assessments'] as const,
+  assessment: (id: string) => ['assessments', id] as const,
   drillRuns: ['drill', 'runs'] as const,
   minigames: ['minigames'] as const,
   minigameRuns: (game: string) => ['minigames', 'runs', game] as const,

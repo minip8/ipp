@@ -62,7 +62,9 @@ export function EndedBanner() {
   const pad = usePad();
   const stage = useStage();
   if (!pad.readOnly) return null;
-  const solo = soloDetail(pad.state);
+  const solo = soloDetail(pad.state)
+    ? soloHome({ pad: pad.state.pad, assessment: pad.assessment })
+    : null;
   const report = (
     <Link
       href={`/pads/${pad.state.pad.id}/report`}
@@ -111,11 +113,8 @@ export function EndedBanner() {
         {solo ? 'This attempt is finished.' : 'This interview has ended.'} The pad is read-only.
       </span>
       {solo && (
-        <Link
-          href={soloHome(pad.state.pad)}
-          className="font-medium text-accent-text hover:underline"
-        >
-          Back to the problem
+        <Link href={solo.href} className="font-medium text-accent-text hover:underline">
+          {solo.label}
         </Link>
       )}
       {!pad.isRoom || pad.isHost ? report : <CandidateNext />}

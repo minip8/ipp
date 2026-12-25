@@ -7,8 +7,11 @@ import {
   AiUsageStatus,
   AnswerFeedback,
   ApiError,
+  Assessment,
+  AssessmentSummary,
   ClearQuizHistoryResponse,
   ConnectedEditor,
+  type CreateAssessmentRequest,
   type CreateAttemptRequest,
   type CreateInterviewRequest,
   type CreatePadRequest,
@@ -356,6 +359,12 @@ export const api = {
   endInterview: (id: string) => request(`/interviews/${id}/end`, Interview, { method: 'POST' }),
   deleteInterview: (id: string) =>
     request(`/interviews/${id}`, DeleteInterviewResponse, { method: 'DELETE' }),
+  assessments: () => request('/assessments', z.array(AssessmentSummary)),
+  assessment: (id: string) => request(`/assessments/${encodeURIComponent(id)}`, Assessment),
+  createAssessment: (body: CreateAssessmentRequest) =>
+    request('/assessments', Assessment, { method: 'POST', body }),
+  endAssessment: (id: string) =>
+    request(`/assessments/${encodeURIComponent(id)}/end`, Assessment, { method: 'POST' }),
   interviewTemplates: () => request('/interview-templates', z.array(InterviewTemplate)),
   saveInterviewTemplate: (body: SaveInterviewTemplateRequest) =>
     request('/interview-templates', InterviewTemplate, { method: 'POST', body }),
