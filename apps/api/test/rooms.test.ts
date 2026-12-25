@@ -5,6 +5,7 @@ import {
   InviteInfo,
   PadDetail,
   PadProblem,
+  PadSummary,
   Playback,
   Report,
   RoomAccess,
@@ -379,6 +380,153 @@ describe('who may be in the room', () => {
     await c.del(`/api/pads/${pad.id}`);
     expect((await hs.waitFor('member.left')).userId).toBe(id);
     hs.close();
+  });
+});
+
+describe('the clock of a room', () => {
+  const ago = (min: number) => new Date(Date.now() - min * 60_000);
+  const made = (id: string, min: number, waiting: boolean) =>
+    h.api.ctx.db
+      .update(pads)
+      .set({ startedAt: ago(min), clockWaiting: waiting })
+      .where(eq(pads.id, id));
+  const padOf = async (c: Client, id: string) =>
+    PadDetail.parse((await c.get(`/api/pads/${id}`)).json).pad;
+  const age = (iso: string) => Date.now() - Date.parse(iso);
+
+  for (const format of ['coding', 'quant'])
+    it(`starts when the first candidate joins, once (${format})`, async () => {
+      const { host, pad } = await room(
+        format === 'quant' ? { format } : { problemSlug: 'two-sum' },
+      );
+      expect(pad.clockWaiting).toBe(true);
+      await made(pad.id, 10, true);
+      const hs = await events(host, pad.id);
+      expect((await padOf(host, pad.id)).clockWaiting).toBe(true);
+      await guest(pad.shareToken);
+      const told = await hs.waitFor('pad.updated');
+      expect(told.pad.clockWaiting).toBe(false);
+      expect(age(told.pad.startedAt)).toBeLessThan(5000);
+      await made(pad.id, 5, false);
+      const { c } = await guest(pad.shareToken, 'Second');
+      expect(age((await padOf(c, pad.id)).startedAt)).toBeGreaterThan(4 * 60_000);
+      await host.post(`/api/pads/${pad.id}/end`);
+      const report = Report.parse((await host.get(`/api/pads/${pad.id}/report`)).json);
+      expect(report.stats.durationSec).toBeLessThan(6 * 60);
+      hs.close();
+    });
+
+  it('a room from before keeps the start it had', async () => {
+    const { host, pad } = await room();
+    await made(pad.id, 10, false);
+    await guest(pad.shareToken);
+    expect(age((await padOf(host, pad.id)).startedAt)).toBeGreaterThan(9 * 60_000);
+  });
+
+  it('the host alone restarts it and adds time, and everyone hears', async () => {
+    const { host, pad } = await room({ problemSlug: 'two-sum', durationMin: 45 });
+    const { c } = await guest(pad.shareToken);
+    await made(pad.id, 30, false);
+    const clock = (who: Client, body: object) => who.post(`/api/pads/${pad.id}/host/clock`, body);
+    expect((await clock(c, { action: 'restart' })).status).toBe(403);
+    expect((await clock(host, { action: 'extend', minutes: 500 })).status).toBe(400);
+    const cs = await events(c, pad.id);
+    await Promise.all([
+      clock(host, { action: 'extend', minutes: 5 }),
+      clock(host, { action: 'extend', minutes: 15 }),
+    ]);
+    expect((await padOf(c, pad.id)).durationMin).toBe(65);
+    await clock(host, { action: 'restart' });
+    const told = await cs.waitFor('pad.updated', (e) => age(e.pad.startedAt) < 5000);
+    expect([told.pad.durationMin, told.pad.shareToken]).toEqual([65, null]);
+    cs.close();
+    await h.api.ctx.db.update(pads).set({ durationMin: 600 }).where(eq(pads.id, pad.id));
+    expect((await clock(host, { action: 'extend', minutes: 5 })).status).toBe(409);
+    await host.post(`/api/pads/${pad.id}/end`);
+    const late = await clock(host, { action: 'restart' });
+    expect([late.status, late.json.error.code]).toEqual([409, 'pad_ended']);
+    const open = await room({ blank: true, durationMin: null });
+    const url = `/api/pads/${open.pad.id}/host/clock`;
+    expect((await open.host.post(url, { action: 'extend', minutes: 5 })).status).toBe(409);
+  });
+});
+
+describe('names', () => {
+  it('a list names the others in a room, to its members', async () => {
+    const { host, pad } = await room({ problemSlug: 'two-sum', title: 'Second round' });
+    const friend = new Client(h.base, nextIp());
+    await friend.signUp('Farid');
+    await friend.post('/api/pads/join', { shareToken: pad.shareToken });
+    await guest(pad.shareToken, 'Casey');
+    const row = async (c: Client) => PadSummary.parse((await c.get('/api/pads')).json[0]);
+    expect(await row(host)).toMatchObject({
+      title: 'Second round',
+      titled: true,
+      people: ['Farid', 'Casey'],
+    });
+    expect((await row(friend)).people).toEqual(['Hana', 'Casey']);
+  });
+
+  it('the host names a room at any time, and only the host', async () => {
+    const { host, pad } = await room();
+    const { c } = await guest(pad.shareToken);
+    expect(pad.titled).toBe(false);
+    await host.post(`/api/pads/${pad.id}/end`);
+    expect((await c.patch(`/api/pads/${pad.id}`, { title: 'Mine' })).status).toBe(403);
+    const named = await host.patch(`/api/pads/${pad.id}`, { title: ' Casey, round 2 ' });
+    expect(named.json).toMatchObject({ title: 'Casey, round 2', titled: true });
+    expect(
+      (await host.patch(`/api/pads/${pad.id}`, { title: 'x', language: 'cpp' })).json.error.code,
+    ).toBe('pad_ended');
+    const cleared = await host.patch(`/api/pads/${pad.id}`, { title: '' });
+    expect(cleared.json).toMatchObject({ title: 'Two Sum', titled: false });
+  });
+
+  it('a guest who makes an account keeps the pad, and their name in the report', async () => {
+    const { host, pad } = await room();
+    const { c } = await guest(pad.shareToken);
+    await host.post(`/api/pads/${pad.id}/end`);
+    const { id } = await c.signUp('Caseyjones');
+    const detail = PadDetail.parse((await c.get(`/api/pads/${pad.id}`)).json);
+    expect(detail.members.map((m) => [m.userId === id, m.guest])).toContainEqual([true, false]);
+    const { events } = Playback.parse((await host.get(`/api/pads/${pad.id}/playback`)).json);
+    expect(events.flatMap((e) => (e.event.type === 'joined' ? [e.event.userId] : []))).toEqual([
+      id,
+    ]);
+  });
+});
+
+describe('feedback for the candidate', () => {
+  it('is theirs from the moment it is sent, and nothing else of the host is', async () => {
+    const { host, pad } = await room();
+    const { c } = await guest(pad.shareToken);
+    const send = (who: Client, text: string) =>
+      who.put(`/api/pads/${pad.id}/host/feedback`, { text });
+    const seen = async () =>
+      PadDetail.parse((await c.get(`/api/pads/${pad.id}`)).json).feedback?.text ?? null;
+    await host.put(`/api/pads/${pad.id}/host/notes`, { notes: 'Private: weak on edge cases' });
+    const early = await send(host, 'Too soon');
+    expect([early.status, early.json.error.code]).toEqual([409, 'pad_active']);
+    await host.post(`/api/pads/${pad.id}/end`);
+    expect(await seen()).toBeNull();
+    expect((await send(c, 'I was great')).status).toBe(403);
+    expect((await send(host, '  ')).status).toBe(400);
+
+    const cs = await events(c, pad.id);
+    expect((await send(host, 'Clear thinking.')).status).toBe(200);
+    expect((await cs.waitFor('pad.feedback')).feedback.text).toBe('Clear thinking.');
+    expect(await seen()).toBe('Clear thinking.');
+
+    // Sending again replaces it.
+    await send(host, 'Clear thinking. Test the empty input next time.');
+    await cs.waitFor('pad.feedback', (e) => e.feedback.text.includes('empty input'));
+    expect(await seen()).toBe('Clear thinking. Test the empty input next time.');
+    const all = (await c.get(`/api/pads/${pad.id}`)).text + JSON.stringify(cs.events);
+    expect(all).not.toContain('weak on edge cases');
+    const stranger = new Client(h.base, nextIp());
+    await stranger.signUp('Stranger');
+    expect((await stranger.get(`/api/pads/${pad.id}`)).status).toBe(404);
+    cs.close();
   });
 });
 

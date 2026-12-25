@@ -104,6 +104,11 @@ export function createAuth(
             insert into pad_members (pad_id, user_id, role, joined_at)
             select pad_id, ${to}, role, joined_at from pad_members where user_id = ${from}
             on conflict do nothing`);
+          // The report names whoever joined by these events.
+          await db.execute(sql`
+            update timeline_events set event = jsonb_set(event, '{userId}', to_jsonb(${to}::text))
+            where event->>'type' = 'joined' and event->>'userId' = ${from}
+              and pad_id in (select pad_id from pad_members where user_id = ${from})`);
           await db.delete(padMembers).where(eq(padMembers.userId, from));
           await db.update(runs).set({ userId: to }).where(eq(runs.userId, from));
           await db.update(messages).set({ userId: to }).where(eq(messages.userId, from));

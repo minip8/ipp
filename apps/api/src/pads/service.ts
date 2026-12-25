@@ -6,6 +6,8 @@ import {
   type PadProblem,
   type PadRole,
   type Report,
+  ROOM_CLOCK_MAX_MIN,
+  type RoomClockRequest,
 } from '@ipp/contracts';
 import {
   type Db,
@@ -406,7 +408,7 @@ function linkChanged(ctx: Ctx, row: PadRow): void {
 
 /** Makes the user a member through the invite link, unless they are one already. */
 export async function joinByLink(ctx: Ctx, shareToken: string, userId: string): Promise<string> {
-  const { pad, joined } = await ctx.db.transaction(async (tx) => {
+  const { pad, joined, started } = await ctx.db.transaction(async (tx) => {
     const [pad] = await tx
       .select()
       .from(pads)
@@ -417,20 +419,57 @@ export async function joinByLink(ctx: Ctx, shareToken: string, userId: string): 
       .select({ userId: padMembers.userId, role: padMembers.role })
       .from(padMembers)
       .where(eq(padMembers.padId, pad.id));
-    if (members.some((m) => m.userId === userId)) return { pad, joined: false };
+    if (members.some((m) => m.userId === userId)) return { pad, joined: false, started: null };
     if (pad.kind === 'room' && pad.status !== 'active')
       throw conflict('pad_ended', 'This interview has ended');
     if (members.filter((m) => m.role !== 'owner').length >= PAD_MEMBERS_MAX)
       throw conflict('pad_full', 'This interview is full');
     await tx.insert(padMembers).values({ padId: pad.id, userId, role: 'collaborator' });
     await tx.insert(timelineEvents).values({ padId: pad.id, event: { type: 'joined', userId } });
-    return { pad, joined: true };
+    const [started] = pad.clockWaiting
+      ? await tx
+          .update(pads)
+          .set({ startedAt: new Date(), clockWaiting: false })
+          .where(eq(pads.id, pad.id))
+          .returning()
+      : [];
+    return { pad, joined: true, started: started ?? null };
   });
   if (joined) {
     const member = (await padMembersOf(ctx, pad.id)).find((m) => m.userId === userId);
     if (member) ctx.rooms.broadcast(pad.id, { type: 'member.joined', member });
   }
+  if (started) ctx.rooms.broadcast(pad.id, { type: 'pad.updated', pad: padView(started, null) });
   return pad.id;
+}
+
+/** The host starts a room's clock again, or gives everyone more time. */
+export async function changeClock(
+  ctx: Ctx,
+  padId: string,
+  change: RoomClockRequest,
+): Promise<PadRow> {
+  const active = and(eq(pads.id, padId), eq(pads.status, 'active'));
+  const [row] =
+    change.action === 'restart'
+      ? await ctx.db
+          .update(pads)
+          .set({ startedAt: new Date(), clockWaiting: false })
+          .where(active)
+          .returning()
+      : await ctx.db
+          .update(pads)
+          .set({ durationMin: sql`${pads.durationMin} + ${change.minutes}` })
+          .where(and(active, sql`${pads.durationMin} + ${change.minutes} <= ${ROOM_CLOCK_MAX_MIN}`))
+          .returning();
+  if (!row) {
+    const [pad] = await ctx.db.select({ status: pads.status }).from(pads).where(eq(pads.id, padId));
+    throw pad?.status === 'active'
+      ? conflict('clock_limit', 'This clock cannot be made any longer')
+      : conflict('pad_ended', 'This interview has ended');
+  }
+  ctx.rooms.broadcast(padId, { type: 'pad.updated', pad: padView(row, null) });
+  return row;
 }
 
 /** Tells the rooms a guest is in about their new name. */

@@ -30,6 +30,9 @@ export type PadFormat = z.infer<typeof PadFormat>;
 export const HOST_NOTES_MAX = 20_000;
 export const GUEST_NAME_MAX = 60;
 export const PAD_MEMBERS_MAX = 12;
+export const FEEDBACK_MAX = 5000;
+/** How far a host may stretch a room's clock. */
+export const ROOM_CLOCK_MAX_MIN = 600;
 
 export const Pad = z.object({
   id: Id,
@@ -44,9 +47,14 @@ export const Pad = z.object({
   durationMin: z.int().nullable(),
   interviewer: InterviewerSettings,
   shareToken: z.string().nullable(),
+  /** When the clock started: in a room, when the first candidate joined or the host restarted it. */
   startedAt: IsoDate,
   endedAt: IsoDate.nullable(),
   interviewId: Id.nullable().default(null),
+  /** A room nobody has joined yet: `startedAt` is only when it was made. Absent in older rooms. */
+  clockWaiting: z.boolean().optional(),
+  /** The title was chosen by the host, rather than being the first problem's. */
+  titled: z.boolean().optional(),
 });
 export type Pad = z.infer<typeof Pad>;
 
@@ -111,6 +119,23 @@ export const UpdatePadRequest = z.object({
   interviewer: InterviewerSettings.partial().optional(),
 });
 export type UpdatePadRequest = z.infer<typeof UpdatePadRequest>;
+
+export const RoomClockRequest = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('restart') }),
+  z.object({ action: z.literal('extend'), minutes: z.union([z.literal(5), z.literal(15)]) }),
+]);
+export type RoomClockRequest = z.infer<typeof RoomClockRequest>;
+
+/**
+ * What the host chose to tell the candidates once the interview was over. Unlike the notes and the
+ * report it is written for them, and they see it from the moment it is sent. Sending again
+ * replaces it.
+ */
+export const PadFeedback = z.object({ text: z.string(), sentAt: IsoDate });
+export type PadFeedback = z.infer<typeof PadFeedback>;
+
+export const SendFeedbackRequest = z.object({ text: z.string().trim().min(1).max(FEEDBACK_MAX) });
+export type SendFeedbackRequest = z.infer<typeof SendFeedbackRequest>;
 
 export const ChangeProblemRequest = z.object({ problemSlug: Slug.nullable() });
 export type ChangeProblemRequest = z.infer<typeof ChangeProblemRequest>;
@@ -329,6 +354,7 @@ export const PadDetail = z.object({
   interviewerModel: InterviewerModel.nullable().default(null),
   round: QuantRoundView.nullable().default(null),
   interview: PadInterview.nullable().default(null),
+  feedback: PadFeedback.nullable().default(null),
 });
 export type PadDetail = z.infer<typeof PadDetail>;
 
@@ -358,6 +384,7 @@ export const PadSummary = Pad.pick({
   startedAt: true,
   endedAt: true,
   interviewId: true,
+  titled: true,
 }).extend({
   problemTitle: z.string().nullable(),
   difficulty: Difficulty.nullable(),
@@ -367,6 +394,8 @@ export const PadSummary = Pad.pick({
   solo: z.boolean().default(false),
   quantPath: QuantPath.nullable().default(null),
   durationMin: z.int().nullable().default(null),
+  /** A room's other members, by name. */
+  people: z.array(z.string()).optional(),
 });
 export type PadSummary = z.infer<typeof PadSummary>;
 
