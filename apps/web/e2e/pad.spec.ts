@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { ACTIVE_PAD_ID, aiKeyStatus, ENDED_PAD_ID, PROBLEMS, RUNS } from './fixtures';
-import { collabLink, setup } from './helpers';
+import { collabLink, expectLockedWhileOpening, setup } from './helpers';
 import type { MockBackend } from './mock-api';
 
 async function openPad(page: Page, configure?: (b: MockBackend) => void) {
@@ -40,6 +40,22 @@ test('start an interview from the builder with the chosen settings', async ({ pa
   });
   await expect(page.locator('.view-lines')).toContainText('class Solution', { timeout: 20_000 });
   await expect(page.getByTestId('stage-chip')).toHaveCount(0);
+});
+
+test('Start stays locked until the pad opens, and an error frees it', async ({ page }) => {
+  const backend = await setup(page);
+  await page.goto('/software/interviews?preset=technical-screen');
+  const start = page.getByRole('button', { name: 'Start the interview' });
+  backend.fail(/^POST \/api\/interviews$/, 500, {
+    error: { code: 'internal', message: 'Something broke' },
+  });
+  await start.click();
+  await expect(page.getByTestId('start-error')).toBeVisible();
+  await expect(start).toBeEnabled();
+  await expectLockedWhileOpening(page, start, backend, {
+    post: /^\/api\/interviews$/,
+    opens: /\/pads\/[0-9a-f-]{36}$/,
+  });
 });
 
 test('a room without a time limit shows the time elapsed instead of a countdown', async ({

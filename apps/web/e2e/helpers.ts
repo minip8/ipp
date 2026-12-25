@@ -1,4 +1,4 @@
-import type { Page, WebSocketRoute } from '@playwright/test';
+import { expect, type Locator, type Page, type WebSocketRoute } from '@playwright/test';
 import { MockBackend } from './mock-api';
 
 export async function setup(page: Page, configure?: (b: MockBackend) => void) {
@@ -37,6 +37,42 @@ export async function collabLink(page: Page) {
       down = false;
     },
   };
+}
+
+/** Keeps navigations to matching pages waiting until the returned function is called. */
+export async function holdPage(page: Page, path: RegExp) {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(
+    (url) => path.test(url.pathname),
+    async (route) => {
+      await held;
+      await route.continue();
+    },
+  );
+  return release;
+}
+
+/** One click creates one thing: the button stays locked while the page it opens is loading. */
+export async function expectLockedWhileOpening(
+  page: Page,
+  button: Locator,
+  backend: MockBackend,
+  opts: { post: RegExp; opens: RegExp },
+) {
+  const posts = () =>
+    backend.requests.filter((r) => r.method === 'POST' && opts.post.test(r.path)).length;
+  const before = posts();
+  const release = await holdPage(page, opts.opens);
+  await button.click();
+  await expect.poll(posts).toBe(before + 1);
+  await page.waitForTimeout(700);
+  await expect(button).toBeDisabled();
+  release();
+  await expect(page).toHaveURL(opts.opens);
+  expect(posts()).toBe(before + 1);
 }
 
 const SCREEN_DIR = 'e2e/.screens';

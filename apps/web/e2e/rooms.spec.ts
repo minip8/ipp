@@ -10,7 +10,7 @@ import {
   roomMessages,
   USER,
 } from './fixtures';
-import { setup } from './helpers';
+import { expectLockedWhileOpening, setup } from './helpers';
 import type { MockBackend } from './mock-api';
 
 async function editorReady(page: Page) {
@@ -69,6 +69,23 @@ test.describe('hosting', () => {
     await page.getByRole('button', { name: 'Invite', exact: true }).click();
     await expect(page.getByText('Invite your candidate')).toBeVisible();
     await expect(page.getByLabel('Share link')).toHaveValue(/\/join\/room_[0-9a-f]{8}$/);
+  });
+
+  test('Create room stays locked until the room opens, and an error frees it', async ({ page }) => {
+    const backend = await setup(page);
+    await page.goto('/software/interviews?mode=host');
+    await page.getByRole('button', { name: /^LRU Cache/ }).click();
+    const create = page.getByRole('button', { name: 'Create room' });
+    backend.fail(/^POST \/api\/pads$/, 500, {
+      error: { code: 'internal', message: 'Something broke' },
+    });
+    await create.click();
+    await expect(page.getByText('Something broke')).toBeVisible();
+    await expect(create).toBeEnabled();
+    await expectLockedWhileOpening(page, create, backend, {
+      post: /^\/api\/pads$/,
+      opens: /\/pads\/[0-9a-f-]{36}$/,
+    });
   });
 
   test('or with a blank editor, where code only runs as a program', async ({ page }) => {

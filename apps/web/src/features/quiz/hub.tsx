@@ -44,7 +44,7 @@ import { MinigameLobby } from '@/features/minigames/shell/lobby';
 import { api } from '@/lib/api';
 import { formatPercent, formatRelative, plural } from '@/lib/format';
 import { useOnScreen } from '@/lib/layout-hooks';
-import { hasNothingToShow, qk } from '@/lib/queries';
+import { hasNothingToShow, isOpening, qk } from '@/lib/queries';
 import { storage } from '@/lib/storage';
 import {
   interviewsHref,
@@ -228,7 +228,7 @@ function SetupPanel({
             variant="primary"
             size="lg"
             className="w-full"
-            disabled={selected.length === 0 || start.isPending || wait > 0}
+            disabled={selected.length === 0 || isOpening(start) || wait > 0}
             onClick={() =>
               start.mutate({
                 topics: selected,
@@ -239,7 +239,7 @@ function SetupPanel({
               })
             }
           >
-            {start.isPending ? <Spinner /> : <PlayIcon />}
+            {isOpening(start) ? <Spinner /> : <PlayIcon />}
             {wait > 0 ? `Try again in ${wait}s` : 'Start quiz'}
           </Button>
           <p className="mt-2 text-center text-xs text-fg-muted" data-testid="setup-summary">

@@ -32,7 +32,7 @@ import { Segmented } from '@/components/ui/segmented';
 import { Spinner } from '@/components/ui/spinner';
 import { api } from '@/lib/api';
 import { plural } from '@/lib/format';
-import { qk } from '@/lib/queries';
+import { isOpening, qk } from '@/lib/queries';
 import { BankBrowser } from './bank-browser';
 import {
   type BankItem,
@@ -333,10 +333,10 @@ export function QuantRoomSetup({
             size="lg"
             className="w-full"
             onClick={() => create.mutate()}
-            disabled={create.isPending}
+            disabled={isOpening(create)}
             data-testid="create-quant-room"
           >
-            {create.isPending ? <Spinner /> : <UsersIcon />}
+            {isOpening(create) ? <Spinner /> : <UsersIcon />}
             {picks.length ? 'Create room' : 'Create an empty room'}
           </Button>
           {picks.length > 0 && (

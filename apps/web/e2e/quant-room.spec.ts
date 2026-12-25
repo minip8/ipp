@@ -9,7 +9,7 @@ import {
   QROOM_PAD_ID,
   QROOM_TOKEN,
 } from './fixtures-quant-room';
-import { setup } from './helpers';
+import { expectLockedWhileOpening, setup } from './helpers';
 import type { MockBackend } from './mock-api';
 import type { RoomScriptLine } from './mock-quant-room';
 
@@ -224,6 +224,15 @@ test.describe('creating a quant room', () => {
     await expect(page.getByTestId('desk-idle')).toContainText('No question asked yet');
     await expect(page.getByTestId('open-bank-idle')).toBeVisible();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Quant interview');
+  });
+
+  test('one click makes one room, however long it takes to open', async ({ page }) => {
+    const backend = await setup(page, (b) => b.useRoomBank());
+    await page.goto('/quant/interviews?mode=host');
+    await expectLockedWhileOpening(page, page.getByTestId('create-quant-room'), backend, {
+      post: /^\/api\/pads$/,
+      opens: /\/pads\/[0-9a-f-]{36}$/,
+    });
   });
 
   test('switching to practise is the builder, with the switch where it was', async ({ page }) => {

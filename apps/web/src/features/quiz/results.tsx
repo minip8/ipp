@@ -23,7 +23,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { DeleteAttemptButton } from '@/features/delete-history/delete-attempt-button';
 import { api } from '@/lib/api';
 import { formatDuration, formatPercent, humanize, plural } from '@/lib/format';
-import { qk } from '@/lib/queries';
+import { isOpening, qk } from '@/lib/queries';
 import { interviewsHref, practiceHref } from '@/lib/track';
 import { useTrack } from '@/lib/track-hooks';
 import { cn } from '@/lib/utils';
@@ -368,9 +368,9 @@ export function QuizResults({ attempt }: { attempt: QuizAttempt }) {
                 variant="primary"
                 className="max-sm:h-10 max-sm:flex-auto"
                 onClick={() => retry.mutate()}
-                disabled={retry.isPending}
+                disabled={isOpening(retry)}
               >
-                {retry.isPending ? <Spinner /> : <RotateCcwIcon />}
+                {isOpening(retry) ? <Spinner /> : <RotateCcwIcon />}
                 Practice {plural(missed.length, 'missed question')}
               </Button>
             )

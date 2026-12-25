@@ -1,5 +1,5 @@
 'use client';
-import { type UseQueryResult, useQuery } from '@tanstack/react-query';
+import { type UseMutationResult, type UseQueryResult, useQuery } from '@tanstack/react-query';
 import { ApiRequestError, api } from './api';
 
 export const qk = {
@@ -51,6 +51,14 @@ export function hasNothingToShow<Q extends Pick<UseQueryResult, 'isError' | 'dat
   if (query.data === undefined) return true;
   return query.error instanceof ApiRequestError && REFUSED.has(query.error.status);
 }
+
+/**
+ * Whether to lock a button that creates something and then opens its page. `isPending` alone is
+ * not enough: it ends when the server answers, and a click while the page is still loading would
+ * create a second one.
+ */
+export const isOpening = (m: Pick<UseMutationResult, 'isPending' | 'isSuccess'>) =>
+  m.isPending || m.isSuccess;
 
 export function useMe() {
   return useQuery({

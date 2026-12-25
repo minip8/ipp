@@ -44,7 +44,7 @@ import { InterviewerOptions, useSpeechSupported } from '@/features/new/interview
 import { ApiRequestError, api } from '@/lib/api';
 import { useFitBelow, useOnScreen } from '@/lib/layout-hooks';
 import { loadStartPrefs, saveStartPrefs } from '@/lib/prefs';
-import { qk, useAiKey, useMe } from '@/lib/queries';
+import { isOpening, qk, useAiKey, useMe } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 import { ConfirmDialog } from './confirm-dialog';
 import {
@@ -479,10 +479,10 @@ export function InterviewBuilder({ track, header }: { track: Track; header?: Rea
             variant="primary"
             size="lg"
             className="w-full"
-            disabled={start.isPending || wait > 0}
+            disabled={isOpening(start) || wait > 0}
             onClick={begin}
           >
-            {start.isPending ? <Spinner /> : <PlayIcon />}
+            {isOpening(start) ? <Spinner /> : <PlayIcon />}
             Start the interview
           </Button>
         </div>
