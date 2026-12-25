@@ -55,6 +55,7 @@ const detail: PadDetail = {
   interviewerAvailable: true,
   interviewerKey: 'active',
   interviewerModel: null,
+  interviewerPaused: null,
   round: null,
   interview: null,
   feedback: null,
