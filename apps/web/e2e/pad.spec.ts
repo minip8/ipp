@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { ACTIVE_PAD_ID, aiKeyStatus, ENDED_PAD_ID, PROBLEMS, RUNS } from './fixtures';
-import { setup } from './helpers';
+import { collabLink, setup } from './helpers';
 import type { MockBackend } from './mock-api';
 
 async function openPad(page: Page, configure?: (b: MockBackend) => void) {
@@ -300,6 +300,31 @@ test('the event socket reconnects and the status says so', async ({ page }) => {
   for (const ws of backend.sockets) await ws.close({ code: 1006 });
   await expect(page.getByRole('button', { name: /^Reconnecting/ })).toBeVisible();
   await expect(page.getByRole('status', { name: 'Connected' })).toBeVisible({ timeout: 15_000 });
+});
+
+test('code typed while the editor is cut off is shown as not saved until it is', async ({
+  page,
+}) => {
+  const link = await collabLink(page);
+  await openPad(page);
+  const save = page.getByTestId('save-status');
+  await expect(save).toHaveAttribute('data-state', 'saved');
+  const warnsOnLeaving = () =>
+    page.evaluate(() => !window.dispatchEvent(new Event('beforeunload', { cancelable: true })));
+  expect(await warnsOnLeaving()).toBe(false);
+
+  await link.cut();
+  await expect(page.getByRole('button', { name: /^Reconnecting/ })).toBeVisible();
+  // Nothing was typed yet, so there is nothing to lose.
+  expect(await warnsOnLeaving()).toBe(false);
+  await page.locator('.view-lines').click();
+  await page.keyboard.type('x');
+  await expect(save).toHaveAttribute('data-state', 'unsaved');
+  expect(await warnsOnLeaving()).toBe(true);
+
+  link.restore();
+  await expect(save).toHaveAttribute('data-state', 'saved', { timeout: 40_000 });
+  expect(await warnsOnLeaving()).toBe(false);
 });
 
 test('two people in the same pad see each other’s code and drawings live', async ({ browser }) => {

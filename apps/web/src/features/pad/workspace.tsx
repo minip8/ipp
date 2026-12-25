@@ -55,7 +55,7 @@ import {
 import { EndedBanner, ResizeHandle } from './pad-chrome';
 import { PaneTabs } from './pane-tabs';
 import { ProblemPanel } from './problem-panel';
-import { usePad } from './session';
+import { usePad, useSaveState } from './session';
 import { SHORTCUTS, type ShortcutId, useShortcuts } from './shortcuts';
 import { TopBar } from './top-bar';
 import { useBlurTelemetry } from './use-blur-telemetry';
@@ -186,6 +186,33 @@ function RunButtons({
   );
 }
 
+/** Quicker than this, a save is not worth a flicker on every key. */
+const SAVING_SHOWN_AFTER_MS = 1000;
+
+function SaveStatus() {
+  const saveState = useSaveState();
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (saveState !== 'saving') return;
+    const t = setTimeout(() => setSlow(true), SAVING_SHOWN_AFTER_MS);
+    return () => {
+      clearTimeout(t);
+      setSlow(false);
+    };
+  }, [saveState]);
+  return (
+    <span role="status" data-testid="save-status" data-state={saveState}>
+      {saveState === 'unsaved' ? (
+        <span className="font-medium text-warn-text">Not saved</span>
+      ) : slow ? (
+        'Saving…'
+      ) : (
+        'Saved'
+      )}
+    </span>
+  );
+}
+
 function StatusBar({ cursor }: { cursor: { line: number; col: number } }) {
   const { state, readOnly } = usePad();
   const settings = useEditorSettings();
@@ -202,7 +229,7 @@ function StatusBar({ cursor }: { cursor: { line: number; col: number } }) {
       <span>Spaces: {settings.tabSize}</span>
       {settings.keymap !== 'standard' && <span className="capitalize">{settings.keymap}</span>}
       <span className="ml-auto">{LANG_LABEL[state.pad.language]}</span>
-      <span>Saved automatically</span>
+      <SaveStatus />
     </footer>
   );
 }

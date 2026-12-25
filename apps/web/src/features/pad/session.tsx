@@ -21,6 +21,7 @@ import {
   useReducer,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
 import { toast } from 'sonner';
 import { runsForProblem } from '@/features/room/logic';
@@ -28,7 +29,14 @@ import { ApiRequestError, api, errorMessage, formatRetry } from '@/lib/api';
 import { wsBaseUrl } from '@/lib/env';
 import { qk } from '@/lib/queries';
 import type { Me } from '@/lib/schemas';
-import { type Collab, type CollabStatus, colorFor, createCollab } from './collab';
+import {
+  type Collab,
+  type CollabStatus,
+  colorFor,
+  createCollab,
+  type SaveState,
+  saveStateOf,
+} from './collab';
 import { PadSocket, SocketRefused, type SocketStatus } from './socket';
 import { activeRun, initPadState, type PadState, padReducer } from './state';
 
@@ -67,6 +75,18 @@ type PadSession = {
   reconnect: () => void;
   source: (lang?: Language) => string;
 };
+
+const noSubscription = () => () => {};
+
+export function useSaveState(): SaveState {
+  const { collab, collabStatus } = usePad();
+  const dirty = useSyncExternalStore(
+    collab?.onDirtyChange ?? noSubscription,
+    () => collab?.isDirty() ?? false,
+    () => false,
+  );
+  return saveStateOf(dirty, collabStatus);
+}
 
 const Ctx = createContext<PadSession | null>(null);
 
@@ -385,6 +405,14 @@ export function PadSessionProvider({
   }, [collab]);
 
   const readOnly = state.pad.status === 'ended';
+  useEffect(() => {
+    if (!collab || readOnly) return;
+    const warn = (e: BeforeUnloadEvent) => {
+      if (collab.isDirty()) e.preventDefault();
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [collab, readOnly]);
   const isRoom = state.pad.kind === 'room';
   const visible = useMemo(
     () =>
