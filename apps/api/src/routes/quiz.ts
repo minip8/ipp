@@ -10,10 +10,13 @@ import {
   type QuizAttempt,
   type QuizAttemptSummary,
   type QuizDifficulty,
+  type QuizHistoryPage,
+  QuizHistoryQuery,
   type QuizQuestion,
   type QuizResponse,
   type QuizTopicStats,
   SubmitAnswerRequest,
+  topicInTrack,
 } from '@ipp/contracts';
 import {
   quizAnswers,
@@ -22,11 +25,19 @@ import {
   quizStandaloneAnswers,
   quizTopics,
 } from '@ipp/db';
-import { and, count, desc, eq, inArray, ne, sql } from '@ipp/db/orm';
+import { and, arrayOverlaps, count, desc, eq, inArray, ne, sql } from '@ipp/db/orm';
 import { Hono } from 'hono';
+import { z } from 'zod';
 import type { Ctx } from '../context';
 import { type Env, parseBody, requireAccount } from '../http/app';
-import { badRequest, conflict, HttpError, notFound, rateLimited } from '../http/errors';
+import {
+  badRequest,
+  conflict,
+  HttpError,
+  notFound,
+  rateLimited,
+  validationError,
+} from '../http/errors';
 import { isForeignKeyViolation } from '../pg';
 import { refuseDuringQuantInterview } from '../quant/guard';
 import {
@@ -44,6 +55,18 @@ import { shuffle } from '../random';
 import { quizBankRoutes } from './quiz-bank';
 
 type AttemptRow = typeof quizAttempts.$inferSelect;
+
+const HISTORY_PAGE = 30;
+
+/** With its microseconds, which a `Date` drops: a cursor without them would skip or repeat rows. */
+const STARTED_AT_EXACT = sql<string>`to_char(${quizAttempts.startedAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
+
+function parseCursor(cursor: string): { at: string; id: string } {
+  const [at = '', id = ''] = cursor.split('_');
+  if (!z.iso.datetime().safeParse(at).success || !z.uuid().safeParse(id).success)
+    throw badRequest('Unknown cursor', 'bad_cursor');
+  return { at, id };
+}
 
 export function quizRoutes(ctx: Ctx) {
   const r = new Hono<Env>();
@@ -301,21 +324,17 @@ export function quizRoutes(ctx: Ctx) {
     return c.json(await view(attempt));
   });
 
-  r.get('/quiz/attempts', async (c) => {
-    const user = requireAccount(c);
-    const answered = db
-      .select({ attemptId: quizAnswers.attemptId, n: count().as('n') })
-      .from(quizAnswers)
-      .groupBy(quizAnswers.attemptId)
-      .as('answered');
-    const rows = await db
-      .select({ a: quizAttempts, answered: answered.n })
-      .from(quizAttempts)
-      .leftJoin(answered, eq(answered.attemptId, quizAttempts.id))
-      .where(eq(quizAttempts.userId, user.id))
-      .orderBy(desc(quizAttempts.startedAt))
-      .limit(200);
-    const out: QuizAttemptSummary[] = rows.map(({ a, answered }) => ({
+  async function summaries(attempts: AttemptRow[]): Promise<QuizAttemptSummary[]> {
+    const ids = attempts.map((a) => a.id);
+    const answered = ids.length
+      ? await db
+          .select({ attemptId: quizAnswers.attemptId, n: count() })
+          .from(quizAnswers)
+          .where(inArray(quizAnswers.attemptId, ids))
+          .groupBy(quizAnswers.attemptId)
+      : [];
+    const countOf = new Map(answered.map((a) => [a.attemptId, a.n]));
+    return attempts.map((a) => ({
       id: a.id,
       mode: a.mode,
       topics: a.topics,
@@ -324,8 +343,72 @@ export function quizRoutes(ctx: Ctx) {
       startedAt: a.startedAt.toISOString(),
       finishedAt: a.finishedAt?.toISOString() ?? null,
       questionCount: a.questionIds.length,
-      answeredCount: Number(answered ?? 0),
+      answeredCount: countOf.get(a.id) ?? 0,
     }));
+  }
+
+  /** For browser tabs older than `GET /quiz/history`: the newest 200, with no sign of the rest. */
+  r.get('/quiz/attempts', async (c) => {
+    const user = requireAccount(c);
+    const rows = await db
+      .select()
+      .from(quizAttempts)
+      .where(eq(quizAttempts.userId, user.id))
+      .orderBy(desc(quizAttempts.startedAt))
+      .limit(200);
+    return c.json(await summaries(rows));
+  });
+
+  r.get('/quiz/history', async (c) => {
+    const user = requireAccount(c);
+    const parsed = QuizHistoryQuery.safeParse(c.req.query());
+    if (!parsed.success) throw validationError(parsed.error);
+    const { track, topic, status, cursor } = parsed.data;
+    const after = cursor === undefined ? null : parseCursor(cursor);
+    const topics = await db
+      .select({ slug: quizTopics.slug, track: quizTopics.track, also: quizTopics.also })
+      .from(quizTopics);
+    const slugs = topics.filter((t) => topicInTrack(t, track)).map((t) => t.slug);
+    const onTrack = slugs.length ? arrayOverlaps(quizAttempts.topics, slugs) : sql`false`;
+    const matching = and(
+      onTrack,
+      topic ? arrayOverlaps(quizAttempts.topics, [topic]) : undefined,
+      status ? eq(quizAttempts.status, status) : undefined,
+    );
+    const mine = eq(quizAttempts.userId, user.id);
+    const [[counts], rows] = await Promise.all([
+      db
+        .select({
+          matching: sql<number>`count(*) filter (where ${matching})`.mapWith(Number),
+          inTrack: sql<number>`count(*) filter (where ${onTrack})`.mapWith(Number),
+          all: count(),
+        })
+        .from(quizAttempts)
+        .where(mine),
+      db
+        .select({ attempt: quizAttempts, at: STARTED_AT_EXACT })
+        .from(quizAttempts)
+        .where(
+          and(
+            mine,
+            matching,
+            after
+              ? sql`(${quizAttempts.startedAt}, ${quizAttempts.id}) < (${after.at}::timestamptz, ${after.id}::uuid)`
+              : undefined,
+          ),
+        )
+        .orderBy(desc(quizAttempts.startedAt), desc(quizAttempts.id))
+        .limit(HISTORY_PAGE + 1),
+    ]);
+    const page = rows.slice(0, HISTORY_PAGE);
+    const last = page.at(-1);
+    const out: QuizHistoryPage = {
+      items: await summaries(page.map((r) => r.attempt)),
+      nextCursor: last && rows.length > HISTORY_PAGE ? `${last.at}_${last.attempt.id}` : null,
+      matching: counts?.matching ?? 0,
+      inTrack: counts?.inTrack ?? 0,
+      all: counts?.all ?? 0,
+    };
     return c.json(out);
   });
 

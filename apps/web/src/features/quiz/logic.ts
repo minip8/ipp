@@ -4,14 +4,11 @@ import {
   type OutputAnswer,
   type PublicQuizQuestion,
   parseNumeric,
-  type QuizAttemptSummary,
   type QuizMode,
   type QuizResponse,
   type QuizTopicStats,
-  type QuizTrack,
   STAGE_TOPICS_MAX,
   type Track,
-  topicInTrack,
 } from '@ipp/contracts';
 import { type Segment, splitMath } from '@/components/math-guard';
 
@@ -440,12 +437,3 @@ export function interviewTopics(
 
 export const interviewLabel = (topics: number) =>
   topics === 1 ? 'Interview on this topic' : 'Interview on these topics';
-
-export function attemptsInTrack<A extends Pick<QuizAttemptSummary, 'topics'>>(
-  attempts: readonly A[],
-  topics: readonly { slug: string; track: QuizTrack; also?: readonly Track[] }[],
-  track: Track,
-): A[] {
-  const here = new Set(topics.filter((t) => topicInTrack(t, track)).map((t) => t.slug));
-  return attempts.filter((a) => a.topics.some((slug) => here.has(slug)));
-}

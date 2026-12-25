@@ -1,9 +1,15 @@
 'use client';
-import type { DrillHistory, QuizAttemptSummary } from '@ipp/contracts';
+import type { DrillHistory } from '@ipp/contracts';
 import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
-import { alreadyGone, withoutAttempt, withoutRun } from './logic';
+import {
+  alreadyGone,
+  NO_HISTORY,
+  type QuizHistoryPages,
+  withoutAttempt,
+  withoutRun,
+} from './logic';
 
 function refreshQuiz(qc: QueryClient, except?: string) {
   return qc.invalidateQueries({
@@ -21,7 +27,9 @@ export function useDeleteAttempt() {
       } catch (e) {
         if (!alreadyGone(e)) throw e;
       }
-      qc.setQueryData<QuizAttemptSummary[]>(qk.attempts, (old) => withoutAttempt(old, id));
+      qc.setQueriesData<QuizHistoryPages>({ queryKey: qk.attempts }, (old) =>
+        withoutAttempt(old, id),
+      );
       void refreshQuiz(qc, id);
     },
   };
@@ -31,7 +39,7 @@ export function useClearQuizHistory() {
   const qc = useQueryClient();
   return async () => {
     await api.clearQuizHistory();
-    qc.setQueryData<QuizAttemptSummary[]>(qk.attempts, []);
+    qc.setQueriesData<QuizHistoryPages>({ queryKey: qk.attempts }, NO_HISTORY);
     qc.removeQueries({ queryKey: ['quiz', 'attempt'] });
     qc.removeQueries({ queryKey: ['quiz', 'question'] });
     void refreshQuiz(qc);

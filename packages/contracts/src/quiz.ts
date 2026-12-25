@@ -291,6 +291,25 @@ export const QuizAttemptSummary = QuizAttempt.pick({
 });
 export type QuizAttemptSummary = z.infer<typeof QuizAttemptSummary>;
 
+/** `GET /api/quiz/history`: the attempts on a track's topics, newest first, a page at a time. */
+export const QuizHistoryQuery = z.object({
+  track: Track,
+  topic: Slug.optional(),
+  status: z.enum(['active', 'finished']).optional(),
+  cursor: z.string().max(100).optional(),
+});
+export type QuizHistoryQuery = z.infer<typeof QuizHistoryQuery>;
+
+export const QuizHistoryPage = z.object({
+  items: z.array(QuizAttemptSummary),
+  nextCursor: z.string().nullable(),
+  /** How many attempts there are: that match the query, on the track, and altogether. */
+  matching: z.int(),
+  inTrack: z.int(),
+  all: z.int(),
+});
+export type QuizHistoryPage = z.infer<typeof QuizHistoryPage>;
+
 export const DeleteAttemptResponse = z.object({ attemptId: Id });
 export type DeleteAttemptResponse = z.infer<typeof DeleteAttemptResponse>;
 

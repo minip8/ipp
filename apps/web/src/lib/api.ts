@@ -48,9 +48,10 @@ import {
   QuantSecondOpinion,
   type QuantSecondOpinionRequest,
   QuizAttempt,
-  QuizAttemptSummary,
   QuizBank,
   QuizBankQuestion,
+  QuizHistoryPage,
+  type QuizHistoryQuery,
   type QuizResponse,
   QuizRoadmapTopic,
   QuizTopicStats,
@@ -321,7 +322,7 @@ export const api = {
   quizRoadmap: () => request('/quiz/roadmap', z.array(QuizRoadmapTopic)),
   createAttempt: (body: CreateAttemptRequest) =>
     request('/quiz/attempts', QuizAttempt, { method: 'POST', body }),
-  attempts: () => request('/quiz/attempts', z.array(QuizAttemptSummary)),
+  quizHistory: (q: QuizHistoryQuery) => request(`/quiz/history${qs(q)}`, QuizHistoryPage),
   attempt: (id: string) => request(`/quiz/attempts/${id}`, QuizAttempt),
   deleteAttempt: (id: string) =>
     request(`/quiz/attempts/${id}`, DeleteAttemptResponse, { method: 'DELETE' }),
