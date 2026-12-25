@@ -78,7 +78,8 @@ function Timer() {
     });
   };
   const controls = isHost && !ended;
-  const about = `${pad.durationMin === null ? 'No time limit' : `${pad.durationMin} min interview`}, ${
+  const length = `${pad.durationMin} min${soloDetail(state) ? '' : ' interview'}`;
+  const about = `${pad.durationMin === null ? 'No time limit' : length}, ${
     waiting ? 'starts when your candidate joins' : `started ${formatTimeOfDay(pad.startedAt)}`
   }.`;
   const spoken = waiting
