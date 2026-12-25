@@ -1,24 +1,15 @@
 'use client';
-import { useQueryClient } from '@tanstack/react-query';
-import {
-  CodeXmlIcon,
-  KeyRoundIcon,
-  LayoutGridIcon,
-  ListChecksIcon,
-  LogOutIcon,
-} from 'lucide-react';
+import { CodeXmlIcon, KeyRoundIcon, LogOutIcon, UserIcon } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useSyncExternalStore } from 'react';
 import { toast } from 'sonner';
+import { useExpiredKey } from '@/features/ai-key/use-ai-key';
 import { errorMessage } from '@/lib/api';
-import { auth } from '@/lib/auth';
 import { useAiKey, useMe } from '@/lib/queries';
-import { tabHref } from '@/lib/track';
-import { useTrack } from '@/lib/track-hooks';
+import { useSignOut } from '@/lib/use-sign-out';
 import { cn } from '@/lib/utils';
 import { ThemeItems } from './theme-toggle';
-import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from './ui/menu';
+import { Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } from './ui/menu';
 
 const PHONE = '(max-width: 639.98px)';
 function subscribePhone(cb: () => void) {
@@ -72,10 +63,9 @@ export function Avatar({
 
 export function UserMenu() {
   const me = useMe();
-  const qc = useQueryClient();
-  const router = useRouter();
   const key = useAiKey(Boolean(me.data && !me.data.guest));
-  const track = useTrack();
+  const expired = useExpiredKey();
+  const signOut = useSignOut();
   const phone = usePhone();
   if (!me.data) return <span className="skeleton size-7 rounded-full" />;
   const u = me.data;
@@ -90,23 +80,18 @@ export function UserMenu() {
           <p className="truncate text-xs text-fg-muted">{u.email}</p>
         </div>
         <MenuSeparator />
-        <MenuItem asChild>
-          <Link href={tabHref(track, 'interviews')}>
-            <LayoutGridIcon /> Interviews
-          </Link>
-        </MenuItem>
-        <MenuItem asChild>
-          <Link href={tabHref(track, 'practice')}>
-            <ListChecksIcon /> Practice
-          </Link>
-        </MenuItem>
         {phone && (
           <>
-            <MenuSeparator />
             <ThemeItems />
+            <MenuSeparator />
           </>
         )}
-        <MenuSeparator />
+        <MenuLabel>Settings</MenuLabel>
+        <MenuItem asChild>
+          <Link href="/settings/account">
+            <UserIcon /> Account
+          </Link>
+        </MenuItem>
         <MenuItem asChild>
           <Link href="/settings/ai-key">
             <KeyRoundIcon /> AI key
@@ -125,7 +110,9 @@ export function UserMenu() {
                   ? `…${key.data.last4 ?? ''}`
                   : key.data.state === 'rejected'
                     ? 'Rejected'
-                    : 'Not set'}
+                    : expired
+                      ? 'Expired'
+                      : 'Not set'}
               </span>
             )}
           </Link>
@@ -135,18 +122,8 @@ export function UserMenu() {
             <CodeXmlIcon /> Editors
           </Link>
         </MenuItem>
-        <MenuItem
-          onSelect={async () => {
-            try {
-              await auth.signOut();
-            } catch (e) {
-              toast.error(errorMessage(e));
-              return;
-            }
-            qc.clear();
-            router.replace('/');
-          }}
-        >
+        <MenuSeparator />
+        <MenuItem onSelect={() => signOut().catch((e) => toast.error(errorMessage(e)))}>
           <LogOutIcon /> Sign out
         </MenuItem>
       </MenuContent>

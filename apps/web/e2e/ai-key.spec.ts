@@ -7,7 +7,7 @@ import {
   QUIZ_ATTEMPT_ID,
   REPORT_READY,
 } from './fixtures';
-import { setup } from './helpers';
+import { setup, shoot } from './helpers';
 import type { MockBackend } from './mock-api';
 
 const KEY = 'sk-ant-api03-e2eTESTkey-0123456789abcdefghijklmnop-Zk7Q';
@@ -48,7 +48,7 @@ test.describe('key management', () => {
     await expect(item).toContainText('Not set');
     await item.click();
     await expect(page).toHaveURL(/\/settings\/ai-key$/);
-    await expect(page.getByRole('heading', { level: 1, name: 'AI key' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'AI key' })).toBeVisible();
 
     await expect(page.getByText(/never pays for model usage/)).toBeVisible();
     await expect(page.getByText(/Stored encrypted on our server/).first()).toBeVisible();
@@ -110,6 +110,60 @@ test.describe('key management', () => {
     await page.getByRole('button', { name: 'Remove' }).click();
     await expect(page.getByRole('textbox', { name: 'Anthropic API key' })).toHaveValue('');
     expect(backend.aiKey.state).toBe('missing');
+  });
+
+  test('a key that expired is said to have, with its provider chosen; nothing of it is kept', async ({
+    page,
+  }) => {
+    const backend = await setup(page, (b) => {
+      b.aiKey = aiKeyStatus('missing');
+    });
+    await page.goto('/settings/ai-key');
+    await expect(page.getByTestId('ai-key-expired')).toHaveCount(0);
+    await page.getByRole('textbox', { name: 'Anthropic API key' }).fill(OPENAI_KEY);
+    await page.getByRole('button', { name: 'Save key' }).click();
+    await page.getByRole('button', { name: 'Use OpenAI' }).click();
+    await page.getByRole('button', { name: 'Save key' }).click();
+    await expect(page.getByTestId('ai-key-saved')).toBeVisible();
+    const kept = await page.evaluate(() => JSON.stringify({ ...localStorage }));
+    expect(kept).toContain('openai');
+    for (const part of [OPENAI_KEY, OPENAI_KEY.slice(-4), OPENAI_KEY.slice(8, 20)])
+      expect(kept).not.toContain(part);
+
+    backend.aiKey = aiKeyStatus('missing');
+    await page.reload();
+    // Too soon to have expired: it was removed somewhere else.
+    await expect(page.getByRole('textbox', { name: /API key/ })).toBeVisible();
+    await expect(page.getByTestId('ai-key-expired')).toHaveCount(0);
+
+    await page.clock.setFixedTime(Date.now() + 25 * 3_600_000);
+    await page.reload();
+    await expect(page.getByTestId('ai-key-expired')).toContainText('Your OpenAI key');
+    await expect(page.getByRole('combobox', { name: 'Provider' })).toContainText('OpenAI');
+    await page.goto('/software/interviews');
+    await expect(page.getByTestId('interview-key-prompt')).toContainText('Your OpenAI key');
+    await shoot(page, 'key-expired');
+    await page.getByRole('button', { name: 'Account menu' }).click();
+    await expect(page.getByRole('menuitem', { name: /AI key/ })).toContainText('Expired');
+    await shoot(page, 'account-menu');
+    await page.getByRole('menuitem', { name: 'Sign out' }).click();
+    await expect(page).toHaveURL('/');
+    expect(await page.evaluate(() => JSON.stringify({ ...localStorage }))).not.toContain('openai');
+  });
+
+  test('without a key, the prompt leads to what works without one', async ({ page }) => {
+    await setup(page, (b) => {
+      b.aiKey = aiKeyStatus('missing');
+    });
+    await page.goto('/quant/interviews');
+    const without = page.getByTestId('without-key');
+    await expect(without.getByRole('link', { name: 'Take a quiz' })).toHaveAttribute(
+      'href',
+      '/quant/practice',
+    );
+    await page.goto('/software/interviews');
+    await without.getByRole('link', { name: 'Solve a problem on your own' }).click();
+    await expect(page).toHaveURL(/\/software\/practice\?view=problems$/);
   });
 
   test('a rejected key says what happened', async ({ page }) => {

@@ -13,6 +13,7 @@ import {
 import { useAiKey } from '@/lib/queries';
 import { AiKeyForm, ConsoleLink } from './ai-key-form';
 import { providerLabel } from './logic';
+import { useExpiredKey } from './use-ai-key';
 
 export function KeyFacts({
   ttlHours = 24,
@@ -72,7 +73,7 @@ export function AiKeyDialog({
   open,
   onOpenChange,
   onSaved,
-  title = 'Add your AI API key',
+  title,
   description = 'The AI interviewer, the written assessment and AI grading run on your own key; interview++ does not pay for model usage.',
   submitLabel,
   secondary,
@@ -92,6 +93,7 @@ export function AiKeyDialog({
   manage?: boolean;
 }) {
   const status = useAiKey(open);
+  const expired = useExpiredKey();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -100,7 +102,9 @@ export function AiKeyDialog({
         onKeyDown={(e) => e.stopPropagation()}
       >
         <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
+          <DialogTitle>
+            {title ?? (expired ? 'Add your AI API key again' : 'Add your AI API key')}
+          </DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
         <DialogBody className="space-y-4 pb-5">

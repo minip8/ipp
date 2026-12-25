@@ -9,7 +9,9 @@ import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { ApiRequestError, api } from '@/lib/api';
+import { withNext } from '@/lib/auth';
 import { hasNothingToShow, qk, useMe } from '@/lib/queries';
+import { useSignOut } from '@/lib/use-sign-out';
 
 const isGone = (e: unknown) => e instanceof ApiRequestError && e.isNotFound;
 
@@ -28,6 +30,10 @@ export function ConnectEditor({ code }: { code: string }) {
   const decide = useMutation({
     mutationFn: (approve: boolean) => api.decideEditorConnect(code, approve),
     onSuccess: () => qc.invalidateQueries({ queryKey: qk.editors }),
+  });
+  const signOut = useSignOut();
+  const switching = useMutation({
+    mutationFn: () => signOut(withNext('/sign-in', `/connect?code=${encodeURIComponent(code)}`)),
   });
 
   let body: ReactNode;
@@ -85,8 +91,8 @@ export function ConnectEditor({ code }: { code: string }) {
         <p className="text-sm text-fg-muted">
           If you did not start this in your own editor just now, choose Refuse.
         </p>
-        <InlineError error={decide.error} />
-        <div className="flex gap-2">
+        <InlineError error={decide.error ?? switching.error} />
+        <div className="flex flex-wrap gap-2">
           <Button variant="primary" disabled={decide.isPending} onClick={() => decide.mutate(true)}>
             {decide.isPending && decide.variables && <Spinner />} The code matches, connect
           </Button>
@@ -94,6 +100,18 @@ export function ConnectEditor({ code }: { code: string }) {
             Refuse
           </Button>
         </div>
+        <p className="text-xs text-fg-muted">
+          Not you?{' '}
+          <button
+            type="button"
+            className="font-medium text-accent-text underline-offset-2 hover:underline"
+            disabled={decide.isPending || switching.isPending}
+            onClick={() => switching.mutate()}
+          >
+            Use another account
+          </button>
+          . This signs you out here, which also removes a saved AI key.
+        </p>
       </div>
     );
   return (

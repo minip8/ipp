@@ -17,9 +17,9 @@ export function ConnectedEditors() {
     onSuccess: (left) => qc.setQueryData(qk.editors, left),
   });
   return (
-    <div className="mx-auto max-w-2xl px-4 py-8 sm:px-6">
-      <h1 className="text-xl font-semibold tracking-tight">Connected editors</h1>
-      <p className="mt-1 text-sm text-fg-muted">
+    <div>
+      <h2 className="sr-only">Connected editors</h2>
+      <p className="text-sm text-fg-muted">
         Editors that download problems and save your runs to this account. One that is not used for
         90 days is disconnected.
       </p>

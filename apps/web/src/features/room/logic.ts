@@ -1,4 +1,5 @@
 import {
+  cleanName,
   GUEST_NAME_MAX,
   type Message,
   type PadMember,
@@ -6,16 +7,7 @@ import {
   type SolutionReview,
 } from '@ipp/contracts';
 
-export function cleanGuestName(raw: string): string {
-  return (
-    raw
-      // biome-ignore lint/suspicious/noControlCharactersInRegex: removing control characters is the point
-      .replace(/[\u0000-\u001f\u007f]/g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim()
-      .slice(0, GUEST_NAME_MAX)
-  );
-}
+export const cleanGuestName = (raw: string) => cleanName(raw).slice(0, GUEST_NAME_MAX);
 
 export const candidatesOf = (members: PadMember[]) => members.filter((m) => m.role !== 'owner');
 export const hostOf = (members: PadMember[]) => members.find((m) => m.role === 'owner');

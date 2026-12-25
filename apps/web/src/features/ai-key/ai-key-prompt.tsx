@@ -10,6 +10,7 @@ import { type ReactNode, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { AiKeyDialog } from './ai-key-dialog';
+import { useExpiredKey } from './use-ai-key';
 
 export function AiKeyPrompt({
   state,
@@ -23,6 +24,7 @@ export function AiKeyPrompt({
   size = 'md',
   testId = 'ai-key-prompt',
   quiet,
+  footer,
 }: {
   state: Exclude<AiKeyState, 'active'>;
   title: ReactNode;
@@ -35,9 +37,12 @@ export function AiKeyPrompt({
   size?: 'sm' | 'md';
   testId?: string;
   quiet?: boolean;
+  footer?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const rejected = state === 'rejected';
+  const expired = useExpiredKey();
+  const small = size === 'sm' ? 'text-xs' : 'text-sm';
   return (
     <div
       className={cn(
@@ -64,11 +69,12 @@ export function AiKeyPrompt({
         )}
       </span>
       <div className="min-w-0 flex-1">
-        <p className={cn('font-medium text-fg', size === 'sm' ? 'text-xs' : 'text-sm')}>{title}</p>
-        {children && (
-          <div className={cn('mt-0.5 text-fg-muted', size === 'sm' ? 'text-xs' : 'text-sm')}>
-            {children}
-          </div>
+        <p className={cn('font-medium text-fg', small)}>{title}</p>
+        {children && <div className={cn('mt-0.5 text-fg-muted', small)}>{children}</div>}
+        {expired && !rejected && (
+          <p className={cn('mt-1 text-fg', small)} data-testid="ai-key-prompt-expired">
+            {expired.text}
+          </p>
         )}
         <Button
           size={size === 'sm' ? 'xs' : 'sm'}
@@ -78,6 +84,7 @@ export function AiKeyPrompt({
         >
           <KeyRoundIcon /> {action}
         </Button>
+        {footer && <div className={cn('mt-2.5 text-fg-muted', small)}>{footer}</div>}
       </div>
       <AiKeyDialog
         open={open}

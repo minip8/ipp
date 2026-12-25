@@ -15,4 +15,10 @@ export const storage = {
       window.localStorage.setItem(key, JSON.stringify(value));
     } catch {}
   },
+  remove(key: string) {
+    if (typeof window === 'undefined') return;
+    try {
+      window.localStorage.removeItem(key);
+    } catch {}
+  },
 };
