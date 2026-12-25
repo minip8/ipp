@@ -27,7 +27,7 @@ import { useTrack } from '@/lib/track-hooks';
 import { cn } from '@/lib/utils';
 import { SharePopover } from './dialogs';
 import type { PresenceUser } from './editor/binding';
-import { usePad } from './session';
+import { usePad, useSaveState } from './session';
 import { StageChip, useStage } from './stage';
 import { timerView } from './timer';
 import { presenceUser } from './yjs-guards';
@@ -94,6 +94,7 @@ function Timer() {
 
 function Connection() {
   const { socketStatus, collabStatus, socketRetryInMs, reconnect } = usePad();
+  const unsaved = useSaveState() === 'unsaved';
   const editorDown = collabStatus === 'disconnected';
   const denied = socketStatus === 'offline' || collabStatus === 'denied';
   if (socketStatus === 'open' && collabStatus === 'connected') {
@@ -117,7 +118,7 @@ function Connection() {
     );
   }
   const what = denied
-    ? 'You no longer have access to this pad.'
+    ? `You no longer have access to this pad.${unsaved ? ' Your last edits are not saved: copy them before you leave.' : ''}`
     : editorDown && socketStatus === 'open'
       ? 'The editor is reconnecting. Keep typing; your changes sync when it is back.'
       : socketStatus !== 'open' && !editorDown
@@ -137,7 +138,7 @@ function Connection() {
         )}
       >
         <WifiOffIcon className="size-3.5" aria-hidden />
-        {denied ? 'Disconnected' : 'Reconnecting…'}
+        {denied ? 'Disconnected' : unsaved ? 'Not saved: reconnecting…' : 'Reconnecting…'}
         {!denied && (
           <span className="font-normal underline-offset-2 hover:underline max-lg:sr-only">
             Retry now

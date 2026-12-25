@@ -6,6 +6,12 @@ import type { PresenceUser } from './editor/binding';
 
 export type CollabStatus = 'connecting' | 'connected' | 'disconnected' | 'denied';
 
+/** Of the user's own edits: `unsaved` is `saving` with nobody there to save them. */
+export type SaveState = 'saved' | 'saving' | 'unsaved';
+
+export const saveStateOf = (dirty: boolean, status: CollabStatus): SaveState =>
+  !dirty ? 'saved' : status === 'connected' ? 'saving' : 'unsaved';
+
 /**
  * The shared editor document over Hocuspocus. The single-use ws ticket is the Hocuspocus token,
  * fetched fresh for every (re)connect.
@@ -18,6 +24,13 @@ export function createCollab(opts: {
   onSynced: (synced: boolean) => void;
 }) {
   const doc = new Y.Doc();
+  let dirty = false;
+  const listeners = new Set<() => void>();
+  const setDirty = (d: boolean) => {
+    if (d === dirty) return;
+    dirty = d;
+    for (const l of listeners) l();
+  };
   const provider = new HocuspocusProvider({
     url: `${wsBaseUrl()}/collab`,
     name: YDOC.name(opts.padId),
@@ -26,12 +39,28 @@ export function createCollab(opts: {
     onStatus: ({ status }) => opts.onStatus(status as CollabStatus),
     onSynced: ({ state }) => opts.onSynced(state),
     onAuthenticationFailed: () => opts.onStatus('denied'),
+    // The provider also counts its own handshake, so only a count of 0 says anything about edits.
+    onUnsyncedChanges: ({ number }) => {
+      if (number === 0) setDirty(false);
+    },
+  });
+  doc.on('update', (_: Uint8Array, origin: unknown) => {
+    if (origin !== provider) setDirty(true);
   });
   provider.setAwarenessField('user', opts.user);
   return {
     doc,
     provider,
     awareness: provider.awareness,
+    /**
+     * Whether there are edits of this browser that the server has not confirmed. A store of its
+     * own: it changes twice per key, which must not render the whole pad.
+     */
+    isDirty: () => dirty,
+    onDirtyChange(listener: () => void) {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
     destroy() {
       provider.destroy();
       doc.destroy();
