@@ -21,6 +21,7 @@ import { Avatar } from '@/components/user-menu';
 import { soloDetail, soloHome } from '@/features/problem/logic';
 import { hostOf } from '@/features/room/logic';
 import { formatTimeOfDay } from '@/lib/format';
+import { useSessionEnded } from '@/lib/session';
 import { storage } from '@/lib/storage';
 import { interviewsHref } from '@/lib/track';
 import { useTrack } from '@/lib/track-hooks';
@@ -95,6 +96,7 @@ function Timer() {
 function Connection() {
   const { socketStatus, collabStatus, socketRetryInMs, reconnect } = usePad();
   const unsaved = useSaveState() === 'unsaved';
+  const signedOut = useSessionEnded();
   const editorDown = collabStatus === 'disconnected';
   const denied = socketStatus === 'offline' || collabStatus === 'denied';
   if (socketStatus === 'open' && collabStatus === 'connected') {
@@ -117,13 +119,16 @@ function Connection() {
       </span>
     );
   }
-  const what = denied
-    ? `You no longer have access to this pad.${unsaved ? ' Your last edits are not saved: copy them before you leave.' : ''}`
-    : editorDown && socketStatus === 'open'
-      ? 'The editor is reconnecting. Keep typing; your changes sync when it is back.'
-      : socketStatus !== 'open' && !editorDown
-        ? 'Chat and run results are reconnecting.'
-        : 'Reconnecting. Keep typing; your changes sync when the connection is back.';
+  const what =
+    denied && signedOut
+      ? `You have been signed out.${unsaved ? ' Your last edits are saved once you sign in again.' : ''}`
+      : denied
+        ? `You no longer have access to this pad.${unsaved ? ' Your last edits are not saved: copy them before you leave.' : ''}`
+        : editorDown && socketStatus === 'open'
+          ? 'The editor is reconnecting. Keep typing; your changes sync when it is back.'
+          : socketStatus !== 'open' && !editorDown
+            ? 'Chat and run results are reconnecting.'
+            : 'Reconnecting. Keep typing; your changes sync when the connection is back.';
   return (
     <Tooltip
       label={`${what}${socketRetryInMs ? ` Next try in ${Math.ceil(socketRetryInMs / 1000)} s.` : ''}`}
@@ -138,7 +143,13 @@ function Connection() {
         )}
       >
         <WifiOffIcon className="size-3.5" aria-hidden />
-        {denied ? 'Disconnected' : unsaved ? 'Not saved: reconnecting…' : 'Reconnecting…'}
+        {denied
+          ? signedOut
+            ? 'Signed out'
+            : 'Disconnected'
+          : unsaved
+            ? 'Not saved: reconnecting…'
+            : 'Reconnecting…'}
         {!denied && (
           <span className="font-normal underline-offset-2 hover:underline max-lg:sr-only">
             Retry now

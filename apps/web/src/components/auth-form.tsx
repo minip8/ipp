@@ -199,6 +199,12 @@ export function AuthForm({ mode }: { mode: 'sign-in' | 'sign-up' }) {
             </Button>
           </form>
 
+          {!isSignUp && next.startsWith('/pads/') && (
+            <p className="mt-6 text-sm text-fg-muted">
+              Joined with an invite link? Open that link again instead: you do not need an account.
+            </p>
+          )}
+
           <p className="mt-6 text-sm text-fg-muted">
             {isSignUp ? 'Already have an account? ' : 'New here? '}
             <Link

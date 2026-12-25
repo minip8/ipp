@@ -29,6 +29,7 @@ import { ApiRequestError, api, errorMessage, formatRetry } from '@/lib/api';
 import { wsBaseUrl } from '@/lib/env';
 import { qk } from '@/lib/queries';
 import type { Me } from '@/lib/schemas';
+import { useSessionEnded } from '@/lib/session';
 import {
   type Collab,
   type CollabStatus,
@@ -470,6 +471,12 @@ export function PadSessionProvider({
     socketRef.current?.retryNow();
     if (collabStatus !== 'connected') collab?.reopen();
   }, [collab, collabStatus]);
+  const signedOut = useSessionEnded();
+  const wasSignedOut = useRef(signedOut);
+  useEffect(() => {
+    if (wasSignedOut.current && !signedOut) reconnect();
+    wasSignedOut.current = signedOut;
+  }, [signedOut, reconnect]);
 
   const readOnly = state.pad.status === 'ended';
   useEffect(() => {
