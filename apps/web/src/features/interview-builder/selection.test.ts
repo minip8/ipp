@@ -5,6 +5,7 @@ import {
   type Builder,
   type Ctx,
   choose,
+  discard,
   draftHoldsWork,
   edit,
   initialBuilder,
@@ -12,6 +13,7 @@ import {
   parseStoredBuilder,
   type SavedPlan,
   shownPlan,
+  takeDraft,
   toStored,
 } from './selection';
 
@@ -120,5 +122,35 @@ describe('remembered in this browser', () => {
         'java',
       ),
     ).toEqual(fallback);
+  });
+});
+
+describe('leaving the draft', () => {
+  it('goes back to what it was started from', () => {
+    const fromTrader = choose(withWork(), { kind: 'custom' }, quant);
+    expect(discard(fromTrader, quant).selection).toEqual({ kind: 'preset', id: 'trader' });
+    const fromSaved = edit(
+      choose(initialBuilder('quant', 'cpp'), { kind: 'saved', ...mine }, quant),
+      [game],
+      quant,
+    ).next;
+    expect(discard(fromSaved, quant).selection).toEqual({ kind: 'saved', ...mine });
+    expect(discard(fromSaved, { ...quant, saved: [] }).selection.kind).toBe('preset');
+    expect(discard(fromSaved, quant).draft).toBeNull();
+  });
+});
+
+describe('a draft stored by another tab', () => {
+  it('replaces this tab’s older one, but a draft shown here is not dropped for none', () => {
+    const mineIsOld = initialBuilder('quant', 'cpp');
+    const other = withWork();
+    const taken = takeDraft(mineIsOld, other);
+    expect(taken.draft).toEqual(other.draft);
+    expect(taken.selection).toEqual(mineIsOld.selection);
+    // So an edit here asks about it.
+    expect(edit(taken, [...trader, game], quant).ask).toBe(true);
+    const shown = choose(withWork(), { kind: 'custom' }, quant);
+    expect(takeDraft(shown, mineIsOld)).toBe(shown);
+    expect(takeDraft(shown, withWork())).toBe(shown);
   });
 });

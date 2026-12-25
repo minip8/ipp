@@ -18,6 +18,7 @@ import {
   INTERVIEW_STAGES_MAX,
   type InterviewSettings,
   type InterviewTemplate,
+  interviewMinutes,
   type Language,
   presetsOf,
   STAGE_KIND_INFO,
@@ -28,9 +29,9 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangleIcon, PlayIcon, PlusIcon, SaveIcon, Trash2Icon } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { useRetryCountdown } from '@/components/states';
+import { LoadErrorLine, useRetryCountdown } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { AiKeyDialog } from '@/features/ai-key/ai-key-dialog';
@@ -44,7 +45,7 @@ import { InterviewerOptions, useSpeechSupported } from '@/features/new/interview
 import { ApiRequestError, api } from '@/lib/api';
 import { useFitBelow, useOnScreen } from '@/lib/layout-hooks';
 import { loadStartPrefs, saveStartPrefs } from '@/lib/prefs';
-import { isOpening, qk, useAiKey, useMe } from '@/lib/queries';
+import { hasNothingToShow, isOpening, qk, useAiKey, useMe } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 import { ConfirmDialog } from './confirm-dialog';
 import {
@@ -79,11 +80,12 @@ import {
   linkFromParams,
   linkKey,
   loadBuilder,
+  onDraft,
+  originLabel,
   previewLabel,
   reconcile,
   type SavedPlan,
   type Selection,
-  saveBuilder,
   saveOffer,
   selectionLabel,
   shownPlan,
@@ -92,6 +94,7 @@ import {
   withoutLink,
 } from './selection';
 import { StageCard } from './stage-card';
+import { useBuilder } from './use-builder';
 
 function initialBuilder(track: Track, params: URLSearchParams): Builder {
   const stored = loadBuilder(track, loadStartPrefs().language);
@@ -114,7 +117,12 @@ function dropLink() {
 const byName = (list: InterviewTemplate[]) =>
   [...list].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
 
-type Pending = { next: Builder; language: Language; expanded: number | null };
+type StageControl = 'edit' | 'up' | 'down';
+/** The first of `controls` that can be used, on the stage at `index`. */
+type Focus = { index: number; controls: StageControl[] };
+/** What goes with a change of the plan once it is made. */
+type After = { expanded: number | null; focus?: Focus; say?: string; removed?: number };
+type Pending = { before: Builder; next: Builder; language: Language; after: After };
 
 export function InterviewBuilder({ track, header }: { track: Track; header?: ReactNode }) {
   const router = useRouter();
@@ -128,16 +136,23 @@ export function InterviewBuilder({ track, header }: { track: Track; header?: Rea
   const panel = useRef<HTMLElement>(null);
   useFitBelow(panel);
   const panelOnScreen = useOnScreen(panel);
-  const [b, setB] = useState<Builder>(() =>
+  const [b, setB, catchUp] = useBuilder(track, () =>
     initialBuilder(track, new URLSearchParams(params.toString())),
   );
   const [interviewer, setInterviewer] = useState<InterviewSettings>(initialInterviewer);
+  const setOptions = (patch: Partial<InterviewSettings>) => {
+    const next = { ...interviewer, ...patch };
+    setInterviewer(next);
+    saveStartPrefs({ ...loadStartPrefs(), interviewer: { ...next, enabled: true } });
+  };
   const [expanded, setExpanded] = useState<number | null>(null);
   const [keyDialog, setKeyDialog] = useState(false);
   // An edit that would replace a draft holding work, waiting for the user's answer.
   const [pending, setPending] = useState<Pending | null>(null);
   const [discarding, setDiscarding] = useState(false);
-  const [saving, setSaving] = useState(false);
+  // `draft`: the draft an edit would replace, saved before the edit is made.
+  const [saving, setSaving] = useState<'shown' | 'draft' | null>(null);
+  const [said, setSaid] = useState('');
   const [renaming, setRenaming] = useState<SavedPlan | null>(null);
   const [deleting, setDeleting] = useState<SavedPlan | null>(null);
 
@@ -173,7 +188,7 @@ export function InterviewBuilder({ track, header }: { track: Track; header?: Rea
     if (!problems.data) return;
     const list = problems.data;
     setB((x) => fitBuilder(x, (stages) => fitLanguages(stages, list)));
-  }, [problems.data]);
+  }, [problems.data, setB]);
   useEffect(() => {
     if (!topics.data) return;
     const list = topics.data;
@@ -182,14 +197,12 @@ export function InterviewBuilder({ track, header }: { track: Track; header?: Rea
         fitTopics(stages, list, defaultTopics(list, track, x.language)),
       ),
     );
-  }, [topics.data, track]);
+  }, [topics.data, track, setB]);
   useEffect(() => {
     if (!templates.data) return;
     const list = templates.data.filter((t) => t.track === track);
     setB((x) => reconcile(x, list, track));
-  }, [templates.data, track]);
-
-  useEffect(() => saveBuilder(track, b), [track, b]);
+  }, [templates.data, track, setB]);
 
   const link = linkKey(params);
   const appliedLink = useRef(link);
@@ -200,7 +213,7 @@ export function InterviewBuilder({ track, header }: { track: Track; header?: Rea
     const next = linkFromParams(new URLSearchParams(link), track, b.language);
     if (next) setB((x) => applyLink(x, next));
     setExpanded(null);
-  }, [link, track, b.language]);
+  }, [link, track, b.language, setB]);
 
   const plan = shownPlan(b, ctx);
   const total = planTotal(plan.stages);
@@ -211,12 +224,7 @@ export function InterviewBuilder({ track, header }: { track: Track; header?: Rea
 
   const start = useMutation({
     mutationFn: () => {
-      const prefs = loadStartPrefs();
-      saveStartPrefs({
-        ...prefs,
-        language: b.language,
-        interviewer: { ...interviewer, enabled: true },
-      });
+      saveStartPrefs({ ...loadStartPrefs(), language: b.language });
       return api.createInterview(createRequest(track, startPlan(b, ctx, names), interviewer));
     },
     onSuccess: ({ interview, padId }) => {
@@ -236,22 +244,74 @@ export function InterviewBuilder({ track, header }: { track: Track; header?: Rea
   // biome-ignore lint/correctness/useExhaustiveDependencies: reset when the plan changes
   useEffect(() => reset(), [planKey, reset]);
 
+  const stageList = useRef<HTMLOListElement>(null);
+  const focusStage = ({ index, controls }: Focus) => {
+    const card = stageList.current?.children[index];
+    controls
+      .map((c) => card?.querySelector<HTMLButtonElement>(`[data-control="${c}"]`))
+      .find((button) => button && !button.disabled)
+      ?.focus();
+  };
+  // The cards are keyed by place, so focus would stay on the place and not go with the stage.
+  const focusNext = useRef<Focus | null>(null);
+  const focusOnClose = useRef<Focus | null>(null);
+  useEffect(() => {
+    if (focusNext.current) focusStage(focusNext.current);
+    focusNext.current = null;
+  });
+
+  const undo = useRef<{ toast: string | number; draft: Builder['draft'] } | null>(null);
+  const dropUndo = useCallback(() => {
+    if (undo.current) toast.dismiss(undo.current.toast);
+    undo.current = null;
+  }, []);
+  // Undo puts back the plan from before the removal: once the draft has changed again, by an
+  // edit here or in another tab, that would lose the change.
+  useEffect(() => {
+    if (undo.current && undo.current.draft !== b.draft) dropUndo();
+  }, [b.draft, dropUndo]);
+  useEffect(() => dropUndo, [dropUndo]);
+
+  const offerUndo = (index: number, before: Builder, after: Builder) => {
+    dropUndo();
+    const id = toast(`Stage ${index + 1} removed`, {
+      action: {
+        label: 'Undo',
+        onClick: () => {
+          undo.current = null;
+          setB((x) => (x.draft === after.draft ? { ...before, language: x.language } : x));
+          setExpanded(null);
+          focusNext.current = { index, controls: ['edit'] };
+        },
+      },
+    });
+    undo.current = { toast: id, draft: after.draft };
+  };
+
   const select = (s: Selection) => {
-    setB(choose(b, s, ctx));
+    setB(choose(catchUp(), s, ctx));
     setExpanded(null);
     if (s.kind !== 'preview') dropLink();
   };
 
-  const change = (stages: typeof plan.stages, open: number | null = expanded) => {
-    const { next, ask } = edit(b, stages, ctx);
-    if (next === b) return;
+  const apply = (before: Builder, next: Builder, after: After) => {
+    setB(next);
+    setExpanded(after.expanded);
+    setSaid(after.say ?? '');
+    if (after.removed !== undefined) offerUndo(after.removed, before, next);
+    if (next.selection.kind !== before.selection.kind) dropLink();
+  };
+  const change = (stages: typeof plan.stages, after: Partial<After> = {}) => {
+    const before = catchUp();
+    const { next, ask } = edit(before, stages, ctx);
+    if (next === before) return;
+    const then: After = { expanded, ...after };
     if (ask) {
-      setPending({ next, language: b.language, expanded: open });
+      setPending({ before, next, language: b.language, after: then });
       return;
     }
-    setB(next);
-    setExpanded(open);
-    if (next.selection.kind !== b.selection.kind) dropLink();
+    focusNext.current = then.focus ?? null;
+    apply(before, next, then);
   };
   const add = (kind: StageKind) => {
     if (!canAddStage(plan.stages)) return;
@@ -259,26 +319,35 @@ export function InterviewBuilder({ track, header }: { track: Track; header?: Rea
       language: b.language,
       topics: defaultTopics(topics.data ?? [], track, b.language),
     });
-    change(stages, plan.stages.length);
+    change(stages, { expanded: plan.stages.length });
   };
   const move = (index: number, by: -1 | 1) => {
+    const to = index + by;
     let open = expanded;
-    if (expanded === index) open = index + by;
-    else if (expanded === index + by) open = index;
-    change(moveStage(plan.stages, index, by), open);
+    if (expanded === index) open = to;
+    else if (expanded === to) open = index;
+    change(moveStage(plan.stages, index, by), {
+      expanded: open,
+      focus: { index: to, controls: by < 0 ? ['up', 'down'] : ['down', 'up'] },
+      say: `Stage moved to ${to + 1} of ${plan.stages.length}`,
+    });
   };
   const remove = (index: number) => {
     if (!canRemoveStage(plan.stages)) return;
     let open = expanded;
     if (expanded === index) open = null;
     else if (expanded !== null && expanded > index) open = expanded - 1;
-    change(removeStage(plan.stages, index), open);
+    change(removeStage(plan.stages, index), {
+      expanded: open,
+      focus: { index: Math.min(index, plan.stages.length - 2), controls: ['edit'] },
+      removed: index,
+    });
   };
 
   const replaceDraft = () => {
     if (!pending) return;
-    setB((x) => ({ ...pending.next, language: x.language }));
-    setExpanded(pending.expanded);
+    focusOnClose.current = pending.after.focus ?? null;
+    apply(pending.before, { ...pending.next, language: b.language }, pending.after);
     setPending(null);
     dropLink();
   };
@@ -295,10 +364,13 @@ export function InterviewBuilder({ track, header }: { track: Track; header?: Rea
   const onSaved = (t: InterviewTemplate, how: 'update' | 'new') => {
     setTemplates((list) => [...list.filter((x) => x.id !== t.id), t]);
     void qc.invalidateQueries({ queryKey: qk.interviewTemplates });
-    setB((x) => afterSave(x, t));
-    setSaving(false);
-    setExpanded(null);
-    dropLink();
+    if (saving === 'draft') replaceDraft();
+    else {
+      setB((x) => afterSave(x, t));
+      setExpanded(null);
+      dropLink();
+    }
+    setSaving(null);
     toast.success(how === 'update' ? `Updated “${t.name}”` : `Saved as “${t.name}”`);
   };
 
@@ -306,6 +378,11 @@ export function InterviewBuilder({ track, header }: { track: Track; header?: Rea
   const begin = () => (needsKey ? setKeyDialog(true) : start.mutate());
   const custom = b.selection.kind === 'custom';
   const shownName = selectionLabel(b, ctx, names);
+  const draftSize = b.draft
+    ? `${b.draft.stages.length}-stage plan (${interviewMinutes(b.draft.stages)} min)`
+    : 'custom plan';
+  const toSave = saving === 'draft' ? onDraft(b) : b;
+  const saveAs = account ? saveOffer(toSave, ctx) : null;
 
   return (
     <div
@@ -317,6 +394,11 @@ export function InterviewBuilder({ track, header }: { track: Track; header?: Rea
           <h3 className="mb-2 text-2xs font-medium tracking-wider text-fg-subtle uppercase">
             Start from
           </h3>
+          {account && hasNothingToShow(templates) && (
+            <LoadErrorLine className="mb-2" onRetry={() => templates.refetch()}>
+              Your saved interviews could not be loaded.
+            </LoadErrorLine>
+          )}
           <PresetPicker
             presets={presets}
             saved={saved}
@@ -345,7 +427,7 @@ export function InterviewBuilder({ track, header }: { track: Track; header?: Rea
             {(offer || custom) && (
               <div className="flex items-center gap-1">
                 {offer && (
-                  <Button size="sm" onClick={() => setSaving(true)} data-testid="save-plan">
+                  <Button size="sm" onClick={() => setSaving('shown')} data-testid="save-plan">
                     <SaveIcon /> Save
                   </Button>
                 )}
@@ -362,7 +444,15 @@ export function InterviewBuilder({ track, header }: { track: Track; header?: Rea
               </div>
             )}
           </div>
-          <ol className="space-y-2 p-3 sm:p-4" aria-label="Stages" data-testid="plan">
+          <p className="sr-only" aria-live="polite" data-testid="plan-said">
+            {said}
+          </p>
+          <ol
+            ref={stageList}
+            className="space-y-2 p-3 sm:p-4"
+            aria-label="Stages"
+            data-testid="plan"
+          >
             {plan.stages.map((stage, i) => (
               <StageCard
                 // biome-ignore lint/suspicious/noArrayIndexKey: see above
@@ -429,7 +519,7 @@ export function InterviewBuilder({ track, header }: { track: Track; header?: Rea
         className="stable-gutter min-w-0 scroll-mt-20 rounded-lg border border-border bg-surface lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto"
         data-testid="builder-setup"
       >
-        {header && <div className="border-b border-border p-4">{header}</div>}
+        {header && <div className="border-b border-border p-4 max-lg:hidden">{header}</div>}
         <div className="border-b border-border p-4">
           <p className="text-2xs font-medium tracking-wider text-fg-subtle uppercase">
             Your interview
@@ -457,11 +547,7 @@ export function InterviewBuilder({ track, header }: { track: Track; header?: Rea
           )}
           <div className="rounded-md border border-border px-3 pt-3 pb-3.5">
             <p className="mb-3 text-sm font-medium">Interviewer</p>
-            <InterviewerOptions
-              value={interviewer}
-              onChange={(patch) => setInterviewer((i) => ({ ...i, ...patch }))}
-              voiceOk={voiceOk}
-            />
+            <InterviewerOptions value={interviewer} onChange={setOptions} voiceOk={voiceOk} />
           </div>
         </div>
         <div className="sticky bottom-0 z-10 space-y-2 rounded-b-lg border-t border-border bg-surface p-4 pb-[calc(1rem_+_env(safe-area-inset-bottom))] lg:pb-4">
@@ -498,16 +584,23 @@ export function InterviewBuilder({ track, header }: { track: Track; header?: Rea
       />
 
       <ConfirmDialog
-        open={pending !== null}
+        open={pending !== null && saving !== 'draft'}
         title="Replace your custom plan?"
         confirm="Replace it"
         cancel="Keep my custom plan"
         onConfirm={replaceDraft}
         onCancel={keepDraft}
+        extra={account && <Button onClick={() => setSaving('draft')}>Save it first</Button>}
+        focusOnClose={() => {
+          const focus = focusOnClose.current;
+          focusOnClose.current = null;
+          if (focus) focusStage(focus);
+          return focus !== null;
+        }}
         testId="replace-draft"
       >
-        Your custom plan ({b.draft ? planTotal(b.draft.stages) : ''}) is not saved. Changing{' '}
-        {shownName} starts a new custom plan in its place.
+        Your {draftSize} is not saved and will be deleted. Changing {shownName} starts a new custom
+        plan in its place.
       </ConfirmDialog>
 
       <ConfirmDialog
@@ -515,7 +608,7 @@ export function InterviewBuilder({ track, header }: { track: Track; header?: Rea
         title="Discard your custom plan?"
         confirm="Discard"
         onConfirm={() => {
-          setB(discard(b, track));
+          setB(discard(b, ctx));
           setExpanded(null);
           setDiscarding(false);
           dropLink();
@@ -523,18 +616,17 @@ export function InterviewBuilder({ track, header }: { track: Track; header?: Rea
         onCancel={() => setDiscarding(false)}
         testId="discard-draft"
       >
-        Its {b.draft ? planTotal(b.draft.stages) : 'stages'} are gone for good, and the plan goes
-        back to {presets[0]?.label ?? 'the first preset'}.
+        Your {draftSize} will be deleted, and the plan goes back to {originLabel(b, ctx, names)}.
       </ConfirmDialog>
 
-      {offer && (
+      {saveAs && (
         <SaveDialog
-          open={saving}
-          onOpenChange={setSaving}
+          open={saving !== null}
+          onOpenChange={(open) => !open && setSaving(null)}
           track={track}
-          stages={plan.stages}
-          suggested={suggestedName(b, ctx, names)}
-          update={offer.update}
+          stages={shownPlan(toSave, ctx).stages}
+          suggested={suggestedName(toSave, ctx, names)}
+          update={saveAs.update}
           onSaved={onSaved}
         />
       )}

@@ -360,6 +360,7 @@ export function StageCard({
           aria-expanded={expanded}
           aria-controls={editorId}
           onClick={() => onExpandedChange(!expanded)}
+          data-control="edit"
         >
           <span className="block text-sm font-medium">{kind}</span>
           <span
@@ -377,6 +378,7 @@ export function StageCard({
               disabled={index === 0}
               onClick={() => onMove(-1)}
               aria-label={`Move stage ${number} up`}
+              data-control="up"
               className="max-sm:size-9"
             >
               <ArrowUpIcon />
@@ -389,6 +391,7 @@ export function StageCard({
               disabled={index === count - 1}
               onClick={() => onMove(1)}
               aria-label={`Move stage ${number} down`}
+              data-control="down"
               className="max-sm:size-9"
             >
               <ArrowDownIcon />
