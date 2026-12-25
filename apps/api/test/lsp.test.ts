@@ -82,6 +82,27 @@ describe('language server relay', () => {
     await until(() => upstream.clients.size === before - 1);
   });
 
+  it('closes for a member who is removed, in that pad only', async () => {
+    const { c: host, padId } = await setup('LspHost', {
+      kind: 'room',
+      problemSlug: 'two-sum',
+      language: 'cpp',
+    });
+    const { c, padId: own } = await setup('LspRemoved');
+    const { shareToken } = (await host.get(`/api/pads/${padId}`)).json.pad;
+    await c.post('/api/pads/join', { shareToken });
+    const tickets = [await c.ticket(padId), await c.ticket(own)] as const;
+    const shared = connect(padId, tickets[0]);
+    const mine = connect(own, tickets[1]);
+    await Promise.all([shared, mine].map((x) => new Promise((r) => x.ws.once('open', r))));
+    const { id } = (await c.get('/api/me')).json.user;
+    expect((await host.del(`/api/pads/${padId}/host/members/${id}`)).status).toBe(200);
+    await shared.outcome;
+    mine.ws.send('mine');
+    expect(await nextMessage(mine.ws)).toBe('echo mine');
+    mine.ws.close();
+  });
+
   it('keeps only the newest sockets of a user', async () => {
     const { c, padId } = await setup('LspTabs');
     const tabs = [];

@@ -234,6 +234,8 @@ export const pads = pgTable(
     shareToken: text('share_token').notNull().unique(),
     /** Rooms: the host's private notes on the interview. Never sent to anyone else. */
     hostNotes: text('host_notes').notNull().default(''),
+    /** Goes up with every save, so that a copy open elsewhere cannot overwrite a newer one. */
+    hostNotesVersion: integer('host_notes_version').notNull().default(0),
     startedAt: tsz('started_at').notNull().defaultNow(),
     endedAt: tsz('ended_at'),
     sessionStartedAt: tsz('session_started_at'),

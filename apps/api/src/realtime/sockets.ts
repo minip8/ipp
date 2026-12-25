@@ -4,6 +4,32 @@ import { and, eq } from '@ipp/db/orm';
 import type { WebSocket, WebSocketServer } from 'ws';
 import type { Ctx } from '../context';
 
+async function isMember(ctx: Ctx, padId: string, userId: string): Promise<boolean> {
+  const [member] = await ctx.db
+    .select({ role: padMembers.role })
+    .from(padMembers)
+    .where(and(eq(padMembers.padId, padId), eq(padMembers.userId, userId)));
+  return member !== undefined;
+}
+
+/**
+ * For a socket that has just been registered. Removing a member closes the sockets there are, so
+ * one admitted moments before, but registered after, has to look again.
+ */
+export async function closeIfRemoved(
+  ctx: Ctx,
+  padId: string,
+  userId: string,
+  close: () => void,
+): Promise<void> {
+  try {
+    if (!(await isMember(ctx, padId, userId))) close();
+  } catch (err) {
+    ctx.log.error({ err, padId }, 'checking a new socket failed');
+    close();
+  }
+}
+
 /** The user a single-use ticket admits to the pad, or null once the upgrade has been refused. */
 export async function admitMember(
   ctx: Ctx,
@@ -18,11 +44,7 @@ export async function admitMember(
   };
   const claims = await ctx.tickets.redeem(ticket);
   if (!claims || claims.padId !== padId) return reject(401, 'Unauthorized');
-  const [member] = await ctx.db
-    .select({ role: padMembers.role })
-    .from(padMembers)
-    .where(and(eq(padMembers.padId, padId), eq(padMembers.userId, claims.userId)));
-  return member ? claims.userId : reject(403, 'Forbidden');
+  return (await isMember(ctx, padId, claims.userId)) ? claims.userId : reject(403, 'Forbidden');
 }
 
 /** Drops sockets whose peer went away without closing. */

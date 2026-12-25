@@ -126,12 +126,18 @@ export const PadMember = z.object({
 });
 export type PadMember = z.infer<typeof PadMember>;
 
+/** What the host gets back from a change of who may be in the room: `pad` has the link to share. */
+export const RoomAccess = z.object({ pad: Pad, members: z.array(PadMember) });
+export type RoomAccess = z.infer<typeof RoomAccess>;
+
 export const InviteInfo = z.object({
   kind: PadKind,
   format: PadFormat.default('coding'),
   title: z.string(),
   hostName: z.string(),
   status: z.enum(['active', 'ended']),
+  /** Set only for a visitor who is a member already: the pad id is what the link stands for. */
+  member: z.object({ padId: Id, role: PadRole }).nullable().default(null),
 });
 export type InviteInfo = z.infer<typeof InviteInfo>;
 
@@ -151,12 +157,23 @@ export const HostView = z.object({
     })
     .nullable(),
   notes: z.string(),
+  notesVersion: z.int().min(0).default(0),
   round: HostRoundView.nullable().default(null),
 });
 export type HostView = z.infer<typeof HostView>;
 
-export const UpdateHostNotesRequest = z.object({ notes: z.string().max(HOST_NOTES_MAX) });
+export const UpdateHostNotesRequest = z.object({
+  notes: z.string().max(HOST_NOTES_MAX),
+  /**
+   * The version this text was written on: 409 `notes_changed` when the notes have moved on since.
+   * Without it (a tab from before versions) the text replaces whatever is there.
+   */
+  baseVersion: z.int().min(0).optional(),
+});
 export type UpdateHostNotesRequest = z.infer<typeof UpdateHostNotesRequest>;
+
+export const HostNotes = z.object({ notes: z.string(), version: z.int().min(0).default(0) });
+export type HostNotes = z.infer<typeof HostNotes>;
 
 export const ReviewRequest = z.object({
   question: z.string().trim().max(1000).optional(),

@@ -1,0 +1,1 @@
+ALTER TABLE "pads" ADD COLUMN "host_notes_version" integer DEFAULT 0 NOT NULL;

@@ -148,6 +148,13 @@
       "when": 1798179092600,
       "tag": "0020_run_client_ids",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798245956522,
+      "tag": "0021_host_notes_version",
+      "breakpoints": true
     }
   ]
 }

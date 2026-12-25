@@ -71,10 +71,10 @@ export async function createApi(opts: ApiOptions): Promise<Api> {
     dbNow: readDbClock,
   } as Ctx;
   ctx.collab = new Collab(ctx);
+  ctx.lsp = new LspGateway(ctx);
   ctx.runs = new RunService(ctx);
   ctx.ai = new InterviewerHost(ctx, opts.interviewerFactory);
   const events = new EventsGateway(ctx);
-  ctx.lsp = new LspGateway(ctx);
   const app = createHttpApp(ctx);
 
   await ctx.runs.start();

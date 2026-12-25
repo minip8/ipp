@@ -8,12 +8,12 @@ import {
   createQuantRound,
   type DeletePadResponse,
   HostBankQuery,
+  type HostNotes,
   type HostRoundView,
   type HostView,
   type InviteInfo,
   JoinGuestRequest,
   type Language,
-  PAD_MEMBERS_MAX,
   type PadDetail,
   type Playback,
   PoseQuantQuestionRequest,
@@ -30,6 +30,7 @@ import {
   RecordQuantHintRequest,
   type Report,
   ReviewRequest,
+  type RoomAccess,
   SetQuantVerdictRequest,
   UpdateHostNotesRequest,
   UpdatePadRequest,
@@ -46,7 +47,7 @@ import {
   timelineEvents,
   user as users,
 } from '@ipp/db';
-import { and, arrayContains, asc, count, eq, ne, type SQL, sql } from '@ipp/db/orm';
+import { and, arrayContains, asc, eq, type SQL, sql } from '@ipp/db/orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { SessionUser } from '../auth';
@@ -58,6 +59,7 @@ import { insertPad, insertQuantPad, padCreateLimit } from '../pads/create';
 import { padSummaries, recentPads } from '../pads/list';
 import type { PadRow } from '../pads/service';
 import {
+  announceName,
   assertLanguageOffered,
   changeLanguage,
   changeProblem,
@@ -65,10 +67,13 @@ import {
   deletePad,
   endPad,
   generateAssessment,
+  joinByLink,
   leavePad,
   padForMember,
   padMembersOf,
   publicProblem,
+  removeMember,
+  replaceLink,
   wrongFormat,
 } from '../pads/service';
 import { assembleForUser } from '../quant/assemble';
@@ -173,28 +178,17 @@ export function padRoutes(ctx: Ctx) {
     if (wait > 0) throw rateLimited(wait);
   }
 
-  async function addMember(pad: PadRow, userId: string): Promise<void> {
-    const [existing] = await db
+  /** Null for a stranger: the link alone must not tell them the pad's id. */
+  async function membershipOf(
+    padId: string,
+    user: SessionUser | null,
+  ): Promise<InviteInfo['member']> {
+    if (!user) return null;
+    const [row] = await db
       .select({ role: padMembers.role })
       .from(padMembers)
-      .where(and(eq(padMembers.padId, pad.id), eq(padMembers.userId, userId)));
-    if (existing) return;
-    if (pad.kind === 'room' && pad.status !== 'active')
-      throw conflict('pad_ended', 'This interview has ended');
-    const [n] = await db
-      .select({ n: count() })
-      .from(padMembers)
-      .where(and(eq(padMembers.padId, pad.id), ne(padMembers.role, 'owner')));
-    if ((n?.n ?? 0) >= PAD_MEMBERS_MAX) throw conflict('pad_full', 'This interview is full');
-    const inserted = await db
-      .insert(padMembers)
-      .values({ padId: pad.id, userId, role: 'collaborator' })
-      .onConflictDoNothing()
-      .returning();
-    if (!inserted.length) return;
-    await db.insert(timelineEvents).values({ padId: pad.id, event: { type: 'joined', userId } });
-    const member = (await padMembersOf(ctx, pad.id)).find((m) => m.userId === userId);
-    if (member) ctx.rooms.broadcast(pad.id, { type: 'member.joined', member });
+      .where(and(eq(padMembers.padId, padId), eq(padMembers.userId, user.id)));
+    return row ? { padId, role: row.role } : null;
   }
 
   r.post('/pads', async (c) => {
@@ -353,6 +347,7 @@ export function padRoutes(ctx: Ctx) {
       title: row.pad.title,
       hostName: row.hostName,
       status: row.pad.status,
+      member: await membershipOf(row.pad.id, c.get('user')),
     };
     return c.json(info);
   });
@@ -365,8 +360,7 @@ export function padRoutes(ctx: Ctx) {
     if (!pad) throw notFound('Pad');
     if (user.guest && pad.kind !== 'room')
       throw new HttpError(403, 'account_required', 'Sign in with an account to join this pad');
-    await addMember(pad, user.id);
-    return c.json({ padId: pad.id });
+    return c.json({ padId: await joinByLink(ctx, shareToken, user.id) });
   });
 
   // Without an account: a name is enough to enter a room. This is the only place guest users
@@ -380,10 +374,12 @@ export function padRoutes(ctx: Ctx) {
     if (pad?.kind !== 'room') throw notFound('Invite');
     const current = c.get('user');
     if (current) {
-      if (current.guest && current.name !== name)
+      const padId = await joinByLink(ctx, body.shareToken, current.id);
+      if (current.guest && current.name !== name) {
         await db.update(users).set({ name, updatedAt: new Date() }).where(eq(users.id, current.id));
-      await addMember(pad, current.id);
-      return c.json({ padId: pad.id });
+        await announceName(ctx, current.id, name);
+      }
+      return c.json({ padId });
     }
     if (pad.status !== 'active') throw conflict('pad_ended', 'This interview has ended');
     const l = ctx.config.limits.auth;
@@ -404,9 +400,9 @@ export function padRoutes(ctx: Ctx) {
     }
     await db.update(users).set({ name }).where(eq(users.id, guestId));
     try {
-      await addMember(pad, guestId);
+      await joinByLink(ctx, body.shareToken, guestId);
     } catch (err) {
-      // Full or just ended: do not leave a guest behind that belongs to no room.
+      // Full, just ended, or the link was just replaced: do not leave a guest behind that belongs to no room.
       await db.delete(users).where(and(eq(users.id, guestId), eq(users.isAnonymous, true)));
       throw err;
     }
@@ -494,6 +490,7 @@ export function padRoutes(ctx: Ctx) {
     const view: HostView = {
       problem: problem ?? null,
       notes: pad.hostNotes,
+      notesVersion: pad.hostNotesVersion,
       round: pad.format === 'quant' ? await hostRoundView(ctx, pad.id) : null,
     };
     return c.json(view);
@@ -600,9 +597,39 @@ export function padRoutes(ctx: Ctx) {
 
   r.put('/pads/:id/host/notes', async (c) => {
     const { pad } = await roomForHost(c);
-    const { notes } = await parseBody(c, UpdateHostNotesRequest);
-    await db.update(pads).set({ hostNotes: notes }).where(eq(pads.id, pad.id));
-    return c.json({ notes });
+    const { notes, baseVersion } = await parseBody(c, UpdateHostNotesRequest);
+    const [saved] = await db
+      .update(pads)
+      .set({ hostNotes: notes, hostNotesVersion: sql`${pads.hostNotesVersion} + 1` })
+      .where(
+        and(
+          eq(pads.id, pad.id),
+          baseVersion === undefined ? undefined : eq(pads.hostNotesVersion, baseVersion),
+        ),
+      )
+      .returning({ version: pads.hostNotesVersion });
+    if (!saved) throw conflict('notes_changed', 'Your notes were changed on another device');
+    const res: HostNotes = { notes, version: saved.version };
+    return c.json(res);
+  });
+
+  async function roomAccess(padId: string, hostId: string): Promise<RoomAccess> {
+    const { pad } = await padForMember(ctx, padId, hostId);
+    return { pad: padView(pad, hostId), members: await padMembersOf(ctx, padId) };
+  }
+
+  r.delete('/pads/:id/host/members/:userId', async (c) => {
+    const { pad, user } = await roomForHost(c);
+    await hostEventLimit(user.id);
+    await removeMember(ctx, pad.id, c.req.param('userId'));
+    return c.json(await roomAccess(pad.id, user.id));
+  });
+
+  r.post('/pads/:id/host/invite', async (c) => {
+    const { pad, user } = await roomForHost(c);
+    await hostEventLimit(user.id);
+    await replaceLink(ctx, pad.id);
+    return c.json(await roomAccess(pad.id, user.id));
   });
 
   // The AI's second opinion on the code as it is now: for the host only, on the host's key,
