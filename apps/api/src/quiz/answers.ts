@@ -65,7 +65,7 @@ export async function gradeResponse(
   response: QuizResponse,
 ): Promise<Graded> {
   const auto = gradeAuto(q, response);
-  if (auto) return { ...auto, feedback: null, gradedBy: 'auto', needsSelfGrade: false };
+  if (auto) return { feedback: null, ...auto, gradedBy: 'auto', needsSelfGrade: false };
   if (q.type !== 'short' || response.type !== 'short')
     throw badRequest('Response type does not match the question');
   try {

@@ -21,10 +21,10 @@ import { DrillCard } from '@/features/drill/drill-card';
 import { PATH_PARAM, PATHS } from '@/features/quant/logic';
 import { QuantPathPicker } from '@/features/quant/path-picker';
 import { interviewLabel, PRACTICE_ROUND, quizQuestionCount } from '@/features/quiz/logic';
-import { COMPLETE_ACCURACY } from '@/features/quiz/roadmap-logic';
+import { COMPLETE_ACCURACY, counted, openCounts } from '@/features/quiz/roadmap-logic';
 import { useStartAttempt } from '@/features/quiz/start';
 import { TopicProgress } from '@/features/quiz/topic-progress';
-import { formatPercent } from '@/lib/format';
+import { formatPercent, plural } from '@/lib/format';
 import { isOpening } from '@/lib/queries';
 import { interviewsHref } from '@/lib/track';
 import { cn } from '@/lib/utils';
@@ -77,6 +77,8 @@ function TopicStep({
 }) {
   const t = step.topic;
   const auto = quizQuestionCount(t);
+  const c = counted(t);
+  const open = openCounts(t).questionCount;
   const busy = isOpening(start) && start.variables?.topics[0] === t.slug;
   const titleId = `path-step-${t.slug}`;
   return (
@@ -108,10 +110,21 @@ function TopicStep({
         </div>
         <p className="mt-1 text-sm text-fg-muted">{t.description}</p>
         <TopicProgress t={t} accuracy className="mt-4 max-w-md" />
-        {step.state !== 'complete' && t.questionCount > 0 && t.answered >= t.questionCount && (
+        {step.state !== 'complete' && c.questionCount > 0 && c.answered >= c.questionCount && (
           <p className="mt-2 text-xs text-fg-muted">
             Every question answered: get to {formatPercent(COMPLETE_ACCURACY)} accuracy to complete
             it.
+          </p>
+        )}
+        {open > 0 && (
+          <p className="mt-2 text-xs text-fg-muted">
+            <Link
+              href={topicBankHref(t.slug, 'short')}
+              className="font-medium text-accent-text hover:underline"
+            >
+              {plural(open, 'open question')}
+            </Link>
+            , optional
           </p>
         )}
         <div className="mt-4 grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap sm:items-center sm:gap-2">

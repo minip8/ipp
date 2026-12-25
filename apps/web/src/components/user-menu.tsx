@@ -11,6 +11,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useSyncExternalStore } from 'react';
 import { toast } from 'sonner';
+import { forgetAllDrafts } from '@/features/quiz/drafts';
 import { errorMessage } from '@/lib/api';
 import { auth } from '@/lib/auth';
 import { useAiKey, useMe } from '@/lib/queries';
@@ -143,6 +144,7 @@ export function UserMenu() {
               toast.error(errorMessage(e));
               return;
             }
+            forgetAllDrafts();
             qc.clear();
             router.replace('/');
           }}

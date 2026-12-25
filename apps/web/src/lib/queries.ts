@@ -35,6 +35,7 @@ export const qk = {
   quizTopics: ['quiz', 'topics'] as const,
   quizRoadmap: ['quiz', 'roadmap'] as const,
   attempts: ['quiz', 'attempts'] as const,
+  quizHistory: (q: object) => ['quiz', 'attempts', q] as const,
   attempt: (id: string) => ['quiz', 'attempt', id] as const,
   quizBank: (topic: string) => ['quiz', 'bank', topic] as const,
   quizBankQuestion: (id: string) => ['quiz', 'question', id] as const,

@@ -48,6 +48,35 @@ export function revealOnNarrow(el: HTMLElement | null) {
   el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 
+/**
+ * Whether Enter belongs to the focused control. Not to a choice that is made already: there it goes
+ * on to submit, as in any form.
+ */
+export const takesEnter = (el: HTMLElement | null) =>
+  (el?.tagName === 'BUTTON' || el?.tagName === 'A') &&
+  !(el.getAttribute('role') === 'radio' && el.getAttribute('aria-checked') === 'true');
+
+/**
+ * The start of a number, pressed outside any field: moves to the answer field, where the browser
+ * then types it. The field is not focused on arrival, which would open a phone's keyboard and take a
+ * screen reader past the question.
+ */
+export function typesNumber(q: PublicQuizQuestion, key: string): boolean {
+  if (q.type !== 'numeric' || !/^[\d.+-]$/.test(key)) return false;
+  const field = document.getElementById(`numeric-${q.id}`);
+  if (!(field instanceof HTMLInputElement) || field.readOnly) return false;
+  field.focus();
+  field.setSelectionRange(field.value.length, field.value.length);
+  return true;
+}
+
+const ARROW_STEP: Record<string, 1 | -1> = {
+  ArrowDown: 1,
+  ArrowRight: 1,
+  ArrowUp: -1,
+  ArrowLeft: -1,
+};
+
 const OUTCOME_SOFT: Record<Outcome, string> = {
   correct: 'bg-ok-soft text-ok-text border-ok/40',
   partial: 'bg-warn-soft text-warn-text border-warn/50',
@@ -118,12 +147,31 @@ export function ChoiceList({
           : [...draft.choices, id],
       });
   };
+  const choices = q.choices ?? [];
+  // A radio group is one Tab stop: its chosen option, or the first.
+  const stop = Math.max(
+    0,
+    choices.findIndex((c) => chosen(c.id)),
+  );
+  const onArrow = (e: React.KeyboardEvent<HTMLButtonElement>, i: number) => {
+    const step = ARROW_STEP[e.key];
+    if (multi || locked || !setDraft || !step || e.altKey || e.ctrlKey || e.metaKey) return;
+    const to = (i + step + choices.length) % choices.length;
+    const choice = choices[to];
+    if (!choice) return;
+    // Handled here, so the page does not change question.
+    e.preventDefault();
+    setDraft({ type: 'single', choice: choice.id });
+    e.currentTarget.parentElement
+      ?.querySelectorAll<HTMLButtonElement>('[role="radio"]')
+      [to]?.focus();
+  };
   return (
     <div
       {...{ role: multi ? 'group' : 'radiogroup', 'aria-label': 'Answer choices' }}
       className="space-y-2"
     >
-      {q.choices?.map((c, i) => {
+      {choices.map((c, i) => {
         const isChosen = chosen(c.id);
         const isCorrect = correct?.includes(c.id) ?? false;
         const state = !correct
@@ -143,8 +191,10 @@ export function ChoiceList({
             type="button"
             {...{ role: multi ? 'checkbox' : 'radio', 'aria-checked': isChosen }}
             aria-disabled={locked || undefined}
+            tabIndex={multi || i === stop ? 0 : -1}
             data-state={state}
             onClick={() => toggle(c.id)}
+            onKeyDown={(e) => onArrow(e, i)}
             className={cn(
               'group flex w-full items-start gap-3 rounded-lg border px-3.5 py-3 text-left transition-[border-color,background-color,box-shadow]',
               state === 'idle' &&
@@ -207,11 +257,13 @@ function OutputAnswerInput({
   draft,
   setDraft,
   locked,
+  onSubmit,
 }: {
   q: PublicQuizQuestion;
   draft: Extract<Draft, { type: 'output' }>;
   setDraft: (d: Draft) => void;
   locked: boolean;
+  onSubmit?: () => void;
 }) {
   const kinds = outputKindsFor(q.code?.language ?? 'cpp');
   return (
@@ -224,7 +276,15 @@ function OutputAnswerInput({
         className="grid gap-2 sm:grid-cols-2"
       >
         {kinds.map((k, i) => (
-          <RadioCard key={k.kind} value={k.kind} className="py-2">
+          <RadioCard
+            key={k.kind}
+            value={k.kind}
+            className="py-2"
+            // Radix cancels Enter on a radio, so the page never sees it.
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && draft.kind === k.kind) onSubmit?.();
+            }}
+          >
             <span className="flex items-center gap-2">
               <span className="text-sm font-medium">{k.label}</span>
               <span

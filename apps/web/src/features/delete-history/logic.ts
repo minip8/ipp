@@ -5,6 +5,7 @@ import {
   type DrillRun,
   isFullMix,
   type QuizAttemptSummary,
+  type QuizHistoryPage,
   type QuizMode,
 } from '@ipp/contracts';
 import { DURATION_LABEL, setupLabel } from '@/features/drill/logic';
@@ -160,8 +161,29 @@ export function clearDrillHistoryCopy(totalRuns: number): DeleteCopy {
 
 export const alreadyGone = (err: unknown) => err instanceof ApiRequestError && err.isNotFound;
 
-export const withoutAttempt = (list: QuizAttemptSummary[] | undefined, id: string) =>
-  list?.filter((a) => a.id !== id);
+export type QuizHistoryPages = { pages: QuizHistoryPage[]; pageParams: unknown[] };
+
+export function withoutAttempt(
+  h: QuizHistoryPages | undefined,
+  id: string,
+): QuizHistoryPages | undefined {
+  if (!h?.pages.some((p) => p.items.some((a) => a.id === id))) return h;
+  return {
+    ...h,
+    pages: h.pages.map((p) => ({
+      ...p,
+      items: p.items.filter((a) => a.id !== id),
+      matching: p.matching - 1,
+      inTrack: p.inTrack - 1,
+      all: p.all - 1,
+    })),
+  };
+}
+
+export const NO_HISTORY: QuizHistoryPages = {
+  pages: [{ items: [], nextCursor: null, matching: 0, inTrack: 0, all: 0 }],
+  pageParams: [null],
+};
 
 export const withoutRun = (h: DrillHistory | undefined, id: string): DrillHistory | undefined =>
   h && {

@@ -85,3 +85,37 @@ export function numericMatches(
   if (expected.den === 1n || given.form === 'fraction') return false;
   return diff <= NUMERIC_DEFAULT_REL * size;
 }
+
+/** The value to `figures` significant figures, half away from zero, still exact. */
+function roundTo(v: NumericValue, figures: number): NumericValue {
+  const num = v.num < 0n ? -v.num : v.num;
+  if (num === 0n) return v;
+  // The power of ten of the last figure kept. An estimate from the digit counts is at most one high.
+  let last = String(num).length - String(v.den).length - figures + 1;
+  const scaled = (p: number) =>
+    p >= 0 ? { n: num, d: v.den * 10n ** BigInt(p) } : { n: num * 10n ** BigInt(-p), d: v.den };
+  let { n, d } = scaled(last);
+  if (n < d * 10n ** BigInt(figures - 1)) ({ n, d } = scaled(--last));
+  const kept = (2n * n + d) / (2n * d);
+  const signed = v.num < 0n ? -kept : kept;
+  return last >= 0
+    ? reduce(signed * 10n ** BigInt(last), 1n, 'decimal')
+    : reduce(signed, 10n ** BigInt(-last), 'decimal');
+}
+
+/**
+ * Whether a wrong answer is the right one rounded to one or two significant figures. Only where
+ * three figures would have counted: not with a tolerance of its own, nor for a whole number.
+ */
+export function numericOverRounded(
+  expected: NumericValue,
+  given: NumericValue,
+  tolerance?: NumericTolerance,
+): boolean {
+  if (tolerance || expected.den === 1n || given.form === 'fraction') return false;
+  if (numericMatches(expected, given)) return false;
+  return [1, 2].some((figures) => {
+    const r = roundTo(expected, figures);
+    return r.num === given.num && r.den === given.den;
+  });
+}

@@ -31,6 +31,8 @@ import {
   type ProblemProgress,
   QuizAttempt,
   type QuizAttemptSummary,
+  QuizHistoryPage,
+  QuizHistoryQuery,
   type QuizRoadmapTopic,
   type QuizTopicStats,
   RecordDrillRunRequest,
@@ -41,6 +43,7 @@ import {
   SetTrackRequest,
   SubmitAnswerRequest,
   type Track,
+  topicInTrack,
   UpdateHostNotesRequest,
   UpdatePadRequest,
 } from '@ipp/contracts';
@@ -125,6 +128,7 @@ export class MockBackend {
   summaries: PadSummary[] = structuredClone(PAD_SUMMARIES);
   deleted: string[] = [];
   quizHistory: QuizAttemptSummary[] = structuredClone(QUIZ_HISTORY);
+  quizHistoryPage = 30;
   deletedAttempts: string[] = [];
   cleared = { quiz: 0, drill: 0 };
   localRuns: LocalRunDetail[] = [];
@@ -876,7 +880,24 @@ export class MockBackend {
       this.quizTopics,
     );
     if (bank !== undefined) return bank;
-    if (path === '/api/quiz/attempts' && method === 'GET') return this.quizHistory;
+    if (path === '/api/quiz/history' && method === 'GET') {
+      const { track, topic, status, cursor } = QuizHistoryQuery.parse(Object.fromEntries(q));
+      const inTrack = this.quizHistory.filter((a) =>
+        this.quizTopics.some((t) => a.topics.includes(t.slug) && topicInTrack(t, track)),
+      );
+      const matching = inTrack.filter(
+        (a) => (!topic || a.topics.includes(topic)) && (!status || a.status === status),
+      );
+      const from = Number(cursor ?? 0);
+      const to = from + this.quizHistoryPage;
+      return QuizHistoryPage.parse({
+        items: matching.slice(from, to),
+        nextCursor: matching.length > to ? String(to) : null,
+        matching: matching.length,
+        inTrack: inTrack.length,
+        all: this.quizHistory.length,
+      });
+    }
     if (path === '/api/quiz/history' && method === 'DELETE') {
       const res = { attempts: this.quizHistory.length, bankAnswers: this.quizBank.answers.size };
       this.deletedAttempts.push(...this.quizHistory.map((a) => a.id));
