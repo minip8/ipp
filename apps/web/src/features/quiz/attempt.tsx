@@ -42,7 +42,9 @@ import {
   type Draft,
   draftForKey,
   draftFromResponse,
+  isEmptyDraft,
   isUnsendable,
+  newsIn,
   outcomeOf,
   resumeIndex,
   toResponse,
@@ -138,6 +140,10 @@ export function isTyping(el: EventTarget | null) {
   );
 }
 
+/** The server has an answer, or an end, that this page does not know of. */
+const isBehind = (e: unknown) =>
+  e instanceof ApiRequestError && (e.code === 'already_answered' || e.code === 'attempt_finished');
+
 function DiscussionRoute({ attempt }: { attempt: QuizAttempt }) {
   const titleOf = useTopicTitles();
   return <DiscussionFlow attempt={attempt} topicLine={attempt.topics.map(titleOf).join(', ')} />;
@@ -204,20 +210,52 @@ function QuizFlow({ attempt }: { attempt: QuizAttempt }) {
     ? unanswered === 0
     : qs.every((qq) => feedback[qq.id] && !feedback[qq.id]?.needsSelfGrade);
 
+  const resetFinish = useRef(() => {});
   const go = useCallback(
     (i: number) => {
       const next = Math.max(0, Math.min(qs.length - 1, i));
       setIndex(next);
       setGrading(null);
+      resetFinish.current();
       requestAnimationFrame(() => mainRef.current?.focus({ preventScroll: false }));
     },
     [qs.length],
   );
 
-  const syncCache = (patch: Partial<QuizAttempt>) =>
-    qc.setQueryData<QuizAttempt>(qk.attempt(attempt.id), (old) =>
-      old ? { ...old, ...patch } : old,
-    );
+  // Answers recorded somewhere else (another tab, or a submission whose reply was lost) arrive with
+  // the attempt when it is read again. What this page already has stays: it may be newer.
+  useEffect(() => {
+    const news = newsIn(attempt, { responses, feedback });
+    if (!news) return;
+    setResponses((all) => ({ ...all, ...news.responses }));
+    setFeedback((all) => ({ ...all, ...news.feedback }));
+    setDrafts((all) => {
+      const next = { ...all };
+      for (const qq of qs) {
+        const r = news.responses[qq.id];
+        // An exam's answer can still be changed, so one being typed here is left alone.
+        if (r && (!exam || isEmptyDraft(qq, all[qq.id]))) next[qq.id] = draftFromResponse(qq, r);
+      }
+      return next;
+    });
+  }, [attempt, responses, feedback, qs, exam]);
+
+  /** Whether `e` said that this page is behind, and it has caught up. */
+  const caughtUp = async (e: unknown) => {
+    if (!isBehind(e)) return false;
+    try {
+      const now = await qc.fetchQuery({
+        queryKey: qk.attempt(attempt.id),
+        queryFn: () => api.attempt(attempt.id),
+        staleTime: 0,
+      });
+      if (now.status === 'finished') void qc.invalidateQueries({ queryKey: qk.attempts });
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
   const recordResponse = (id: string, r: QuizResponse) => {
     setResponses((all) => ({ ...all, [id]: r }));
     qc.setQueryData<QuizAttempt>(qk.attempt(attempt.id), (old) =>
@@ -232,6 +270,7 @@ function QuizFlow({ attempt }: { attempt: QuizAttempt }) {
     mutationFn: ({ question, response: r }: UnsavedAnswer) =>
       api.submitAnswer(attempt.id, { questionId: question.id, response: r }),
     onSuccess: (_, { question, response: r }) => recordResponse(question.id, r),
+    onError: (e) => void caughtUp(e),
   });
   const leaveFor = (i: number) => {
     const here = unsaved.find((u) => u.question.id === q.id);
@@ -272,19 +311,35 @@ function QuizFlow({ attempt }: { attempt: QuizAttempt }) {
         const target = after !== -1 ? after : before;
         if (target !== -1) go(target);
       } else {
-        const nextFeedback = { ...feedback, [question.id]: res };
-        setFeedback(nextFeedback);
-        syncCache({ feedback: Object.values(nextFeedback) });
+        setFeedback((all) => ({ ...all, [question.id]: res }));
+        qc.setQueryData<QuizAttempt>(qk.attempt(attempt.id), (old) =>
+          old
+            ? {
+                ...old,
+                feedback: [...old.feedback.filter((f) => f.questionId !== question.id), res],
+              }
+            : old,
+        );
       }
       setGrading(null);
     },
-    onError: () => setGrading(null),
+    onError: async (e) => {
+      setGrading(null);
+      if (await caughtUp(e)) submit.reset();
+    },
   });
+  // Another question's failure would read as this one's.
+  const submitError = submit.variables?.question.id === q.id ? submit.error : null;
   const submitWait = useRetryCountdown(submit.error);
 
   const finish = useMutation({
     mutationFn: async () => {
-      for (const u of unsaved) await autosave.mutateAsync(u);
+      try {
+        for (const u of unsaved) await autosave.mutateAsync(u);
+      } catch (e) {
+        // Finished somewhere else already: finishing again answers with its results.
+        if (!isBehind(e)) throw e;
+      }
       return api.finishAttempt(attempt.id);
     },
     onSuccess: (a) => {
@@ -294,6 +349,10 @@ function QuizFlow({ attempt }: { attempt: QuizAttempt }) {
       window.scrollTo({ top: 0 });
     },
   });
+
+  resetFinish.current = () => {
+    if (finish.isError) finish.reset();
+  };
 
   const setDraft = (d: Draft) => setDrafts((all) => ({ ...all, [q.id]: d }));
 
@@ -501,7 +560,7 @@ function QuizFlow({ attempt }: { attempt: QuizAttempt }) {
           </div>
         )}
 
-        <InlineError error={submit.error ?? finish.error} className="mt-4" />
+        <InlineError error={submitError ?? finish.error} className="mt-4" />
         {leftUnsaved > 0 && !autosave.isPending && (
           <div
             role="alert"

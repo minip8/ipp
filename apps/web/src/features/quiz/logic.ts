@@ -4,6 +4,7 @@ import {
   type OutputAnswer,
   type PublicQuizQuestion,
   parseNumeric,
+  type QuizAttempt,
   type QuizMode,
   type QuizResponse,
   type QuizTopicStats,
@@ -37,6 +38,14 @@ export function emptyDraft(q: PublicQuizQuestion): Draft {
     case 'numeric':
       return { type: 'numeric', value: '' };
   }
+}
+
+/** Nothing chosen or typed. */
+export function isEmptyDraft(q: PublicQuizQuestion, d: Draft | undefined): boolean {
+  if (!d) return true;
+  if (d.type === 'short') return !d.text.trim();
+  if (d.type === 'numeric') return !d.value.trim();
+  return JSON.stringify(d) === JSON.stringify(emptyDraft(q));
 }
 
 export function draftFromResponse(q: PublicQuizQuestion, r: QuizResponse | undefined): Draft {
@@ -116,6 +125,29 @@ export function unsavedAnswers(
 /** What the server holds, in the form `toResponse` gives, so that the two compare. */
 const savedForm = (q: PublicQuizQuestion, saved: Readonly<Record<string, QuizResponse>>) =>
   toResponse(draftFromResponse(q, saved[q.id]));
+
+/** The answers and feedback in `attempt` that `known` lacks, or null when there are none. */
+export function newsIn(
+  attempt: Pick<QuizAttempt, 'responses' | 'feedback'>,
+  known: {
+    responses: Readonly<Record<string, QuizResponse>>;
+    feedback: Readonly<Record<string, AnswerFeedback>>;
+  },
+) {
+  const feedback = attempt.feedback.filter((f) => {
+    const mine = known.feedback[f.questionId];
+    return !mine || (mine.needsSelfGrade && !f.needsSelfGrade);
+  });
+  const responses = Object.entries(attempt.responses).filter(
+    // An answer without its feedback here was given elsewhere too, perhaps differently.
+    ([id]) => !known.responses[id] || feedback.some((f) => f.questionId === id),
+  );
+  if (responses.length === 0 && feedback.length === 0) return null;
+  return {
+    responses: Object.fromEntries(responses),
+    feedback: Object.fromEntries(feedback.map((f) => [f.questionId, f])),
+  };
+}
 
 export const isUnsendable = (d: Draft) => d.type === 'numeric' && numericProblem(d.value) !== null;
 
