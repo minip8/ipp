@@ -40,6 +40,7 @@ import { startError } from '@/features/interview-builder/logic';
 import { RecommendationBadge, RecommendationScale } from '@/features/report/scorecard';
 import { ApiRequestError, api } from '@/lib/api';
 import { plural } from '@/lib/format';
+import { usePageTitle } from '@/lib/page-title';
 import { hasNothingToShow, qk } from '@/lib/queries';
 import { interviewsHref } from '@/lib/track';
 import { useTrack } from '@/lib/track-hooks';
@@ -299,6 +300,7 @@ export function InterviewPage({ id }: { id: string }) {
     refetchInterval: (query) =>
       query.state.data && reportsPending(query.state.data) ? 3000 : false,
   });
+  usePageTitle(q.data?.title);
   const track = q.data?.track ?? remembered;
   const back = (
     <Link

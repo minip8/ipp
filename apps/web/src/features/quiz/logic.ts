@@ -16,6 +16,15 @@ import {
   type Track,
 } from '@ipp/contracts';
 import { type Segment, splitMath } from '@/components/math-guard';
+import { humanize } from '@/lib/format';
+
+export function quizTitle(
+  slugs: readonly string[],
+  topics: readonly Pick<QuizTopicStats, 'slug' | 'title'>[],
+): string {
+  const titles = slugs.map((s) => topics.find((t) => t.slug === s)?.title ?? humanize(s));
+  return titles.length === 1 ? `${titles[0]} quiz` : `Quiz: ${titles.join(', ')}`;
+}
 
 export type OutputKind = OutputAnswer['kind'];
 

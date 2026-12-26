@@ -37,6 +37,7 @@ import { PrivateNotes } from '@/features/room/host-tools';
 import { candidatesOf, roomNote } from '@/features/room/logic';
 import { RenameRoomDialog } from '@/features/room/rename-dialog';
 import { ApiRequestError, api, errorMessage } from '@/lib/api';
+import { usePageTitle } from '@/lib/page-title';
 import { hasNothingToShow, qk, useMe } from '@/lib/queries';
 import { interviewsHref, practiceHref, problemHref } from '@/lib/track';
 import { useTrack } from '@/lib/track-hooks';
@@ -162,6 +163,8 @@ export function ReportPage({ id }: { id: string }) {
         candidatesOf(pad.data.members).map((m) => m.name),
       )
     : '';
+  // A candidate's tab does not name the problem, which the interviewer may not have shown yet.
+  usePageTitle(ended ? `${pad.data?.problem?.title ?? pad.data?.pad.title} report` : null);
   const report = useQuery({
     queryKey: qk.report(id),
     queryFn: () => api.report(id),
