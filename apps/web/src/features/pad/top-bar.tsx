@@ -36,6 +36,7 @@ import { cn } from '@/lib/utils';
 import { SharePopover } from './dialogs';
 import { People } from './people';
 import { usePad, useSaveState } from './session';
+import { type SidePanelToggle, SidePanelToggles } from './side-panels';
 import { StageChip, useStage } from './stage';
 import { timerView } from './timer';
 
@@ -210,6 +211,7 @@ type TopBarProps = {
   onShortcuts?: () => void;
   onEnd: () => void;
   onShare?: () => void;
+  panels?: SidePanelToggle[];
   /** The phone layout: what does not fit in 360 px goes into a menu. */
   compact?: boolean;
 };
@@ -329,7 +331,7 @@ function CompactTopBar({ onSettings, onShortcuts, onEnd, onShare }: TopBarProps)
 }
 
 export function TopBar(props: TopBarProps) {
-  const { onSettings, onShortcuts, onEnd, compact } = props;
+  const { onSettings, onShortcuts, onEnd, panels = [], compact } = props;
   const { state, readOnly, isRoom, isHost, rename } = usePad();
   const [renaming, setRenaming] = useState(false);
   const stage = useStage();
@@ -386,6 +388,7 @@ export function TopBar(props: TopBarProps) {
             </Button>
           </SharePopover>
         )}
+        <SidePanelToggles toggles={panels} />
         {onShortcuts && (
           <Tooltip label="Keyboard shortcuts" shortcut="Mod+/">
             <Button

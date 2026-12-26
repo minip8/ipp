@@ -25,6 +25,7 @@ import { EndedBanner, ResizeHandle } from '@/features/pad/pad-chrome';
 import { PaneTabs } from '@/features/pad/pane-tabs';
 import { usePad } from '@/features/pad/session';
 import { useShortcuts } from '@/features/pad/shortcuts';
+import { useSidePanel } from '@/features/pad/side-panels';
 import { useStage } from '@/features/pad/stage';
 import { TopBar } from '@/features/pad/top-bar';
 import { useBlurTelemetry } from '@/features/pad/use-blur-telemetry';
@@ -67,6 +68,7 @@ export function QuantWorkspace() {
   const notesRef = useRef<NotesHandle>(null);
   const [dialog, setDialog] = useState<null | 'end' | 'share'>(null);
   const [ending, setEnding] = useState(false);
+  const scratchPanel = useSidePanel();
 
   const desktop = useIsDesktop();
   const compact = !desktop;
@@ -189,7 +191,12 @@ export function QuantWorkspace() {
       style={keyboard ? { top: keyboard.top, height: keyboard.height } : undefined}
       data-testid="quant-workspace"
     >
-      <TopBar onEnd={() => setDialog('end')} onShare={() => setDialog('share')} compact={compact} />
+      <TopBar
+        onEnd={() => setDialog('end')}
+        onShare={() => setDialog('share')}
+        panels={[{ name: 'Scratchpad', Icon: NotebookPenIcon, panel: scratchPanel }]}
+        compact={compact}
+      />
       <EndedBanner />
       <InviteBanner />
       <RoomAnnouncements />
@@ -215,7 +222,7 @@ export function QuantWorkspace() {
             <PortalSlot node={chatNode} className="h-full" />
           </Panel>
           <ResizeHandle />
-          <Panel id="scratch" defaultSize="30%" minSize="240px" collapsible collapsedSize={0}>
+          <Panel id="scratch" defaultSize="30%" minSize="240px" {...scratchPanel.props}>
             <PortalSlot node={scratchNode} className="h-full" />
           </Panel>
         </Group>

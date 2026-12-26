@@ -60,6 +60,7 @@ import { PaneTabs } from './pane-tabs';
 import { ProblemPanel } from './problem-panel';
 import { usePad, useSaveState } from './session';
 import { SHORTCUTS, type ShortcutId, useShortcuts } from './shortcuts';
+import { useSidePanel } from './side-panels';
 import { TopBar } from './top-bar';
 import { useBlurTelemetry } from './use-blur-telemetry';
 import { PortalSlot, useIsDesktop, useKeyboardBox, usePortalNode } from './use-layout';
@@ -252,8 +253,8 @@ export function Workspace() {
   const cs = useConsoleState(state.pad.id);
   const editorRef = useRef<EditorHandle>(null);
   const chatRef = useRef<ChatHandle>(null);
-  const problemPanel = useRef<PanelImperativeHandle>(null);
-  const chatPanel = useRef<PanelImperativeHandle>(null);
+  const problemPanel = useSidePanel();
+  const chatPanel = useSidePanel();
   const consolePanel = useRef<PanelImperativeHandle>(null);
   const [view, setView] = useState<'code' | 'board'>('code');
   const [dialog, setDialog] = useState<
@@ -294,9 +295,11 @@ export function Workspace() {
     seenMessages.current = state.messages.length;
     const finished = newlyFinished(finishedRuns.current, state.runs);
     for (const id of finished) finishedRuns.current.add(id);
-    if (!compact) return;
-    setUnread((u) => noteActivity(u, paneRef.current, { messages, finishedRuns: finished.length }));
-  }, [state.messages, state.runs, state.me, compact]);
+    const showing = compact ? paneRef.current : chatPanel.shown ? 'chat' : 'code';
+    setUnread((u) =>
+      noteActivity(u, showing, { messages, finishedRuns: compact ? finished.length : 0 }),
+    );
+  }, [state.messages, state.runs, state.me, compact, chatPanel.shown]);
 
   // Monaco measures its box; a pane that was display:none measured 0 x 0.
   useEffect(() => {
@@ -330,7 +333,7 @@ export function Workspace() {
   const showResults = () => {
     cs.setTab('result');
     if (compact) setPane('console');
-    else if (consolePanel.current?.isCollapsed()) consolePanel.current.expand();
+    else consolePanel.current?.expand();
   };
   const run = () => {
     showResults();
@@ -361,10 +364,10 @@ export function Workspace() {
     showResults();
     void startRun('custom', { customTests: c.tests });
   };
-  const toggle = (p: PanelImperativeHandle | null) => {
-    if (!p) return;
-    if (p.isCollapsed()) p.expand();
-    else p.collapse();
+  const toggleConsole = () => {
+    const p = consolePanel.current;
+    if (p?.isCollapsed()) p.expand();
+    else p?.collapse();
   };
 
   const handlers: Partial<Record<ShortcutId, () => void>> = {
@@ -375,14 +378,12 @@ export function Workspace() {
       toast.message('Your code saves automatically', {
         description: 'Everyone in the pad sees every keystroke.',
       }),
-    toggleProblem: () =>
-      compact ? setPane(togglePane(pane, 'problem')) : toggle(problemPanel.current),
-    toggleConsole: () =>
-      compact ? setPane(togglePane(pane, 'console')) : toggle(consolePanel.current),
-    toggleChat: () => (compact ? setPane(togglePane(pane, 'chat')) : toggle(chatPanel.current)),
+    toggleProblem: () => (compact ? setPane(togglePane(pane, 'problem')) : problemPanel.toggle()),
+    toggleConsole: () => (compact ? setPane(togglePane(pane, 'console')) : toggleConsole()),
+    toggleChat: () => (compact ? setPane(togglePane(pane, 'chat')) : chatPanel.toggle()),
     focusChat: () => {
       if (compact) setPane('chat');
-      else if (chatPanel.current?.isCollapsed()) chatPanel.current.expand();
+      else chatPanel.show();
       requestAnimationFrame(() => chatRef.current?.focus());
     },
     focusEditor: () => {
@@ -531,6 +532,7 @@ export function Workspace() {
   const consoleContent = (
     <ConsolePanel
       cs={cs}
+      onOpen={() => consolePanel.current?.expand()}
       onRunCustom={runCustom}
       onJump={(line, col) => {
         setView('code');
@@ -567,6 +569,16 @@ export function Workspace() {
         onShortcuts={() => setDialog('shortcuts')}
         onEnd={() => setDialog('end')}
         onShare={() => setDialog('share')}
+        panels={[
+          { name: 'Problem', Icon: FileTextIcon, panel: problemPanel, shortcut: 'Mod+B' },
+          {
+            name: 'Chat',
+            Icon: MessagesSquareIcon,
+            panel: chatPanel,
+            shortcut: 'Mod+Alt+B',
+            unread: unread.chat,
+          },
+        ]}
         compact={compact}
       />
 
@@ -583,14 +595,7 @@ export function Workspace() {
           defaultLayout={mainLayout.defaultLayout}
           onLayoutChanged={mainLayout.onLayoutChanged}
         >
-          <Panel
-            id="problem"
-            panelRef={problemPanel}
-            defaultSize="25%"
-            minSize="200px"
-            collapsible
-            collapsedSize={0}
-          >
+          <Panel id="problem" defaultSize="25%" minSize="200px" {...problemPanel.props}>
             <PortalSlot node={problemNode} className="h-full" />
           </Panel>
           <ResizeHandle />
@@ -619,14 +624,7 @@ export function Workspace() {
             </Group>
           </Panel>
           <ResizeHandle />
-          <Panel
-            id="chat"
-            panelRef={chatPanel}
-            defaultSize="25%"
-            minSize="260px"
-            collapsible
-            collapsedSize={0}
-          >
+          <Panel id="chat" defaultSize="25%" minSize="260px" {...chatPanel.props}>
             <PortalSlot node={chatNode} className="h-full" />
           </Panel>
         </Group>

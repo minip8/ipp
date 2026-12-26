@@ -351,10 +351,13 @@ function RunHistory({
 
 export function ConsolePanel({
   cs,
+  onOpen,
   onRunCustom,
   onJump,
 }: {
   cs: ConsoleState;
+  /** The panel may be collapsed to its row of tabs. */
+  onOpen: () => void;
   onRunCustom: () => void;
   onJump: (line: number, col: number | null) => void;
 }) {
@@ -368,12 +371,16 @@ export function ConsolePanel({
   return (
     <Tabs
       value={tab}
-      onValueChange={(v) => cs.setTab(v as ConsoleTab)}
+      onValueChange={(v) => {
+        cs.setTab(v as ConsoleTab);
+        onOpen();
+      }}
       className="flex h-full flex-col bg-surface"
     >
       <div className="flex h-9 shrink-0 items-stretch border-b border-border pr-2 pl-2 max-lg:h-10">
         <TabsList
           aria-label="Console"
+          onClick={onOpen}
           className="max-lg:min-w-0 max-lg:overflow-x-auto max-lg:[scrollbar-width:none] max-lg:[&>button]:shrink-0"
         >
           <TabsTrigger value="result">
@@ -404,7 +411,15 @@ export function ConsolePanel({
           </TabsTrigger>
         </TabsList>
         <div className="ml-auto flex shrink-0 items-center">
-          {tab === 'result' && <RunHistory value={selectedRunId} onChange={selectRun} />}
+          {tab === 'result' && (
+            <RunHistory
+              value={selectedRunId}
+              onChange={(id) => {
+                selectRun(id);
+                onOpen();
+              }}
+            />
+          )}
         </div>
       </div>
       <TabsContent
