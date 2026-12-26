@@ -194,7 +194,8 @@ function searchText(r: HistoryRow): string {
           r.interview.title,
           ...r.interview.stages.flatMap((s) => [s.pad?.title, s.pad?.problemTitle]),
         ];
-  const pad = r.kind === 'interview' ? [] : [r.pad.title, r.pad.problemTitle];
+  const pad =
+    r.kind === 'interview' ? [] : [r.pad.title, r.pad.problemTitle, ...(r.pad.people ?? [])];
   return [...names, ...pad].filter(Boolean).join('\n').toLowerCase();
 }
 

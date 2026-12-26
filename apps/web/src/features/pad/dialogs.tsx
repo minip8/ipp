@@ -529,7 +529,9 @@ export function EndDialog({
   const stage = useStage();
   const solo = soloDetail(state);
   const [busy, setBusy] = useState(false);
-  const elapsed = (Date.now() - Date.parse(state.pad.startedAt)) / 1000;
+  const elapsed = state.pad.clockWaiting
+    ? 0
+    : (Date.now() - Date.parse(state.pad.startedAt)) / 1000;
   const submissions = state.runs.filter((r) => r.mode === 'submit' && r.status === 'finished');
   const lastSubmit = submissions.at(-1);
   const accepted = submissions.some((r) => r.verdict === 'accepted');

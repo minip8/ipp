@@ -53,6 +53,7 @@ export type PadState = {
    * view with a higher version, so an older `round.updated` arriving late never wins.
    */
   round: QuantRoundView | null;
+  feedback: PadDetail['feedback'];
   /**
    * While the pad is being fetched again: the changes made meanwhile that replace a value instead
    * of adding to a list. The answer may be older than they are, so they are applied again over it.
@@ -67,7 +68,15 @@ type SettingAction =
 
 type SettingEvent = Extract<
   ServerEvent,
-  { type: 'pad.updated' | 'pad.problem' | 'member.joined' | 'member.left' | 'interviewer.status' }
+  {
+    type:
+      | 'pad.updated'
+      | 'pad.problem'
+      | 'pad.feedback'
+      | 'member.joined'
+      | 'member.left'
+      | 'interviewer.status';
+  }
 >;
 
 type PadAction =
@@ -109,6 +118,7 @@ export function initPadState(detail: PadDetail, me: string): PadState {
     progress: {},
     serverError: null,
     round: detail.round ?? null,
+    feedback: detail.feedback,
     since: null,
   };
 }
@@ -116,6 +126,7 @@ export function initPadState(detail: PadDetail, me: string): PadState {
 const SETTING_EVENTS = new Set<ServerEvent['type']>([
   'pad.updated',
   'pad.problem',
+  'pad.feedback',
   'member.joined',
   'member.left',
   'interviewer.status',
@@ -141,6 +152,7 @@ function catchUp(state: PadState, detail: PadDetail): PadState {
     interviewerAvailable: detail.interviewerAvailable,
     interviewerModel: detail.interviewerModel ?? null,
     round: detail.round ? newerRound(state.round, detail.round) : state.round,
+    feedback: detail.feedback,
     since: null,
   };
   for (const a of state.since ?? []) next = padReducer(next, a);
@@ -375,6 +387,8 @@ function applyEvent(state: PadState, ev: ServerEvent): PadState {
           ? state.members.map((m) => (m.userId === ev.member.userId ? ev.member : m))
           : [...state.members, ev.member],
       };
+    case 'pad.feedback':
+      return { ...state, feedback: ev.feedback };
     case 'member.left':
       return { ...state, members: state.members.filter((m) => m.userId !== ev.userId) };
     case 'interviewer.status':

@@ -6,6 +6,7 @@ import {
   type PadDetail,
   type PostQuantQuoteRequest,
   type QuantRoundView,
+  type RoomClockRequest,
   type Run,
   type RunMode,
   YDOC,
@@ -69,6 +70,8 @@ type PadSession = {
   changeProblem: (problemSlug: string | null) => Promise<boolean>;
   removeMember: (userId: string) => Promise<boolean>;
   replaceInvite: () => Promise<boolean>;
+  changeClock: (change: RoomClockRequest) => Promise<void>;
+  rename: (title: string) => Promise<boolean>;
   updateInterviewer: (patch: Partial<InterviewerSettings>) => Promise<void>;
   /** The owner just saved a key here; do not wait for the socket to say so. */
   setInterviewerKey: (key: PadDetail['interviewerKey']) => void;
@@ -441,6 +444,31 @@ export function PadSessionProvider({
     }
   }, [padId]);
 
+  const changeClock = useCallback(
+    async (change: RoomClockRequest) => {
+      try {
+        dispatch({ type: 'pad.set', pad: await api.changeClock(padId, change) });
+      } catch (e) {
+        toast.error('Could not change the clock', { description: errorMessage(e) });
+      }
+    },
+    [padId],
+  );
+
+  const rename = useCallback(
+    async (title: string) => {
+      try {
+        dispatch({ type: 'pad.set', pad: await api.updatePad(padId, { title }) });
+        void qc.invalidateQueries({ queryKey: qk.pads });
+        return true;
+      } catch (e) {
+        toast.error('Could not rename the room', { description: errorMessage(e) });
+        return false;
+      }
+    },
+    [padId, qc],
+  );
+
   const updateInterviewer = useCallback(
     async (patch: Partial<InterviewerSettings>) => {
       const prev = stateRef.current.pad;
@@ -550,6 +578,8 @@ export function PadSessionProvider({
       changeProblem,
       removeMember,
       replaceInvite,
+      changeClock,
+      rename,
       updateInterviewer,
       setInterviewerKey,
       endPad,
@@ -580,6 +610,8 @@ export function PadSessionProvider({
       changeProblem,
       removeMember,
       replaceInvite,
+      changeClock,
+      rename,
       updateInterviewer,
       setInterviewerKey,
       endPad,

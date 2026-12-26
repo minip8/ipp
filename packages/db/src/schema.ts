@@ -15,6 +15,7 @@ import type {
   JudgeResult,
   Language,
   Minigame,
+  PadFeedback,
   PadFormat,
   ProblemCategory,
   ProblemCompany,
@@ -236,7 +237,13 @@ export const pads = pgTable(
     hostNotes: text('host_notes').notNull().default(''),
     /** Goes up with every save, so that a copy open elsewhere cannot overwrite a newer one. */
     hostNotesVersion: integer('host_notes_version').notNull().default(0),
+    /** Rooms: what the host sent the candidates after the end. Null until sent. */
+    feedback: jsonb('feedback').$type<PadFeedback>(),
+    /** The title was chosen by the host. */
+    titled: boolean('titled').notNull().default(false),
     startedAt: tsz('started_at').notNull().defaultNow(),
+    /** Rooms: nobody has joined, so `started_at` is still to be set to when the clock starts. */
+    clockWaiting: boolean('clock_waiting').notNull().default(false),
     endedAt: tsz('ended_at'),
     sessionStartedAt: tsz('session_started_at'),
     /** The staged interview this pad is a stage of, and which stage; both null otherwise. */

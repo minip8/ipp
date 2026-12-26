@@ -15,6 +15,7 @@ import {
   JoinGuestRequest,
   type Language,
   type PadDetail,
+  type PadFeedback,
   type Playback,
   PoseQuantQuestionRequest,
   PostQuantQuoteRequest,
@@ -31,6 +32,8 @@ import {
   type Report,
   ReviewRequest,
   type RoomAccess,
+  RoomClockRequest,
+  SendFeedbackRequest,
   SetQuantVerdictRequest,
   UpdateHostNotesRequest,
   UpdatePadRequest,
@@ -61,6 +64,7 @@ import type { PadRow } from '../pads/service';
 import {
   announceName,
   assertLanguageOffered,
+  changeClock,
   changeLanguage,
   changeProblem,
   computeStats,
@@ -178,6 +182,20 @@ export function padRoutes(ctx: Ctx) {
     if (wait > 0) throw rateLimited(wait);
   }
 
+  /** An empty name gives a room back the one it would have had. */
+  async function titleOf(pad: PadRow, title: string): Promise<Pick<PadRow, 'title' | 'titled'>> {
+    if (title) return { title, titled: true };
+    if (pad.kind !== 'room') return { title: pad.title, titled: pad.titled };
+    if (pad.format === 'quant') return { title: 'Quant interview', titled: false };
+    const [problem] = pad.problemSlug
+      ? await db
+          .select({ title: problems.title })
+          .from(problems)
+          .where(eq(problems.slug, pad.problemSlug))
+      : [];
+    return { title: problem?.title ?? 'Interview room', titled: false };
+  }
+
   /** Null for a stranger: the link alone must not tell them the pad's id. */
   async function membershipOf(
     padId: string,
@@ -230,7 +248,9 @@ export function padRoutes(ctx: Ctx) {
         ownerId: user.id,
         title:
           body.title?.trim() || problem?.title || (body.kind === 'room' ? 'Interview room' : ''),
+        titled: Boolean(body.title?.trim()),
         kind: body.kind,
+        clockWaiting: body.kind === 'room',
         problemSlug: problem?.slug ?? null,
         language,
         durationMin: body.durationMin,
@@ -260,7 +280,9 @@ export function padRoutes(ctx: Ctx) {
         {
           ownerId: user.id,
           title: body.title?.trim() || 'Quant interview',
+          titled: Boolean(body.title?.trim()),
           kind: 'room',
+          clockWaiting: true,
           durationMin: body.durationMin,
           interviewer: { ...body.interviewer, enabled: false, voice: false },
         },
@@ -444,6 +466,7 @@ export function padRoutes(ctx: Ctx) {
       interviewerModel: key.model,
       round,
       interview,
+      feedback: pad.status === 'ended' ? pad.feedback : null,
     };
     return c.json(detail);
   });
@@ -625,6 +648,26 @@ export function padRoutes(ctx: Ctx) {
     return c.json(await roomAccess(pad.id, user.id));
   });
 
+  r.post('/pads/:id/host/clock', async (c) => {
+    const { pad, user } = await roomForHost(c);
+    const change = await parseBody(c, RoomClockRequest);
+    await hostEventLimit(user.id);
+    return c.json(padView(await changeClock(ctx, pad.id, change), user.id));
+  });
+
+  // The one thing a host writes for the candidates to read, so it may be broadcast.
+  r.put('/pads/:id/host/feedback', async (c) => {
+    const { pad, user } = await roomForHost(c);
+    const { text } = await parseBody(c, SendFeedbackRequest);
+    if (pad.status !== 'ended')
+      throw conflict('pad_active', 'Feedback can be sent once the interview has ended');
+    await hostEventLimit(user.id);
+    const feedback: PadFeedback = { text, sentAt: new Date().toISOString() };
+    await db.update(pads).set({ feedback }).where(eq(pads.id, pad.id));
+    ctx.rooms.broadcast(pad.id, { type: 'pad.feedback', feedback });
+    return c.json(feedback);
+  });
+
   r.post('/pads/:id/host/invite', async (c) => {
     const { pad, user } = await roomForHost(c);
     await hostEventLimit(user.id);
@@ -661,7 +704,10 @@ export function padRoutes(ctx: Ctx) {
     if ((body.title !== undefined || body.interviewer !== undefined) && role !== 'owner') {
       throw forbidden('Only the owner can change the title or interviewer settings');
     }
-    if (pad.status !== 'active') throw conflict('pad_ended', 'This pad has ended');
+    // A name helps to find an interview again, so it may still be given after the end.
+    const onlyTitle =
+      body.title !== undefined && body.language === undefined && body.interviewer === undefined;
+    if (pad.status !== 'active' && !onlyTitle) throw conflict('pad_ended', 'This pad has ended');
     if (body.language !== undefined && pad.format === 'quant') throw wrongFormat('language');
     if (body.language !== undefined && body.language !== pad.language) {
       const [problem] = pad.problemSlug
@@ -676,7 +722,7 @@ export function padRoutes(ctx: Ctx) {
       const [row] = await db
         .update(pads)
         .set({
-          ...(body.title !== undefined ? { title: body.title.trim() || pad.title } : {}),
+          ...(body.title !== undefined ? await titleOf(pad, body.title.trim()) : {}),
           ...(body.interviewer !== undefined
             ? {
                 interviewer: {

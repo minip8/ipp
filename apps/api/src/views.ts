@@ -51,6 +51,8 @@ export function padView(row: PadRow, viewerId: string | null): Pad {
     startedAt: row.startedAt.toISOString(),
     endedAt: row.endedAt?.toISOString() ?? null,
     interviewId: row.interviewId,
+    clockWaiting: row.clockWaiting,
+    titled: row.titled,
   };
 }
 

@@ -112,7 +112,13 @@ export function runEventLabel(e: Extract<TimelineEvent['event'], { type: 'run' }
   return { verdict, mode, label, counts: e.total > 0 ? `${e.passed}/${e.total} passed` : null };
 }
 
-function EventRow({ event }: { event: TimelineEvent['event'] }) {
+function EventRow({
+  event,
+  names,
+}: {
+  event: TimelineEvent['event'];
+  names?: Map<string, string>;
+}) {
   switch (event.type) {
     case 'run': {
       const { verdict, mode, label, counts } = runEventLabel(event);
@@ -160,7 +166,8 @@ function EventRow({ event }: { event: TimelineEvent['event'] }) {
     case 'joined':
       return (
         <span className="flex items-center gap-2 text-fg-muted">
-          <UserPlusIcon className="size-4 text-fg-subtle" aria-hidden /> Someone joined
+          <UserPlusIcon className="size-4 text-fg-subtle" aria-hidden />{' '}
+          <span className="truncate">{names?.get(event.userId) ?? 'Someone'} joined</span>
         </span>
       );
     case 'problem':
@@ -292,7 +299,7 @@ export const TranscriptRow = forwardRef<
         {item.kind === 'message' ? (
           <MessageBody message={item.message} selfId={selfId} names={names} Text={Text} />
         ) : (
-          <EventRow event={item.event} />
+          <EventRow event={item.event} names={names} />
         )}
       </div>
       {current && (

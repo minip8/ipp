@@ -117,6 +117,12 @@ describe('the rows of a track', () => {
     ]);
   });
 
+  it('are found by who else was in a room', () => {
+    const rooms = [pad(5, { kind: 'room', people: ['Casey Lin'] }), pad(6, { kind: 'room' })];
+    const { ended } = historyRows('software', [], rooms, () => HIRE);
+    expect(filterHistory(ended, { q: 'casey' }).map(historyRowKey)).toEqual([`pad:${id(5)}`]);
+  });
+
   it('are found by what a stage drew, and by one kind each', () => {
     const { ended } = rows('quant');
     expect(filterHistory(ended, { q: 'lru' }).map(historyRowKey)).toEqual([`iv:${id(10)}`]);

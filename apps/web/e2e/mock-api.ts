@@ -39,7 +39,9 @@ import {
   RecordDrillRunRequest,
   type RecordDrillRunResponse,
   ReviewRequest,
+  RoomClockRequest,
   type Run,
+  SendFeedbackRequest,
   ServerEvent,
   SetTrackRequest,
   type SignInMethod,
@@ -386,6 +388,10 @@ export class MockBackend {
     };
     pad.members = [...pad.members, member];
     this.push({ type: 'member.joined', member });
+    if (pad.pad.clockWaiting) {
+      pad.pad = { ...pad.pad, clockWaiting: false, startedAt: new Date().toISOString() };
+      this.push({ type: 'pad.updated', pad: { ...pad.pad, shareToken: null } });
+    }
     if (pad.pad.format === 'quant') this.quantRooms.joined(this, pad.pad.id, member);
   }
 
@@ -683,6 +689,8 @@ export class MockBackend {
             durationMin: req.durationMin,
             shareToken: `room_${id.slice(0, 8)}`,
             startedAt: new Date().toISOString(),
+            clockWaiting: true,
+            ...(req.title ? { title: req.title, titled: true } : {}),
           },
         });
         this.pads.set(id, detail);
@@ -774,6 +782,7 @@ export class MockBackend {
         const next: Pad = {
           ...pad.pad,
           ...upd,
+          ...(upd.title ? { titled: true } : {}),
           interviewer: { ...pad.pad.interviewer, ...upd.interviewer },
         };
         pad.pad = next;
@@ -811,6 +820,22 @@ export class MockBackend {
         }
         if (rest === '/host/notes' && method === 'PUT') {
           return this.saveNotes(id, body);
+        }
+        if (rest === '/host/clock' && method === 'POST') {
+          const change = RoomClockRequest.parse(body);
+          const { durationMin } = pad.pad;
+          pad.pad =
+            change.action === 'restart'
+              ? { ...pad.pad, startedAt: new Date().toISOString(), clockWaiting: false }
+              : { ...pad.pad, durationMin: durationMin && durationMin + change.minutes };
+          this.push({ type: 'pad.updated', pad: { ...pad.pad, shareToken: null } });
+          return pad.pad;
+        }
+        if (rest === '/host/feedback' && method === 'PUT') {
+          const { text } = SendFeedbackRequest.parse(body);
+          pad.feedback = { text, sentAt: new Date().toISOString() };
+          this.push({ type: 'pad.feedback', feedback: pad.feedback });
+          return pad.feedback;
         }
         if (rest === '/host/invite' && method === 'POST') return this.newLink(pad);
         const removed = /^\/host\/members\/(.+)$/.exec(rest)?.[1];

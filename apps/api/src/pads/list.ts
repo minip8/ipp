@@ -1,7 +1,7 @@
 /** A user's pads as list rows (`PadSummary`): every pad they are a member of, newest first. */
 import { isSolo, PADS_LIST_MAX, type PadSummary, type QuantPath } from '@ipp/contracts';
-import { messages, padMembers, pads, problems, quantRounds, runs } from '@ipp/db';
-import { and, desc, eq, exists, not, type SQL, sql } from '@ipp/db/orm';
+import { messages, padMembers, pads, problems, quantRounds, runs, user } from '@ipp/db';
+import { and, asc, desc, eq, exists, inArray, ne, not, type SQL, sql } from '@ipp/db/orm';
 import type { Ctx } from '../context';
 
 export async function padSummaries(
@@ -34,6 +34,11 @@ export async function padSummaries(
     .where(opts.where)
     .orderBy(desc(pads.startedAt));
   const rows = await (opts.limit === undefined ? query : query.limit(opts.limit));
+  const people = await othersIn(
+    ctx,
+    userId,
+    rows.filter((r) => r.pad.kind === 'room').map((r) => r.pad.id),
+  );
   return rows.map(
     ({ pad, problemTitle, difficulty, accepted, interviewerSpoke, role, quantPath }) => ({
       id: pad.id,
@@ -53,8 +58,24 @@ export async function padSummaries(
       solo: isSolo(pad, Boolean(interviewerSpoke)),
       quantPath: pad.format === 'quant' ? quantPath : null,
       durationMin: pad.durationMin,
+      titled: pad.titled,
+      people: people.get(pad.id) ?? [],
     }),
   );
+}
+
+/** By pad, the names of the members of these rooms other than the user, in the order they joined. */
+async function othersIn(ctx: Ctx, userId: string, rooms: string[]): Promise<Map<string, string[]>> {
+  const names = new Map<string, string[]>();
+  if (!rooms.length) return names;
+  const others = await ctx.db
+    .select({ padId: padMembers.padId, name: user.name })
+    .from(padMembers)
+    .innerJoin(user, eq(user.id, padMembers.userId))
+    .where(and(inArray(padMembers.padId, rooms), ne(padMembers.userId, userId)))
+    .orderBy(asc(padMembers.joinedAt));
+  for (const { padId, name } of others) names.set(padId, [...(names.get(padId) ?? []), name]);
+  return names;
 }
 
 const interviewerSpoke = (ctx: Ctx) =>

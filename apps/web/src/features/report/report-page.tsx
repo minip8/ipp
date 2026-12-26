@@ -6,12 +6,13 @@ import {
   QUANT_SUBJECT_LABEL,
   type Track,
 } from '@ipp/contracts';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeftIcon,
   CodeIcon,
   FileQuestionIcon,
   LockIcon,
+  PencilIcon,
   PlayIcon,
   Trash2Icon,
 } from 'lucide-react';
@@ -19,6 +20,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { toast } from 'sonner';
 import { DifficultyBadge, LanguageTag, RoundBadge } from '@/components/domain';
 import { LazyMathMarkdown } from '@/components/lazy-math-markdown';
 import { SourceLink } from '@/components/source-link';
@@ -29,8 +31,11 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { DeletePadDialog } from '@/features/delete-pad/delete-pad-dialog';
 import { type DeleteTarget, deleteCopy } from '@/features/delete-pad/logic';
 import { soloDetail } from '@/features/problem/logic';
+import { FeedbackCard } from '@/features/room/feedback';
 import { PrivateNotes } from '@/features/room/host-tools';
-import { ApiRequestError, api } from '@/lib/api';
+import { candidatesOf, roomNote } from '@/features/room/logic';
+import { RenameRoomDialog } from '@/features/room/rename-dialog';
+import { ApiRequestError, api, errorMessage } from '@/lib/api';
 import { hasNothingToShow, qk, useMe } from '@/lib/queries';
 import { interviewsHref, practiceHref, problemHref } from '@/lib/track';
 import { useTrack } from '@/lib/track-hooks';
@@ -133,6 +138,8 @@ export function ReportPage({ id }: { id: string }) {
   // Once deleted, nothing here may refetch (it would 404) while the Interviews tab loads.
   const [deleted, setDeleted] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [renaming, setRenaming] = useState(false);
+  const qc = useQueryClient();
   const pad = useQuery({ queryKey: qk.pad(id), queryFn: () => api.pad(id), enabled: !deleted });
   // The way back is the pad's own track's Interviews; without the pad, the current track's. A
   // stage's pad does not say which track its interview was built in: the current one.
@@ -146,6 +153,12 @@ export function ReportPage({ id }: { id: string }) {
   const solo = pad.data ? soloDetail(pad.data) : false;
   const target = pad.data ? reportDeleteTarget(pad.data) : null;
   const subject = pad.data?.round?.subject ?? 'quant';
+  const note = pad.data
+    ? roomNote(
+        { ...pad.data.pad, problemTitle: pad.data.problem?.title ?? null },
+        candidatesOf(pad.data.members).map((m) => m.name),
+      )
+    : '';
   const report = useQuery({
     queryKey: qk.report(id),
     queryFn: () => api.report(id),
@@ -206,6 +219,17 @@ export function ReportPage({ id }: { id: string }) {
                 </h1>
                 {pad.data.problem && <DifficultyBadge difficulty={pad.data.problem.difficulty} />}
                 {pad.data.round && <RoundBadge round={pad.data.round} />}
+                {isRoomHost && (
+                  <Button
+                    size="icon-xs"
+                    variant="ghost"
+                    className="max-lg:size-9"
+                    aria-label="Name the room"
+                    onClick={() => setRenaming(true)}
+                  >
+                    <PencilIcon />
+                  </Button>
+                )}
               </div>
               <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-fg-muted">
                 <span>
@@ -217,6 +241,14 @@ export function ReportPage({ id }: { id: string }) {
                         ? 'Practice report'
                         : 'Interview report'}
                 </span>
+                {isRoomHost && note && (
+                  <>
+                    <span aria-hidden className="text-fg-subtle">
+                      ·
+                    </span>
+                    <span data-testid="room-note">{note}</span>
+                  </>
+                )}
                 {pad.data.interview && pad.data.interview.total > 1 && (
                   <>
                     <span aria-hidden className="text-fg-subtle">
@@ -335,6 +367,7 @@ export function ReportPage({ id }: { id: string }) {
                   </div>
                 </Card>
               )}
+              {isRoomHost && <FeedbackCard detail={pad.data} />}
 
               {playback.isPending ? (
                 <SectionSkeleton className="h-[600px] w-full" />
@@ -358,6 +391,24 @@ export function ReportPage({ id }: { id: string }) {
             </div>
           )}
         </>
+      )}
+      {isRoomHost && pad.data && (
+        <RenameRoomDialog
+          open={renaming}
+          onOpenChange={setRenaming}
+          pad={pad.data.pad}
+          save={async (title) => {
+            try {
+              const next = await api.updatePad(id, { title });
+              qc.setQueryData<PadDetail>(qk.pad(id), (old) => (old ? { ...old, pad: next } : old));
+              void qc.invalidateQueries({ queryKey: qk.pads });
+              return true;
+            } catch (e) {
+              toast.error('Could not rename the room', { description: errorMessage(e) });
+              return false;
+            }
+          }}
+        />
       )}
       <DeletePadDialog
         target={confirming ? target : null}
