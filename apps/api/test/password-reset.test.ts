@@ -119,10 +119,14 @@ describe('asking for a reset', () => {
     const pad = (await c.post('/api/pads', { kind: 'room', language: 'python', blank: true })).json;
     const guest = client();
     await guest.post('/api/pads/join-guest', { shareToken: pad.shareToken, name: 'Casey' });
-    await ask((await guest.get('/api/me')).json.user.email);
-    // One that is mailed, asked for later.
-    await tokenFor((await person('Marker')).email);
-    expect(sent).toHaveLength(1);
+    const { email } = (await guest.get('/api/me')).json.user;
+    await ask(email);
+    // One that is mailed, asked for later. Mail of the test before may still arrive: look at whom.
+    const marker = (await person('Marker')).email;
+    await ask(marker);
+    const mailed = (address: string) => sent.some((m) => m.to.includes(address));
+    await until(() => mailed(marker));
+    expect(mailed(email)).toBe(false);
   });
 
   it('is off, and says so, when no mail service is configured', async () => {
