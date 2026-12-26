@@ -297,12 +297,12 @@ test('a drawing can be changed after it is drawn, and the board stays as it was 
 
   await page.keyboard.press('t');
   await page.mouse.click(x + 200, y);
-  await page.getByLabel('Text', { exact: true }).fill('lft');
+  await page.getByRole('textbox', { name: 'Text', exact: true }).fill('lft');
   await page.keyboard.press('Enter');
   await page.getByRole('button', { name: 'Select and move' }).click();
   await page.mouse.dblclick(x + 206, y);
-  await expect(page.getByLabel('Text', { exact: true })).toHaveValue('lft');
-  await page.getByLabel('Text', { exact: true }).fill('left');
+  await expect(page.getByRole('textbox', { name: 'Text', exact: true })).toHaveValue('lft');
+  await page.getByRole('textbox', { name: 'Text', exact: true }).fill('left');
   await shoot(page, 'board-edit');
   await page.keyboard.press('Enter');
   await expect(board.getByText('left', { exact: true })).toBeVisible();
