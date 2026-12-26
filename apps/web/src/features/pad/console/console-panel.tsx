@@ -173,7 +173,7 @@ function CustomTestsTab({
   return (
     <div className="space-y-3 p-4">
       <div className="flex flex-wrap items-center gap-2">
-        <p className="mr-auto text-sm text-fg-muted">
+        <p className="min-w-56 flex-1 text-sm text-fg-muted">
           Run your class on your own inputs. With an expected result, the test passes or fails.
         </p>
         <Button

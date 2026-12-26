@@ -69,12 +69,12 @@ export type DraftError = { path: string; message: string };
 
 function read(text: string, type: Ty, name: string): { value: Json } | { message: string } {
   const wanted = `${tyName(type)}, for example ${exampleOf(type)}`;
-  if (text.trim() === '') return { message: `${name} is empty: give ${wanted}` };
+  if (text.trim() === '') return { message: `${name} needs a value: ${wanted}` };
   let value: Json;
   try {
     value = JSON.parse(text) as Json;
   } catch {
-    return { message: `${name} is not valid JSON: give ${wanted}` };
+    return { message: `${name} is not valid JSON. It must be ${wanted}` };
   }
   return fitsType(type, value) ? { value } : { message: `${name} must be ${wanted}` };
 }

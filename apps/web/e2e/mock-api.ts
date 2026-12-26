@@ -362,6 +362,12 @@ export class MockBackend {
     const provider = this.aiKey.state === 'active' ? this.aiKey.provider : null;
     return {
       ...d,
+      runs: [
+        ...d.runs,
+        ...[...this.runs.values()].filter(
+          (r) => r.padId === d.pad.id && !d.runs.some((x) => x.id === r.id),
+        ),
+      ],
       interview: this.interviews.padInterview(d.pad.id),
       interviewerKey: this.aiKey.state,
       interviewerAvailable: this.aiKey.state === 'active',

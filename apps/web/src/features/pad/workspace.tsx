@@ -689,6 +689,8 @@ export function Workspace() {
             toast.message('Code reset', {
               id: RESET_TOAST,
               duration: 15_000,
+              // Below, it would lie over a phone's run buttons and tab bar.
+              position: compact ? 'top-center' : undefined,
               action: { label: 'Undo', onClick: undo },
             });
         }}

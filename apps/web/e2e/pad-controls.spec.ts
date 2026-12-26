@@ -86,7 +86,7 @@ test.describe('on a phone', () => {
       error: { code: 'rate_limited', message: 'Too many runs.', retryAfter: 42 },
     });
     await page.getByTestId('submit').click();
-    await expect(page.getByText('You can run code again in 42s.')).toBeVisible();
+    await expect(page.locator('[data-sonner-toast]')).toContainText('again in 42s.');
     await expect(page.getByTestId('pane-tab-code')).toHaveAttribute('aria-selected', 'true');
   });
 });
