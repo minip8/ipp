@@ -556,6 +556,7 @@ describe('a round, step by step', () => {
           closedBy: null,
           hintsGiven: 0,
           posedMessageId: posedMsg?.message.id,
+          own: false,
           game: null,
           bankId: null,
         },
@@ -1092,6 +1093,9 @@ describe('ending a quant pad', () => {
         keyPoints: b.type === 'short' ? b.keyPoints : [],
         explanation: b.explanation,
         hintsAvailable: 2,
+        own: false,
+        posedAt: q.posedAt,
+        closedAt: q.closedAt,
         game: null,
       };
     };
@@ -1771,6 +1775,9 @@ describe('market-making games', () => {
         hintsAvailable: 2,
         hintRungs: [],
         followUpAsked: false,
+        own: false,
+        posedAt: row.state.questions[1]?.posedAt,
+        closedAt: row.state.questions[1]?.closedAt,
         timeSec: expect.any(Number),
         budgetSec: expect.any(Number),
         game: gameReview(game),
