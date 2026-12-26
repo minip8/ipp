@@ -76,6 +76,7 @@ class App implements Host {
   private readonly site: Site;
   private starting = false;
   private signingIn = false;
+  private readonly status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left);
   private logins = new Map<vscode.Terminal, AgentId>();
 
   constructor(private readonly context: vscode.ExtensionContext) {
@@ -124,6 +125,8 @@ class App implements Host {
     this.context.subscriptions.push(
       this.output,
       this.problems,
+      this.status,
+      command('interviewpp.back', () => this.opened().reveal()),
       command('interviewpp.start', () => this.start()),
       command('interviewpp.chooseProblem', () => this.oneAtATime(() => this.chooseProblem())),
       command('interviewpp.startOver', () => this.oneAtATime(() => this.startOver())),
@@ -161,6 +164,8 @@ class App implements Host {
       }),
       new vscode.Disposable(() => clearInterval(timer)),
     );
+    this.status.name = 'interview++';
+    this.status.command = 'interviewpp.back';
     void this.send();
   }
 
@@ -220,6 +225,19 @@ class App implements Host {
     };
     for (const [key, value] of Object.entries(context))
       void vscode.commands.executeCommand('setContext', `interviewpp.${key}`, value);
+    if (!practice) {
+      this.status.hide();
+      return;
+    }
+    const { unseen, problem } = practice;
+    this.status.text = `$(comment-discussion) ${problem.title}${unseen ? `: ${unseen} new` : ''}`;
+    this.status.tooltip = unseen
+      ? 'The interviewer wrote to you. Back to the interview'
+      : 'interview++: back to the problem and your solution';
+    this.status.backgroundColor = unseen
+      ? new vscode.ThemeColor('statusBarItem.warningBackground')
+      : undefined;
+    this.status.show();
   }
 
   installed(agent: AgentId): boolean {

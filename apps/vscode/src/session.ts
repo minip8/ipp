@@ -278,5 +278,11 @@ export function toRun(
   };
 }
 
+/** The website's starter code, whose comments are about the website's buttons. */
 export const starterCode = (problem: BundledProblem, language: Language) =>
-  problemScaffold(problem, language);
+  problemScaffold(problem, language)
+    .replace(
+      '"Run" executes this file exactly as written - call your code here to try it out.',
+      'Run this file yourself to try things out: call your code here.',
+    )
+    .replace('"Run tests" and "Submit" ignore', '"Run samples" and "Submit" ignore');

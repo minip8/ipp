@@ -74,6 +74,11 @@
         "category": "interview++"
       },
       {
+        "command": "interviewpp.back",
+        "title": "Back to the interview",
+        "category": "interview++"
+      },
+      {
         "command": "interviewpp.stopEverything",
         "title": "Stop everything",
         "category": "interview++"
@@ -142,6 +147,10 @@
         }
       ],
       "commandPalette": [
+        {
+          "command": "interviewpp.back",
+          "when": "interviewpp.open"
+        },
         {
           "command": "interviewpp.startOver",
           "when": "interviewpp.open"

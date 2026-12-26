@@ -1,10 +1,16 @@
-import { loadProblem } from '@ipp/content';
+import { loadProblem, loadProblems } from '@ipp/content';
 import type { JudgeResult } from '@ipp/contracts';
 import { type ModelClient, ModelError, type ModelRequest } from '@ipp/interviewer';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { withoutSolutions } from '../src/problem';
 import { hiddenTest, runView } from '../src/results';
-import { PracticeSession, type SessionEvent, type SessionOptions, toRun } from '../src/session';
+import {
+  PracticeSession,
+  type SessionEvent,
+  type SessionOptions,
+  starterCode,
+  toRun,
+} from '../src/session';
 
 const problem = withoutSolutions(loadProblem('two-sum'));
 
@@ -199,4 +205,10 @@ it('without an interviewer keeps the runs and says nothing', async () => {
   expect(session.ended).toBe(false);
   expect(session.runs).toHaveLength(1);
   expect(events.filter((e) => e.type !== 'message')).toEqual([]);
+});
+
+it('names no button in the starter code that the panel does not have', () => {
+  for (const p of loadProblems())
+    for (const language of p.languages)
+      expect(starterCode(withoutSolutions(p), language), p.slug).not.toMatch(/"Run"|"Run tests"/);
 });

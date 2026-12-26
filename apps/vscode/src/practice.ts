@@ -57,7 +57,7 @@ export interface Host {
   cutShort(id: string, title: string): void;
   /** Saves a run to the user's account, now or later. */
   record(run: Run, source: string): Promise<SyncState>;
-  /** Something that decides which commands make sense. */
+  /** Something that decides which commands make sense, or how many messages wait. */
   changed(): void;
   closed(practice: Practice): void;
 }
@@ -84,6 +84,8 @@ export class Practice {
   private progress = { done: 0, total: 0, stage: null as string | null };
   private finishing = false;
   private asking = false;
+  /** Messages that came while the panel was behind another tab. */
+  unseen = 0;
   private trouble: Trouble | null = null;
   private streaming: { id: string; text: string; timer: NodeJS.Timeout | undefined } | null = null;
   private missing: MissingTool | null = null;
@@ -114,6 +116,7 @@ export class Practice {
         { ...options, retainContextWhenHidden: true },
       );
     this.panel.webview.options = options;
+    this.panel.title = problem.title; // a panel brought back has the mark it had
     this.model = this.connect(agent);
     this.session = this.open(restore);
     // What a test of the user's own asked for is not kept.
@@ -128,6 +131,7 @@ export class Practice {
       }),
       this.panel.webview.onDidReceiveMessage((m: FromPanel) => this.receive(m)),
       vscode.workspace.onDidChangeTextDocument((e) => this.edited(e)),
+      this.panel.onDidChangeViewState(() => this.seen()),
     );
     this.panel.webview.html = page(this.panel.webview, dist);
   }
@@ -426,6 +430,7 @@ export class Practice {
     } finally {
       this.finishing = false;
       this.post({ type: 'feedback', assessment });
+      if (assessment) this.arrived();
       if (!assessment) this.failed(this.model?.lastError ?? null, 'The feedback was not written.');
     }
   }
@@ -514,7 +519,10 @@ export class Practice {
     switch (e.type) {
       case 'message': {
         const { id, role, text } = e.message;
-        if (role === 'interviewer') this.endStream();
+        if (role === 'interviewer') {
+          this.endStream();
+          this.arrived();
+        }
         if (this.trouble) this.setTrouble(null);
         this.post({ type: 'message', message: { id, role, text }, html: markdown.render(text) });
         break;
@@ -538,6 +546,20 @@ export class Practice {
         this.failed(e.error);
         break;
     }
+  }
+
+  private arrived(): void {
+    if (this.panel.visible || this.disposed) return;
+    this.unseen++;
+    this.panel.title = `● ${this.problem.title}`;
+    this.host.changed();
+  }
+
+  private seen(): void {
+    if (!this.panel.visible || !this.unseen) return;
+    this.unseen = 0;
+    this.panel.title = this.problem.title;
+    this.host.changed();
   }
 
   private showStream(): void {
