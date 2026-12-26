@@ -15,15 +15,18 @@ function RememberOpener({
   opener: RefObject<HTMLElement | null>;
   region: RefObject<Element | null>;
 }) {
-  // Before any field in the dialog takes the focus: this is mounted first in it.
+  const mark = useRef<HTMLSpanElement>(null);
+  // Before any field in the dialog takes the focus: this is mounted first in it. In development
+  // React runs it a second time, when one has.
   useLayoutEffect(() => {
     const el = document.activeElement;
+    if (mark.current?.parentElement?.contains(el)) return;
     const menu = el?.closest('[role="menu"]')?.getAttribute('aria-labelledby');
     const from = menu ? document.getElementById(menu) : el;
     opener.current = from instanceof HTMLElement && from !== document.body ? from : null;
     region.current = opener.current?.closest('[aria-labelledby]') ?? null;
   }, [opener, region]);
-  return null;
+  return <span ref={mark} hidden />;
 }
 
 /** Without the opener (its row was deleted): the heading of the list it was in, else the page. */

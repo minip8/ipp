@@ -243,3 +243,19 @@ test('the account pages send a signed-in visitor on instead of asking again', as
   await page.goto('/sign-up?next=/quiz');
   await expect(page).toHaveURL(/\/software\/practice$/);
 });
+
+test('a form with a password cannot be sent before the page is ready, nor ever in the address', async ({
+  browser,
+}) => {
+  const page = await (await browser.newContext({ javaScriptEnabled: false })).newPage();
+  for (const path of ['/sign-in', '/sign-up']) {
+    await page.goto(path);
+    await expect(page.locator('form')).toHaveAttribute('method', 'post');
+    await expect(page.locator('form button[type=submit]')).toBeDisabled();
+    await page.getByLabel('Email').fill('ada@example.com');
+    await page.getByLabel('Password').fill('correct-horse');
+    await page.getByLabel('Password').press('Enter');
+    await expect(page).toHaveURL(new RegExp(`${path}$`));
+  }
+  await page.context().close();
+});

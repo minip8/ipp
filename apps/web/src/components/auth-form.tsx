@@ -21,6 +21,7 @@ import {
   typedEmail,
   withNext,
 } from '@/lib/auth';
+import { useHydrated } from '@/lib/hydration';
 import { hasNothingToShow, qk, useConfig, useMe } from '@/lib/queries';
 import { AuthShell } from './auth-shell';
 import { InlineError, useRetryCountdown } from './states';
@@ -75,6 +76,8 @@ export function AuthForm({ mode }: { mode: 'sign-in' | 'sign-up' }) {
   const rawNext = search.get('next');
   const next = safeNext(rawNext);
   const qc = useQueryClient();
+  // Until then the browser itself would send the form, by default with the password in the address.
+  const hydrated = useHydrated();
   const config = useConfig();
   const [name, setName] = useState('');
   const [email, setEmail] = useState(typedEmail.get);
@@ -200,6 +203,7 @@ export function AuthForm({ mode }: { mode: 'sign-in' | 'sign-up' }) {
 
       <form
         ref={form}
+        method="post"
         onSubmit={onSubmit}
         className={config.isSuccess && social.length === 0 ? 'mt-6 space-y-4' : 'space-y-4'}
         noValidate={false}
@@ -304,7 +308,8 @@ export function AuthForm({ mode }: { mode: 'sign-in' | 'sign-up' }) {
           type="submit"
           variant="primary"
           size="lg"
-          className="w-full"
+          className="w-full disabled:opacity-100"
+          disabled={!hydrated}
           pending={busy}
           aria-disabled={leaving !== null || wait > 0}
         >

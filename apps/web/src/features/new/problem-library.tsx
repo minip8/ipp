@@ -644,7 +644,7 @@ export function ProblemLibrary({
             {lib.known && (
               <Segmented<StatusFilter>
                 aria-label="Status"
-                className={cn('max-sm:flex max-sm:w-full', TOUCH_SEGMENTS)}
+                className={cn('max-sm:flex max-sm:w-full max-[24rem]:[&>*]:px-1', TOUCH_SEGMENTS)}
                 value={lib.status}
                 onValueChange={lib.setStatus}
                 options={[

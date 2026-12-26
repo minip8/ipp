@@ -6,6 +6,7 @@ import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { ApiRequestError } from '@/lib/api';
 import { auth, authErrorField, typedEmail, withNext } from '@/lib/auth';
+import { useHydrated } from '@/lib/hydration';
 import { hasNothingToShow, useConfig } from '@/lib/queries';
 import { AuthShell } from './auth-shell';
 import { ErrorState, InlineError, useRetryCountdown } from './states';
@@ -16,6 +17,7 @@ const LINK = 'font-medium text-accent-text hover:underline';
 const TEXT = 'mt-2 text-sm text-fg-muted';
 
 export function ForgotPassword() {
+  const hydrated = useHydrated();
   const signIn = withNext('/sign-in', useSearchParams().get('next'));
   const config = useConfig();
   const [email, setEmail] = useState(typedEmail.get);
@@ -56,6 +58,7 @@ export function ForgotPassword() {
     <AuthShell title="Forgot your password?">
       <p className={TEXT}>Enter your email and we will send you a link to choose a new one.</p>
       <form
+        method="post"
         className="mt-6 space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
@@ -84,7 +87,8 @@ export function ForgotPassword() {
           type="submit"
           variant="primary"
           size="lg"
-          className="w-full"
+          className="w-full disabled:opacity-100"
+          disabled={!hydrated}
           pending={ask.isPending}
           aria-disabled={config.isPending || wait > 0}
         >
@@ -97,6 +101,7 @@ export function ForgotPassword() {
 }
 
 export function ResetPassword() {
+  const hydrated = useHydrated();
   const token = useSearchParams().get('token') ?? '';
   const qc = useQueryClient();
   const [password, setPassword] = useState('');
@@ -136,6 +141,7 @@ export function ResetPassword() {
   return (
     <AuthShell title="Choose a new password">
       <form
+        method="post"
         className="mt-6 space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
@@ -170,7 +176,8 @@ export function ResetPassword() {
           type="submit"
           variant="primary"
           size="lg"
-          className="w-full"
+          className="w-full disabled:opacity-100"
+          disabled={!hydrated}
           pending={reset.isPending}
           aria-disabled={wait > 0}
         >
