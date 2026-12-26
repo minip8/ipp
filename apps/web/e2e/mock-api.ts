@@ -25,6 +25,7 @@ import {
   JoinGuestRequest,
   LANGUAGE_LABELS,
   type Language,
+  type LocalRunDay,
   type LocalRunDetail,
   LSP_CLOSE,
   type Message,
@@ -419,6 +420,34 @@ export class MockBackend {
     if (pad.pad.format === 'quant') this.quantRooms.joined(this, pad.pad.id, member);
   }
 
+  private aiPad(
+    pad: Pick<Pad, 'problemSlug' | 'title' | 'language' | 'durationMin' | 'interviewer'>,
+  ): Pad {
+    const id = uuid();
+    const detail = makePadDetail({
+      pad: { ...pad, id, startedAt: new Date().toISOString() },
+      messages: [],
+    });
+    this.pads.set(id, detail);
+    return detail.pad;
+  }
+
+  /** One day per problem: the tests that look at the grouping are the API's. */
+  private localRunDays(): LocalRunDay[] {
+    return this.localRuns.map((r) => {
+      const { mode, language, verdict, passed, total } = r;
+      const problem = PROBLEMS.find((p) => p.slug === r.problemSlug);
+      return {
+        problemSlug: r.problemSlug,
+        problemTitle: problem?.title ?? r.problemSlug,
+        difficulty: problem?.difficulty ?? null,
+        day: r.ranAt.slice(0, 10),
+        lastRanAt: r.ranAt,
+        best: { mode, language, verdict, passed, total },
+      };
+    });
+  }
+
   padList(): PadSummary[] {
     return this.summaries.map((s) => {
       const d = this.pads.get(s.id);
@@ -670,6 +699,19 @@ export class MockBackend {
     if (path === '/api/progress/problems' && method === 'GET') return this.problemProgress;
     let r = m(/^\/api\/problems\/([a-z0-9-]+)\/local-runs$/);
     if (r) return this.localRuns.filter((x) => x.problemSlug === r?.[1]);
+    if (path === '/api/local-runs/days') return this.localRunDays();
+    r = m(/^\/api\/local-runs\/([0-9a-f-]+)\/continue$/);
+    if (r && method === 'POST') {
+      const run = this.localRuns.find((x) => x.id === r?.[1]);
+      if (!run) return this.status(404, 'not_found', 'Run not found');
+      return this.aiPad({
+        problemSlug: run.problemSlug,
+        title: PROBLEMS.find((p) => p.slug === run.problemSlug)?.title ?? run.problemSlug,
+        language: run.language,
+        durationMin: null,
+        interviewer: { enabled: false, style: 'neutral', proactivity: 'normal', voice: false },
+      });
+    }
     r = m(/^\/api\/local-runs\/([0-9a-f-]+)$/);
     if (r) {
       const run = this.localRuns.find((x) => x.id === r?.[1]);
@@ -739,21 +781,13 @@ export class MockBackend {
         'two-sum';
       const refusal = this.languageRefusal(slug, req.language ?? 'python');
       if (refusal) return refusal;
-      const id = uuid();
-      const detail = makePadDetail({
-        pad: {
-          id,
-          problemSlug: slug,
-          title: req.title ?? PROBLEMS.find((p) => p.slug === slug)?.title ?? 'Two Sum',
-          language: req.language ?? 'python',
-          durationMin: req.durationMin,
-          interviewer: req.interviewer,
-          startedAt: new Date().toISOString(),
-        },
-        messages: [],
+      return this.aiPad({
+        problemSlug: slug,
+        title: req.title ?? PROBLEMS.find((p) => p.slug === slug)?.title ?? 'Two Sum',
+        language: req.language ?? 'python',
+        durationMin: req.durationMin,
+        interviewer: req.interviewer,
       });
-      this.pads.set(id, detail);
-      return detail.pad;
     }
     if (path === '/api/pads/quant' && method === 'POST') return this.quant.create(body);
     if (path === '/api/pads' && method === 'GET') {

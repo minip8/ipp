@@ -1,21 +1,26 @@
 'use client';
 import type { LocalRun } from '@ipp/contracts';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { PencilLineIcon } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { CodeBlock } from '@/components/code-block';
 import { CopyButton } from '@/components/copy-button';
 import { LANG_LABEL } from '@/components/domain';
-import { ErrorState } from '@/components/states';
+import { ErrorState, InlineError } from '@/components/states';
+import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   Dialog,
   DialogBody,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Spinner } from '@/components/ui/spinner';
 import {
   ConfirmDeleteDialog,
   DeleteRowButton,
@@ -23,7 +28,7 @@ import {
 import { alreadyGone } from '@/features/delete-history/logic';
 import { api } from '@/lib/api';
 import { formatRelative } from '@/lib/format';
-import { hasNothingToShow, qk } from '@/lib/queries';
+import { hasNothingToShow, isOpening, qk } from '@/lib/queries';
 import { MODE_LABEL, RUN_VERDICT } from '@/lib/verdict';
 
 const summary = (r: LocalRun) => `${RUN_VERDICT[r.verdict].label}, ${r.passed} of ${r.total}`;
@@ -64,6 +69,30 @@ function RunCode({ run }: { run: LocalRun }) {
   );
 }
 
+function ContinueHere({ run }: { run: LocalRun }) {
+  const qc = useQueryClient();
+  const router = useRouter();
+  const start = useMutation({
+    mutationFn: () => api.continueLocalRun(run.id),
+    onSuccess: (pad) => {
+      void qc.invalidateQueries({ queryKey: qk.pads });
+      router.push(`/pads/${pad.id}`);
+    },
+  });
+  const busy = isOpening(start);
+  return (
+    <DialogFooter className="flex-wrap">
+      <InlineError error={start.error} className="w-full" />
+      <p className="min-w-0 flex-1 text-xs text-fg-muted">
+        Opens this code in a new pad on the website. The file in your editor stays as it is.
+      </p>
+      <Button variant="primary" disabled={busy} onClick={() => start.mutate()}>
+        {busy ? <Spinner /> : <PencilLineIcon />} Continue here
+      </Button>
+    </DialogFooter>
+  );
+}
+
 /** Runs the VS Code extension sent. Nothing at all for the many who do not use it. */
 export function LocalRuns({ slug }: { slug: string }) {
   const qc = useQueryClient();
@@ -79,6 +108,7 @@ export function LocalRuns({ slug }: { slug: string }) {
       void qc.invalidateQueries({ queryKey: qk.localRuns(slug) });
     }
     void qc.invalidateQueries({ queryKey: qk.problemProgress });
+    void qc.invalidateQueries({ queryKey: qk.localRunDays });
   };
   return (
     <Card aria-labelledby="local-runs-heading" data-testid="local-runs">
@@ -118,6 +148,7 @@ export function LocalRuns({ slug }: { slug: string }) {
             <DialogBody className="max-h-[70vh] overflow-auto">
               <RunCode run={open} />
             </DialogBody>
+            <ContinueHere key={open.id} run={open} />
           </DialogContent>
         )}
       </Dialog>

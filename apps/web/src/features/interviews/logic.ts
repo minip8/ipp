@@ -11,6 +11,7 @@ import {
   type HistoryRow,
   type InterviewHistoryPage,
   type InterviewOverview,
+  type LocalRunDay,
   type PadSummary,
   type ReportDimension,
   type ReportScores,
@@ -51,6 +52,21 @@ export function soloRows(pads: readonly PadSummary[]): {
       .filter((p) => p.solo && p.status === status)
       .map((pad): HistoryRow => ({ kind: 'pad', pad, result: null }));
   return { active: rows('active'), ended: rows('ended') };
+}
+
+/** A problem's runs of one day in the user's own editor, listed among the solo pads. */
+export type EditorRow = { kind: 'editor'; day: LocalRunDay };
+
+/** The solo pads finished and the editor's days, latest first. */
+export function soloHistory(
+  ended: readonly HistoryRow[],
+  days: readonly LocalRunDay[],
+): (HistoryRow | EditorRow)[] {
+  const at = (r: HistoryRow | EditorRow) =>
+    Date.parse(r.kind === 'editor' ? r.day.lastRanAt : rowStartedAt(r));
+  return [...ended, ...days.map((day): EditorRow => ({ kind: 'editor', day }))].sort(
+    (a, b) => at(b) - at(a),
+  );
 }
 
 const FILTER_PARAMS = ['q', 'kind', 'outcome'] as const;
