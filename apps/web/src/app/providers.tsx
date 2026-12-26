@@ -70,8 +70,7 @@ function ThemedToaster() {
           toast:
             '!rounded-lg !border !border-border !bg-surface !text-fg !shadow-overlay !font-sans !text-sm',
           description: '!text-fg-muted',
-          closeButton:
-            '!border-border !bg-surface !text-fg [[data-sonner-toast]:not([data-type=error])_&]:!hidden',
+          closeButton: '!border-border !bg-surface !text-fg',
         },
       }}
     />

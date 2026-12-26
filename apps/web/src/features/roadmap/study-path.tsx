@@ -133,7 +133,7 @@ function TopicStep({
             , optional
           </p>
         )}
-        <div className="mt-4 grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap sm:items-center sm:gap-2">
+        <div className="mt-4 grid grid-cols-3 gap-1.5 max-[360px]:grid-cols-2 sm:flex sm:flex-wrap sm:items-center sm:gap-2">
           <Button
             variant={step.next ? 'primary' : 'secondary'}
             size="sm"

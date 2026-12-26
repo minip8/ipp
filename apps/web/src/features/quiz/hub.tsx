@@ -115,9 +115,7 @@ function TopicCard({
             aria-hidden
             className={cn(
               'mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-[4px] border transition-colors',
-              selected
-                ? 'border-accent bg-accent text-accent-fg'
-                : 'border-border-strong bg-surface',
+              selected ? 'border-accent bg-accent text-accent-fg' : 'border-control bg-surface',
             )}
           >
             {selected && <CheckIcon className="size-3" strokeWidth={3} />}

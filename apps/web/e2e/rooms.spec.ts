@@ -773,6 +773,10 @@ test.describe('observers', () => {
     await expect.poll(() => backend.received.some((e) => e.type === 'chat.send')).toBe(true);
     await expect(lines).not.toContainText('observer types');
     await page.screenshot({ path: 'e2e/.screens/room-observer-1440.png' });
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.getByTestId('room-role')).toHaveText('You are watching');
+    await page.screenshot({ path: 'e2e/.screens/room-observer-390.png' });
     await page.setViewportSize({ width: 390, height: 844 });
     await page.getByRole('tab', { name: 'Code' }).click();
     await page.screenshot({ path: 'e2e/.screens/room-observer-390.png' });
