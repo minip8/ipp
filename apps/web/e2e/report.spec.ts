@@ -45,7 +45,9 @@ test('code in the evidence and the lists is set as code', async ({ page }) => {
   await page.goto(url);
   const main = page.getByRole('main');
   await expect(main.getByText('One bug in').locator('code')).toHaveText('put');
-  await expect(main.getByText('Test').locator('code')).toHaveText('put');
+  await expect(
+    main.getByRole('listitem').filter({ hasText: 'Test put first' }).locator('code'),
+  ).toHaveText('put');
 });
 
 test('a room that used several problems shows each one’s result', async ({ page }) => {

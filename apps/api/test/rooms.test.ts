@@ -12,7 +12,7 @@ import {
   SolutionReview,
   YDOC,
 } from '@ipp/contracts';
-import { padMembers, pads, problems, reports, runs, user } from '@ipp/db';
+import { padMembers, pads, problems, reports, runs, timelineEvents, user } from '@ipp/db';
 import { eq } from '@ipp/db/orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { WebSocket } from 'ws';
@@ -797,6 +797,19 @@ describe('host only', () => {
     ]);
     const listed = (await host.get('/api/pads')).json.find((p: { id: string }) => p.id === pad.id);
     expect(listed.accepted).toBe(false);
+
+    // The clock started after the host had passed over a problem nobody ever ran.
+    const [, , last] = await db
+      .select({ at: timelineEvents.at })
+      .from(timelineEvents)
+      .where(eq(timelineEvents.padId, pad.id))
+      .orderBy(timelineEvents.at);
+    if (!last) throw new Error('no events');
+    await db
+      .update(pads)
+      .set({ startedAt: new Date(last.at.getTime() - 1) })
+      .where(eq(pads.id, pad.id));
+    expect((await read()).problems.map((p) => p.slug)).toEqual(['two-sum', other.slug]);
 
     // A report stored by an earlier version called the room solved.
     const stats = { ...report.stats, accepted: true };
