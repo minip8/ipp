@@ -41,6 +41,7 @@ import {
   InterviewTemplate,
   InviteInfo,
   LocalRun,
+  LocalRunDay,
   LocalRunDetail,
   type Minigame,
   MinigameHistory,
@@ -91,6 +92,7 @@ import {
   WsTicketResponse,
 } from '@ipp/contracts';
 import { z } from 'zod';
+import { localRunDaysPath, takeEarly } from './early';
 import {
   ConfigResponse,
   JoinResponse,
@@ -142,36 +144,52 @@ type Options = {
   signal?: AbortSignal;
   /** Lets the request finish after the page is gone. */
   keepalive?: boolean;
+  onResponse?: (res: Response) => void;
 };
 
 /** Browsers refuse a keepalive request whose body is over 64 KiB. */
 const KEEPALIVE_MAX_BYTES = 60_000;
 
+/** When a response was asked for and came. An early one was both long before the page asked. */
+const times = new WeakMap<Response, readonly [sentAt: number, gotAt: number]>();
+
+export const sendRequest = async (
+  path: string,
+  method: string,
+  body?: string,
+  { signal, keepalive }: Pick<Options, 'signal' | 'keepalive'> = {},
+) => {
+  const sentAt = Date.now();
+  const res = await fetch(`/api${path}`, {
+    method,
+    signal,
+    credentials: 'same-origin',
+    headers:
+      body === undefined
+        ? { accept: 'application/json' }
+        : { 'content-type': 'application/json', accept: 'application/json' },
+    body,
+    ...(keepalive && new Blob([body ?? '']).size <= KEEPALIVE_MAX_BYTES ? { keepalive: true } : {}),
+  });
+  times.set(res, [sentAt, Date.now()]);
+  return res;
+};
+
 async function request<S extends z.ZodType>(
   path: string,
   schema: S,
-  { method = 'GET', body, signal, keepalive }: Options = {},
+  { method = 'GET', body, signal, keepalive, onResponse }: Options = {},
 ): Promise<z.infer<S>> {
   let res: Response;
   const sent = body === undefined ? undefined : JSON.stringify(body);
   try {
-    res = await fetch(`/api${path}`, {
-      method,
-      signal,
-      credentials: 'same-origin',
-      headers:
-        body === undefined
-          ? { accept: 'application/json' }
-          : { 'content-type': 'application/json', accept: 'application/json' },
-      body: sent,
-      ...(keepalive && new Blob([sent ?? '']).size <= KEEPALIVE_MAX_BYTES
-        ? { keepalive: true }
-        : {}),
-    });
+    res = await (takeEarly(method, path, sent) ??
+      sendRequest(path, method, sent, { signal, keepalive }));
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') throw err;
     throw new ApiRequestError(0, 'network', 'Could not reach the server. Check your connection.');
   }
+  onResponse?.(res);
   const text = await res.text();
   let json: unknown = null;
   if (text) {
@@ -251,6 +269,9 @@ export const api = {
   localRuns: (slug: string) =>
     request(`/problems/${encodeURIComponent(slug)}/local-runs`, z.array(LocalRun)),
   localRun: (id: string) => request(`/local-runs/${id}`, LocalRunDetail),
+  localRunDays: () => request(localRunDaysPath(), z.array(LocalRunDay)),
+  /** A solo pad with the run's code in it. */
+  continueLocalRun: (id: string) => request(`/local-runs/${id}/continue`, Pad, { method: 'POST' }),
   deleteLocalRun: (id: string) =>
     request(`/local-runs/${id}`, z.array(LocalRun), { method: 'DELETE' }),
   editors: () => request('/editors', z.array(ConnectedEditor)),
@@ -272,9 +293,13 @@ export const api = {
   /** All of them, however old. */
   padsOnProblem: (slug: string) => request(`/pads${qs({ problem: slug })}`, z.array(PadSummary)),
   pad: async (id: string) => {
-    const sentAt = Date.now();
-    const detail = await request(`/pads/${id}`, PadDetail);
-    noteServerTime(detail.now, sentAt, Date.now());
+    let at: readonly [number, number] | undefined;
+    const detail = await request(`/pads/${id}`, PadDetail, {
+      onResponse: (res) => {
+        at = times.get(res);
+      },
+    });
+    if (at) noteServerTime(detail.now, ...at);
     return detail;
   },
   updatePad: (id: string, body: UpdatePadRequest) =>
@@ -313,6 +338,8 @@ export const api = {
       body: { text } satisfies SendFeedbackRequest,
     }),
   replaceInvite: (id: string) => request(`/pads/${id}/host/invite`, RoomAccess, { method: 'POST' }),
+  observerLink: (id: string) =>
+    request(`/pads/${id}/host/observers`, RoomAccess, { method: 'POST' }),
   reviewSolution: (id: string, question?: string) =>
     request(`/pads/${id}/review`, SolutionReview, {
       method: 'POST',

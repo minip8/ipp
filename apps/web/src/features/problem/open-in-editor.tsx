@@ -3,11 +3,7 @@ import { ChevronDownIcon, CodeXmlIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@/components/ui/menu';
-
-const EXTENSION = 'minip8.interview-plus-plus-vscode';
-export const MARKETPLACE = `https://marketplace.visualstudio.com/items?itemName=${EXTENSION}`;
-/** Where the editors made from VS Code get their extensions. */
-const OPEN_VSX = `https://open-vsx.org/extension/${EXTENSION.replace('.', '/')}`;
+import { EXTENSION, MARKETPLACE, OPEN_VSX } from '@/lib/links';
 
 const OTHERS = [
   { label: 'VS Code Insiders', scheme: 'vscode-insiders' },

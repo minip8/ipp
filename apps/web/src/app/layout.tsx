@@ -8,7 +8,12 @@ import './globals.css';
 
 export const metadata: Metadata = {
   title: { default: 'interview++', template: '%s · interview++' },
-  description: 'Practice coding interviews with an AI interviewer that watches you work.',
+  description:
+    'Coding and quant interview practice: an AI interviewer that follows your work and asks questions, question banks with marked answers, and timed assessment games.',
+  // For the preview's image, whose address must be absolute.
+  metadataBase: new URL(process.env.WEB_ORIGIN ?? 'http://localhost:3000'),
+  openGraph: { type: 'website', siteName: 'interview++' },
+  twitter: { card: 'summary_large_image' },
 };
 
 export const viewport: Viewport = {

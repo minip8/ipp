@@ -77,6 +77,8 @@ export const assessmentHref = (id: string) => `${ASSESSMENT_HREF}/${id}`;
 export const TOPICS_PARAM = 'topics';
 /** The quant room whose questions to line up again. */
 export const ROOM_AGAIN_PARAM = 'room';
+/** An ended room's id: the room being set up is its next, with the roles swapped. */
+export const FOLLOWS_PARAM = 'follows';
 /** An interview's id: the builder opens with its plan. */
 export const AGAIN_PARAM = 'again';
 
@@ -89,12 +91,14 @@ export function interviewsHref(
     host?: boolean;
     /** Hosts another quant room with the questions of this one. */
     room?: string;
+    follows?: string;
     view?: 'history';
   } = {},
 ): string {
   const q = new URLSearchParams();
-  if (opts.host || opts.room) q.set('mode', 'host');
+  if (opts.host || opts.room || opts.follows) q.set('mode', 'host');
   if (opts.room) q.set(ROOM_AGAIN_PARAM, opts.room);
+  if (opts.follows) q.set(FOLLOWS_PARAM, opts.follows);
   if (opts.problem) q.set('problem', opts.problem);
   if (opts.topics?.length) q.set(TOPICS_PARAM, opts.topics.join(','));
   if (opts.again) q.set(AGAIN_PARAM, opts.again);

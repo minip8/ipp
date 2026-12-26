@@ -7,6 +7,7 @@ import {
   useQuery,
 } from '@tanstack/react-query';
 import { ApiRequestError, api } from './api';
+import { rememberSession } from './early';
 import type { Me } from './schemas';
 import { sessionEnded, sessionRestored } from './session';
 
@@ -21,6 +22,7 @@ export const qk = {
   problem: (slug: string) => ['problem', slug] as const,
   problemProgress: ['progress', 'problems'] as const,
   localRuns: (slug: string) => ['local-runs', slug] as const,
+  localRunDays: ['local-run-days'] as const,
   localRun: (id: string) => ['local-run', id] as const,
   editors: ['editors'] as const,
   editorConnect: (code: string) => ['editor-connect', code] as const,
@@ -87,9 +89,11 @@ const meQuery = queryOptions({
       // Someone else signed in from another tab: all this one shows is the first person's.
       if (before && before.id !== user.id) window.location.reload();
       sessionRestored();
+      rememberSession(user.guest ? 'guest' : 'account');
       return user;
     } catch (e) {
       if (!(e instanceof ApiRequestError && e.isUnauthorized)) throw e;
+      rememberSession(null);
       if (!before) return null;
       // Answering null would take down the page, and what is typed in it.
       sessionEnded();

@@ -3,6 +3,7 @@ import { isSolo, PADS_LIST_MAX, type PadSummary, type QuantPath } from '@ipp/con
 import { messages, padMembers, pads, problems, quantRounds, runs, user } from '@ipp/db';
 import { and, asc, desc, eq, exists, inArray, ne, not, type SQL, sql } from '@ipp/db/orm';
 import type { Ctx } from '../context';
+import { roleView } from '../views';
 import { forProblemOfPad } from './problems-used';
 
 export async function padSummaries(
@@ -62,7 +63,7 @@ export async function padSummaries(
       problemTitle,
       difficulty,
       accepted: Boolean(accepted),
-      role,
+      ...roleView(role),
       solo: isSolo(pad, Boolean(interviewerSpoke)),
       quantPath: pad.format === 'quant' ? quantPath : null,
       durationMin: pad.durationMin,
@@ -72,7 +73,7 @@ export async function padSummaries(
   );
 }
 
-/** By pad, the names of the members of these rooms other than the user, in the order they joined. */
+/** By pad, the host and candidates of these rooms other than the user, in the order they joined. */
 async function othersIn(ctx: Ctx, userId: string, rooms: string[]): Promise<Map<string, string[]>> {
   const names = new Map<string, string[]>();
   if (!rooms.length) return names;
@@ -80,7 +81,13 @@ async function othersIn(ctx: Ctx, userId: string, rooms: string[]): Promise<Map<
     .select({ padId: padMembers.padId, name: user.name })
     .from(padMembers)
     .innerJoin(user, eq(user.id, padMembers.userId))
-    .where(and(inArray(padMembers.padId, rooms), ne(padMembers.userId, userId)))
+    .where(
+      and(
+        inArray(padMembers.padId, rooms),
+        ne(padMembers.userId, userId),
+        ne(padMembers.role, 'observer'),
+      ),
+    )
     .orderBy(asc(padMembers.joinedAt));
   for (const { padId, name } of others) names.set(padId, [...(names.get(padId) ?? []), name]);
   return names;

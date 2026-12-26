@@ -3,8 +3,8 @@ import {
   type HistoryRow,
   historyRowKey,
   type Interview,
+  type LocalRunDay,
   overallRecommendation,
-  PADS_LIST_MAX,
   type PadSummary,
   STAGE_KIND_INFO,
 } from '@ipp/contracts';
@@ -12,6 +12,7 @@ import {
   BookOpenIcon,
   CircleCheckIcon,
   CircleDashedIcon,
+  CodeXmlIcon,
   FileTextIcon,
   FlagIcon,
   HistoryIcon,
@@ -42,11 +43,12 @@ import {
 import { STAGE_ICON } from '@/features/interview/stage-icon';
 import { RecommendationBadge } from '@/features/report/scorecard';
 import { roomNote } from '@/features/room/logic';
-import { formatDateTime, formatDuration, formatRelative } from '@/lib/format';
+import { formatDateTime, formatDuration, formatRelative, plural } from '@/lib/format';
 import { interviewsHref, problemHref } from '@/lib/track';
 import { cn } from '@/lib/utils';
+import { MODE_LABEL, RUN_VERDICT } from '@/lib/verdict';
 import { canEnd, EndRowDialog, isSoloRow } from './end-row-dialog';
-import { canOpenReport, padName, rowLength, rowPending } from './logic';
+import { canOpenReport, type EditorRow, padName, rowLength, rowPending } from './logic';
 
 type OnDelete = (t: DeleteTarget) => void;
 
@@ -56,6 +58,7 @@ const deleteTarget = (p: PadSummary): DeleteTarget => ({
   status: p.status,
   role: p.role,
   solo: p.solo,
+  ...(p.kind === 'room' ? { room: p.format } : {}),
 });
 
 const padHref = (p: PadSummary) =>
@@ -65,7 +68,7 @@ function RoomBadge({ p }: { p: PadSummary }) {
   if (p.kind !== 'room') return null;
   return (
     <Badge tone="outline">
-      <UsersIcon /> {p.role === 'owner' ? 'Hosting' : 'Candidate'}
+      <UsersIcon /> {p.role === 'owner' ? 'Hosting' : p.observer ? 'Observer' : 'Candidate'}
     </Badge>
   );
 }
@@ -96,7 +99,8 @@ export function PadOutcome({ p }: { p: PadSummary }) {
     );
   return p.accepted ? (
     <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-ok-text">
-      <CircleCheckIcon className="size-4 text-ok" aria-hidden /> Solved
+      <CircleCheckIcon className="size-4 text-ok" aria-hidden />{' '}
+      {p.kind === 'room' && (p.role === 'owner' || p.observer) ? 'Candidate solved it' : 'Solved'}
     </span>
   ) : (
     <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-fg-muted">
@@ -198,6 +202,33 @@ function SingleTag({
   );
 }
 
+type ListRow = HistoryRow | EditorRow;
+
+function EditorOutcome({ best }: { best: LocalRunDay['best'] }) {
+  const solved = best.verdict === 'accepted' && best.mode === 'submit';
+  const Icon = solved ? CircleCheckIcon : CircleDashedIcon;
+  return (
+    <span className="inline-flex flex-wrap items-center gap-x-2">
+      <span
+        className={cn(
+          'inline-flex items-center gap-1.5 whitespace-nowrap',
+          solved ? 'text-ok-text' : 'text-fg-muted',
+        )}
+      >
+        <Icon className={cn('size-4', solved ? 'text-ok' : 'text-fg-subtle')} aria-hidden />
+        {solved
+          ? 'Solved'
+          : best.mode === 'submit'
+            ? RUN_VERDICT[best.verdict].label
+            : MODE_LABEL[best.mode]}
+      </span>
+      <span className="text-xs whitespace-nowrap text-fg-muted tabular">
+        {best.passed} of {best.total} passed
+      </span>
+    </span>
+  );
+}
+
 type RowView = {
   key: string;
   name: string;
@@ -205,7 +236,8 @@ type RowView = {
   problem: { href: string; label: string } | null;
   report: { href: string; label: string } | null;
   again: { href: string; label: string; hint: string } | null;
-  target: DeleteTarget;
+  /** Null for what is deleted elsewhere. */
+  target: DeleteTarget | null;
   tag: (className?: string) => ReactNode;
   outcome: ReactNode;
   badges: ReactNode;
@@ -227,7 +259,33 @@ const againLink = (i: Interview, name: string) => ({
   hint: 'Use this plan again',
 });
 
-function rowView(row: HistoryRow): RowView {
+function editorRowView({ day }: EditorRow): RowView {
+  return {
+    key: `editor-${day.problemSlug}-${day.day}`,
+    name: day.problemTitle,
+    href: problemHref(day.problemSlug),
+    problem: null,
+    report: null,
+    again: null,
+    target: null,
+    tag: (className) => <LanguageTag language={day.best.language} className={className} />,
+    outcome: <EditorOutcome best={day.best} />,
+    badges: (
+      <>
+        {day.difficulty && <DifficultyBadge difficulty={day.difficulty} />}
+        <Badge tone="outline">
+          <CodeXmlIcon /> In your editor
+        </Badge>
+      </>
+    ),
+    startedAt: day.lastRanAt,
+    length: null,
+    detail: null,
+  };
+}
+
+function rowView(row: ListRow): RowView {
+  if (row.kind === 'editor') return editorRowView(row);
   if (row.kind === 'interview') {
     const i = row.interview;
     const line = stageLine(i);
@@ -378,9 +436,9 @@ export function ActiveRows({ rows, onDelete }: { rows: HistoryRow[]; onDelete: O
                     <FlagIcon /> {isSoloRow(row) ? 'Finish' : 'End'}
                   </Button>
                 )}
-                <DeletePadButton
+                <RowDelete
                   target={v.target}
-                  onClick={() => onDelete(v.target)}
+                  onDelete={onDelete}
                   className="max-sm:size-10 max-sm:[&_svg]:size-4"
                 />
               </div>
@@ -413,13 +471,26 @@ function When({ iso }: { iso: string }) {
   );
 }
 
+function RowDelete({
+  target,
+  onDelete,
+  className,
+}: {
+  target: DeleteTarget | null;
+  onDelete: OnDelete;
+  className?: string;
+}) {
+  if (!target) return null;
+  return <DeletePadButton target={target} onClick={() => onDelete(target)} className={className} />;
+}
+
 function HistoryCards({
   label,
   rows,
   onDelete,
 }: {
   label: string;
-  rows: HistoryRow[];
+  rows: ListRow[];
   onDelete: OnDelete;
 }) {
   return (
@@ -475,9 +546,9 @@ function HistoryCards({
                   </Link>
                 </Button>
               )}
-              <DeletePadButton
+              <RowDelete
                 target={v.target}
-                onClick={() => onDelete(v.target)}
+                onDelete={onDelete}
                 className="size-10 [&_svg]:size-[18px]"
               />
             </div>
@@ -496,7 +567,7 @@ function HistoryTable({
 }: {
   label: string;
   solo: boolean;
-  rows: HistoryRow[];
+  rows: ListRow[];
   onDelete: OnDelete;
 }) {
   return (
@@ -579,7 +650,7 @@ function HistoryTable({
                         </Button>
                       </Tooltip>
                     )}
-                    <DeletePadButton target={v.target} onClick={() => onDelete(v.target)} />
+                    <RowDelete target={v.target} onDelete={onDelete} />
                   </div>
                 </td>
               </tr>
@@ -599,7 +670,7 @@ export function HistoryList({
 }: {
   label: string;
   solo?: boolean;
-  rows: HistoryRow[];
+  rows: ListRow[];
   onDelete: OnDelete;
 }) {
   return (
@@ -610,8 +681,22 @@ export function HistoryList({
   );
 }
 
-/** The solo pads finished, as `GET /api/pads` lists them: the newest `PADS_LIST_MAX`. */
-export function SoloHistory({ rows, onDelete }: { rows: HistoryRow[]; onDelete: OnDelete }) {
+/**
+ * The solo pads finished, as `GET /api/pads` lists them (the newest `PADS_LIST_MAX`), and the days
+ * of runs in the user's editor.
+ */
+export function SoloHistory({
+  rows,
+  truncated,
+  onDelete,
+  note,
+}: {
+  rows: ListRow[];
+  /** Older ones exist, or may. */
+  truncated: boolean;
+  onDelete: OnDelete;
+  note?: ReactNode;
+}) {
   const title = 'Problems on your own';
   return (
     <Card aria-labelledby="history-heading">
@@ -619,15 +704,15 @@ export function SoloHistory({ rows, onDelete }: { rows: HistoryRow[]; onDelete: 
         <CardTitle id="history-heading">{title}</CardTitle>
         {rows.length > 0 && (
           <span className="text-xs text-fg-subtle tabular">
-            {rows.length < PADS_LIST_MAX
-              ? `${rows.length} completed`
-              : `Showing the latest ${PADS_LIST_MAX}`}
+            {truncated ? 'Showing the latest' : plural(rows.length, 'attempt')}
           </span>
         )}
       </CardHeader>
+      {note}
       {rows.length === 0 ? (
         <EmptyState icon={HistoryIcon} title="No finished problems yet">
-          Problems you solve on your own show up here once you finish them.
+          Problems you solve on your own show up here once you finish them, and so do the ones you
+          run in a connected editor.
         </EmptyState>
       ) : (
         <HistoryList label={title} solo rows={rows} onDelete={onDelete} />

@@ -19,7 +19,11 @@ export type EditorHandle = {
   /** Returns what brings the replaced text back, also from another language. */
   replaceAll(text: string): () => void;
   layout(): void;
+  /** As if pressed on a keyboard, for keys that a phone's has not or hides. */
+  press(key: EditorKey): void;
 };
+
+export type EditorKey = 'undo' | 'redo' | 'tab' | { text: string };
 
 export type EditorCommand = { keys: string; run: () => void };
 
@@ -129,6 +133,7 @@ export const CodeEditor = forwardRef<
     diagnosticsRun: Run | null;
     onPaste: (chars: number) => void;
     onCursor?: (line: number, col: number) => void;
+    nameOf: (userId: string | undefined) => string | undefined;
     /** The phone layout: a narrow touch screen, so less chrome around the code. */
     compact?: boolean;
     className?: string;
@@ -146,6 +151,7 @@ export const CodeEditor = forwardRef<
     diagnosticsRun,
     onPaste,
     onCursor,
+    nameOf,
     compact = false,
     className,
   },
@@ -166,6 +172,8 @@ export const CodeEditor = forwardRef<
   onPasteRef.current = onPaste;
   const onCursorRef = useRef(onCursor);
   onCursorRef.current = onCursor;
+  const nameOfRef = useRef(nameOf);
+  nameOfRef.current = nameOf;
   const readOnlyRef = useRef(readOnly);
   readOnlyRef.current = readOnly;
   const { resolvedTheme } = useTheme();
@@ -190,6 +198,14 @@ export const CodeEditor = forwardRef<
       };
     },
     layout: () => editor?.layout(),
+    press: (key) => {
+      if (!editor || readOnlyRef.current) return;
+      editor.focus();
+      if (key === 'undo') editor.getModel()?.undo();
+      else if (key === 'redo') editor.getModel()?.redo();
+      else if (key === 'tab') editor.trigger('keyboard', 'tab', null);
+      else editor.trigger('keyboard', 'type', key);
+    },
   }));
 
   useEffect(() => {
@@ -302,7 +318,7 @@ export const CodeEditor = forwardRef<
     editor?.updateOptions({
       readOnly,
       domReadOnly: readOnly,
-      readOnlyMessage: { value: 'This interview has ended. The code is read-only.' },
+      readOnlyMessage: { value: 'You can read this code, not change it.' },
     });
   }, [editor, readOnly]);
 
@@ -361,6 +377,7 @@ export const CodeEditor = forwardRef<
       editor,
       collab.awareness,
       YDOC.code(language),
+      (userId) => nameOfRef.current(userId),
     );
     bindingRef.current = binding;
     // Undo/redo go through Yjs so a collaborator's edits are never undone by us.

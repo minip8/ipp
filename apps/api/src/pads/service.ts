@@ -2,16 +2,17 @@ import {
   CLOCK_MAX_MIN,
   LANGUAGE_LABELS,
   type Language,
+  type NextRoom,
   PAD_MEMBERS_MAX,
   type PadMember,
   type PadProblem,
-  type PadRole,
   type Report,
 } from '@ipp/contracts';
 import {
   type Db,
   interviews,
   messages,
+  type PadRole,
   padMembers,
   pads,
   problems,
@@ -21,12 +22,12 @@ import {
   timelineEvents,
   user,
 } from '@ipp/db';
-import { and, asc, count, eq, inArray, ne, sql } from '@ipp/db/orm';
+import { and, asc, count, desc, eq, inArray, ne, or, sql } from '@ipp/db/orm';
 import type { Ctx } from '../context';
-import { badRequest, conflict, notFound } from '../http/errors';
+import { badRequest, conflict, HttpError, notFound } from '../http/errors';
 import { isForeignKeyViolation } from '../pg';
 import { finishRound } from '../quant/round';
-import { padView, problemDetail } from '../views';
+import { padView, problemDetail, roleView } from '../views';
 import { addedMinutes } from './clock';
 import { newShareToken } from './create';
 import { forProblemOfPad } from './problems-used';
@@ -46,7 +47,9 @@ export async function padMembersOf(ctx: Ctx, padId: string): Promise<PadMember[]
     .innerJoin(user, eq(user.id, padMembers.userId))
     .where(eq(padMembers.padId, padId))
     .orderBy(asc(padMembers.joinedAt));
-  return [...rows.filter((m) => m.role === 'owner'), ...rows.filter((m) => m.role !== 'owner')];
+  return [...rows.filter((m) => m.role === 'owner'), ...rows.filter((m) => m.role !== 'owner')].map(
+    (m) => ({ ...m, ...roleView(m.role) }),
+  );
 }
 
 /** The problem as a member sees it (no server-only fields); null for a blank room. */
@@ -75,6 +78,20 @@ export async function padForMember(
   return row;
 }
 
+/** As `padForMember`, for whatever changes the pad or its runs: a room's observer only watches. */
+export async function padForParticipant(
+  ctx: Ctx,
+  padId: string,
+  userId: string,
+): Promise<{ pad: PadRow; role: PadRole }> {
+  const found = await padForMember(ctx, padId, userId);
+  if (found.role === 'observer') throw observerRefused();
+  return found;
+}
+
+export const observerRefused = () =>
+  new HttpError(403, 'observer', 'An observer can watch and chat, nothing else');
+
 export function assertLanguageOffered(
   problem: { title: string; languages: Language[] },
   language: Language,
@@ -100,6 +117,7 @@ export async function changeLanguage(
   ctx: Ctx,
   padId: string,
   language: Language,
+  by: string,
 ): Promise<PadRow | null> {
   const [pad] = await ctx.db.select({ format: pads.format }).from(pads).where(eq(pads.id, padId));
   if (pad?.format === 'quant') throw wrongFormat('language');
@@ -116,7 +134,7 @@ export async function changeLanguage(
     .returning();
   if (!row) return null;
   await ctx.db.insert(timelineEvents).values({ padId, event: { type: 'language', language } });
-  ctx.rooms.broadcast(padId, { type: 'pad.updated', pad: padView(row, null) });
+  ctx.rooms.broadcast(padId, { type: 'pad.updated', pad: padView(row, null), by });
   ctx.ai.trigger(padId, { type: 'language_changed', language });
   return row;
 }
@@ -141,7 +159,7 @@ export async function computeStats(ctx: Ctx, pad: PadRow): Promise<Report['stats
         Number,
       ),
       interviewer:
-        sql<number>`count(*) filter (where ${messages.role} = 'interviewer' and ${messages.intent} is distinct from 'question')`.mapWith(
+        sql<number>`count(*) filter (where ${messages.role} = 'interviewer' and not ${messages.observer} and ${messages.intent} is distinct from 'question')`.mapWith(
           Number,
         ),
     })
@@ -364,12 +382,8 @@ export async function deletePad(ctx: Ctx, padId: string): Promise<boolean> {
   return true;
 }
 
-const collaborator = (padId: string, userId: string) =>
-  and(
-    eq(padMembers.padId, padId),
-    eq(padMembers.userId, userId),
-    eq(padMembers.role, 'collaborator'),
-  );
+const anyoneButOwner = (padId: string, userId: string) =>
+  and(eq(padMembers.padId, padId), eq(padMembers.userId, userId), ne(padMembers.role, 'owner'));
 
 function memberGone(ctx: Ctx, padId: string, userId: string): void {
   ctx.rooms.close(padId, PAD_GONE.code, PAD_GONE.reason, userId);
@@ -379,7 +393,7 @@ function memberGone(ctx: Ctx, padId: string, userId: string): void {
 }
 
 export async function leavePad(ctx: Ctx, padId: string, userId: string): Promise<void> {
-  await ctx.db.delete(padMembers).where(collaborator(padId, userId));
+  await ctx.db.delete(padMembers).where(anyoneButOwner(padId, userId));
   memberGone(ctx, padId, userId);
 }
 
@@ -391,7 +405,7 @@ export async function leavePad(ctx: Ctx, padId: string, userId: string): Promise
 export async function removeMember(ctx: Ctx, padId: string, userId: string): Promise<void> {
   const row = await ctx.db.transaction(async (tx) => {
     const row = await newLink(tx, padId);
-    const gone = await tx.delete(padMembers).where(collaborator(padId, userId)).returning();
+    const gone = await tx.delete(padMembers).where(anyoneButOwner(padId, userId)).returning();
     if (!gone.length) throw notFound('Member');
     return row;
   });
@@ -405,10 +419,15 @@ export async function replaceLink(ctx: Ctx, padId: string): Promise<void> {
   linkChanged(ctx, row);
 }
 
+/** The links of a room are replaced together, and it is offered to nobody any more. */
 async function newLink(db: Pick<Ctx['db'], 'update'>, padId: string): Promise<PadRow | undefined> {
   const [row] = await db
     .update(pads)
-    .set({ shareToken: newShareToken() })
+    .set({
+      shareToken: newShareToken(),
+      observerToken: sql`case when ${pads.observerToken} is null then null else ${newShareToken()} end`,
+      followsId: null,
+    })
     .where(and(eq(pads.id, padId), eq(pads.status, 'active')))
     .returning();
   return row;
@@ -420,15 +439,27 @@ function linkChanged(ctx: Ctx, row: PadRow): void {
   ctx.rooms.broadcast(row.id, event, row.ownerId);
 }
 
-/** Makes the user a member through the invite link, unless they are one already. */
+/** Makes the link for observers, unless the room has one. */
+export async function addObserverLink(ctx: Ctx, padId: string): Promise<void> {
+  const [row] = await ctx.db
+    .update(pads)
+    .set({ observerToken: sql`coalesce(${pads.observerToken}, ${newShareToken()})` })
+    .where(and(eq(pads.id, padId), eq(pads.status, 'active')))
+    .returning();
+  if (!row) throw conflict('pad_ended', 'This interview has ended');
+  linkChanged(ctx, row);
+}
+
+/** The pad either of its invite links leads to. */
+export const byLink = (token: string) =>
+  or(eq(pads.shareToken, token), eq(pads.observerToken, token));
+
+/** Makes the user a member through an invite link, unless they are one already. */
 export async function joinByLink(ctx: Ctx, shareToken: string, userId: string): Promise<string> {
   const { pad, joined, started } = await ctx.db.transaction(async (tx) => {
-    const [pad] = await tx
-      .select()
-      .from(pads)
-      .where(eq(pads.shareToken, shareToken))
-      .for('no key update');
+    const [pad] = await tx.select().from(pads).where(byLink(shareToken)).for('no key update');
     if (!pad) throw notFound('Invite');
+    const role = pad.observerToken === shareToken ? 'observer' : 'collaborator';
     const members = await tx
       .select({ userId: padMembers.userId, role: padMembers.role })
       .from(padMembers)
@@ -438,15 +469,16 @@ export async function joinByLink(ctx: Ctx, shareToken: string, userId: string): 
       throw conflict('pad_ended', 'This interview has ended');
     if (members.filter((m) => m.role !== 'owner').length >= PAD_MEMBERS_MAX)
       throw conflict('pad_full', 'This interview is full');
-    await tx.insert(padMembers).values({ padId: pad.id, userId, role: 'collaborator' });
+    await tx.insert(padMembers).values({ padId: pad.id, userId, role });
     await tx.insert(timelineEvents).values({ padId: pad.id, event: { type: 'joined', userId } });
-    const [started] = pad.clockWaiting
-      ? await tx
-          .update(pads)
-          .set({ startedAt: new Date(), clockWaiting: false })
-          .where(eq(pads.id, pad.id))
-          .returning()
-      : [];
+    const [started] =
+      pad.clockWaiting && role !== 'observer'
+        ? await tx
+            .update(pads)
+            .set({ startedAt: new Date(), clockWaiting: false })
+            .where(eq(pads.id, pad.id))
+            .returning()
+        : [];
     return { pad, joined: true, started: started ?? null };
   });
   if (joined) {
@@ -455,6 +487,34 @@ export async function joinByLink(ctx: Ctx, shareToken: string, userId: string): 
   }
   if (started) ctx.rooms.broadcast(pad.id, { type: 'pad.updated', pad: padView(started, null) });
   return pad.id;
+}
+
+/** What an ended room says about the one that follows it, to the two it concerns. */
+export async function nextRoom(
+  ctx: Ctx,
+  pad: PadRow,
+  viewer: { id: string; role: PadRole },
+): Promise<NextRoom | null> {
+  if (pad.kind !== 'room' || pad.status !== 'ended' || viewer.role === 'observer') return null;
+  const [next] = await ctx.db
+    .select({ ownerId: pads.ownerId, hostName: user.name, shareToken: pads.shareToken })
+    .from(pads)
+    .innerJoin(user, eq(user.id, pads.ownerId))
+    .where(
+      and(
+        eq(pads.followsId, pad.id),
+        eq(pads.status, 'active'),
+        viewer.role === 'owner' ? undefined : eq(pads.ownerId, viewer.id),
+      ),
+    )
+    .orderBy(desc(pads.startedAt))
+    .limit(1);
+  if (!next) return null;
+  return {
+    hostName: next.hostName,
+    mine: next.ownerId === viewer.id,
+    shareToken: next.shareToken,
+  };
 }
 
 type ClockChange = { action: 'restart' } | { action: 'extend'; minutes: number };
@@ -513,6 +573,6 @@ export async function announceName(ctx: Ctx, userId: string, name: string): Prom
   for (const { padId, role } of rows)
     ctx.rooms.broadcast(padId, {
       type: 'member.joined',
-      member: { userId, name, role, guest: true },
+      member: { userId, name, ...roleView(role), guest: true },
     });
 }

@@ -30,3 +30,20 @@ export const storage = {
     }
   },
 };
+
+/** Unsent text of this tab in sessionStorage: a refresh keeps it. Never throws either. */
+export const keptText = {
+  get(key: string): string | null {
+    try {
+      return window.sessionStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  },
+  set(key: string, text: string | null) {
+    try {
+      if (text === null) window.sessionStorage.removeItem(key);
+      else window.sessionStorage.setItem(key, text);
+    } catch {}
+  },
+};

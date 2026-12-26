@@ -37,6 +37,7 @@ import { PrivateNotes } from '@/features/room/host-tools';
 import { candidatesOf, roomNote } from '@/features/room/logic';
 import { RenameRoomDialog } from '@/features/room/rename-dialog';
 import { ApiRequestError, api, errorMessage } from '@/lib/api';
+import { usePageTitle } from '@/lib/page-title';
 import { hasNothingToShow, qk, useMe } from '@/lib/queries';
 import { interviewsHref, practiceHref, problemHref } from '@/lib/track';
 import { useTrack } from '@/lib/track-hooks';
@@ -108,6 +109,7 @@ function reportDeleteTarget(d: PadDetail): DeleteTarget | null {
     status: d.pad.status,
     role: d.role,
     solo: soloDetail(d),
+    ...(d.pad.kind === 'room' ? { room: d.pad.format } : {}),
   };
 }
 
@@ -162,6 +164,8 @@ export function ReportPage({ id }: { id: string }) {
         candidatesOf(pad.data.members).map((m) => m.name),
       )
     : '';
+  // A candidate's tab does not name the problem, which the interviewer may not have shown yet.
+  usePageTitle(ended ? `${pad.data?.problem?.title ?? pad.data?.pad.title} report` : null);
   const report = useQuery({
     queryKey: qk.report(id),
     queryFn: () => api.report(id),
@@ -206,7 +210,7 @@ export function ReportPage({ id }: { id: string }) {
                   </Button>
                 }
               >
-                Reports are visible to the people who took part in the interview.
+                It may have been deleted, or it belongs to someone else.
               </EmptyState>
             ) : (
               <ErrorState error={pad.error} onRetry={() => pad.refetch()} />
@@ -310,8 +314,17 @@ export function ReportPage({ id }: { id: string }) {
 
           {hostOnly ? (
             <Card className="mt-6">
-              <EmptyState icon={LockIcon} title="This report is for the interviewer">
-                Only the person who hosted this interview can open its report.
+              <EmptyState
+                icon={LockIcon}
+                title="This report is for the interviewer"
+                action={
+                  <Button asChild size="sm">
+                    <Link href={`/pads/${id}`}>Open the pad</Link>
+                  </Button>
+                }
+              >
+                Only the person who hosted this interview can open its report. You can still read
+                the pad.
               </EmptyState>
             </Card>
           ) : !ended ? (

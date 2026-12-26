@@ -50,6 +50,8 @@ export const Pad = z.object({
   durationMin: z.int().nullable(),
   interviewer: InterviewerSettings,
   shareToken: z.string().nullable(),
+  /** A room's link for observers; for the host only, once asked for. */
+  observerToken: z.string().nullable().optional(),
   /** When the clock started: in a room, when the first candidate joined or the host restarted it. */
   startedAt: IsoDate,
   endedAt: IsoDate.nullable(),
@@ -92,6 +94,8 @@ export const CreatePadRequest = z
       voice: false,
     }),
     title: z.string().max(120).optional(),
+    /** A room only: the ended room its creator was interviewed in, whose host is told of this one. */
+    follows: Id.optional(),
   })
   .superRefine((r, ctx) => {
     if (r.format === 'coding' && r.language === undefined)
@@ -169,6 +173,8 @@ export const PadMember = z.object({
   userId: z.string(),
   name: z.string(),
   role: PadRole,
+  /** Watches and chats. Not a `PadRole`: a tab of an earlier build refuses a role it does not know. */
+  observer: z.boolean().optional(),
   guest: z.boolean(),
 });
 export type PadMember = z.infer<typeof PadMember>;
@@ -176,6 +182,14 @@ export type PadMember = z.infer<typeof PadMember>;
 /** What the host gets back from a change of who may be in the room: `pad` has the link to share. */
 export const RoomAccess = z.object({ pad: Pad, members: z.array(PadMember) });
 export type RoomAccess = z.infer<typeof RoomAccess>;
+
+/** The room that follows an ended one with the roles swapped, for those two people alone. */
+export const NextRoom = z.object({
+  hostName: z.string(),
+  mine: z.boolean(),
+  shareToken: z.string(),
+});
+export type NextRoom = z.infer<typeof NextRoom>;
 
 export const InviteInfo = z.object({
   kind: PadKind,
@@ -185,6 +199,8 @@ export const InviteInfo = z.object({
   status: z.enum(['active', 'ended']),
   /** Set only for a visitor who is a member already: the pad id is what the link stands for. */
   member: z.object({ padId: Id, role: PadRole }).nullable().default(null),
+  /** The link is the one for observers. */
+  observer: z.boolean().optional(),
 });
 export type InviteInfo = z.infer<typeof InviteInfo>;
 
@@ -205,6 +221,8 @@ export const HostView = z.object({
     .nullable(),
   notes: z.string(),
   notesVersion: z.int().min(0).default(0),
+  /** The problems this room has been on so far. */
+  used: z.array(Slug).default([]),
   round: HostRoundView.nullable().default(null),
 });
 export type HostView = z.infer<typeof HostView>;
@@ -269,6 +287,8 @@ export const Message = z.object({
   text: z.string(),
   via: z.enum(['text', 'voice']),
   userId: z.string().nullable(),
+  /** Written by an observer of the room; `role` is then `interviewer`. */
+  observer: z.boolean().optional(),
   createdAt: IsoDate,
 });
 export type Message = z.infer<typeof Message>;
@@ -401,6 +421,9 @@ export const PadDetail = z.object({
   round: QuantRoundView.nullable().default(null),
   interview: PadInterview.nullable().default(null),
   feedback: PadFeedback.nullable().default(null),
+  /** The viewer is an observer of the room. */
+  observer: z.boolean().optional(),
+  next: NextRoom.nullable().default(null),
   /** The server's time as it answered, to judge the clocks above by. */
   now: IsoDate.optional(),
 });
@@ -438,6 +461,7 @@ export const PadSummary = Pad.pick({
   difficulty: Difficulty.nullable(),
   accepted: z.boolean(),
   role: PadRole,
+  observer: z.boolean().optional(),
   /** See `isSolo`. */
   solo: z.boolean().default(false),
   quantPath: QuantPath.nullable().default(null),

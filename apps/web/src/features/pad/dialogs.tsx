@@ -2,6 +2,7 @@
 import {
   CheckIcon,
   CopyIcon,
+  EyeIcon,
   KeyboardIcon,
   LinkIcon,
   MonitorIcon,
@@ -316,7 +317,7 @@ export function useNativeShare(): ((token: string) => void) | null {
 }
 
 function NewLink() {
-  const { replaceInvite } = usePad();
+  const { state, replaceInvite } = usePad();
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   if (!asking)
@@ -333,7 +334,10 @@ function NewLink() {
   return (
     <div>
       <p className="text-xs text-fg-muted">
-        The link you have sent stops working at once. People already in the room stay in.
+        {state.pad.observerToken
+          ? 'Both links you have sent stop working at once.'
+          : 'The link you have sent stops working at once.'}{' '}
+        People already in the room stay in.
       </p>
       <div className="mt-2 flex gap-2">
         <Button
@@ -366,13 +370,21 @@ function NewLink() {
   );
 }
 
-function ShareLink({ copyFailed = false }: { copyFailed?: boolean }) {
-  const { state, isHost } = usePad();
+function LinkField({
+  id,
+  label,
+  token,
+  copyFailed = false,
+}: {
+  id: string;
+  label: string;
+  token: string | null | undefined;
+  copyFailed?: boolean;
+}) {
   const [copied, setCopied] = useState(false);
   const [failed, setFailed] = useState(copyFailed);
   const field = useRef<HTMLInputElement>(null);
   const share = useNativeShare();
-  const token = state.pad.shareToken;
   const [url, setUrl] = useState('');
   useEffect(() => {
     if (token) setUrl(inviteUrl(token));
@@ -394,16 +406,16 @@ function ShareLink({ copyFailed = false }: { copyFailed?: boolean }) {
   return (
     <div className="mt-3 space-y-2">
       <div className="flex gap-2">
-        <label htmlFor="share-url" className="sr-only">
-          Share link
+        <label htmlFor={id} className="sr-only">
+          {label}
         </label>
         <input
-          id="share-url"
+          id={id}
           ref={field}
           readOnly
           value={url}
           onFocus={(e) => e.target.select()}
-          aria-describedby={failed ? 'share-url-hint' : undefined}
+          aria-describedby={failed ? `${id}-hint` : undefined}
           className="h-8 min-w-0 flex-1 rounded-md border border-border-strong bg-surface-2 px-2 font-mono text-xs text-fg-muted outline-none focus-visible:border-accent max-lg:h-10 max-lg:text-base"
         />
         <Button
@@ -417,7 +429,7 @@ function ShareLink({ copyFailed = false }: { copyFailed?: boolean }) {
         </Button>
       </div>
       {failed && (
-        <p id="share-url-hint" role="alert" className="text-xs text-fg-muted">
+        <p id={`${id}-hint`} role="alert" className="text-xs text-fg-muted">
           Your browser did not allow copying. Copy it from here.
         </p>
       )}
@@ -426,8 +438,59 @@ function ShareLink({ copyFailed = false }: { copyFailed?: boolean }) {
           <Share2Icon /> Share…
         </Button>
       )}
-      {isHost && <NewLink />}
     </div>
+  );
+}
+
+/** A second link: whoever opens it watches. Made when it is first asked for. */
+function ObserverLink() {
+  const { state, inviteObservers } = usePad();
+  const [busy, setBusy] = useState(false);
+  const token = state.pad.observerToken;
+  return (
+    <div className="mt-3 border-t border-border pt-3">
+      <p className="text-sm font-medium">Invite an observer</p>
+      <p className="mt-1 text-xs text-fg-muted">
+        For a second interviewer or someone watching. They see the interview and can chat, but not
+        type, run code or see your notes and the solution.
+      </p>
+      {token ? (
+        <LinkField id="observer-url" label="Observer link" token={token} />
+      ) : (
+        <Button
+          size="sm"
+          className="mt-2 max-lg:h-10"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            await inviteObservers();
+            setBusy(false);
+          }}
+        >
+          {busy ? <Spinner /> : <EyeIcon />} Get an observer link
+        </Button>
+      )}
+    </div>
+  );
+}
+
+function ShareLinks({ copyFailed }: { copyFailed?: boolean }) {
+  const { state, isHost } = usePad();
+  return (
+    <>
+      <LinkField
+        id="share-url"
+        label="Share link"
+        token={state.pad.shareToken}
+        copyFailed={copyFailed}
+      />
+      {isHost && <ObserverLink />}
+      {isHost && (
+        <div className="mt-2">
+          <NewLink />
+        </div>
+      )}
+    </>
   );
 }
 
@@ -445,7 +508,7 @@ export function SharePopover({ children }: { children: React.ReactNode }) {
         <p className="mt-1 text-xs text-fg-muted">
           {shareText(isRoom, state.pad.format === 'quant')}
         </p>
-        <ShareLink />
+        <ShareLinks />
       </PopoverContent>
     </Popover>
   );
@@ -471,7 +534,7 @@ export function ShareDialog({
           <DialogDescription>{shareText(isRoom, state.pad.format === 'quant')}</DialogDescription>
         </DialogHeader>
         <DialogBody className="pb-5">
-          <ShareLink copyFailed={copyFailed} />
+          <ShareLinks copyFailed={copyFailed} />
         </DialogBody>
       </DialogContent>
     </Dialog>

@@ -1,5 +1,10 @@
 'use client';
-import type { QuizTopicStats, Track } from '@ipp/contracts';
+import {
+  LOCAL_RUN_DAYS_SHOWN,
+  PADS_LIST_MAX,
+  type QuizTopicStats,
+  type Track,
+} from '@ipp/contracts';
 import { useQuery } from '@tanstack/react-query';
 import {
   ArrowRightIcon,
@@ -15,7 +20,13 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { PageHeader } from '@/components/page-header';
 import { PageTabPanel, PageTabs, usePageView } from '@/components/page-tabs';
-import { EmptyState, ErrorState, InlineError, useRetryCountdown } from '@/components/states';
+import {
+  EmptyState,
+  ErrorState,
+  InlineError,
+  LoadErrorLine,
+  useRetryCountdown,
+} from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Label } from '@/components/ui/input';
@@ -25,12 +36,13 @@ import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
 import { DeletePadDialog } from '@/features/delete-pad/delete-pad-dialog';
 import type { DeleteTarget } from '@/features/delete-pad/logic';
-import { soloRows } from '@/features/interviews/logic';
+import { soloHistory, soloRows } from '@/features/interviews/logic';
 import { ActiveRows, SoloHistory } from '@/features/interviews/pad-lists';
 import { MinigameLobby } from '@/features/minigames/shell/lobby';
 import { api } from '@/lib/api';
 import { formatPercent, plural } from '@/lib/format';
 import { useOnScreen } from '@/lib/layout-hooks';
+import { usePageTitle } from '@/lib/page-title';
 import { hasNothingToShow, isOpening, qk } from '@/lib/queries';
 import { useSearchText } from '@/lib/search-text';
 import { storage } from '@/lib/storage';
@@ -296,15 +308,34 @@ function TimedPreset() {
 /** Not `q`: the address of the other Practice views is the same page's. */
 const SEARCH_PARAM = 'search';
 
+const VIEW_TITLE: Record<PracticeView, string | null> = {
+  start: null,
+  problems: 'Problems',
+  games: 'Games',
+  history: 'Practice history',
+};
+
 export function QuizHub({ track }: { track: Track }) {
   const views: readonly [PracticeView, ...PracticeView[]] = PRACTICE_VIEWS[track];
   const [view, setView] = usePageView(views);
+  usePageTitle(VIEW_TITLE[view]);
   const [problemsSeen, setProblemsSeen] = useState(view === 'problems');
   if (view === 'problems' && !problemsSeen) setProblemsSeen(true);
   const topics = useQuery({ queryKey: qk.quizTopics, queryFn: api.quizTopics });
   const quizzes = useQuizHistory(track);
   const pads = useQuery({ queryKey: qk.pads, queryFn: api.pads, enabled: track === 'software' });
   const solo = useMemo(() => soloRows(pads.data ?? []), [pads.data]);
+  const editorDays = useQuery({
+    queryKey: qk.localRunDays,
+    queryFn: api.localRunDays,
+    enabled: track === 'software',
+    // The list waits for it, and can do without it.
+    retry: false,
+  });
+  const onOwn = useMemo(
+    () => soloHistory(solo.ended, editorDays.data ?? []),
+    [solo.ended, editorDays.data],
+  );
   const [padToDelete, setPadToDelete] = useState<DeleteTarget | null>(null);
   const params = useSearchParams();
   const router = useRouter();
@@ -340,8 +371,8 @@ export function QuizHub({ track }: { track: Track }) {
   }, [mine]);
   const quizCount = quizzes.data?.pages[0]?.inTrack;
   const historyCount =
-    quizCount !== undefined && (track === 'quant' || pads.data)
-      ? quizCount + solo.ended.length
+    quizCount !== undefined && (track === 'quant' || (pads.data && !editorDays.isPending))
+      ? quizCount + onOwn.length
       : null;
   const card = (t: QuizTopicStats) => (
     <TopicCard
@@ -460,12 +491,26 @@ export function QuizHub({ track }: { track: Track }) {
               <Card>
                 <ErrorState error={pads.error} onRetry={() => pads.refetch()} compact />
               </Card>
-            ) : pads.isPending ? (
+            ) : pads.isPending || editorDays.isPending ? (
               <div role="status" aria-busy="true" aria-label="Loading your problems">
                 <Skeleton className="h-40 w-full" />
               </div>
             ) : (
-              <SoloHistory rows={solo.ended} onDelete={setPadToDelete} />
+              <SoloHistory
+                rows={onOwn}
+                truncated={
+                  solo.ended.length >= PADS_LIST_MAX ||
+                  (editorDays.data?.length ?? 0) >= LOCAL_RUN_DAYS_SHOWN
+                }
+                onDelete={setPadToDelete}
+                note={
+                  hasNothingToShow(editorDays) && (
+                    <LoadErrorLine onRetry={() => editorDays.refetch()} className="m-3">
+                      Could not load the runs from your editor.
+                    </LoadErrorLine>
+                  )
+                }
+              />
             ))}
           <QuizHistory track={track} topics={mine} />
         </PageTabPanel>

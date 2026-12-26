@@ -19,36 +19,21 @@ import { Spinner } from '@/components/ui/spinner';
 import { api } from '@/lib/api';
 import { formatRelative } from '@/lib/format';
 import { qk } from '@/lib/queries';
+import { keptText } from '@/lib/storage';
 import { candidatesOf, nameList } from './logic';
 
 const draftKey = (padId: string) => `ipp-feedback-${padId}`;
-const draft = {
-  get(padId: string): string | null {
-    try {
-      return window.sessionStorage.getItem(draftKey(padId));
-    } catch {
-      return null;
-    }
-  },
-  set(padId: string, text: string | null) {
-    try {
-      if (text === null) window.sessionStorage.removeItem(draftKey(padId));
-      else window.sessionStorage.setItem(draftKey(padId), text);
-    } catch {}
-  },
-};
-
 /** On the host's report. It starts empty: nothing of the notes or the assessment is filled in. */
 export function FeedbackCard({ detail }: { detail: PadDetail }) {
   const qc = useQueryClient();
   const headingId = useId();
   const padId = detail.pad.id;
   const sent = detail.feedback;
-  const [text, setText] = useState(() => draft.get(padId) ?? sent?.text ?? '');
+  const [text, setText] = useState(() => keptText.get(draftKey(padId)) ?? sent?.text ?? '');
   const send = useMutation({
     mutationFn: () => api.sendFeedback(padId, text.trim()),
     onSuccess: (feedback) => {
-      draft.set(padId, null);
+      keptText.set(draftKey(padId), null);
       qc.setQueryData<PadDetail>(qk.pad(padId), (old) => (old ? { ...old, feedback } : old));
     },
   });
@@ -77,7 +62,7 @@ export function FeedbackCard({ detail }: { detail: PadDetail }) {
           value={text}
           onChange={(e) => {
             setText(e.target.value);
-            draft.set(padId, e.target.value);
+            keptText.set(draftKey(padId), e.target.value);
           }}
           placeholder="What went well, and what to work on next."
         />

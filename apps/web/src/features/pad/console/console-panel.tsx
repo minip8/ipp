@@ -41,14 +41,15 @@ import { NoRunsYet, RunProgressView, RunResult } from './run-result';
 
 type ConsoleTab = 'result' | 'custom' | 'stdin';
 
-export function useConsoleState(padId: string) {
+/** `problem`: the one on now, in a room, whose problems each have their own tests. */
+export function useConsoleState(padId: string, problem: string | null) {
   const [tab, setTab] = useState<ConsoleTab>('result');
   const [stdin, setStdinState] = useState('');
   const [drafts, setDraftsState] = useState<DraftTest[]>([]);
   useEffect(() => {
-    setDraftsState(loadDrafts(padId));
-    setStdinState(loadStdin(padId));
-  }, [padId]);
+    setDraftsState(loadDrafts(padId, problem));
+  }, [padId, problem]);
+  useEffect(() => setStdinState(loadStdin(padId)), [padId]);
   const setStdin = useCallback(
     (next: string) => {
       setStdinState(next);
@@ -59,9 +60,9 @@ export function useConsoleState(padId: string) {
   const setDrafts = useCallback(
     (next: DraftTest[]) => {
       setDraftsState(next);
-      saveDrafts(padId, next);
+      saveDrafts(padId, problem, next);
     },
-    [padId],
+    [padId, problem],
   );
   return { tab, setTab, stdin, setStdin, drafts, setDrafts };
 }

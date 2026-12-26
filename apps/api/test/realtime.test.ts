@@ -409,7 +409,7 @@ describe('abuse controls (security review)', () => {
     }
   });
 
-  it('awareness `user` must be the authenticated user', async () => {
+  it('awareness `user` must be the authenticated user, under any name they had', async () => {
     const { c, pad } = await setup('Presence');
     const me = (await c.get('/api/me')).json.user;
     const ok = await openCollab(h.wsBase, c, pad.id);
@@ -417,14 +417,14 @@ describe('abuse controls (security review)', () => {
     ok.provider.on('close', () => {
       okClosed = true;
     });
-    ok.provider.setAwarenessField('user', { name: me.name, color: '#fff', userId: me.id });
+    ok.provider.setAwarenessField('user', { name: 'Earlier name', color: '#fff', userId: me.id });
     await sleep(300);
     expect(okClosed).toBe(false);
     ok.close();
 
     const bad = await openCollab(h.wsBase, c, pad.id);
     const gone = new Promise<void>((r) => bad.provider.on('close', () => r()));
-    bad.provider.setAwarenessField('user', { name: 'Interviewer', color: '#fff', userId: 'x' });
+    bad.provider.setAwarenessField('user', { name: me.name, color: '#fff', userId: 'x' });
     await gone;
     bad.close();
   });

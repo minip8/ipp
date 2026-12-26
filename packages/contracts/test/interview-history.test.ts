@@ -96,6 +96,13 @@ describe('the rows of a track', () => {
     expect(solvedCount(rows('software').ended, pads)).toBe(0);
   });
 
+  it('count what the user solved, not the candidate of a room they hosted', () => {
+    const hosted = pad(8, { kind: 'room', accepted: true });
+    const taken = pad(9, { kind: 'room', role: 'collaborator', accepted: true });
+    const { ended } = historyRows('software', [], [hosted, taken], () => HIRE);
+    expect(solvedCount(ended, [hosted, taken])).toBe(1);
+  });
+
   it('have a result only for the viewer’s own practice pads', () => {
     const others = [
       pad(5, { kind: 'room' }),

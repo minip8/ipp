@@ -19,6 +19,11 @@ import { usePad } from './session';
 
 const place = (p: Person) => (p.here ? 'here' : 'away');
 
+function roleOf(p: Person, isRoom: boolean): string {
+  if (!isRoom) return p.owner ? 'Owner' : 'Collaborator';
+  return p.owner ? 'Host' : p.observer ? 'Observer' : 'Candidate';
+}
+
 function RemoveDialog({ person, onClose }: { person: Person | null; onClose: () => void }) {
   const { removeMember, readOnly } = usePad();
   const [busy, setBusy] = useState(false);
@@ -109,8 +114,7 @@ export function People({ max = 4 }: { max?: number }) {
                       className={cn('size-1.5 rounded-full', p.here ? 'bg-ok' : 'bg-fg-subtle/50')}
                       aria-hidden
                     />
-                    {isRoom ? (p.owner ? 'Host' : 'Candidate') : p.owner ? 'Owner' : 'Collaborator'}
-                    , {place(p)}
+                    {roleOf(p, isRoom)}, {place(p)}
                   </span>
                 </span>
                 {isHost && !p.owner && (

@@ -12,6 +12,7 @@ import {
   CircleAlertIcon,
   LockIcon,
   MessageCircleQuestionIcon,
+  NotebookPenIcon,
   SparklesIcon,
 } from 'lucide-react';
 import {
@@ -23,6 +24,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
+import { toast } from 'sonner';
 import { z } from 'zod';
 import { CodeBlock } from '@/components/code-block';
 import { LANG_LABEL } from '@/components/domain';
@@ -35,15 +37,15 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { AiKeyPrompt } from '@/features/ai-key/ai-key-prompt';
 import { usePad } from '@/features/pad/session';
-import { ApiRequestError, api } from '@/lib/api';
+import { ApiRequestError, api, errorMessage } from '@/lib/api';
 import { formatTimeOfDay } from '@/lib/format';
 import { hasNothingToShow, qk, useAiKey } from '@/lib/queries';
 import { useSessionEnded } from '@/lib/session';
 import { cn } from '@/lib/utils';
-import { REVIEW_VERDICT } from './logic';
+import { REVIEW_VERDICT, reviewNote } from './logic';
 import { NotesSaver } from './notes-saver';
 
-function useHostView(padId: string) {
+export function useHostView(padId: string) {
   return useQuery({
     queryKey: qk.hostView(padId),
     queryFn: () => api.hostView(padId),
@@ -321,7 +323,37 @@ export function PrivateNotes({
   );
 }
 
-function ReviewCard({ review, question }: { review: SolutionReview; question: string | null }) {
+type Asked = {
+  review: SolutionReview;
+  question: string | null;
+  slug: string | null;
+  title: string;
+};
+
+function KeepReview({ asked, notes }: { asked: Asked; notes: RefObject<NotesHandle | null> }) {
+  const keep = useMutation({
+    mutationFn: async () => {
+      if (!notes.current) throw new Error('Your notes have not loaded yet.');
+      await notes.current.append(reviewNote(asked.title, asked.review, asked.question));
+    },
+    onError: (e) => toast.error('It was not added to your notes', { description: errorMessage(e) }),
+  });
+  return (
+    <Button
+      size="xs"
+      variant="ghost"
+      className="max-lg:h-9"
+      disabled={keep.isPending || keep.isSuccess}
+      onClick={() => keep.mutate()}
+    >
+      {keep.isSuccess ? <CheckIcon /> : <NotebookPenIcon />}
+      {keep.isSuccess ? 'In your notes' : 'Add to my notes'}
+    </Button>
+  );
+}
+
+function ReviewCard({ asked, notes }: { asked: Asked; notes: RefObject<NotesHandle | null> }) {
+  const { review, question } = asked;
   const v = REVIEW_VERDICT[review.verdict];
   return (
     <article
@@ -337,6 +369,7 @@ function ReviewCard({ review, question }: { review: SolutionReview; question: st
         <span className="ml-auto text-2xs text-fg-subtle">
           {LANG_LABEL[review.language]} at {formatTimeOfDay(review.createdAt)}
         </span>
+        <p className="w-full truncate text-xs text-fg-muted">{asked.title}</p>
       </header>
       <div className="space-y-3 px-3 py-3 text-[13.5px] leading-relaxed">
         {question && review.answer && (
@@ -380,29 +413,41 @@ function ReviewCard({ review, question }: { review: SolutionReview; question: st
           </div>
         )}
       </div>
-      <footer className="border-t border-border px-3 py-1.5 font-mono text-2xs text-fg-subtle">
-        {review.model}
+      <footer className="flex items-center justify-between gap-2 border-t border-border py-1 pr-1 pl-3">
+        <span className="min-w-0 truncate font-mono text-2xs text-fg-subtle">{review.model}</span>
+        <KeepReview asked={asked} notes={notes} />
       </footer>
     </article>
   );
 }
 
-export function SecondOpinion() {
+const REVIEWS_KEPT = 12;
+
+export function SecondOpinion({ notes }: { notes: RefObject<NotesHandle | null> }) {
   const { state } = usePad();
   const key = useAiKey();
   const qc = useQueryClient();
   const [question, setQuestion] = useState('');
-  const [reviews, setReviews] = useState<{ review: SolutionReview; question: string | null }[]>([]);
+  const [reviews, setReviews] = useState<Asked[]>([]);
+  const slug = state.pad.problemSlug;
   const ask = useMutation({
-    mutationFn: (q: string) => api.reviewSolution(state.pad.id, q || undefined),
-    onSuccess: (review, q) => {
-      setReviews((r) => [{ review, question: q || null }, ...r].slice(0, 6));
+    mutationFn: async (q: string): Promise<Asked> => ({
+      slug,
+      title: state.problem?.title ?? 'Blank editor',
+      review: await api.reviewSolution(state.pad.id, q || undefined),
+      question: q || null,
+    }),
+    onSuccess: (asked) => {
+      setReviews((r) => [asked, ...r].slice(0, REVIEWS_KEPT));
       setQuestion('');
     },
     onError: () => void qc.invalidateQueries({ queryKey: qk.aiKey }),
   });
   const wait = useRetryCountdown(ask.error);
   const keyState = key.data?.state;
+  const current = reviews.filter((r) => r.slug === slug);
+  const earlier = reviews.filter((r) => r.slug !== slug);
+  const card = (r: Asked) => <ReviewCard key={r.review.createdAt} asked={r} notes={notes} />;
 
   return (
     <div className="flex h-full flex-col">
@@ -422,7 +467,7 @@ export function SecondOpinion() {
             Add a key and the AI can read the code for you: whether it is correct, what breaks it,
             and what to ask next.
           </AiKeyPrompt>
-        ) : reviews.length === 0 && !ask.isPending ? (
+        ) : current.length === 0 && !ask.isPending ? (
           <div className="flex flex-col items-center px-4 pt-8 text-center text-sm text-fg-muted">
             <SparklesIcon className="mb-2 size-5 text-fg-subtle" aria-hidden />
             <p className="font-medium text-fg">A second pair of eyes</p>
@@ -438,9 +483,15 @@ export function SecondOpinion() {
           </p>
         )}
         <InlineError error={ask.error} />
-        {reviews.map((r) => (
-          <ReviewCard key={r.review.createdAt} review={r.review} question={r.question} />
-        ))}
+        {current.map(card)}
+        {earlier.length > 0 && (
+          <details data-testid="earlier-reviews">
+            <summary className="cursor-pointer rounded-sm py-1 text-xs font-medium text-fg-muted hover:text-fg">
+              Earlier problems ({earlier.length})
+            </summary>
+            <div className="mt-2 space-y-3">{earlier.map(card)}</div>
+          </details>
+        )}
       </div>
       <form
         className="shrink-0 space-y-2 border-t border-border p-2.5"
@@ -474,7 +525,7 @@ export function SecondOpinion() {
             ? `Try again in ${wait}s`
             : question.trim()
               ? 'Ask about the code'
-              : reviews.length
+              : current.length
                 ? 'Review the code again'
                 : 'Review the code now'}
         </Button>

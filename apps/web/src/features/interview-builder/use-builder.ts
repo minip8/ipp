@@ -19,12 +19,18 @@ import {
 export function useBuilder(track: Track, initial: () => Builder) {
   // What was stored is noted when it is read, not in an effect: another tab may write before that
   // runs (the page can take a while to hydrate), and would be written over.
-  const [first] = useState(() => ({ raw: storedBuilder(track), b: initial() }));
+  const [first] = useState(() => {
+    const raw = storedBuilder(track);
+    const b = initial();
+    const asStored = JSON.stringify(b) === JSON.stringify(loadBuilder(track, b.language));
+    return { raw, b, saved: asStored ? b : null };
+  });
   const [b, setB] = useState(first.b);
   const current = useRef(b);
   current.current = b;
   const seen = useRef(first.raw);
   const taken = useRef<Builder | null>(null);
+  const saved = useRef(first.saved);
 
   const catchUp = useCallback((): Builder => {
     const x = current.current;
@@ -44,8 +50,11 @@ export function useBuilder(track: Track, initial: () => Builder) {
 
   useEffect(() => {
     // Writing back what was just read would make two tabs answer each other for ever.
-    if (b === taken.current || catchUp() !== b) return;
+    // Nor may a page write that opens with what was stored: another tab's edit reaches this one with
+    // a delay, and would be written over. What a link chose is new, and kept.
+    if (b === taken.current || catchUp() !== b || b === saved.current) return;
     saveBuilder(track, b);
+    saved.current = b;
     seen.current = storedBuilder(track);
   }, [track, b, catchUp]);
 

@@ -1,4 +1,4 @@
-import type { Interview, PadRole, PadSummary } from '@ipp/contracts';
+import type { Interview, PadFormat, PadRole, PadSummary } from '@ipp/contracts';
 import type { DeleteCopy } from '@/features/delete-history/logic';
 import { stageLine } from '@/features/interview/logic';
 import { ApiRequestError } from '@/lib/api';
@@ -10,6 +10,7 @@ export type DeleteTarget = {
   status: 'active' | 'ended';
   role: PadRole;
   solo?: boolean;
+  room?: PadFormat;
   interview?: { stages: number; started: number; line?: string };
 };
 
@@ -28,20 +29,36 @@ export const interviewTarget = (i: Interview): DeleteTarget => ({
 export function deleteCopy(t: DeleteTarget): DeleteCopy {
   const active = t.status === 'active';
   if (t.role !== 'owner') {
-    return {
+    const removed = {
       action: 'Remove from history',
       title: `Remove “${t.problemTitle}” from your history?`,
+      failed: 'It was not removed from your history.',
+      confirm: 'Remove from history',
+      pending: 'Removing…',
+      done: 'Removed from your history',
+    };
+    if (t.room)
+      return {
+        ...removed,
+        description: active
+          ? 'You leave the interview and it is removed from your history. While it goes on, its invite link lets you back in.'
+          : 'It is removed from your history only; your interviewer keeps it. An ended interview cannot be joined again.',
+        lostHeading: 'What changes for you',
+        lost: [
+          t.room === 'quant'
+            ? 'You lose the pad: the questions, the answers and the chat.'
+            : 'You lose the pad: the code, the chat and the runs.',
+        ],
+      };
+    return {
+      ...removed,
       description:
         'It is removed from your history only. The owner keeps it; you would need their invite link to see it again.',
       lostHeading: 'What changes for you',
-      failed: 'It was not removed from your history.',
       lost: [
         ...(active ? ['You leave the session in progress; it goes on for the others.'] : []),
         'Your access to the report, the code playback and the transcript.',
       ],
-      confirm: 'Remove from history',
-      pending: 'Removing…',
-      done: 'Removed from your history',
     };
   }
   if (t.interview && t.interview.stages > 1) {

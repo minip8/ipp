@@ -1,4 +1,6 @@
+import type { LocalRunDetail } from '@ipp/contracts';
 import { expect, test } from '@playwright/test';
+import { ENDED_PAD_ID, uuid } from './fixtures';
 import { setup, shoot } from './helpers';
 
 const CODE = 'BCDF-2345';
@@ -62,24 +64,25 @@ test('disconnecting an editor', async ({ page }) => {
   await shoot(page, 'connected-editors');
   await page.getByRole('button', { name: 'Disconnect Visual Studio Code (WSL)' }).click();
   await expect(page.getByText('No editor is connected')).toBeVisible();
+  await shoot(page, 'no-editor');
 });
+
+const RUN: LocalRunDetail = {
+  id: '0b0f7a52-3a60-4a0c-8a2e-6b1f0f7a1c01',
+  problemSlug: 'two-sum',
+  mode: 'submit',
+  language: 'python',
+  verdict: 'accepted',
+  passed: 12,
+  total: 12,
+  timeMs: 3,
+  ranAt: new Date().toISOString(),
+  source: 'class Solution:\n    marker = 1\n',
+};
 
 test('runs from the editor on the problem page: open the code, delete one', async ({ page }) => {
   await setup(page, (b) => {
-    b.localRuns = [
-      {
-        id: '0b0f7a52-3a60-4a0c-8a2e-6b1f0f7a1c01',
-        problemSlug: 'two-sum',
-        mode: 'submit',
-        language: 'python',
-        verdict: 'accepted',
-        passed: 12,
-        total: 12,
-        timeMs: 3,
-        ranAt: new Date().toISOString(),
-        source: 'class Solution:\n    marker = 1\n',
-      },
-    ];
+    b.localRuns = [RUN];
   });
   await page.goto('/software/practice/problems/two-sum');
   const card = page.getByTestId('local-runs');
@@ -87,10 +90,66 @@ test('runs from the editor on the problem page: open the code, delete one', asyn
   await shoot(page, 'local-runs');
   await card.getByRole('button', { name: /^Accepted/ }).click();
   await expect(page.getByRole('dialog')).toContainText('marker = 1');
+  await shoot(page, 'local-run-code');
   await page.keyboard.press('Escape');
   await card.getByRole('button', { name: /^Delete run/ }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Delete run' }).click();
   await expect(card).toHaveCount(0);
+});
+
+test('a run from the editor continues in one new pad, without its code being sent', async ({
+  page,
+}) => {
+  const b = await setup(page, (b) => {
+    b.localRuns = [RUN];
+  });
+  await page.goto('/software/practice/problems/two-sum');
+  await page
+    .getByTestId('local-runs')
+    .getByRole('button', { name: /^Accepted/ })
+    .click();
+  await page.getByRole('button', { name: 'Continue here' }).dblclick({ delay: 60 });
+  await expect(page).toHaveURL(/\/pads\/[0-9a-f-]{36}$/);
+  const sent = b.requests.filter((r) => r.path.endsWith('/continue'));
+  expect(sent).toEqual([
+    { method: 'POST', path: `/api/local-runs/${RUN.id}/continue`, body: null },
+  ]);
+});
+
+test('runs from the editor are in the practice history', async ({ page }) => {
+  await setup(page, (b) => {
+    for (const p of b.summaries) if (p.id === ENDED_PAD_ID) p.solo = true;
+    b.localRuns = [
+      RUN,
+      { ...RUN, id: uuid(9001), problemSlug: 'lru-cache', verdict: 'wrong_answer', passed: 3 },
+    ];
+  });
+  await page.goto('/software/practice?view=history');
+  const list = page.getByRole('table', { name: 'Problems on your own' });
+  const row = list.getByRole('row').filter({ hasText: 'In your editor' });
+  await expect(row).toHaveCount(2);
+  await expect(row.filter({ hasText: 'Two Sum' })).toContainText('Solved');
+  await expect(row.getByRole('button')).toHaveCount(0);
+  await shoot(page, 'history-editor-runs');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await shoot(page, 'history-editor-runs');
+  await page.getByRole('link', { name: 'Two Sum' }).first().click();
+  await expect(page).toHaveURL('/software/practice/problems/two-sum');
+});
+
+test('the finished pads stay when the runs from the editor cannot be loaded', async ({ page }) => {
+  const b = await setup(page, (b) => {
+    b.failures.push({ match: /local-runs\/days/, status: 500, body: {}, times: 1 });
+    for (const p of b.summaries) if (p.id === ENDED_PAD_ID) p.solo = true;
+    b.localRuns = [RUN];
+  });
+  await page.goto('/software/practice?view=history');
+  const list = page.getByRole('table', { name: 'Problems on your own' });
+  await expect(page.getByTestId('load-error')).toBeVisible();
+  await expect(list.getByRole('row').nth(1)).toBeVisible();
+  await page.getByTestId('load-error').getByRole('button').click();
+  await expect(list.getByRole('row').filter({ hasText: 'In your editor' })).toHaveCount(1);
+  expect(b.requests.filter((r) => r.path === '/api/local-runs/days')).toHaveLength(2);
 });
 
 test('the problem page opens the problem in an editor', async ({ page }) => {

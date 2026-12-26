@@ -102,9 +102,12 @@ function SampleTests({ problem }: { problem: ProblemDetail }) {
 
 export function ProblemBadges({
   problem,
+  hints = true,
   className,
 }: {
   problem: ProblemDetail;
+  /** Topics and companies: an interview's candidate would get a free hint from them. */
+  hints?: boolean;
   className?: string;
 }) {
   const [showTopics, setShowTopics] = useState(false);
@@ -114,11 +117,12 @@ export function ProblemBadges({
     <div className={cn('flex flex-wrap items-center gap-1.5', className)}>
       <DifficultyBadge difficulty={problem.difficulty} />
       <CategoryBadge category={problem.category} />
-      {showCompanies &&
+      {hints &&
+        showCompanies &&
         reportedCompanies(problem).map((c) => (
           <CompanyBadge key={`${c.company}/${c.round}`} tag={c} />
         ))}
-      {showTopics
+      {hints && showTopics
         ? problem.tags.map((t) => (
             <span
               key={t}
@@ -127,7 +131,8 @@ export function ProblemBadges({
               {humanize(t)}
             </span>
           ))
-        : problem.tags.length > 0 && (
+        : hints &&
+          problem.tags.length > 0 && (
             <button
               type="button"
               onClick={() => setShowTopics(true)}
