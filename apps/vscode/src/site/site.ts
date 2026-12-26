@@ -132,7 +132,7 @@ export class Site {
         throw err;
       }
       if (got.status === 'pending') continue;
-      if (got.status === 'denied') throw new Error('The website refused this editor.');
+      if (got.status === 'denied') throw new Error('You refused the connection in the browser.');
       if (got.status === 'expired') break;
       const account: Account = { site, user: got.user, token: got.token };
       await this.o.secrets.store(SECRET, JSON.stringify(account));
@@ -158,6 +158,20 @@ export class Site {
         // Already revoked is what was wanted.
         if (!(err instanceof SiteError && err.kind === 'unauthorized')) throw err;
       });
+  }
+
+  /** What is on this machine for the account: the list, and the problems that open without the site. */
+  async known(): Promise<{ library: EditorLibrary | null; saved: Set<string> }> {
+    const account = await this.account();
+    if (!account) return { library: null, saved: new Set() };
+    const dir = this.dir(account.site);
+    const cached = readJson(join(dir, 'library.json'), CachedLibrary);
+    const problems = join(dir, 'problems');
+    const names = existsSync(problems) ? readdirSync(problems) : [];
+    return {
+      library: cached?.userId === account.user.id ? cached : null,
+      saved: new Set(names.filter((n) => n.endsWith('.json')).map((n) => n.slice(0, -5))),
+    };
   }
 
   async library(): Promise<EditorLibrary & { stale: string | null }> {

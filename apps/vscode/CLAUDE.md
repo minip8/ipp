@@ -24,6 +24,9 @@ Signed out it has one bundled problem; signed in, the site's.
   `deploy.yml` leaves these tests out. Limits come
   from `launcher.py` on Linux and macOS (which has no memory limit: the extension watches) and from a
   job in `launcher.cs` on Windows.
+- `src/suggestions.ts` changes a setting of the user's own (`editor.inlineSuggest.enabled`) and must always give
+  it back: what it was is on disk until then.
+- `src/steps.ts` runs the questions of a start again after "Back": between them, do only what can be done twice.
 - Never delete or overwrite a solution file. `src/solutions.ts` remembers which files are solutions; one
   that only has the right name is asked about.
 - `src/site` talks to `/api/ext/*` and imports no `vscode`, so its tests run the real code. The token

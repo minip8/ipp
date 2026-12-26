@@ -2,9 +2,9 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:f
 import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
 import {
-  type EditorLibrary,
   groupTags,
   InterviewerSettings,
+  LANGUAGES,
   type Language,
   type Run,
   TOPIC_GROUPS,
@@ -20,22 +20,37 @@ import {
   launchSpec,
 } from './interviewer/agents';
 import { LANGUAGE, runsHere } from './languages';
+import { ago, entries } from './library';
 import { problemInLink } from './link';
 import { MissingTool } from './missing';
+import { FIRST_VIEW, type Picked, problemList } from './pick-problem';
 import { type Host, type Interviewer, Practice, type PracticeStart, VIEW } from './practice';
 import type { BundledProblem } from './problem';
 import { sweepRunDirs } from './runner/run-dirs';
 import { findMissing, removeToolchain } from './runner/toolchain';
 import { SavedSessions, type SessionState, withoutGap } from './saved-sessions';
 import { starterCode, type Terms } from './session';
+import { Sidebar } from './sidebar';
 import { SiteError, siteOrigin } from './site/client';
 import { Site, type SyncState } from './site/site';
 import { folderFrom, movedPath, Solutions } from './solutions';
+import {
+  type Ask,
+  alone,
+  andThen,
+  from,
+  giveUp,
+  type Item,
+  inSteps,
+  type Show,
+  type Step,
+} from './steps';
 import { Suggestions } from './suggestions';
 
 const LAST_AGENT = 'lastAgent';
 const LAST_LANGUAGE = 'lastLanguage';
 const SEND_EVERY_MS = 5 * 60_000;
+const REFRESH_EVERY_MS = 5 * 60_000;
 
 const setting = (name: string) =>
   vscode.workspace.getConfiguration('interviewpp').get<string>(name)?.trim() ?? '';
@@ -53,7 +68,7 @@ export function deactivate(): Promise<void> | undefined {
 let current: App | null = null;
 
 type How = 'continue' | 'keep' | 'fresh';
-type Item<T> = vscode.QuickPickItem & { value?: T };
+type Chosen = { problem: BundledProblem } | { session: string };
 
 async function choose<T>(
   items: Item<T>[],
@@ -82,7 +97,15 @@ class App implements Host {
   /** The interview that suggestions were asked about or are off for. */
   private quietFor: string | null = null;
   private starting = false;
-  private signingIn = false;
+  /** Brings back the message about a sign-in that waits for the browser. */
+  private signingIn: { url: string; show: () => void } | null = null;
+  private readonly view = { ...FIRST_VIEW };
+  private readonly sidebar = new Sidebar(() => this.sidebarData());
+  private refreshed = 0;
+  private readonly tree = vscode.window.createTreeView('interviewpp.practice', {
+    treeDataProvider: this.sidebar,
+    showCollapseAll: true,
+  });
   private readonly status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left);
   private logins = new Map<vscode.Terminal, AgentId>();
 
@@ -149,13 +172,28 @@ class App implements Host {
       command('interviewpp.talk', () => this.opened().talk()),
       command('interviewpp.stopEverything', () => this.practice?.dispose()),
       command('interviewpp.signInAgent', async () => {
-        const agent = await this.pickInterviewer(
-          ['claude', 'codex'],
-          'Which one do you want to sign in to?',
-        );
-        if (agent && agent !== 'none') this.signInAgent(agent);
+        const step = alone('Which one do you want to sign in to?');
+        const agent = await this.pickInterviewer(['claude', 'codex'])(step);
+        if (agent === 'claude' || agent === 'codex') this.signInAgent(agent);
       }),
       command('interviewpp.signIn', () => this.signInSite()),
+      command('interviewpp.signInAgain', () => this.signingIn && this.openPage(this.signingIn.url)),
+      command(
+        'interviewpp.copySignInLink',
+        () => this.signingIn && vscode.env.clipboard.writeText(this.signingIn.url),
+      ),
+      command('interviewpp.refresh', () => this.refreshLibrary(true)),
+      vscode.commands.registerCommand('interviewpp.openProblem', (slug: string) =>
+        guarded(() => this.oneAtATime(() => this.openProblem(slug))),
+      ),
+      vscode.commands.registerCommand('interviewpp.openInterview', (id: string) =>
+        guarded(() => this.oneAtATime(() => this.openPast(id))),
+      ),
+      this.tree,
+      this.tree.onDidChangeVisibility(({ visible }) => {
+        if (visible) this.refreshLibrary(false).catch((err) => this.output.info(String(err)));
+      }),
+      this.context.secrets.onDidChange(() => this.accountChanged()),
       command('interviewpp.signOut', () => this.signOutSite()),
       command('interviewpp.saveOffline', () => this.saveOffline()),
       command('interviewpp.clearCache', () => this.clearCache()),
@@ -176,6 +214,7 @@ class App implements Host {
       }),
       new vscode.Disposable(() => clearInterval(timer)),
     );
+    this.accountChanged();
     this.status.name = 'interview++';
     this.status.command = 'interviewpp.back';
     // A panel that comes back after a reload does so first.
@@ -284,6 +323,7 @@ class App implements Host {
     if (this.quietFor && this.quietFor !== open?.id) this.settle(() => this.suggestions.restore());
     if (open && this.quietFor !== open.id)
       void this.quieten(open).catch((err) => this.output.warn(String(err)));
+    if (this.quietFor !== (open?.id ?? null)) this.sidebar.refresh();
     this.quietFor = open?.id ?? null;
     const context = {
       open: practice !== null,
@@ -368,7 +408,7 @@ class App implements Host {
     if (!run.problemSlug || !run.verdict || (run.mode !== 'samples' && run.mode !== 'submit'))
       return { state: 'refused', reason: 'this kind of run is not kept' };
     try {
-      return await this.site.record({
+      const sent = await this.site.record({
         id: run.id,
         problemSlug: run.problemSlug,
         mode: run.mode,
@@ -380,6 +420,9 @@ class App implements Host {
         ranAt: run.createdAt,
         source,
       });
+      if (sent.state === 'saved' && run.mode === 'submit' && run.verdict === 'accepted')
+        this.refreshLibrary(true).catch((err) => this.output.info(String(err)));
+      return sent;
     } catch (err) {
       this.output.error(err as Error);
       return { state: 'refused', reason: (err as Error).message };
@@ -398,42 +441,106 @@ class App implements Host {
   }
 
   async signInSite(): Promise<void> {
-    if (this.signingIn) return;
-    this.signingIn = true;
+    if (this.signingIn) {
+      this.signingIn.show();
+      return;
+    }
+    const signingIn = { url: '', show: () => {} };
+    this.signingIn = signingIn;
+    const stop = new AbortController();
     try {
       // Not the machine's name: the website has no need of it.
       const where = vscode.env.remoteName ? ` (${vscode.env.remoteName})` : '';
       const label = `${vscode.env.appName}${where}`.slice(0, 80);
-      const user = await vscode.window.withProgress(
-        {
-          location: vscode.ProgressLocation.Notification,
-          title: 'interview++: signing in',
-          cancellable: true,
+      let code = '';
+      let say = () => {};
+      const work = this.site.signIn(
+        label,
+        (userCode, url) => {
+          if (stop.signal.aborted) return;
+          code = userCode;
+          signingIn.url = url;
+          say();
+          void vscode.env.openExternal(vscode.Uri.parse(url, true));
         },
-        async (progress, token) => {
-          const stop = new AbortController();
-          token.onCancellationRequested(() => stop.abort());
-          try {
-            return await this.site.signIn(
-              label,
-              (code, url) => {
-                progress.report({ message: `check that the website shows ${code}` });
-                void this.openPage(url);
-              },
-              stop.signal,
-            );
-          } catch (err) {
-            if (stop.signal.aborted) return null;
-            throw err;
-          }
-        },
+        stop.signal,
       );
-      if (!user) return;
+      // A notification that was closed or buried cannot be brought back, only made again.
+      const shown = () =>
+        vscode.window.withProgress(
+          {
+            location: vscode.ProgressLocation.Notification,
+            title: 'interview++: signing in',
+            cancellable: true,
+          },
+          (progress, token) => {
+            token.onCancellationRequested(() => stop.abort());
+            say = () => {
+              if (code)
+                progress.report({
+                  message: `check that the website shows ${code}. [Open it again](command:interviewpp.signInAgain) or [copy the link](command:interviewpp.copySignInLink)`,
+                });
+            };
+            say();
+            const again = new Promise<'again'>((resolve) => {
+              signingIn.show = () => resolve('again');
+            });
+            return Promise.race([work, again]);
+          },
+        );
+      let user = await shown();
+      while (user === 'again') user = await shown();
+      this.accountChanged();
       void vscode.window.showInformationMessage(`interview++: signed in as ${user.name}.`);
       this.practice?.synced(await this.site.send());
+    } catch (err) {
+      if (!stop.signal.aborted) throw err;
     } finally {
-      this.signingIn = false;
+      this.signingIn = null;
     }
+  }
+
+  // --- The view in the activity bar
+
+  private unfinished() {
+    return this.sessions
+      .unfinished()
+      .filter((s) => s.pad.id !== this.practice?.id)
+      .slice(0, 5)
+      .map((s) => ({
+        id: s.pad.id,
+        title: s.pad.title,
+        description: [
+          LANGUAGE[s.pad.language].label,
+          ...(s.agent === 'none' ? [] : [withWhom(s.agent)]),
+          ago(s.savedAt),
+        ].join(' · '),
+      }));
+  }
+
+  private async sidebarData() {
+    const { library, saved } = await this.site.known();
+    return { unfinished: this.unfinished(), problems: library && entries(library, saved) };
+  }
+
+  /** `now`: whether or not it was just done. */
+  private async refreshLibrary(now: boolean): Promise<void> {
+    if (!now && Date.now() - this.refreshed < REFRESH_EVERY_MS) return;
+    if (!(await this.site.account())?.token) return;
+    this.refreshed = Date.now();
+    await this.site.library();
+    this.sidebar.refresh();
+  }
+
+  private accountChanged(): void {
+    void this.site.account().then((account) => {
+      const signedIn = Boolean(account?.token);
+      void vscode.commands.executeCommand('setContext', 'interviewpp.signedIn', signedIn);
+      this.tree.description = signedIn ? account?.user.name : undefined;
+      this.sidebar.refresh();
+      if (this.tree.visible)
+        this.refreshLibrary(true).catch((err) => this.output.info(String(err)));
+    });
   }
 
   private async openPage(url: string): Promise<void> {
@@ -535,6 +642,7 @@ class App implements Host {
     if (this.practice?.busy) throw new Error('Wait for the tests to finish first.');
     this.site.clearCache();
     removeToolchain(this.storage);
+    this.sidebar.refresh();
     void vscode.window.showInformationMessage(
       'interview++: cache cleared. Your solutions, interviews and unsaved runs are kept.',
     );
@@ -588,7 +696,10 @@ class App implements Host {
 
   /** Two quick clicks would otherwise start two interviews and lose track of one. */
   private async oneAtATime(run: () => Promise<void>): Promise<void> {
-    if (this.starting) return;
+    if (this.starting) {
+      this.signingIn?.show();
+      return;
+    }
     this.starting = true;
     try {
       await run();
@@ -655,8 +766,16 @@ class App implements Host {
   }
 
   private async chooseProblem(): Promise<void> {
-    const problem = await this.pickProblem();
-    if (problem) await this.practise(problem);
+    await this.practise((ask) => ask(this.setQuestions(), 'Choose a problem', this.pickProblem));
+  }
+
+  private async openProblem(slug: string): Promise<void> {
+    if (this.practice && !this.practice.ended && this.practice.problem.slug === slug) {
+      await this.practice.reveal();
+      return;
+    }
+    const problem = await this.linkedProblem(slug);
+    if (problem && (await this.mayStart(problem))) await this.practise(async () => ({ problem }));
   }
 
   /** Any website can open a link, so nothing here signs in, replaces or starts without a choice. */
@@ -671,7 +790,8 @@ class App implements Host {
         return;
       }
       const problem = await this.linkedProblem(slug);
-      if (problem) await this.practise(problem, true);
+      if (problem && (await this.mayStart(problem, true)))
+        await this.practise(async () => ({ problem }));
     });
   }
 
@@ -723,57 +843,68 @@ class App implements Host {
     return picked === leave;
   }
 
-  private async practise(problem: BundledProblem, askToLeave = false): Promise<void> {
+  private async mayStart(problem: BundledProblem, askToLeave = false): Promise<boolean> {
     if (!runsHere(problem.slug))
       throw new Error(
         `The tests of ${problem.title} only work on Linux. Solve it on the website${
           process.platform === 'win32' ? ' or in WSL' : ''
         }.`,
       );
-    if (!(await this.mayLeave(askToLeave ? problem.title : undefined))) return;
-    const language = await this.pickLanguage(problem);
-    if (!language || !(await this.canRun(language))) return;
+    return this.mayLeave(askToLeave ? problem.title : undefined);
+  }
 
-    const { slug } = problem;
-    const title = `${problem.title} in ${LANGUAGE[language].label}`;
-    const earlier = this.sessions
-      .unfinished()
-      .find(
-        (s) =>
-          s.pad.problemSlug === slug &&
-          s.pad.language === language &&
-          this.practice?.id !== s.pad.id,
-      );
-    const hasCode = this.solutions.current(slug, language) !== null;
-    let how: How = 'keep';
-    if (earlier || hasCode) {
-      const picked = await choose<How>(
-        [
-          ...(earlier
-            ? [
-                {
-                  label: 'Continue where you left off',
-                  description: withWhom(earlier.agent),
-                  value: 'continue' as const,
-                },
-              ]
-            : []),
-          ...(hasCode
-            ? [{ label: 'Start again, with the code you have', value: 'keep' as const }]
-            : []),
-          {
-            label: 'Start again, in a new file',
-            description: hasCode ? 'your earlier file is kept' : '',
-            value: 'fresh' as const,
-          },
-        ],
-        { title, placeHolder: 'You have worked on this before' },
-      );
-      if (!picked) return;
-      how = picked;
-    }
-    if (how === 'continue' && earlier) await this.resume(earlier);
-    else await this.begin(problem, language, how === 'fresh');
+  /** From a problem to its interview. Nothing is made or changed before the last answer. */
+  private async practise(first: (ask: Ask) => Promise<Chosen>): Promise<void> {
+    const go = await inSteps<() => Promise<void>>(async (ask) => {
+      const chosen = await first(ask);
+      if ('session' in chosen) return () => this.openPast(chosen.session);
+      const { problem } = chosen;
+      const { slug } = problem;
+      const language = await this.askLanguage(ask, problem);
+      const earlier = this.sessions
+        .unfinished()
+        .find(
+          (s) =>
+            s.pad.problemSlug === slug &&
+            s.pad.language === language &&
+            this.practice?.id !== s.pad.id,
+        );
+      const hasCode = this.solutions.current(slug, language) !== null;
+      let how: How = 'keep';
+      if (earlier || hasCode)
+        how = await ask(
+          this.setAgent() ? 0 : 1,
+          `${problem.title} in ${LANGUAGE[language].label}`,
+          from<How>(
+            [
+              ...(earlier
+                ? [
+                    {
+                      label: 'Continue where you left off',
+                      description: `${withWhom(earlier.agent)} · ${ago(earlier.savedAt)}`,
+                      value: 'continue' as const,
+                    },
+                  ]
+                : []),
+              ...(hasCode
+                ? [{ label: 'Start again, with the code you have', value: 'keep' as const }]
+                : []),
+              {
+                label: 'Start again, in a new file',
+                description: hasCode ? 'your earlier file is kept' : '',
+                value: 'fresh' as const,
+              },
+            ],
+            'You have worked on this before',
+          ),
+        );
+      if (how === 'continue' && earlier) return () => this.resume(earlier);
+      const agent =
+        this.setAgent() ??
+        (await ask(0, 'Who interviews you?', this.pickInterviewer(['claude', 'codex', 'none'])));
+      return () => this.begin(problem, language, how === 'fresh', agent);
+    });
+    await go?.();
   }
 
   private async resume(state: SessionState): Promise<void> {
@@ -795,8 +926,14 @@ class App implements Host {
   }
 
   private async startOver(): Promise<void> {
-    const { problem, language } = this.opened();
-    if (await this.mayLeave()) await this.begin(problem, language, true);
+    const { problem, language, interviewer } = this.opened();
+    if (!(await this.mayLeave())) return;
+    const agent = this.usable(interviewer)
+      ? interviewer
+      : await inSteps((ask) =>
+          ask(0, 'Who interviews you?', this.pickInterviewer(['claude', 'codex', 'none'])),
+        );
+    if (agent) await this.begin(problem, language, true, agent);
   }
 
   private async pastInterviews(): Promise<void> {
@@ -847,57 +984,85 @@ class App implements Host {
     await this.open({ problem, language, agent: state.agent, file, restore: state });
   }
 
-  private async begin(problem: BundledProblem, language: Language, fresh: boolean): Promise<void> {
-    const agent = await this.pickInterviewer(['claude', 'codex', 'none'], 'Who interviews you?');
-    if (!agent) return;
+  private async begin(
+    problem: BundledProblem,
+    language: Language,
+    fresh: boolean,
+    agent: Interviewer,
+  ): Promise<void> {
     const file = await this.solutionFile(problem, language, fresh);
     if (file) await this.open({ problem, language, agent, file });
   }
 
-  private async pickLanguage(problem: BundledProblem): Promise<Language | undefined> {
-    if (problem.languages.length === 1) return problem.languages[0];
+  // --- What the user has set, or is asked
+
+  private setAgent(): Interviewer | null {
+    const set = ['claude', 'codex', 'none'].find((a) => a === setting('interviewer.agent'));
+    return set && this.usable(set as Interviewer) ? (set as Interviewer) : null;
+  }
+
+  /** How many questions follow the choice of a problem. */
+  private setQuestions(): number {
+    const language = LANGUAGES.some((l) => l === setting('language'));
+    return (language ? 0 : 1) + (this.setAgent() ? 0 : 1);
+  }
+
+  private async askLanguage(ask: Ask, problem: BundledProblem): Promise<Language> {
+    const { languages } = problem;
+    const set =
+      languages.length === 1 ? languages[0] : languages.find((l) => l === setting('language'));
+    if (set) return (await this.canRun(set)) ? set : giveUp();
     const last = this.context.globalState.get<Language>(LAST_LANGUAGE);
-    const items = problem.languages
+    const items = languages
       .map((l) => ({
         label: LANGUAGE[l].label,
         description: this.solutions.current(problem.slug, l) ? 'you have code' : '',
         value: l,
       }))
       .sort((a, b) => Number(b.value === last) - Number(a.value === last));
-    const language = await choose(items, { title: problem.title, placeHolder: 'Which language?' });
-    if (language) await this.context.globalState.update(LAST_LANGUAGE, language);
-    return language;
+    const pick = andThen(
+      from(items, 'Which language?', 'interviewpp.language'),
+      async (language) => {
+        if (!(await this.canRun(language))) return undefined;
+        await this.context.globalState.update(LAST_LANGUAGE, language);
+        return language;
+      },
+    );
+    return ask(this.setAgent() ? 0 : 1, problem.title, pick);
   }
 
-  private async pickInterviewer(
-    from: Interviewer[],
-    title: string,
-  ): Promise<Interviewer | undefined> {
+  private usable(agent: Interviewer): boolean {
+    return agent === 'none' || this.installed(agent);
+  }
+
+  private pickInterviewer(choices: Interviewer[]): Show<Interviewer> {
     const last = this.context.globalState.get<Interviewer>(LAST_AGENT);
-    const usable = (a: Interviewer) => a === 'none' || this.installed(a);
-    const rank = (a: Interviewer) => (!usable(a) ? 2 : a === last ? 0 : 1);
-    const items = [...from]
+    const rank = (a: Interviewer) => (!this.usable(a) ? 2 : a === last ? 0 : 1);
+    const items = [...choices]
       .sort((a, b) => rank(a) - rank(b))
       .map((a) =>
         a === 'none'
           ? { label: 'No interviewer', description: 'just the problem and its tests', value: a }
           : {
               label: AGENTS[a].label,
-              description: `through ${AGENTS[a].program}${usable(a) ? '' : ' · not installed'}`,
+              description: `through ${AGENTS[a].program}${this.usable(a) ? '' : ' · not installed'}`,
               value: a,
             },
       );
-    const agent = await choose(items, {
-      title,
-      placeHolder: 'Claude and ChatGPT use your own subscription',
+    const list = from(
+      items,
+      'Claude and ChatGPT use your own subscription',
+      ...(choices.includes('none') ? ['interviewpp.interviewer.agent'] : []),
+    );
+    return andThen(list, async (agent) => {
+      if (agent !== 'none' && !this.usable(agent)) {
+        await this.fix(agentMissing(agent), 'install');
+        while (!this.usable(agent))
+          if (!(await this.waitFor(agentMissing(agent)))) return undefined;
+      }
+      await this.context.globalState.update(LAST_AGENT, agent);
+      return agent;
     });
-    if (!agent) return undefined;
-    if (agent !== 'none' && !usable(agent)) {
-      await this.fix(agentMissing(agent), 'install');
-      while (!usable(agent)) if (!(await this.waitFor(agentMissing(agent)))) return undefined;
-    }
-    await this.context.globalState.update(LAST_AGENT, agent);
-    return agent;
   }
 
   /** Whether to go on. Without a compiler the first run would fail, in the middle of the interview. */
@@ -989,45 +1154,51 @@ class App implements Host {
   }
 
   /** Signed out, there is the one problem that comes with the extension. */
-  private async pickProblem(): Promise<BundledProblem | undefined> {
+  private readonly pickProblem: Show<Chosen> = async (step) => {
+    const chosen = andThen<Picked | 'signIn' | 'sample', Chosen>(
+      () => this.pickAny(step),
+      async (picked) => {
+        if (picked === 'signIn') {
+          await this.signInSite();
+          return (await this.site.account())?.token ? this.pickProblem(step) : undefined;
+        }
+        if (picked !== 'sample' && 'session' in picked) return picked;
+        const problem = picked === 'sample' ? this.bundled() : await this.loadProblem(picked.slug);
+        return (await this.mayStart(problem)) ? { problem } : undefined;
+      },
+    );
+    return chosen(step);
+  };
+
+  private async pickAny(step: Step) {
+    const unfinished = this.unfinished();
     const account = await this.site.account();
     if (account) {
       try {
-        return await this.pickFromLibrary();
+        const { library, saved } = await this.site.known();
+        const fresh = this.site.library();
+        const list = { view: this.view, known: library, fresh, saved, here: runsHere, unfinished };
+        return await problemList(list)(step);
       } catch (err) {
         if (!(err instanceof SiteError && err.kind === 'unauthorized')) throw err;
       }
     }
     const sample = this.bundled();
-    const picked = await choose<'signIn' | 'sample'>(
-      [
-        {
-          label: '$(sign-in) Sign in to interview++',
-          description: 'all the problems, and your solves saved',
-          value: 'signIn',
-        },
-        { label: sample.title, description: `${sample.difficulty} · no account`, value: 'sample' },
-      ],
-      { title: account ? 'You were signed out' : 'Choose a problem' },
-    );
-    if (picked === 'sample') return sample;
-    if (picked !== 'signIn') return undefined;
-    await this.signInSite();
-    return (await this.site.account())?.token ? this.pickFromLibrary() : undefined;
-  }
-
-  private async pickFromLibrary(): Promise<BundledProblem | undefined> {
-    const library = await vscode.window.withProgress(
-      { location: vscode.ProgressLocation.Window, title: 'interview++: loading problems' },
-      () => this.site.library(),
-    );
-    const slug = await choose(problemItems(library), {
-      title: library.stale
-        ? 'Choose a problem (saved list, website not reached)'
-        : 'Choose a problem',
-      placeHolder: 'Search by name, difficulty or topic',
-    });
-    return slug ? this.loadProblem(slug) : undefined;
+    const items: Item<Picked | 'signIn' | 'sample'>[] = [
+      {
+        label: '$(sign-in) Sign in to interview++',
+        description: 'all the problems, and your solves saved',
+        value: 'signIn',
+      },
+      { label: sample.title, description: `${sample.difficulty} · no account`, value: 'sample' },
+      ...unfinished.map((s) => ({
+        label: `$(debug-continue) Continue: ${s.title}`,
+        description: s.description,
+        value: { session: s.id },
+      })),
+    ];
+    const title = account ? 'You were signed out' : step.title;
+    return from(items, 'What do you want to work on?')({ ...step, title });
   }
 
   private loadProblem(slug: string): Promise<BundledProblem> {
@@ -1042,21 +1213,3 @@ class App implements Host {
 
 const withWhom = (agent: Interviewer) =>
   agent === 'none' ? 'no interviewer' : `with ${AGENTS[agent].label}`;
-
-function problemItems({ problems, progress }: EditorLibrary): Item<string>[] {
-  const status = new Map(progress.map((p) => [p.slug, p.status]));
-  const icon = { solved: '$(pass-filled)', attempted: '$(circle-large-outline)', new: '$(blank)' };
-  return problems.map((p) => {
-    const s = status.get(p.slug) ?? 'new';
-    return {
-      label: `${icon[s]} ${p.title}`,
-      description: [
-        p.difficulty,
-        ...(s === 'new' ? [] : [s]),
-        ...(p.languages.length === 1 ? p.languages.map((l) => `${LANGUAGE[l].label} only`) : []),
-      ].join(' · '),
-      detail: p.tags.map((t) => t.replaceAll('-', ' ')).join(', '),
-      value: p.slug,
-    };
-  });
-}

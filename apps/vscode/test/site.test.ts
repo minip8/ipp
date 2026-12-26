@@ -262,6 +262,16 @@ describe('problems', () => {
   });
 });
 
+it('shows an account only its own list from this machine', async () => {
+  signedIn('ann');
+  answer = () => [200, { problems: [], progress: [] }];
+  expect((await window().known()).library).toBeNull();
+  await window().library();
+  expect((await window().known()).library).not.toBeNull();
+  signedIn('ben');
+  expect((await window().known()).library).toBeNull();
+});
+
 describe('the address', () => {
   it('must be https, or this machine', () => {
     expect(siteOrigin('https://example.com/path')).toBe('https://example.com');

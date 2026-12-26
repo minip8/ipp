@@ -153,6 +153,10 @@ export class Practice {
     return this.agent !== 'none' && !this.ended;
   }
 
+  get interviewer(): Interviewer {
+    return this.agent;
+  }
+
   get id(): string {
     return this.session.pad.id;
   }

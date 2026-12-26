@@ -23,6 +23,7 @@ How the website side works:
 - **C++ and Java** compile with the user's tools. The first run builds the judge's driver, which takes
   some seconds and, for C++, about 160 MB. Java solutions get a folder each (`two-sum/Main.java`).
   Unlike the judge, a crash ends the run, and the user's `main` has to compile.
+- **Custom tests** run on the machine only: the website keeps runs of a problem's own tests.
 - **Signed out**, the runs of the open interview wait in memory for whoever signs in, and are forgotten when
   it is closed.
 - **Links** (`<scheme>://minip8.interview-plus-plus-vscode/problem/<slug>`, from 0.1.1) go through the same
