@@ -182,6 +182,11 @@ export interface InterviewerOptions {
   modelClient?: ModelClient;
   clientCache?: { max?: number; idleMs?: number };
   trace?: (padId: string, event: TraceEvent) => void;
+  /**
+   * For a host that shows a failed coding reply itself: what was streamed of it is discarded, and the
+   * interviewer does not apologise in the conversation.
+   */
+  onReplyFailed?: (padId: string, error: ModelError) => void;
   voiceSettleMs?: number;
 }
 
@@ -559,14 +564,17 @@ export function createInterviewer(
       }
       case 'telemetry': {
         if (trigger.kind === 'paste' && (trigger.chars ?? 0) >= 100) {
+          const pasted = trigger.unsure
+            ? "pasted, or accepted from the editor's suggestions,"
+            : 'pasted';
           rt.events.push({
             at: t,
-            text: `The candidate pasted ${trigger.chars} characters into the editor.`,
+            text: `The candidate ${pasted} ${trigger.chars} characters into the editor.`,
           });
           if ((trigger.chars ?? 0) >= 200)
             void note(
               padId,
-              `[platform ${clockOf(rt, t)}] Candidate pasted ${trigger.chars} characters into the editor.`,
+              `[platform ${clockOf(rt, t)}] Candidate ${pasted} ${trigger.chars} characters into the editor.`,
             );
         } else if (trigger.kind === 'blur' && (trigger.ms ?? 0) >= 15_000) {
           rt.events.push({
@@ -770,6 +778,11 @@ export function createInterviewer(
       if (e.kind === 'aborted' || rt.released) return;
       if (e.keyFailure && e.keyFailure !== 'rate_limited') {
         await keyRejectedNotice(rt, key);
+        return;
+      }
+      if (options.onReplyFailed) {
+        if (streamed) deps.emit(rt.padId, { type: 'message.discarded', messageId });
+        options.onReplyFailed(rt.padId, e);
         return;
       }
       if (streamed.trim().length >= 40) text = `${streamed.trim()} …`;

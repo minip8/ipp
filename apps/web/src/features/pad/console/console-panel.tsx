@@ -5,6 +5,7 @@ import {
   type ProblemDetail,
   type ProblemSignature,
   type Ty,
+  tyName,
 } from '@ipp/contracts';
 import {
   CopyPlusIcon,
@@ -27,7 +28,6 @@ import { formatTimeOfDay } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { MODE_LABEL, runHeadline } from '@/lib/verdict';
 import { usePad } from '../session';
-import { tyName } from '../tests-format';
 import {
   compileDraft,
   cutToBytes,

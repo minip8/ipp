@@ -46,6 +46,11 @@ export function fitsType(type: Ty, value: Json): boolean {
   }
 }
 
+export function tyName(t: Ty): string {
+  if (typeof t === 'string') return t;
+  return 'array' in t ? `${tyName(t.array)}[]` : `list<${tyName(t.list)}>`;
+}
+
 export const Param = z.object({ name: Identifier, type: Ty });
 export type Param = z.infer<typeof Param>;
 

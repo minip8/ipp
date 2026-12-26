@@ -5,8 +5,8 @@ import {
   type ProblemSignature,
   type TestCase,
   type Ty,
+  tyName,
 } from '@ipp/contracts';
-import { tyName } from '../tests-format';
 
 /** Editable form of a custom test: raw JSON text per field so typing never loses input. */
 export type DraftTest = {

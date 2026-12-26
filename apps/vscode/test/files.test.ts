@@ -96,8 +96,7 @@ describe('a saved interview', () => {
     new PracticeSession({
       problem,
       language: 'cpp',
-      model: silent,
-      provider: 'anthropic',
+      interviewer: { model: silent, provider: 'anthropic' },
       readCode: () => '',
       onEvent: () => {},
       ...(restore ? { restore } : {}),
@@ -107,7 +106,7 @@ describe('a saved interview', () => {
     const sessions = new SavedSessions(join(dir, 'sessions'));
     const first = open();
     first.say('hello');
-    const { pad, transcript, runs, notes, assessment } = first;
+    const { pad, transcript, runs, notes, assessment, endCode } = first;
     sessions.create(problem, {
       v: 1,
       agent: 'claude',
@@ -118,6 +117,7 @@ describe('a saved interview', () => {
       runs,
       notes,
       assessment,
+      endCode,
     });
     first.dispose();
     const saved = sessions.load(pad.id);
@@ -130,6 +130,24 @@ describe('a saved interview', () => {
     expect(second.transcript.map((m) => m.text)).toEqual(['hello']);
     second.dispose();
     expect(sessions.unfinished().map((s) => s.pad.id)).toEqual([pad.id]);
+  });
+
+  it('that is over can be found again, and is not pushed out by problems solved alone', () => {
+    const sessions = new SavedSessions(join(dir, 'sessions'));
+    const keep = (agent: SessionState['agent'], status: 'active' | 'ended') => {
+      const s = open();
+      s.dispose();
+      const { transcript, runs, notes, assessment } = s;
+      const pad = { ...s.pad, status };
+      const state = { v: 1 as const, agent, file: '/x.py', savedAt: 0, pad, endCode: 'mine' };
+      sessions.create(problem, { ...state, transcript, runs, notes, assessment });
+      return pad.id;
+    };
+    const over = keep('claude', 'ended');
+    for (let i = 0; i < 25; i++) keep('none', 'active');
+    expect(sessions.all().filter((s) => s.agent === 'none')).toHaveLength(20);
+    expect(sessions.load(over)?.state).toMatchObject({ endCode: 'mine', assessment: null });
+    expect(sessions.unfinished().map((s) => s.pad.id)).not.toContain(over);
   });
 
   it('that is damaged is not opened', () => {

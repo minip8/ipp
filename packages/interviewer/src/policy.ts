@@ -279,7 +279,7 @@ export function observe(s: PolicyState, trigger: Trigger, now: number): void {
           notBefore: now + 4_000,
           quietMs: 4_000,
           bypassGap: true,
-          detail: `The candidate just pasted ${trigger.chars} characters into the editor.`,
+          detail: `The candidate just ${trigger.unsure ? "pasted, or accepted from the editor's suggestions," : 'pasted'} ${trigger.chars} characters into the editor.`,
           data: { chars: trigger.chars ?? 0 },
         });
       }

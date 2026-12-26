@@ -11,12 +11,12 @@ import { resultsEqual } from '@ipp/content/compare';
 import {
   composeJudgedSource,
   type JudgeResult,
+  type JudgeTest,
   type JudgeTestResult,
   type Language,
   limitsForTests,
   type ProblemContent,
   type RunVerdict,
-  type TestCase,
   type TestVerdict,
 } from '@ipp/contracts';
 import { cppCompile, cppDiagnostics, cppDriver, cppUnit, EXECUTABLE } from './cpp';
@@ -61,7 +61,8 @@ export interface RunRequest {
   problem: Pick<ProblemContent, 'signature' | 'limits' | 'harness'>;
   language: Language;
   source: string;
-  tests: TestCase[];
+  /** `expected`: null for a test of the user's own, which can only be run. */
+  tests: JudgeTest[];
   /** The user's tools, or empty to look for them. */
   python: string;
   cpp: string;
@@ -438,18 +439,21 @@ export async function runTests(req: RunRequest): Promise<JudgeResult> {
           message = String(e.frame.error ?? '');
         } else {
           const values = e.frame.values as NonNullable<JudgeTestResult['actual']>;
+          const { expected } = test;
           actual = values;
+          if (!expected) verdict = 'ran';
           const wrong = test.calls.findIndex(
             (c, k) =>
+              expected !== null &&
               !resultsEqual(
                 values[k] ?? null,
-                test.expected[k] ?? null,
+                expected[k] ?? null,
                 compareOf.get(c.method) ?? 'exact',
               ),
           );
           if (wrong >= 0) {
             verdict = 'fail';
-            message = `call ${wrong + 1} (${test.calls[wrong]?.method}): expected ${short(test.expected[wrong])}, got ${short(values[wrong])}`;
+            message = `call ${wrong + 1} (${test.calls[wrong]?.method}): expected ${short(expected?.[wrong])}, got ${short(values[wrong])}`;
           }
         }
         if (ms > runMs) [verdict, message] = [slow.verdict, slow.message];
@@ -472,7 +476,10 @@ export async function runTests(req: RunRequest): Promise<JudgeResult> {
       req.onProgress?.(i + 1, req.tests.length);
     }
     const worst = results.map((r) => RUN_VERDICT[r.verdict]).find((v) => v !== null);
-    return finish(worst ?? 'accepted', results);
+    return finish(
+      worst ?? (results.every((r) => r.verdict === 'ran') ? 'ok' : 'accepted'),
+      results,
+    );
   } finally {
     clearInterval(watchdog);
     req.signal?.removeEventListener('abort', onAbort);
@@ -484,7 +491,7 @@ export async function runTests(req: RunRequest): Promise<JudgeResult> {
 }
 
 function result(
-  test: TestCase,
+  test: JudgeTest,
   verdict: TestVerdict,
   timeMs: number,
   actual: JudgeTestResult['actual'],

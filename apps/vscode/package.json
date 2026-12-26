@@ -33,7 +33,8 @@
       {
         "command": "interviewpp.start",
         "title": "Start practice",
-        "category": "interview++"
+        "category": "interview++",
+        "icon": "$(play)"
       },
       {
         "command": "interviewpp.chooseProblem",
@@ -46,6 +47,40 @@
         "category": "interview++"
       },
       {
+        "command": "interviewpp.pastInterviews",
+        "title": "Past interviews",
+        "category": "interview++",
+        "icon": "$(history)"
+      },
+      {
+        "command": "interviewpp.runSamples",
+        "title": "Run samples",
+        "category": "interview++",
+        "icon": "$(play)"
+      },
+      {
+        "command": "interviewpp.submit",
+        "title": "Submit",
+        "category": "interview++",
+        "icon": "$(run-all)"
+      },
+      {
+        "command": "interviewpp.stopRun",
+        "title": "Stop the run",
+        "category": "interview++",
+        "icon": "$(debug-stop)"
+      },
+      {
+        "command": "interviewpp.talk",
+        "title": "Talk to the interviewer",
+        "category": "interview++"
+      },
+      {
+        "command": "interviewpp.back",
+        "title": "Back to the interview",
+        "category": "interview++"
+      },
+      {
         "command": "interviewpp.stopEverything",
         "title": "Stop everything",
         "category": "interview++"
@@ -53,7 +88,8 @@
       {
         "command": "interviewpp.signIn",
         "title": "Sign in to the website",
-        "category": "interview++"
+        "category": "interview++",
+        "icon": "$(sign-in)"
       },
       {
         "command": "interviewpp.signOut",
@@ -79,8 +115,189 @@
         "command": "interviewpp.removeData",
         "title": "Sign out and remove local data",
         "category": "interview++"
+      },
+      {
+        "command": "interviewpp.refresh",
+        "title": "Refresh the problems",
+        "category": "interview++",
+        "icon": "$(refresh)"
       }
     ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "interviewpp",
+          "title": "interview++",
+          "icon": "media/activity.svg"
+        }
+      ]
+    },
+    "views": {
+      "interviewpp": [
+        {
+          "id": "interviewpp.practice",
+          "name": "Practice",
+          "icon": "media/activity.svg"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "interviewpp.practice",
+        "contents": "Practise coding interviews in your own editor.\n[Start practice](command:interviewpp.start)"
+      },
+      {
+        "view": "interviewpp.practice",
+        "when": "!interviewpp.signedIn",
+        "contents": "Sign in to get all the problems and to save your solves.\n[Sign in to the website](command:interviewpp.signIn)"
+      },
+      {
+        "view": "interviewpp.practice",
+        "when": "interviewpp.signedIn",
+        "contents": "The problems appear here once the website has been reached.\n[Try again](command:interviewpp.refresh)"
+      }
+    ],
+    "walkthroughs": [
+      {
+        "id": "start",
+        "title": "Get started with interview++",
+        "description": "Practise coding interviews with an interviewer on your own subscription",
+        "steps": [
+          {
+            "id": "interviewer",
+            "title": "Choose your interviewer",
+            "description": "Install [Claude Code](https://code.claude.com) or [Codex](https://developers.openai.com/codex), then sign in to it.\n[Sign in to the interviewer](command:interviewpp.signInAgent)\nOr practise without one.",
+            "media": {
+              "markdown": "media/interviewer.md"
+            },
+            "completionEvents": [
+              "onCommand:interviewpp.signInAgent"
+            ]
+          },
+          {
+            "id": "account",
+            "title": "Sign in to the website",
+            "description": "For all the problems, and to keep your solves.\n[Sign in](command:interviewpp.signIn)",
+            "media": {
+              "markdown": "media/account.md"
+            },
+            "completionEvents": [
+              "onContext:interviewpp.signedIn"
+            ]
+          },
+          {
+            "id": "practise",
+            "title": "Start practising",
+            "description": "Choose a problem and a language.\n[Start practice](command:interviewpp.start)",
+            "media": {
+              "markdown": "media/start.md"
+            },
+            "completionEvents": [
+              "onCommand:interviewpp.start"
+            ]
+          }
+        ]
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "interviewpp.runSamples",
+        "key": "ctrl+'",
+        "mac": "cmd+'",
+        "when": "interviewpp.open && !interviewpp.running && resourcePath in interviewpp.solutionFiles || activeWebviewPanelId == 'interviewpp'"
+      },
+      {
+        "command": "interviewpp.submit",
+        "key": "ctrl+shift+'",
+        "mac": "cmd+shift+'",
+        "when": "interviewpp.open && !interviewpp.running && resourcePath in interviewpp.solutionFiles || activeWebviewPanelId == 'interviewpp'"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "interviewpp.runSamples",
+          "group": "navigation@1",
+          "when": "resourcePath in interviewpp.solutionFiles && !interviewpp.running"
+        },
+        {
+          "command": "interviewpp.submit",
+          "group": "navigation@2",
+          "when": "resourcePath in interviewpp.solutionFiles && !interviewpp.running"
+        },
+        {
+          "command": "interviewpp.stopRun",
+          "group": "navigation@1",
+          "when": "resourcePath in interviewpp.solutionFiles && interviewpp.running"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "interviewpp.back",
+          "when": "interviewpp.open"
+        },
+        {
+          "command": "interviewpp.startOver",
+          "when": "interviewpp.open"
+        },
+        {
+          "command": "interviewpp.stopEverything",
+          "when": "interviewpp.open"
+        },
+        {
+          "command": "interviewpp.runSamples",
+          "when": "interviewpp.open && !interviewpp.running"
+        },
+        {
+          "command": "interviewpp.submit",
+          "when": "interviewpp.open && !interviewpp.running"
+        },
+        {
+          "command": "interviewpp.stopRun",
+          "when": "interviewpp.running"
+        },
+        {
+          "command": "interviewpp.talk",
+          "when": "interviewpp.talking"
+        },
+        {
+          "command": "interviewpp.refresh",
+          "when": "interviewpp.signedIn"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "interviewpp.start",
+          "when": "view == interviewpp.practice",
+          "group": "navigation@1"
+        },
+        {
+          "command": "interviewpp.pastInterviews",
+          "when": "view == interviewpp.practice",
+          "group": "navigation@2"
+        },
+        {
+          "command": "interviewpp.signIn",
+          "when": "view == interviewpp.practice && !interviewpp.signedIn",
+          "group": "navigation@3"
+        },
+        {
+          "command": "interviewpp.refresh",
+          "when": "view == interviewpp.practice && interviewpp.signedIn",
+          "group": "navigation@3"
+        },
+        {
+          "command": "interviewpp.saveOffline",
+          "when": "view == interviewpp.practice",
+          "group": "1@1"
+        },
+        {
+          "command": "interviewpp.signOut",
+          "when": "view == interviewpp.practice && interviewpp.signedIn",
+          "group": "2@1"
+        }
+      ]
+    },
     "configuration": {
       "title": "interview++",
       "properties": {
@@ -125,6 +342,92 @@
           "default": "",
           "scope": "machine",
           "description": "The folder of the JDK (17 or later) for Java solutions. Empty: use JAVA_HOME, then the PATH."
+        },
+        "interviewpp.language": {
+          "type": "string",
+          "enum": [
+            "ask",
+            "python",
+            "cpp",
+            "java"
+          ],
+          "enumItemLabels": [
+            "Ask every time",
+            "Python",
+            "C++",
+            "Java"
+          ],
+          "default": "ask",
+          "description": "The language to practise in. A problem that is not offered in it still asks."
+        },
+        "interviewpp.interviewer.agent": {
+          "type": "string",
+          "enum": [
+            "ask",
+            "claude",
+            "codex",
+            "none"
+          ],
+          "enumItemLabels": [
+            "Ask every time",
+            "Claude",
+            "ChatGPT",
+            "No interviewer"
+          ],
+          "default": "ask",
+          "description": "Who interviews you. Asks as well when the one chosen here is not installed."
+        },
+        "interviewpp.interviewer.style": {
+          "type": "string",
+          "enum": [
+            "supportive",
+            "neutral",
+            "tough"
+          ],
+          "enumDescriptions": [
+            "Encouraging, and quicker to help.",
+            "Matter-of-fact.",
+            "Sparing with help, and asks more."
+          ],
+          "default": "neutral",
+          "description": "How the interviewer behaves. For new interviews."
+        },
+        "interviewpp.interviewer.proactivity": {
+          "type": "string",
+          "enum": [
+            "low",
+            "normal",
+            "high"
+          ],
+          "enumDescriptions": [
+            "Mostly answers.",
+            "Asks when there is a reason to.",
+            "Follows closely, and speaks up often."
+          ],
+          "default": "normal",
+          "description": "How often the interviewer speaks without being asked. For new interviews."
+        },
+        "interviewpp.durationMinutes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 180,
+          "default": 0,
+          "description": "How long an interview lasts, in minutes. The interviewer keeps an eye on it, and the panel shows what is left. 0: no limit. For new interviews."
+        },
+        "interviewpp.inlineSuggestions": {
+          "type": "string",
+          "enum": [
+            "ask",
+            "turnOff",
+            "leave"
+          ],
+          "enumDescriptions": [
+            "Ask when an interview starts.",
+            "Turn them off while you practise, and back on afterwards.",
+            "Leave them as they are."
+          ],
+          "default": "ask",
+          "description": "What to do about inline suggestions, such as Copilot's, while you practise. This changes `editor.inlineSuggest.enabled` for every window. Some editors have suggestions of their own that it does not reach."
         }
       }
     }
@@ -136,7 +439,7 @@
     "try-interviewer": "tsx scripts/try-interviewer.ts",
     "check-solutions": "tsx scripts/check-solutions.ts",
     "test-in-vscode": "tsx scripts/test-in-vscode.ts",
-    "package": "tsx scripts/bundle.ts --release && vsce package --no-dependencies --out interview-plus-plus.vsix"
+    "package": "tsx scripts/bundle.ts --release && vsce package --no-dependencies --baseContentUrl https://github.com/minip8/ipp/blob/HEAD/apps/vscode --baseImagesUrl https://github.com/minip8/ipp/raw/HEAD/apps/vscode --out interview-plus-plus.vsix"
   },
   "dependencies": {
     "@agentclientprotocol/claude-agent-acp": "0.119.2",
@@ -179,6 +482,7 @@
   ],
   "files": [
     "dist",
+    "media",
     "icon.png",
     "LICENSE",
     "README.md",

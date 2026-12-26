@@ -11,6 +11,8 @@ Signed out it has one bundled problem; signed in, the site's.
 - Codex cannot leave out a global `AGENTS.md`, so it gets its own `CODEX_HOME` and its own login.
   Its `apply_patch` cannot be turned off: a tool call ends the turn, and permission is always refused.
 - Never pass an API key from the environment to an agent: it would be billed instead of the plan.
+- The interviewer is optional: with agent `none` there is no model at all, and everything else must work.
+- What the panel gets of a hidden test before the user asks is its number and verdict: ids name the edge case.
 - The runner limits accidents. It is not a sandbox: programs run with the user's permissions.
 - `runner/python/launcher.py` repeats the top-level rule of `crates/judge-harness/src/python.rs`, and
   `run-tests.ts` the verdict rules of `apps/judge/src/runner.rs`. `cpp.ts` and `java.ts` repeat
@@ -22,6 +24,9 @@ Signed out it has one bundled problem; signed in, the site's.
   `deploy.yml` leaves these tests out. Limits come
   from `launcher.py` on Linux and macOS (which has no memory limit: the extension watches) and from a
   job in `launcher.cs` on Windows.
+- `src/suggestions.ts` changes a setting of the user's own (`editor.inlineSuggest.enabled`) and must always give
+  it back: what it was is on disk until then.
+- `src/steps.ts` runs the questions of a start again after "Back": between them, do only what can be done twice.
 - Never delete or overwrite a solution file. `src/solutions.ts` remembers which files are solutions; one
   that only has the right name is asked about.
 - `src/site` talks to `/api/ext/*` and imports no `vscode`, so its tests run the real code. The token

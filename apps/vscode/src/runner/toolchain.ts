@@ -17,8 +17,10 @@ import {
 } from 'node:fs';
 import { delimiter, dirname, isAbsolute, join } from 'node:path';
 import { promisify } from 'node:util';
+import type { Language } from '@ipp/contracts';
 import { z } from 'zod';
 import { readJson, writeJson } from '../files';
+import { MissingTool } from '../missing';
 
 const run = promisify(execFile);
 const Built = z.object({ dir: z.string() });
@@ -50,7 +52,24 @@ function onPath(name: string, more: string[] = []): string | null {
 
 const versions = new Map<string, Tool>();
 
-async function tool(path: string, versionFlag: string): Promise<Tool> {
+const HELP = {
+  python: 'https://www.python.org/downloads/',
+  cpp: `https://code.visualstudio.com/docs/cpp/${
+    { win32: 'config-mingw', darwin: 'config-clang-mac' }[process.platform as string] ??
+    'config-linux'
+  }`,
+  java: 'https://adoptium.net/temurin/releases/',
+};
+const noPython = (what: string, how: string) =>
+  new MissingTool(what, how, 'pythonPath', HELP.python);
+const noCpp = (what: string, how: string) => new MissingTool(what, how, 'cppCompiler', HELP.cpp);
+const noJdk = (what: string, how: string) => new MissingTool(what, how, 'javaHome', HELP.java);
+
+async function tool(
+  path: string,
+  versionFlag: string,
+  missing: (what: string, how: string) => MissingTool,
+): Promise<Tool> {
   try {
     // `javac -version` alone takes a third of a second, too much for every run.
     const key = `${path}\0${statSync(path).mtimeMs}`;
@@ -61,7 +80,7 @@ async function tool(path: string, versionFlag: string): Promise<Tool> {
     versions.set(key, found);
     return found;
   } catch (err) {
-    throw new Error(`${path} does not work: ${(err as Error).message}`);
+    throw missing(`${path} does not work.`, (err as Error).message);
   }
 }
 
@@ -74,17 +93,21 @@ export function findPython(setting: string): PythonCommand {
   if (setting) {
     const path = isAbsolute(setting) ? setting : onPath(setting);
     if (path) return { command: path, args: [] };
-    throw new Error(`Python was not found at ${setting}. Check interviewpp.pythonPath.`);
+    throw noPython(`Python was not found at ${setting}.`, 'Check interviewpp.pythonPath.');
   }
   const python = onPath('python3') ?? (WINDOWS ? onPath('python') : null);
   if (python) return { command: python, args: [] };
   const py = WINDOWS ? onPath('py') : null;
   if (py) return { command: py, args: ['-3'] };
-  throw new Error(
-    WINDOWS
-      ? 'Python was not found. Install it from python.org, or set interviewpp.pythonPath.'
-      : 'python3 was not found. It is needed to run tests in every language. Install it, or set interviewpp.pythonPath.',
-  );
+  throw WINDOWS
+    ? noPython(
+        'Python was not found.',
+        'Install it from python.org, or set interviewpp.pythonPath.',
+      )
+    : noPython(
+        'python3 was not found.',
+        'It is needed to run tests in every language. Install it, or set interviewpp.pythonPath.',
+      );
 }
 
 const CPP_HELP =
@@ -104,15 +127,13 @@ export async function findCpp(setting: string): Promise<Tool> {
       : onPath(setting, more)
     : (onPath('g++', more) ?? onPath('clang++', more));
   if (!path)
-    throw new Error(
-      setting
-        ? `The C++ compiler ${setting} was not found. Check interviewpp.cppCompiler.`
-        : `No C++ compiler was found. ${CPP_HELP}.`,
-    );
-  const found = await tool(path, '--version');
+    throw setting
+      ? noCpp(`The C++ compiler ${setting} was not found.`, 'Check interviewpp.cppCompiler.')
+      : noCpp('No C++ compiler was found.', `${CPP_HELP}.`);
+  const found = await tool(path, '--version', noCpp);
   const major = isClang(found) ? 0 : Number(/\) (\d+)\.\d+/.exec(found.version)?.[1] ?? 0);
   if (major > 0 && major < 11)
-    throw new Error(`g++ 11 or later is needed; ${path} is version ${major}.`);
+    throw noCpp('g++ 11 or later is needed.', `${path} is version ${major}.`);
   return found;
 }
 
@@ -143,23 +164,40 @@ export async function findJdk(setting: string): Promise<Jdk> {
     .find((p) => existsSync(p));
   if (!javac && !setting && process.platform !== 'darwin') javac = onPath('javac') ?? undefined;
   if (!javac)
-    throw new Error(
-      setting
-        ? `There is no bin/javac in ${setting}. Check interviewpp.javaHome.`
-        : `No Java compiler was found. Install a JDK, 17 or later (${
+    throw setting
+      ? noJdk(`There is no bin/javac in ${setting}.`, 'Check interviewpp.javaHome.')
+      : noJdk(
+          'No Java compiler was found.',
+          `Install a JDK, 17 or later (${
             process.platform === 'linux'
               ? 'on Ubuntu or WSL: sudo apt install default-jdk'
               : 'from adoptium.net'
           }), or set interviewpp.javaHome.`,
-    );
+        );
   // /usr/bin/javac is a link; `java` beside it may belong to another version.
   const beside = [dirname(realpathSync(javac)), dirname(javac)].map((d) => join(d, exe('java')));
   const java = beside.find((p) => existsSync(p));
-  if (!java) throw new Error(`There is no java next to ${javac}.`);
-  const found = await tool(javac, '-version');
+  if (!java) throw noJdk(`There is no java next to ${javac}.`, 'Check interviewpp.javaHome.');
+  const found = await tool(javac, '-version', noJdk);
   const major = Number(/javac (\d+)/.exec(found.version)?.[1] ?? 0);
-  if (major < 17) throw new Error(`Java 17 or later is needed; ${javac} is ${found.version}.`);
+  if (major < 17) throw noJdk('Java 17 or later is needed.', `${javac} is ${found.version}.`);
   return { ...found, java };
+}
+
+/** What the first run would fail on. */
+export async function findMissing(
+  language: Language,
+  tools: { python: string; cpp: string; javaHome: string },
+): Promise<MissingTool | null> {
+  try {
+    if (language === 'python' || !WINDOWS) findPython(tools.python);
+    if (language === 'cpp') await findCpp(tools.cpp);
+    if (language === 'java') await findJdk(tools.javaHome);
+    return null;
+  } catch (err) {
+    if (err instanceof MissingTool) return err;
+    throw err;
+  }
 }
 
 /** Part of the .NET Framework, which is part of Windows. */
