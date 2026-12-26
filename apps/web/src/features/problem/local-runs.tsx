@@ -1,5 +1,5 @@
 'use client';
-import type { LocalRun } from '@ipp/contracts';
+import { LOCAL_RUNS_SHOWN, type LocalRun } from '@ipp/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PencilLineIcon } from 'lucide-react';
 import { useRouter } from 'next/navigation';
@@ -114,6 +114,9 @@ export function LocalRuns({ slug }: { slug: string }) {
     <Card aria-labelledby="local-runs-heading" data-testid="local-runs">
       <CardHeader>
         <CardTitle id="local-runs-heading">In your editor</CardTitle>
+        {runs.data.length >= LOCAL_RUNS_SHOWN && (
+          <span className="text-xs text-fg-subtle tabular">Latest {LOCAL_RUNS_SHOWN}</span>
+        )}
       </CardHeader>
       <ul className="max-h-80 divide-y divide-border overflow-y-auto">
         {runs.data.map((r) => (

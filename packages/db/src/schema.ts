@@ -14,6 +14,7 @@ import type {
   InterviewStage,
   JudgeResult,
   Language,
+  MarkKind,
   Minigame,
   PadFeedback,
   PadFormat,
@@ -637,6 +638,23 @@ export const minigameRuns = pgTable(
     index('minigame_runs_user_game_idx').on(t.userId, t.game, t.finishedAt.desc()),
     uniqueIndex('minigame_runs_user_client_idx').on(t.userId, t.clientId),
   ],
+);
+
+/** A user's star and note on a problem or a quiz question. PRIVATE to them: no one else, no prompt. */
+export const userMarks = pgTable(
+  'user_marks',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    kind: text('kind').$type<MarkKind>().notNull(),
+    /** The problem's slug or the question's id. */
+    itemId: text('item_id').notNull(),
+    starred: boolean('starred').notNull().default(false),
+    note: text('note').notNull().default(''),
+    updatedAt: tsz('updated_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.kind, t.itemId] })],
 );
 
 export const aiUsage = pgTable(

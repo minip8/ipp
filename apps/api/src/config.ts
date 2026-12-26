@@ -109,6 +109,7 @@ export interface Limits {
   editorReads: { userBurst: RateLimit; userDaily: RateLimit };
   editorRuns: { userBurst: RateLimit; userDaily: RateLimit };
   templateWrites: { userBurst: RateLimit; userDaily: RateLimit };
+  markWrites: { userBurst: RateLimit };
   lspSocketsPerUser: number;
   interviewerMessagesPerPad: number;
   quantInterviewerMessagesPerMinute: number;
@@ -181,6 +182,7 @@ export const DEFAULT_LIMITS: Limits = {
     userBurst: { limit: 30, windowSec: 60 },
     userDaily: { limit: 300, windowSec: 86_400 },
   },
+  markWrites: { userBurst: { limit: 60, windowSec: 60 } },
   drillRuns: {
     userBurst: { limit: 6, windowSec: 60 },
     userDaily: { limit: 200, windowSec: 86_400 },

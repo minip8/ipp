@@ -28,6 +28,8 @@ import { Kbd } from '@/components/ui/kbd';
 import { Spinner } from '@/components/ui/spinner';
 import { AiKeyPrompt } from '@/features/ai-key/ai-key-prompt';
 import { DeleteAttemptButton } from '@/features/delete-history/delete-attempt-button';
+import { Note } from '@/features/marks/note';
+import { StarButton } from '@/features/marks/star-button';
 import { api } from '@/lib/api';
 import { plural } from '@/lib/format';
 import { qk, useAiKey } from '@/lib/queries';
@@ -215,7 +217,10 @@ export function DiscussionFlow({ attempt }: { attempt: QuizAttempt }) {
       </div>
 
       <article className="mt-6 max-sm:mt-5" aria-labelledby={`q-${q.id}`}>
-        <QuestionHeader q={q} />
+        <div className="flex items-center justify-between gap-3">
+          <QuestionHeader q={q} />
+          <StarButton kind="question" id={q.id} className="-mr-2" />
+        </div>
         <h1 className="sr-only">
           Question {index + 1} of {qs.length}
         </h1>
@@ -250,6 +255,9 @@ export function DiscussionFlow({ attempt }: { attempt: QuizAttempt }) {
         {fb ? (
           <div className="mt-5">
             <FeedbackPanel q={q} feedback={fb} />
+            <div className="mt-3">
+              <Note kind="question" id={q.id} />
+            </div>
           </div>
         ) : needsKey ? (
           <AiKeyPrompt

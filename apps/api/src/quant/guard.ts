@@ -7,7 +7,7 @@
  * account in another, or someone else's device defeats it; the real control is the host, who is
  * watching. It never affects the host (the owner of the room), and it lifts as soon as the room
  * ends or the candidate leaves it (`DELETE /api/pads/:id` removes their membership), and in any
- * case `QUANT_INTERVIEW_GUARD_HOURS` after the room started: a host who never ends a room must
+ * case `INTERVIEW_GUARD_HOURS` after the room started: a host who never ends a room must
  * not keep a candidate out of their own quizzes for good. A guest cannot reach the quiz at all
  * (`requireAccount`), so this matters for candidates signed in with an account.
  */
@@ -16,11 +16,11 @@ import { and, eq, gt, ne } from '@ipp/db/orm';
 import type { Ctx } from '../context';
 import { conflict } from '../http/errors';
 
-const QUANT_INTERVIEW_GUARD_HOURS = 8;
+export const INTERVIEW_GUARD_HOURS = 8;
 
 const IN_QUANT_INTERVIEW = 'in_quant_interview';
 
-async function inQuantInterview(ctx: Ctx, userId: string): Promise<boolean> {
+export async function inQuantInterview(ctx: Ctx, userId: string): Promise<boolean> {
   const [row] = await ctx.db
     .select({ id: pads.id })
     .from(padMembers)
@@ -32,7 +32,7 @@ async function inQuantInterview(ctx: Ctx, userId: string): Promise<boolean> {
         eq(pads.kind, 'room'),
         eq(pads.format, 'quant'),
         eq(pads.status, 'active'),
-        gt(pads.startedAt, new Date(Date.now() - QUANT_INTERVIEW_GUARD_HOURS * 3_600_000)),
+        gt(pads.startedAt, new Date(Date.now() - INTERVIEW_GUARD_HOURS * 3_600_000)),
       ),
     )
     .limit(1);

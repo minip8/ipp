@@ -12,6 +12,7 @@ import { useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { CategoryBadge, DifficultyBadge } from '@/components/domain';
 import { Button } from '@/components/ui/button';
+import { StarButton } from '@/features/marks/star-button';
 import { pickToPractise } from '@/features/new/logic';
 import {
   libraryRow,
@@ -109,15 +110,18 @@ export function ProblemsView() {
                   Back to the list
                 </SkipLink>
               )}
-              <h2
-                ref={heading}
-                id="problem-card-heading"
-                tabIndex={-1}
-                className="font-medium text-base"
-                data-testid="selected-problem"
-              >
-                {current.title}
-              </h2>
+              <div className="flex items-start justify-between gap-2">
+                <h2
+                  ref={heading}
+                  id="problem-card-heading"
+                  tabIndex={-1}
+                  className="min-w-0 pt-1 font-medium text-base"
+                  data-testid="selected-problem"
+                >
+                  {current.title}
+                </h2>
+                <StarButton kind="problem" id={current.slug} className="-mr-1.5" />
+              </div>
               <div className="flex flex-wrap items-center gap-2">
                 <DifficultyBadge difficulty={current.difficulty} />
                 <CategoryBadge category={current.category} />

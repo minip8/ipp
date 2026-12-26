@@ -71,8 +71,9 @@ export function rememberedSession(): SessionKind | null {
 const get = (...paths: string[]): EarlyRequest[] => paths.map((path) => ({ path }));
 
 /** By this browser's days. */
-export const localRunDaysPath = () =>
-  `/local-runs/days?offsetMin=${-new Date().getTimezoneOffset()}`;
+const byDays = (path: string) => `${path}?offsetMin=${-new Date().getTimezoneOffset()}`;
+export const localRunDaysPath = () => byDays('/local-runs/days');
+export const progressPath = () => byDays('/progress');
 
 /** What a page asks for as soon as it shows, so only what it is sure to need. */
 export function earlyRequests(
@@ -98,11 +99,15 @@ export function earlyRequests(
     case 'settings':
       if (third) return [];
       return page(...(second === 'account' || second === 'editors' ? [`/${second}`] : []));
+    case 'progress':
+      return second ? [] : page(progressPath());
     case 'interviews':
       return second && !third ? page(`/interviews/${second}`) : [];
     case 'quiz':
       if (second === 'topics')
-        return third && !fourth ? page(`/quiz/topics/${third}/questions`, '/quiz/topics') : [];
+        return third && !fourth
+          ? page(`/quiz/topics/${third}/questions`, '/quiz/topics', '/marks?kind=question')
+          : [];
       // Not the attempt: an exam's time left holds for the moment it is read, and this would keep it.
       return second && !third ? page('/quiz/topics') : [];
     case 'software':
@@ -130,6 +135,7 @@ export function earlyRequests(
           '/problems',
           `/problems/${fourth}/local-runs`,
           '/progress/problems',
+          '/marks?kind=problem',
           '/pads',
         );
       if (third) return [];
@@ -141,7 +147,9 @@ export function earlyRequests(
           ? []
           : ['/quiz/roadmap', `/quiz/history?track=${first}&status=active`]),
         ...(first === 'software' ? ['/pads', localRunDaysPath()] : []),
-        ...(first === 'software' && view === 'problems' ? ['/problems', '/progress/problems'] : []),
+        ...(first === 'software' && view === 'problems'
+          ? ['/problems', '/progress/problems', '/marks?kind=problem']
+          : []),
         ...(first === 'quant' && view === 'games' ? ['/minigames', '/drill/runs'] : []),
       );
     default:

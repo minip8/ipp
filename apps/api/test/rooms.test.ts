@@ -475,10 +475,14 @@ describe('the clock of a practice pad', () => {
     const report = Report.parse((await c.get(`/api/pads/${pad.id}/report`)).json);
     expect(report.stats).toMatchObject({ plannedMin: 45, addedMin: 20 });
     const playback = Playback.parse((await c.get(`/api/pads/${pad.id}/playback`)).json);
-    expect(playback.extensions.map((e) => e.event)).toEqual([
-      { type: 'extended', minutes: 10, durationMin: 55 },
-      { type: 'extended', minutes: 10, durationMin: 65 },
-    ]);
+    // Two at the same moment may be listed either way round.
+    expect(playback.extensions.map((e) => e.event)).toHaveLength(2);
+    expect(playback.extensions.map((e) => e.event)).toEqual(
+      expect.arrayContaining([
+        { type: 'extended', minutes: 10, durationMin: 55 },
+        { type: 'extended', minutes: 10, durationMin: 65 },
+      ]),
+    );
     expect(playback.events.some((e) => e.event.type === 'extended')).toBe(false);
   });
 

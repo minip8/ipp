@@ -83,3 +83,6 @@ export type PadAssessment = z.infer<typeof PadAssessment>;
 
 export const reportedInAssessment = (p: Pick<ProblemSummary, 'companies'>): boolean =>
   p.companies.some((c) => c.round === 'oa' && c.match === 'reported');
+
+/** How many mock assessments the list goes back. */
+export const ASSESSMENTS_SHOWN = 20;

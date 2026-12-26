@@ -136,6 +136,7 @@ describe('the address', () => {
     status: 'new',
     company: 'imc',
     includeSimilar: true,
+    starred: true,
     sort: 'difficulty',
   };
 
@@ -185,6 +186,8 @@ describe('what to do next', () => {
   it('keeps the place of a problem that working on it took out of the list', () => {
     const untried = list({ status: 'new', category: 'dsa' });
     expect(nextProblem(LIB, 'course-schedule', progress, untried)?.slug).toBe('word-ladder');
+    const starred = list({ only: new Set(['number-of-islands']) });
+    expect(nextProblem(LIB, 'course-schedule', progress, starred)?.slug).toBe('number-of-islands');
   });
 
   it('is of the same category for a problem that is not in the list, or without one', () => {

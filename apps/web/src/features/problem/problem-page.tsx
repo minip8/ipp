@@ -9,6 +9,9 @@ import { EmptyState, ErrorState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Note } from '@/features/marks/note';
+import { StarButton } from '@/features/marks/star-button';
+import { useMarks } from '@/features/marks/use-marks';
 import {
   ALL,
   activityMap,
@@ -40,6 +43,8 @@ const NAV_LINK = 'inline-flex items-center gap-1 text-sm text-fg-muted hover:tex
 /** The list this tab's library last showed, if any, and what comes after the problem in it. */
 function useLibraryList(slug: string, progress: ReturnType<typeof useProblemProgress>) {
   const problems = useQuery({ queryKey: qk.problems({}), queryFn: () => api.problems() });
+  const marks = useMarks('problem');
+  const waiting = progress.isLoading || marks.query.isLoading;
   const [list, setList] = useState<
     { address: LibraryAddress; filters: LibraryFilters; sort: ProblemSort } | null | undefined
   >();
@@ -54,19 +59,23 @@ function useLibraryList(slug: string, progress: ReturnType<typeof useProblemProg
     );
   }, []);
   const next = useMemo(() => {
-    if (list === undefined || !problems.data || progress.isLoading) return null;
+    if (list === undefined || !problems.data || waiting) return null;
     return nextProblem(
       problems.data,
       slug,
       progressMap(progress.data),
       list && {
         // Without the progress there is no telling which problems a status means.
-        filters: progress.data ? list.filters : { ...list.filters, status: ALL },
+        filters: {
+          ...list.filters,
+          ...(progress.data ? {} : { status: ALL }),
+          only: list.address.starred ? marks.starred : undefined,
+        },
         sort: list.sort,
         activity: activityMap(progress.data),
       },
     );
-  }, [list, problems.data, progress.isLoading, progress.data, slug]);
+  }, [list, problems.data, waiting, progress.data, marks.starred, slug]);
   return { address: list?.address, next };
 }
 
@@ -77,7 +86,10 @@ function Problem({ problem, status }: { problem: ProblemDetail; status: ProblemS
   return (
     <>
       <header className="mt-2">
-        <h1 className="text-xl font-semibold tracking-tight">{problem.title}</h1>
+        <div className="flex items-start justify-between gap-2 lg:justify-start">
+          <h1 className="min-w-0 text-xl font-semibold tracking-tight">{problem.title}</h1>
+          <StarButton kind="problem" id={problem.slug} className="-my-0.5 max-sm:-mt-1.5" />
+        </div>
         <ProblemBadges problem={problem} className="mt-2" />
       </header>
       <div className="mt-6 grid items-start gap-6 max-lg:pb-16 lg:grid-cols-[minmax(0,1fr)_340px]">
@@ -91,6 +103,9 @@ function Problem({ problem, status }: { problem: ProblemDetail; status: ProblemS
               <SolveActions problem={problem} solve={solve} />
             </Card>
           </div>
+          <Card className="p-4 empty:hidden">
+            <Note kind="problem" id={problem.slug} />
+          </Card>
           <OpenInEditor slug={problem.slug} />
           <Attempts slug={problem.slug} />
           <LocalRuns slug={problem.slug} />

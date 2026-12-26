@@ -43,6 +43,7 @@ const PAGES = [
   `/pads/${ENDED_PAD_ID}/report`,
   '/settings/account',
   '/settings/editors',
+  '/progress',
 ];
 
 /** What was asked for, once nothing new has come for a while. */

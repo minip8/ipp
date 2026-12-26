@@ -19,6 +19,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
 import { Spinner } from '@/components/ui/spinner';
 import { DeleteAttemptButton } from '@/features/delete-history/delete-attempt-button';
+import { Note } from '@/features/marks/note';
+import { StarButton } from '@/features/marks/star-button';
 import { formatDuration, formatPercent, humanize, plural } from '@/lib/format';
 import { isOpening } from '@/lib/queries';
 import { interviewsHref, practiceHref } from '@/lib/track';
@@ -200,12 +202,14 @@ function ReviewItem({
               <MathMarkdown className="text-sm">{f.explanation}</MathMarkdown>
             </div>
           )}
+          <Note kind="question" id={q.id} />
           <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-fg-subtle">
             {f && <span>{GRADED_BY_LABEL[f.gradedBy]}</span>}
             <SourceLink href={questionHref(q.topic, q.id)} className="text-fg-muted hover:text-fg">
               Open in the question bank
             </SourceLink>
             <ReportLink q={q} />
+            <StarButton kind="question" id={q.id} className="-my-2 -ml-2" />
           </p>
         </div>
       )}

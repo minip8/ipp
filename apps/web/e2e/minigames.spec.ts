@@ -94,7 +94,8 @@ test('a game page shows the mode, its rules, the best to beat and the history', 
     JSON.stringify({ 'digit-span': 'sorted' }),
   );
   await page.reload();
-  await expect(page.getByRole('radio', { name: /Sorted/ })).toBeChecked();
+  // The history has a "Sorted" of its own, once it has loaded.
+  await expect(page.getByRole('radio', { name: /^Sorted Type/ })).toBeChecked();
 });
 
 test('a finished run is recorded with the score the server computes, and can set a best', async ({

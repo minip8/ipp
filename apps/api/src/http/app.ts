@@ -17,6 +17,7 @@ import { drillRoutes } from '../routes/drill';
 import { editorRoutes } from '../routes/editors';
 import { interviewTemplateRoutes } from '../routes/interview-templates';
 import { interviewRoutes } from '../routes/interviews';
+import { markRoutes } from '../routes/marks';
 import { minigameRoutes } from '../routes/minigames';
 import { miscRoutes } from '../routes/misc';
 import { padRoutes } from '../routes/pads';
@@ -223,6 +224,7 @@ export function createHttpApp(ctx: Ctx): Hono<Env> {
   app.route('/api', interviewRoutes(ctx));
   app.route('/api', assessmentRoutes(ctx));
   app.route('/api', interviewTemplateRoutes(ctx));
+  app.route('/api', markRoutes(ctx));
 
   app.notFound((c) => c.json(new HttpError(404, 'not_found', 'Not found').toBody(), 404));
   app.onError((err, c) => {

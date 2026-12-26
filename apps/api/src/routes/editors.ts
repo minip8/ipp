@@ -46,11 +46,11 @@ import {
 import { insertPad, padCreateLimit } from '../pads/create';
 import { assertLanguageOffered } from '../pads/service';
 import { problemProgress } from '../problems/progress';
+import { INTERVIEW_GUARD_HOURS } from '../quant/guard';
 import { seedWithCode } from '../realtime/collab';
 import { padView, problemSummary } from '../views';
 
 const UUID = /^[0-9a-f-]{36}$/i;
-const INTERVIEW_GUARD_HOURS = 8;
 
 const runView = (r: Omit<typeof localRuns.$inferSelect, 'source'>): LocalRun => ({
   id: r.id,

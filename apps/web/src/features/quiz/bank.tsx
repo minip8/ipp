@@ -31,6 +31,9 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { AiKeyPrompt } from '@/features/ai-key/ai-key-prompt';
+import { Note } from '@/features/marks/note';
+import { StarButton } from '@/features/marks/star-button';
+import { useMarks } from '@/features/marks/use-marks';
 import { ApiRequestError, api } from '@/lib/api';
 import { formatRelative, humanize, plural } from '@/lib/format';
 import { usePageTitle } from '@/lib/page-title';
@@ -50,8 +53,6 @@ import {
   entryQuestion,
   filterItems,
   itemWithFeedback,
-  matches,
-  matchesQuery,
   neighbours,
   nextToPractise,
   normalizeQuery,
@@ -141,8 +142,8 @@ export function QuestionBank({ topic }: { topic: string }) {
   const params = useSearchParams();
   const search = useSearchText(SEARCH_PARAM);
   const query = search.text;
-  const { difficulty, type, status } = parseFilters(params);
-  const filters = { difficulty, type, status, q: query.trim() };
+  const { difficulty, type, status, starred } = parseFilters(params);
+  const filters = { difficulty, type, status, starred, q: query.trim() };
   const selected = params.get('question');
   const subtopicParam = params.get('subtopic');
   const bank = useQuery({ queryKey: qk.quizBank(topic), queryFn: () => api.quizBank(topic) });
@@ -157,19 +158,27 @@ export function QuestionBank({ topic }: { topic: string }) {
   const me = useMe();
   const kept = useMemo(() => bankDrafts(me.data?.id), [me.data?.id]);
 
+  const marks = useMarks('question');
+  // Without them there is no telling which questions these are.
+  const only = starred ? marks.starred : undefined;
+  const pending = bank.isPending || (starred && marks.query.isLoading);
+
   const items = bank.data?.items ?? [];
   const list = useMemo(
-    () => filterItems(items, { difficulty, type, status, q: query }, keep),
-    [items, difficulty, type, status, keep, query],
+    () => filterItems(items, { difficulty, type, status, q: query }, keep, only),
+    [items, difficulty, type, status, keep, query, only],
   );
   const counts = useMemo(
     () =>
       statusCounts(
-        items.filter(
-          (i) => matches(i, { difficulty, type, status: 'all' }) && matchesQuery(i, query),
-        ),
+        filterItems(items, { difficulty, type, status: 'all', q: query }, undefined, only),
       ),
-    [items, difficulty, type, query],
+    [items, difficulty, type, query, only],
+  );
+  const starredCount = useMemo(
+    () =>
+      filterItems(items, { difficulty, type, status, q: query }, undefined, marks.starred).length,
+    [items, difficulty, type, status, query, marks.starred],
   );
   const overall = useMemo(() => statusCounts(items), [items]);
   const summaries = useMemo(() => summariseSubtopics(items, list), [items, list]);
@@ -208,7 +217,7 @@ export function QuestionBank({ topic }: { topic: string }) {
       if (mode === 'push') write(query);
       const q = (next.q ?? query).trim();
       const address = bankSearch(
-        { ...(next.filters ?? { difficulty, type, status }), q },
+        { ...(next.filters ?? { difficulty, type, status, starred }), q },
         next.question === undefined ? selected : next.question,
         next.subtopic === undefined ? subtopicParam : next.subtopic,
       );
@@ -217,11 +226,11 @@ export function QuestionBank({ topic }: { topic: string }) {
       else window.history.replaceState(null, '', url);
       write(q);
     },
-    [difficulty, type, status, selected, subtopicParam, query, write],
+    [difficulty, type, status, starred, selected, subtopicParam, query, write],
   );
   const setFilters = ({ q, ...patch }: Partial<BankFilters>) => {
     setKeep(new Set(selected ? [selected] : []));
-    navigate({ filters: { difficulty, type, status, ...patch }, q }, 'replace');
+    navigate({ filters: { difficulty, type, status, starred, ...patch }, q }, 'replace');
   };
   const searchFor = (text: string) => {
     search.setText(text);
@@ -231,7 +240,11 @@ export function QuestionBank({ topic }: { topic: string }) {
     else setKeep(new Set(selected ? [selected] : []));
   };
   const narrowed =
-    difficulty !== 'all' || type !== 'all' || status !== 'all' || normalizeQuery(query) !== '';
+    difficulty !== 'all' ||
+    type !== 'all' ||
+    status !== 'all' ||
+    only !== undefined ||
+    normalizeQuery(query) !== '';
   const clear = narrowed
     ? () => {
         search.setText('');
@@ -280,10 +293,10 @@ export function QuestionBank({ topic }: { topic: string }) {
   );
 
   const title = bank.data?.topic.title ?? humanize(topic);
-  const loaded = bank.isSuccess && items.length > 0;
+  const loaded = bank.isSuccess && !pending && items.length > 0;
   const missing = loaded && Boolean(selected) && !item;
   // Beside-the-list layout: the list and the question each scroll, the page itself does not.
-  const split = bank.isPending ? Boolean(selected || subtopicParam) : loaded && view !== 'overview';
+  const split = pending ? Boolean(selected || subtopicParam) : loaded && view !== 'overview';
   const firstOpen = nextToPractise(list, null);
 
   return (
@@ -392,7 +405,7 @@ export function QuestionBank({ topic }: { topic: string }) {
         </header>
       )}
 
-      {bank.isPending ? (
+      {pending ? (
         split ? (
           <PaneSkeleton />
         ) : (
@@ -445,6 +458,7 @@ export function QuestionBank({ topic }: { topic: string }) {
             filters={filters}
             query={query}
             counts={counts}
+            starredCount={marks.starred && starredCount}
             onChange={setFilters}
             onQuery={searchFor}
             onSubmit={
@@ -471,13 +485,15 @@ export function QuestionBank({ topic }: { topic: string }) {
                     )
                   }
                 >
-                  {normalizeQuery(query)
-                    ? 'Try other words, or clear the search and filters.'
-                    : status === 'missed'
-                      ? 'Nothing to revisit with these filters.'
-                      : status === 'new'
-                        ? 'You have answered every question that matches.'
-                        : 'Try a different difficulty or question type.'}
+                  {only?.size === 0
+                    ? 'Star a question to keep it here.'
+                    : normalizeQuery(query)
+                      ? 'Try other words, or clear the search and filters.'
+                      : status === 'missed'
+                        ? 'Nothing to revisit with these filters.'
+                        : status === 'new'
+                          ? 'You have answered every question that matches.'
+                          : 'Try a different difficulty or question type.'}
                 </EmptyState>
               </div>
             ) : (
@@ -802,6 +818,7 @@ function QuestionPane({
             </span>
           )}
         </span>
+        <StarButton kind="question" id={q.id} className="max-sm:size-9" />
       </div>
 
       <div className="mt-5">
@@ -879,6 +896,7 @@ function QuestionPane({
                 submit.mutate({ ...r, selfGrade: g });
               }}
             />
+            <Note kind="question" id={q.id} />
           </div>
         )}
 

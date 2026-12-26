@@ -17,6 +17,7 @@ export interface BankFilters {
   difficulty: DifficultyFilter;
   type: TypeFilter;
   status: StatusFilter;
+  starred: boolean;
   /** The words searched for, as `matchesQuery` reads them. */
   q: string;
 }
@@ -27,6 +28,7 @@ export const DEFAULT_FILTERS: BankFilters = {
   difficulty: 'all',
   type: 'all',
   status: 'all',
+  starred: false,
   q: '',
 };
 
@@ -42,6 +44,7 @@ export function parseFilters(params: Pick<URLSearchParams, 'get'>): BankFilters 
     difficulty: oneOf(DIFFICULTIES, params.get('difficulty')),
     type: oneOf(TYPES, params.get('type')),
     status: oneOf(STATUSES, params.get('status')),
+    starred: params.get('starred') === '1',
     q: (params.get(SEARCH_PARAM) ?? '').trim().slice(0, QUIZ_SEARCH_MAX_CHARS),
   };
 }
@@ -54,6 +57,7 @@ export function bankSearch(
   const p = new URLSearchParams();
   if (filters.q) p.set(SEARCH_PARAM, filters.q);
   if (filters.status !== 'all') p.set('status', filters.status);
+  if (filters.starred) p.set('starred', '1');
   if (filters.difficulty !== 'all') p.set('difficulty', filters.difficulty);
   if (filters.type !== 'all') p.set('type', filters.type);
   if (question) p.set('question', question);
@@ -86,7 +90,7 @@ function statusGroup(s: QuizQuestionStatus): Exclude<StatusFilter, 'all'> {
   return s === 'correct' ? 'correct' : 'missed';
 }
 
-export function matches(item: QuizBankItem, f: Omit<BankFilters, 'q'>): boolean {
+export function matches(item: QuizBankItem, f: Omit<BankFilters, 'q' | 'starred'>): boolean {
   const q = item.question;
   return (
     (f.difficulty === 'all' || q.difficulty === f.difficulty) &&
@@ -112,10 +116,15 @@ export function matchesQuery(item: QuizBankItem, query: string): boolean {
 
 export function filterItems(
   items: QuizBankItem[],
-  f: BankFilters,
+  f: Omit<BankFilters, 'starred'>,
   keep: ReadonlySet<string> = new Set(),
+  only?: ReadonlySet<string>,
 ): QuizBankItem[] {
-  return items.filter((i) => keep.has(i.question.id) || (matches(i, f) && matchesQuery(i, f.q)));
+  return items.filter(
+    (i) =>
+      keep.has(i.question.id) ||
+      ((!only || only.has(i.question.id)) && matches(i, f) && matchesQuery(i, f.q)),
+  );
 }
 
 interface SubtopicGroup {

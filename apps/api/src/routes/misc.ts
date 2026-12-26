@@ -1,6 +1,7 @@
 import {
   Difficulty,
   ProblemCategory,
+  ProgressQuery,
   SetTrackRequest,
   type SetTrackResponse,
   Slug,
@@ -15,6 +16,7 @@ import { type Env, parseBody, requireAccount, requireUser } from '../http/app';
 import { badRequest, notFound, rateLimited } from '../http/errors';
 import { padForMember } from '../pads/service';
 import { problemProgress } from '../problems/progress';
+import { progressOf } from '../progress/service';
 import { problemDetail, problemSummary } from '../views';
 
 export function miscRoutes(ctx: Ctx) {
@@ -105,6 +107,13 @@ export function miscRoutes(ctx: Ctx) {
   r.get('/progress/problems', async (c) => {
     const user = requireAccount(c);
     return c.json(await problemProgress(ctx, user.id));
+  });
+
+  r.get('/progress', async (c) => {
+    const user = requireAccount(c);
+    const query = ProgressQuery.safeParse(c.req.query());
+    if (!query.success) throw badRequest('That is not a UTC offset', 'validation_error');
+    return c.json(await progressOf(ctx, user.id, query.data.offsetMin));
   });
 
   r.get('/problems/:slug', async (c) => {
