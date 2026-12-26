@@ -78,6 +78,8 @@ let over = false;
 
 /** Said once and whole. Reading out the parts as they change would repeat them again and again. */
 function announce(text: string): void {
+  // What comes before the panel is filled comes again with it.
+  if (!session) return;
   const said = $('announce');
   // What replaces another too soon is all that is heard.
   while (said.childElementCount > 4) said.firstElementChild?.remove();
@@ -368,7 +370,7 @@ window.addEventListener('message', (event: MessageEvent<ToPanel>) => {
       next.hidden = true;
       finish.hidden = agent === null;
       setDisabled('finish', false);
-      finish.textContent = 'Finish and get feedback';
+      finish.textContent = 'Finish';
       if (m.ended) end(false);
       setClock(m.clock);
       $('title').textContent = m.title;

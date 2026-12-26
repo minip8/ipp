@@ -200,6 +200,12 @@ export function testView(
   };
 }
 
+/** Without its input, which stands in the box right above. */
+const customView = (view: TestView): TestView => ({
+  ...view,
+  rows: view.rows.filter(([label]) => label !== 'Input' && label !== 'Calls'),
+});
+
 const failed = (t: { verdict: TestVerdict }) => t.verdict !== 'pass' && t.verdict !== 'skipped';
 
 export function runView(
@@ -229,7 +235,11 @@ export function runView(
     ].map((text) => located(text, file)),
     tests: run.tests.flatMap((t) => {
       if (custom && !t.hidden)
-        return [testView('Your test', problem.signature, { ...custom, expected: null }, t, file)];
+        return [
+          customView(
+            testView('Your test', problem.signature, { ...custom, expected: null }, t, file),
+          ),
+        ];
       const at = samples.findIndex((s) => s.id === t.id);
       const test = samples[at];
       if (t.hidden || !test || !failed(t)) return [];

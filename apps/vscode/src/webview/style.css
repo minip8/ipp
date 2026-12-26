@@ -84,6 +84,10 @@ pre code {
   max-height: none;
   min-height: 4rem;
 }
+/* The box would leave no room for what the solution returned. */
+body:not(.sized-tests) #tests:has(#custom:not([hidden])) {
+  max-height: 60vh;
+}
 .solo.sized-problem #tests {
   max-height: none;
 }
