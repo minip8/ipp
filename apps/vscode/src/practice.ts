@@ -2,14 +2,21 @@
 import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { type JudgeTestResult, type Language, parseDiagnostics, type Run } from '@ipp/contracts';
+import {
+  type CustomTest,
+  type JudgeTestResult,
+  type Language,
+  parseDiagnostics,
+  type Run,
+} from '@ipp/contracts';
 import MarkdownIt from 'markdown-it';
 import * as vscode from 'vscode';
+import { CustomTestError, customText, parseCustom } from './custom';
 import { feedbackMarkdown } from './feedback';
 import { AcpModelClient } from './interviewer/acp-model';
 import { AGENTS, type AgentId, type AgentLaunch } from './interviewer/agents';
 import { explain } from './interviewer/trouble';
-import type { FromPanel, ToPanel, Trouble } from './messages';
+import type { FromPanel, RunKind, ToPanel, Trouble } from './messages';
 import { MissingTool } from './missing';
 import type { BundledProblem } from './problem';
 import { aboutView, hiddenTest, type RunView, runView } from './results';
@@ -107,7 +114,9 @@ export class Practice {
     this.panel.webview.options = options;
     this.model = this.connect(agent);
     this.session = this.open(restore);
-    if (this.session.runs[0]) this.shown = runView(this.session.runs[0], problem, basename(file));
+    // What a test of the user's own asked for is not kept.
+    const last = this.session.runs.find((r) => r.mode !== 'custom');
+    if (last) this.shown = runView(last, problem, basename(file));
     if (!restore) host.sessions.create(problem, this.state());
     this.subscriptions.push(
       this.panel.onDidDispose(() => {
@@ -239,6 +248,9 @@ export class Practice {
       case 'run':
         await this.run(m.mode);
         break;
+      case 'custom':
+        await this.runCustom(m.text);
+        break;
       case 'stop':
         this.stopRun();
         break;
@@ -284,12 +296,14 @@ export class Practice {
   /** Everything the panel shows. It asks again when it is moved to another window. */
   private fill(): void {
     const { session } = this;
+    const first = this.problem.tests.find((t) => !t.hidden) ?? { ctorArgs: [], calls: [] };
     this.post({
       type: 'init',
       title: this.problem.title,
       difficulty: this.problem.difficulty,
       statementHtml: markdown.render(this.problem.statement),
       about: aboutView(this.problem, this.language),
+      custom: customText(this.problem.signature, first),
       agent: this.agent === 'none' ? null : AGENTS[this.agent].label,
       session: this.id,
       ended: session.ended,
@@ -534,11 +548,26 @@ export class Practice {
     this.running?.abort();
   }
 
-  async run(mode: 'samples' | 'submit'): Promise<void> {
+  private async runCustom(text: string): Promise<void> {
+    let test: CustomTest;
+    try {
+      test = parseCustom(this.problem.signature, text);
+    } catch (err) {
+      if (!(err instanceof CustomTestError)) throw err;
+      this.post({ type: 'customError', text: err.message });
+      return;
+    }
+    this.post({ type: 'customError', text: null });
+    await this.run('custom', test);
+  }
+
+  async run(mode: RunKind, custom?: CustomTest): Promise<void> {
     if (this.running) return;
     this.missing = null;
     if (!this.panel.visible) this.panel.reveal(undefined, true);
-    const tests = this.problem.tests.filter((t) => mode === 'submit' || !t.hidden);
+    const tests = custom
+      ? [{ id: 'custom', ...custom, expected: null }]
+      : this.problem.tests.filter((t) => mode === 'submit' || !t.hidden);
     this.running = new AbortController();
     const onProgress = (done: number, total: number, stage: string | null = null) => {
       this.progress = { done, total, stage };
@@ -566,7 +595,7 @@ export class Practice {
       });
       this.results = result.tests;
       run = this.session.runFinished(result, mode);
-      this.shown = runView(run, this.problem, basename(this.file));
+      this.shown = runView(run, this.problem, basename(this.file), custom);
       this.mark(run, source);
       this.post({ type: 'run', run: this.shown });
     } catch (err) {
@@ -583,7 +612,8 @@ export class Practice {
       this.running = null;
       this.host.changed();
     }
-    this.synced(await this.host.record(run, source));
+    // The website keeps only runs of the problem's own tests.
+    if (mode !== 'custom') this.synced(await this.host.record(run, source));
   }
 
   synced(s: SyncState): void {
@@ -654,7 +684,8 @@ function page(webview: vscode.Webview, dist: vscode.Uri): string {
 <section id="problem"><h1 id="title"></h1><span id="difficulty" class="difficulty"></span><div id="statement"></div><div id="about"></div></section>
 <div id="split-problem" class="split" role="separator" tabindex="0" aria-orientation="horizontal" aria-label="Height of the problem" aria-controls="problem"></div>
 <section id="tests">
-<div class="bar"><button id="samples">Run samples</button><button id="submit">Submit</button><button id="stop" class="quiet" hidden>Stop</button><button id="finish" class="quiet" hidden>Finish and get feedback</button></div>
+<div class="bar"><button id="samples">Run samples</button><button id="submit">Submit</button><button id="own" class="quiet" aria-expanded="false" aria-controls="custom">Custom test</button><button id="stop" class="quiet" hidden>Stop</button><button id="finish" class="quiet" hidden>Finish and get feedback</button></div>
+<form id="custom" hidden><label for="custom-input">Your own test, with values in JSON</label><textarea id="custom-input" rows="3" spellcheck="false"></textarea><p id="custom-error" role="alert"></p><button id="run-custom">Run this test</button></form>
 <div id="results" aria-live="polite"></div>
 <p id="saved" aria-live="polite"></p>
 </section>

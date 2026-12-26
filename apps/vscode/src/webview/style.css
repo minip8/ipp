@@ -19,11 +19,6 @@ main {
 .solo.sized-problem main {
   grid-template-rows: minmax(4rem, var(--problem)) auto minmax(6rem, 1fr);
 }
-.sized-tests:not(.solo) #tests {
-  height: var(--tests);
-  max-height: none;
-  min-height: 4rem;
-}
 .split {
   border-top: 1px solid var(--vscode-panel-border, var(--vscode-contrastBorder));
   cursor: ns-resize;
@@ -83,6 +78,11 @@ pre code {
 }
 .solo #tests {
   max-height: 60vh;
+}
+.sized-tests:not(.solo) #tests {
+  height: var(--tests);
+  max-height: none;
+  min-height: 4rem;
 }
 .solo.sized-problem #tests {
   max-height: none;
@@ -221,6 +221,24 @@ textarea:focus-visible {
 }
 #trouble .verdict {
   margin: 0 0 0.5rem;
+}
+#custom {
+  align-items: start;
+  border: 0;
+  flex-direction: column;
+  padding: 0.5rem 0 0;
+}
+#custom textarea {
+  align-self: stretch;
+  flex: none;
+  font-family: var(--vscode-editor-font-family);
+  resize: vertical;
+}
+#custom-error {
+  margin: 0;
+}
+#custom-error:empty {
+  display: none;
 }
 form {
   display: flex;

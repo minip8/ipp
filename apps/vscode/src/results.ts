@@ -4,6 +4,7 @@
  */
 import { resultsEqual } from '@ipp/content/compare';
 import {
+  type CustomTest,
   type Json,
   type JudgeTestResult,
   type Language,
@@ -12,10 +13,10 @@ import {
   type ProblemSignature,
   type Run,
   type RunVerdict,
-  type TestCase,
   type TestVerdict,
   tyName,
 } from '@ipp/contracts';
+import { customText } from './custom';
 import type { BundledProblem } from './problem';
 
 const MAX_CHARS = 20_000;
@@ -28,6 +29,8 @@ export type Text = string | (string | { text: string; line: number; column: numb
 export interface TestView {
   title: string;
   rows: [label: string, text: Text][];
+  /** The same test, to change and run again. */
+  copy?: string;
 }
 
 export interface RunView {
@@ -140,7 +143,7 @@ type Result = Pick<JudgeTestResult, 'verdict' | 'actual' | 'stdout' | 'stderr' |
 export function testView(
   name: string,
   signature: ProblemSignature,
-  test: TestCase,
+  test: CustomTest & { expected: Json[] | null },
   result: Result | null,
   file: string,
 ): TestView {
@@ -151,7 +154,7 @@ export function testView(
           (c, i) =>
             !resultsEqual(
               result.actual?.[i] ?? null,
-              test.expected[i] ?? null,
+              test.expected?.[i] ?? null,
               method(c.method)?.compare ?? 'exact',
             ),
         )
@@ -164,23 +167,25 @@ export function testView(
       'Input',
       (test.calls[0]?.args ?? []).map((a, i) => `${params[i]?.name} = ${json(a)}`).join('\n'),
     ]);
-    rows.push(['Expected', json(test.expected[0])]);
-    if (result?.actual) rows.push(['Got', json(result.actual[0])]);
+    if (test.expected) rows.push(['Expected', json(test.expected[0])]);
+    if (result?.actual) rows.push([test.expected ? 'Got' : 'Returned', json(result.actual[0])]);
   } else {
     const calls = test.calls.map((c) => `${c.method}(${list(c.args)})`);
     const made = wrong < 0 ? calls : calls.slice(0, wrong + 1);
     const start = `${signature.className}(${list(test.ctorArgs)})`;
     rows.push(['Calls', shorten([start, ...made]).join('\n')]);
     if (wrong >= 0) {
-      rows.push(['Expected from the last', json(test.expected[wrong])]);
+      rows.push(['Expected from the last', json(test.expected?.[wrong])]);
       rows.push(['Got', json(result?.actual?.[wrong])]);
     } else {
+      const values = test.expected ?? result?.actual;
       const returned = calls.flatMap((c, i) =>
-        method(test.calls[i]?.method ?? '')?.returns === 'void'
+        !values || method(test.calls[i]?.method ?? '')?.returns === 'void'
           ? []
-          : [`${c} returns ${json(test.expected[i])}`],
+          : [`${c} returns ${json(values[i])}`],
       );
-      rows.push(['Expected', shorten(returned).join('\n')]);
+      if (values)
+        rows.push([test.expected ? 'Expected' : 'Returned', shorten(returned).join('\n')]);
     }
   }
   if (result) {
@@ -201,26 +206,30 @@ export function runView(
   run: Run,
   problem: Pick<BundledProblem, 'signature' | 'tests'>,
   file: string,
+  custom?: CustomTest,
 ): RunView {
-  const ok = run.verdict === 'accepted';
+  const ok = run.verdict === 'accepted' || run.verdict === 'ok';
   const submitted = run.mode === 'submit';
   const samples = problem.tests.filter((t) => !t.hidden);
   const hidden = problem.tests.filter((t) => t.hidden);
   const slowest = Math.max(0, ...run.tests.map((t) => t.timeMs));
-  const title = ok && !submitted ? 'Samples passed' : RUN_TITLE[run.verdict ?? 'internal_error'];
+  const verdict = RUN_TITLE[run.verdict ?? 'internal_error'];
+  const title = ok && !submitted && !custom ? 'Samples passed' : verdict;
   return {
     ok,
     submitted,
     title: [
       title,
-      ...(run.total > 0 ? [`: ${run.passed} of ${run.total} passed`] : []),
-      ...(ok ? [`, slowest ${time(slowest)}`] : []),
+      ...(run.total > 0 && !custom ? [`: ${run.passed} of ${run.total} passed`] : []),
+      ...(ok ? [custom ? ` in ${time(slowest)}` : `, slowest ${time(slowest)}`] : []),
     ].join(''),
     output: [
       ...(run.compile && !run.compile.ok ? [run.compile.output] : []),
       ...(run.message ? [run.message] : []),
     ].map((text) => located(text, file)),
     tests: run.tests.flatMap((t) => {
+      if (custom && !t.hidden)
+        return [testView('Your test', problem.signature, { ...custom, expected: null }, t, file)];
       const at = samples.findIndex((s) => s.id === t.id);
       const test = samples[at];
       if (t.hidden || !test || !failed(t)) return [];
@@ -245,5 +254,9 @@ export function hiddenTest(
   const test = problem.tests.filter((t) => t.hidden)[nth - 1];
   if (!test) return null;
   const result = results.find((r) => r.id === test.id) ?? null;
-  return testView(`Hidden test ${nth}`, problem.signature, test, result, file);
+  const copy = customText(problem.signature, test);
+  return {
+    ...testView(`Hidden test ${nth}`, problem.signature, test, result, file),
+    ...(copy.length <= MAX_CHARS ? { copy } : {}),
+  };
 }

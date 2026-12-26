@@ -2,6 +2,8 @@
 import type { Message, ReportAssessment } from '@ipp/contracts';
 import type { AboutView, RunView, TestView } from './results';
 
+export type RunKind = 'samples' | 'submit' | 'custom';
+
 /** Why the interviewer said nothing, and what can be done about it. */
 export interface Trouble {
   text: string;
@@ -18,6 +20,8 @@ export type ToPanel =
       /** Rendered with HTML in the source disabled. */
       statementHtml: string;
       about: AboutView;
+      /** A test to start one's own from. */
+      custom: string;
       /** Null without an interviewer. */
       agent: string | null;
       /** Kept by the webview, so VS Code can bring the panel back after a reload. */
@@ -33,7 +37,9 @@ export type ToPanel =
   | { type: 'running'; done: number; total: number; stage: string | null }
   | { type: 'run'; run: RunView }
   /** `fixable`: something is not installed. */
-  | { type: 'runFailed'; mode: 'samples' | 'submit'; text: string; fixable: boolean }
+  | { type: 'runFailed'; mode: RunKind; text: string; fixable: boolean }
+  /** Null: there is nothing wrong with it. */
+  | { type: 'customError'; text: string | null }
   | { type: 'revealed'; nth: number; test: TestView }
   | { type: 'saved'; text: string; signIn: boolean }
   | { type: 'finishing' }
@@ -45,6 +51,7 @@ export type FromPanel =
   | { type: 'ready' }
   | { type: 'say'; text: string }
   | { type: 'run'; mode: 'samples' | 'submit' }
+  | { type: 'custom'; text: string }
   | { type: 'stop' }
   | { type: 'fix'; with: 'install' | 'settings' }
   | { type: 'reveal'; nth: number }

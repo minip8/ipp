@@ -109,6 +109,16 @@ const nextSteps = () => [
   button('See it on the website', () => send({ type: 'next', what: 'site' })),
 ];
 
+const own = $('own');
+const custom = $('custom');
+const customInput = $<HTMLTextAreaElement>('custom-input');
+function openCustom(open: boolean): void {
+  custom.hidden = !open;
+  own.ariaExpanded = String(open);
+  if (open) customInput.focus();
+}
+const runCustom = () => send({ type: 'custom', text: customInput.value });
+
 function showTest(t: TestView): HTMLElement {
   const box = el('div', '', 'test');
   box.append(el('b', t.title));
@@ -201,6 +211,14 @@ function showRevealed(nth: number, test: TestView): void {
   const shown = $('revealed');
   if (!shown) return;
   shown.replaceChildren(showTest(test));
+  const { copy } = test;
+  if (copy !== undefined)
+    shown.append(
+      button('Copy to custom test', () => {
+        customInput.value = copy;
+        openCustom(true);
+      }),
+    );
   shown.scrollIntoView({ block: 'nearest' });
   for (const chip of results.querySelectorAll('[id^=hidden-]'))
     chip.ariaPressed = String(chip.id === `hidden-${nth}`);
@@ -242,6 +260,7 @@ function showTrouble(t: Extract<ToPanel, { type: 'trouble' }>['trouble']): void 
 function busy(running: boolean): void {
   $<HTMLButtonElement>('samples').disabled = running;
   $<HTMLButtonElement>('submit').disabled = running;
+  $<HTMLButtonElement>('run-custom').disabled = running;
   $('stop').hidden = !running;
 }
 
@@ -284,6 +303,8 @@ window.addEventListener('message', (event: MessageEvent<ToPanel>) => {
       $('difficulty').textContent = m.difficulty;
       $('statement').innerHTML = m.statementHtml;
       showAbout(m.about);
+      // Filled again when the interviewer changes: what the user wrote stays.
+      customInput.value ||= m.custom;
       break;
     case 'message':
       partial.delete(m.message.id);
@@ -324,9 +345,14 @@ window.addEventListener('message', (event: MessageEvent<ToPanel>) => {
           bar(
             button('How to install', () => send({ type: 'fix', with: 'install' })),
             button('Open settings', () => send({ type: 'fix', with: 'settings' })),
-            button('Try again', () => send({ type: 'run', mode: m.mode })),
+            button('Try again', () =>
+              m.mode === 'custom' ? runCustom() : send({ type: 'run', mode: m.mode }),
+            ),
           ),
         );
+      break;
+    case 'customError':
+      $('custom-error').textContent = m.text;
       break;
     case 'revealed':
       showRevealed(m.nth, m.test);
@@ -361,6 +387,11 @@ window.addEventListener('message', (event: MessageEvent<ToPanel>) => {
 next.append(bar(...nextSteps()));
 $('samples').onclick = () => send({ type: 'run', mode: 'samples' });
 $('submit').onclick = () => send({ type: 'run', mode: 'submit' });
+own.onclick = () => openCustom(custom.hidden);
+custom.onsubmit = (e) => {
+  e.preventDefault();
+  runCustom();
+};
 $('stop').onclick = () => send({ type: 'stop' });
 finish.onclick = () => send({ type: 'finish' });
 const say = () => {
