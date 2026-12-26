@@ -1,4 +1,4 @@
-import type { Pad } from '@ipp/contracts';
+import { type Pad, type QuantRoundView, roundNow } from '@ipp/contracts';
 import { formatClock } from '@/lib/format';
 
 interface TimerView {
@@ -35,6 +35,10 @@ export function timerView(
     left: running ? left : null,
   };
 }
+
+/** The time to judge a quant pad's limit by: its round's clock can have stood still. */
+export const padNow = (round: Pick<QuantRoundView, 'pause' | 'pausedMs'>, now: number): number =>
+  roundNow(round.pause, now) - round.pausedMs;
 
 /** What to say as the time left goes from `before` to `left`; each is said once on the way down. */
 export function clockNews(before: number | null, left: number | null): string | null {

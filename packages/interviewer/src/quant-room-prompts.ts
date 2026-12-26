@@ -46,11 +46,14 @@ function hintsRecorded(q: QuantRoomQuestion): string {
     .join(', then ');
 }
 
+const kindOf = (q: QuantRoomQuestion): string =>
+  q.own ? "the host's own question" : `${q.topicTitle}, ${q.difficulty}, ${TYPE_NAMES[q.type]}`;
+
 /** One posed question with everything the host has for it. Server-only material. */
 function quantRoomQuestionBlock(q: QuantRoomQuestion, startedAt: number): string {
   const b = q.question;
   const lines = [
-    `## Q${q.index + 1}: ${q.topicTitle}, ${q.difficulty}, ${TYPE_NAMES[q.type]}`,
+    `## Q${q.index + 1}: ${kindOf(q)}`,
     `Posed at [${clock(Date.parse(q.posedAt) - startedAt)}]${
       q.closedAt
         ? `, closed at [${clock(Date.parse(q.closedAt) - startedAt)}] (open ${duration(Date.parse(q.closedAt) - Date.parse(q.posedAt))}${q.closedBy === 'ended' ? ', still open when the interview ended' : ''})`
@@ -58,10 +61,17 @@ function quantRoomQuestionBlock(q: QuantRoomQuestion, startedAt: number): string
     }.`,
     '',
     '<question_as_posed>',
-    q.prompt,
+    q.own ? neutralise(q.prompt) : q.prompt,
     '</question_as_posed>',
   ];
-  if (!b) {
+  if (q.own) {
+    lines.push(
+      '',
+      q.own.answer
+        ? `The host's private note of the answer:\n<host_answer>\n${neutralise(q.own.answer)}\n</host_answer>`
+        : 'The host gave no answer to it: judge the candidate by working it out yourself, and say how sure you are.',
+    );
+  } else if (!b) {
     lines.push('', 'The bank no longer has this question: its solution is not available.');
   } else {
     lines.push('', `Solution: ${quizSolution(b)}`);
@@ -193,7 +203,7 @@ function quantRoomTable(ctx: QuantRoomContext): string {
     ...ctx.questions.map((q) =>
       [
         `Q${q.index + 1}`,
-        `${q.topicTitle}, ${q.difficulty}, ${TYPE_NAMES[q.type]}`,
+        kindOf(q),
         q.closedAt ? duration(Date.parse(q.closedAt) - Date.parse(q.posedAt)) : 'still open',
         hintsRecorded(q),
         q.followUpAsked ? 'yes' : 'no',

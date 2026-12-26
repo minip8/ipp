@@ -370,10 +370,12 @@ export class MockBackend {
   }
 
   detail(d: PadDetail): PadDetail {
-    if (d.role !== 'owner') return { ...d, interview: null, assessment: null };
+    const now = new Date().toISOString();
+    if (d.role !== 'owner') return { ...d, now, interview: null, assessment: null };
     const provider = this.aiKey.state === 'active' ? this.aiKey.provider : null;
     return {
       ...d,
+      now,
       runs: [
         ...d.runs,
         ...[...this.runs.values()].filter(

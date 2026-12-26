@@ -18,6 +18,7 @@ import type {
   QuantGameBooks,
   QuantGameMechanics,
   QuantGameState,
+  QuantOwnQuestion,
   QuantPath,
   QuantPhase,
   QuantQuestionType,
@@ -46,6 +47,8 @@ export type Trigger =
   | { type: 'telemetry'; kind: 'paste' | 'blur'; chars?: number; ms?: number }
   | { type: 'language_changed'; language: Language }
   | { type: 'clock_changed'; durationMin: number | null }
+  /** The owner's key was saved, removed or rejected (a quant round's clock may depend on it). */
+  | { type: 'key_changed' }
   | { type: 'tick' }
   | { type: 'session_ended' };
 
@@ -178,6 +181,8 @@ export type { QuantClock, QuantStep, QuantStepResult };
 export interface QuantRoomQuestion {
   index: number;
   question: QuizQuestion | null;
+  /** The host wrote it: no bank question, topic or difficulty, at most their private answer. */
+  own?: QuantOwnQuestion | null;
   prompt: string;
   topic: string;
   topicTitle: string;

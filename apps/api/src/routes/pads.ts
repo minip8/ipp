@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   ChangeProblemRequest,
   CloseQuantQuestionRequest,
@@ -16,9 +17,11 @@ import {
   isExtendable,
   JoinGuestRequest,
   type Language,
+  ownPick,
   type PadDetail,
   type PadFeedback,
   type Playback,
+  PoseOwnQuestionRequest,
   PoseQuantQuestionRequest,
   PostQuantQuoteRequest,
   QUANT_HOSTED_HINTS_MAX,
@@ -37,6 +40,7 @@ import {
   RoomClockRequest,
   SendFeedbackRequest,
   SetQuantVerdictRequest,
+  UndoQuantHintRequest,
   UpdateHostNotesRequest,
   UpdatePadRequest,
   UpdateQuantQueueRequest,
@@ -166,6 +170,16 @@ export function padRoutes(ctx: Ctx) {
     const out = await applyHostStep(ctx, pad.id, userId, step);
     if (!out.ok) throw hostRefused(out.reason);
     return hostRound(pad.id);
+  }
+
+  /** A question posed is a message in the chat. */
+  async function poseLimit(userId: string): Promise<void> {
+    const l = ctx.config.limits.chat;
+    const wait = await ctx.limiter.hit([
+      { key: `chat:u:${userId}:burst`, ...l.userBurst },
+      { key: `chat:u:${userId}:day`, ...l.userDaily },
+    ]);
+    if (wait > 0) throw rateLimited(wait);
   }
 
   async function hostEventLimit(userId: string): Promise<void> {
@@ -474,6 +488,7 @@ export function padRoutes(ctx: Ctx) {
       round,
       interview,
       feedback: pad.status === 'ended' ? pad.feedback : null,
+      now: new Date().toISOString(),
     };
     return c.json(detail);
   });
@@ -541,25 +556,28 @@ export function padRoutes(ctx: Ctx) {
 
   r.put('/pads/:id/host/round/queue', async (c) => {
     const { pad, user } = await quantRoomForHost(c);
-    const { questionIds } = await parseBody(c, UpdateQuantQueueRequest);
+    const { questionIds, was } = await parseBody(c, UpdateQuantQueueRequest);
     if (pad.status !== 'active') throw hostRefused('ended');
     await hostEventLimit(user.id);
     await assertQueueable(ctx, questionIds);
-    return c.json(await hostStep(pad, user.id, { type: 'queue', questionIds }));
+    return c.json(await hostStep(pad, user.id, { type: 'queue', questionIds, was }));
   });
 
   r.post('/pads/:id/host/round/pose', async (c) => {
     const { pad, user } = await quantRoomForHost(c);
     const { questionId } = await parseBody(c, PoseQuantQuestionRequest);
     if (pad.status !== 'active') throw hostRefused('ended');
-    const l = ctx.config.limits.chat;
-    const wait = await ctx.limiter.hit([
-      { key: `chat:u:${user.id}:burst`, ...l.userBurst },
-      { key: `chat:u:${user.id}:day`, ...l.userDaily },
-    ]);
-    if (wait > 0) throw rateLimited(wait);
+    await poseLimit(user.id);
     const entry = await activeBankQuestion(ctx, questionId);
     return c.json(await hostStep(pad, user.id, { type: 'pose', pick: poseOf(entry) }));
+  });
+
+  r.post('/pads/:id/host/round/pose-own', async (c) => {
+    const { pad, user } = await quantRoomForHost(c);
+    const own = await parseBody(c, PoseOwnQuestionRequest);
+    if (pad.status !== 'active') throw hostRefused('ended');
+    await poseLimit(user.id);
+    return c.json(await hostStep(pad, user.id, { type: 'pose', pick: ownPick(randomUUID(), own) }));
   });
 
   r.post('/pads/:id/host/round/hint', async (c) => {
@@ -570,12 +588,20 @@ export function padRoutes(ctx: Ctx) {
     return c.json(await hostStep(pad, user.id, { type: 'host_hint', index, rung }));
   });
 
-  r.post('/pads/:id/host/round/follow-up', async (c) => {
+  r.post('/pads/:id/host/round/hint/undo', async (c) => {
     const { pad, user } = await quantRoomForHost(c);
-    const { index } = await parseBody(c, RecordQuantFollowUpRequest);
+    const { index, given } = await parseBody(c, UndoQuantHintRequest);
     if (pad.status !== 'active') throw hostRefused('ended');
     await hostEventLimit(user.id);
-    return c.json(await hostStep(pad, user.id, { type: 'host_follow_up', index }));
+    return c.json(await hostStep(pad, user.id, { type: 'host_undo_hint', index, given }));
+  });
+
+  r.post('/pads/:id/host/round/follow-up', async (c) => {
+    const { pad, user } = await quantRoomForHost(c);
+    const { index, asked } = await parseBody(c, RecordQuantFollowUpRequest);
+    if (pad.status !== 'active') throw hostRefused('ended');
+    await hostEventLimit(user.id);
+    return c.json(await hostStep(pad, user.id, { type: 'host_follow_up', index, asked }));
   });
 
   r.post('/pads/:id/host/round/close', async (c) => {

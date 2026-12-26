@@ -20,6 +20,7 @@ import {
   type ComponentType,
   createContext,
   forwardRef,
+  type ReactNode,
   useContext,
   useEffect,
   useImperativeHandle,
@@ -397,10 +398,9 @@ function ModelDialog({
 }
 
 /** Shown instead of the interviewer while the pad owner has no usable API key. */
-function KeyNeeded() {
+function KeyNeeded({ note }: { note?: ReactNode }) {
   const { state, setInterviewerKey } = usePad();
   const rejected = state.interviewerKey === 'rejected';
-  const quant = state.pad.format === 'quant';
   const own = useAiKey(state.role === 'owner');
   if (state.role !== 'owner')
     return (
@@ -415,9 +415,7 @@ function KeyNeeded() {
           {rejected
             ? 'The interviewer is paused: the AI provider rejected the pad owner’s API key.'
             : 'The interviewer joins once the pad owner adds their AI API key.'}{' '}
-          {quant
-            ? 'The round waits for it. You can still use the scratchpad and chat.'
-            : 'You can still code, run tests and chat.'}
+          {note ?? 'You can still code, run tests and chat.'}
         </span>
       </p>
     );
@@ -432,11 +430,10 @@ function KeyNeeded() {
       dialogTitle={rejected ? 'Update your API key' : undefined}
       onSaved={() => setInterviewerKey('active')}
     >
-      {rejected
-        ? 'The interviewer is paused. Save a working key and it picks up from here.'
-        : quant
-          ? 'Add one and the round picks up from here. Your scratchpad and chat stay as they are.'
-          : 'Add one and it joins right away. Your code and chat stay as they are.'}
+      {note ??
+        (rejected
+          ? 'The interviewer is paused. Save a working key and it picks up from here.'
+          : 'Add one and it joins right away. Your code and chat stay as they are.')}
     </AiKeyPrompt>
   );
 }
@@ -517,6 +514,10 @@ type ChatPanelProps = {
   lockInterviewer?: boolean;
   placeholder?: string;
   emptyState?: { title: string; body: string };
+  /** What the pad does without the interviewer, and once it is back. */
+  keyNote?: ReactNode;
+  /** Messages to send with one tap. */
+  quickReplies?: readonly { label: string; text: string }[];
 };
 
 export const ChatPanel = forwardRef<ChatHandle, ChatPanelProps>(function ChatPanel(
@@ -530,6 +531,8 @@ export const ChatPanel = forwardRef<ChatHandle, ChatPanelProps>(function ChatPan
       title: 'Your interviewer will join shortly',
       body: 'Ask clarifying questions here, and think out loud as you work. The interviewer reads your code as you type.',
     },
+    keyNote,
+    quickReplies = [],
   },
   ref,
 ) {
@@ -704,7 +707,7 @@ export const ChatPanel = forwardRef<ChatHandle, ChatPanelProps>(function ChatPan
           )}
         </div>
       ) : !state.interviewerAvailable && !readOnly ? (
-        <KeyNeeded />
+        <KeyNeeded note={keyNote} />
       ) : paused ? (
         <PausedNotice {...paused} />
       ) : null}
@@ -753,6 +756,26 @@ export const ChatPanel = forwardRef<ChatHandle, ChatPanelProps>(function ChatPan
       </div>
 
       {voiceOn && <VoiceBar voice={voice} />}
+
+      {!readOnly && available && quickReplies.length > 0 && (
+        <div className="flex shrink-0 gap-2 px-2.5 pt-1 pb-2" data-testid="quick-replies">
+          {quickReplies.map((q) => (
+            <Button
+              key={q.label}
+              size="xs"
+              className="max-lg:h-9 max-lg:px-3"
+              title={q.text}
+              disabled={state.thinking || state.pending.length > 0}
+              onClick={() => {
+                sendChat(q.text);
+                toBottom();
+              }}
+            >
+              {q.label}
+            </Button>
+          ))}
+        </div>
+      )}
 
       {!readOnly && (
         <ChatComposer

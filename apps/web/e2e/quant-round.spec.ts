@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { ACTIVE_PAD_ID, ENDED_PAD_ID, uuid } from './fixtures';
+import { ACTIVE_PAD_ID, aiKeyStatus, ENDED_PAD_ID, uuid } from './fixtures';
 import { LINES, QUANT_ENDED_PAD_ID, QUANT_PAD_ID, ROUND_BANK } from './fixtures-quant-round';
 import { setup } from './helpers';
 import type { MockBackend } from './mock-api';
@@ -226,6 +226,28 @@ test.describe('the quant pad', () => {
     await expect(reviews.first().getByTestId('review-hints')).toHaveText('1 of 2 hints');
     await expect(page.getByTestId('quant-stats')).toContainText('3 of 4');
     expect(b.quant.log.filter((l) => !l.ok)).toEqual([]);
+  });
+
+  test('on a phone: a hint and moving on are one tap away, and the end follows in the chat', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const b = await openQuantPad(page);
+    const sent = () => b.received.flatMap((e) => (e.type === 'chat.send' ? [e.text] : []));
+    const quick = page.getByTestId('quick-replies');
+    await quick.getByRole('button', { name: 'Hint' }).click();
+    await expect.poll(sent).toEqual(['Could I have a hint?']);
+    await expect(quick.getByRole('button', { name: 'Move on' })).toBeEnabled();
+    await page.screenshot({ path: 'e2e/.screens/quant-quick-390.png' });
+    await quick.getByRole('button', { name: 'Move on' }).click();
+    await expect.poll(sent).toHaveLength(2);
+    await b.quant.finish(QUANT_PAD_ID);
+    await expect(quick).toHaveCount(0);
+    const strip = page.getByTestId('question-strip');
+    await expect(strip).toContainText('Round finished');
+    await page.screenshot({ path: 'e2e/.screens/quant-finished-390.png' });
+    await strip.getByRole('button', { name: 'End and see the report' }).click();
+    await expect(page).toHaveURL(new RegExp(`/pads/${QUANT_PAD_ID}/report$`));
   });
 
   test('ending mid-round leaves the open question unfinished and the rest not reached', async ({
@@ -537,6 +559,19 @@ test.describe('the quant report', () => {
       'Question 3 of 4',
     ]);
     await expect(playback.getByRole('list').locator('.katex').first()).toBeVisible();
+
+    const said = first.getByTestId('review-said');
+    await said.getByText('What you said').click();
+    await expect(said.getByRole('listitem')).toHaveCount(1);
+    await expect(said).toContainText('Five ordered pairs give 8 out of 36, so 5/36.');
+    await expect(second.getByTestId('review-said')).toContainText('What you said2');
+    await expect(fourth.getByTestId('review-said')).toHaveCount(0);
+    await first.screenshot({ path: 'e2e/.screens/quant-said.png' });
+    const code = page.getByTestId('playback-code');
+    await said.getByRole('button', { name: 'Play from here' }).click();
+    await expect(playback).toBeInViewport();
+    await expect(code).not.toContainText('E = sum');
+    await playback.getByRole('button', { name: 'Pause' }).click();
   });
 });
 
@@ -600,5 +635,75 @@ test.describe('formats kept apart', () => {
     await page.goto('/software/interviews?view=history');
     await expect(table.getByRole('row').filter({ hasText: 'LRU Cache' })).toContainText('Python');
     await expect(table.getByRole('row').filter({ hasText: 'Trader quant round' })).toHaveCount(0);
+  });
+});
+
+const QUANT_WAITING_ID = '7c1f3a52-0000-4000-8000-00000000a001';
+
+test.describe('the clock', () => {
+  test('is the server’s, whatever the device says', async ({ page }) => {
+    await page.addInitScript(() => {
+      const real = Date.now.bind(Date);
+      Date.now = () => real() + 8 * 60_000;
+    });
+    await openQuantPad(page);
+    const timer = page.getByTestId('question-timer').first();
+    await expect(timer).toHaveText(/^[3-7]:\d\d$/);
+    await expect(page.getByTestId('timer')).toHaveText(/^2\d:\d\d$/);
+  });
+
+  for (const [name, width] of [
+    ['a desktop', 1440],
+    ['a phone', 390],
+  ] as const)
+    test(`stands still while the key is rejected, and says so, on ${name}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      const b = await openQuantPad(page);
+      const timer = page.getByTestId('question-timer').first();
+      b.quant.clock(QUANT_PAD_ID, 'pause');
+      b.setKey(aiKeyStatus('rejected'));
+      await expect(page.getByTestId('ai-key-prompt')).toContainText('The clock has stopped');
+      // Each clock is drawn once a second.
+      await page.waitForTimeout(1_200);
+      const [question, round] = [
+        await timer.textContent(),
+        await page.getByTestId('timer').textContent(),
+      ];
+      await page.waitForTimeout(2_500);
+      await expect(timer).toHaveText(question ?? '');
+      await expect(page.getByTestId('timer')).toHaveText(round ?? '');
+      if (width < 1024) await page.getByTestId('question-strip').click();
+      const line = page.getByTestId('question-key-needed');
+      await expect(line).toContainText('goes on by itself in 10 minutes');
+      await expect(line.getByRole('button', { name: 'Update key' })).toBeVisible();
+      await page.screenshot({ path: `e2e/.screens/quant-key-${width}.png` });
+
+      b.quant.clock(QUANT_PAD_ID, 'resume');
+      b.setKey(aiKeyStatus('missing'));
+      await expect(line).toContainText('The clock keeps running');
+      await expect(page.getByTestId('question-timer').first()).not.toHaveText(question ?? '');
+    });
+
+  test('a round that waits for a key says so, not that it is about to start', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const b = await setup(page, (x) => {
+      x.quant.autoStart = false;
+      x.setKey(aiKeyStatus('rejected'));
+      x.quant.seed({
+        id: QUANT_WAITING_ID,
+        path: 'trader',
+        durationMin: 30,
+        startedAt: new Date(Date.now() - 100_000).toISOString(),
+        script: [{ at: 2, step: { type: 'pause' } }],
+      });
+    });
+    await page.goto(`/pads/${QUANT_WAITING_ID}`);
+    await expect(page.getByTestId('timer')).toHaveText('29:58');
+    await page.getByRole('tab', { name: 'Question' }).click();
+    await expect(page.getByTestId('round-pending')).toContainText('cannot start yet');
+    await expect(page.getByTestId('question-key-needed')).toContainText('with all its time');
+    await page.screenshot({ path: 'e2e/.screens/quant-key-pending.png' });
+    b.setKey(aiKeyStatus('active'));
+    await expect(page.getByTestId('question-key-needed')).toHaveCount(0);
   });
 });

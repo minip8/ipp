@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { usePad } from './session';
 import { useStage } from './stage';
-import { clockNews, timerView } from './timer';
+import { clockNews, padNow, timerView } from './timer';
 import { endLabel, useNow } from './top-bar';
 
 const NEWS = 'clock-news';
@@ -19,7 +19,8 @@ export function ClockNews({ onEnd }: { onEnd: () => void }) {
   const { state, extendPad, assessment } = usePad();
   const stage = useStage();
   const { pad, role } = state;
-  const { left } = timerView(pad, useNow());
+  const now = useNow();
+  const { left } = timerView(pad, state.round ? padNow(state.round, now) : now);
   const before = useRef<number | null>(null);
   const decides = role === 'owner' && pad.kind === 'practice' && pad.format === 'coding';
   const extendable = isExtendable(pad, assessment !== null);

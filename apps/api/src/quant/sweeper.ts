@@ -23,6 +23,9 @@
  *   rebuilt from the context it loads (a new runtime hydrates; one still held refreshes on its
  *   next load), so it carries on from the round as it now is.
  *
+ * A round paused for want of a key (`QuantPause`) is left alone until its pause is over, which needs
+ * nobody: the clock then goes on by itself.
+ *
  * A quant room's round (hosted) has no clock: the sweeper never touches it.
  *
  * The API is a single instance (pad rooms are in memory), so one sweeper sees every live pad.

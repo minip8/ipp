@@ -14,6 +14,7 @@ import { IsoDate, LANGUAGE_LABELS, Slug } from './common';
 import {
   QUANT_QUEUE_MAX,
   QuantClosedBy,
+  QuantOwnQuestion,
   QuantPhase,
   type QuantPick,
   QuantQuestionType,
@@ -71,6 +72,22 @@ export function hostedPick(q: QuizQuestion, topicTitle: string = q.topic): Quant
     hintsAvailable: q.type === 'short' || q.type === 'numeric' ? (q.hints ?? []).length : 0,
   };
 }
+
+/**
+ * The host's own question as a pick. `id` must be new: it stands where a bank question's id would.
+ * What is made up here shows nowhere: `own` says so in every view.
+ */
+export const ownPick = (id: string, q: PoseOwnQuestionRequest): QuantPick => ({
+  questionId: `own-${id}`,
+  topic: 'own-question',
+  topicTitle: 'From your interviewer',
+  difficulty: 'medium',
+  type: 'short',
+  prompt: q.prompt,
+  unit: null,
+  hintsAvailable: 0,
+  own: { answer: q.answer || null },
+});
 
 /** A question's answer as a person reads it (Markdown), whatever its type. HOST-ONLY. */
 export function quizSolution(q: QuizQuestion): string {
@@ -134,7 +151,9 @@ export const HostRoundQuestion = z.object({
   hintRungs: z.array(z.int().min(0)),
   followUpAsked: z.boolean(),
   verdict: QuantVerdict.nullable(),
+  /** null for a question that left the bank since, and for the host's own. */
   material: HostQuestionMaterial.nullable(),
+  own: QuantOwnQuestion.nullable().default(null),
 });
 export type HostRoundQuestion = z.infer<typeof HostRoundQuestion>;
 
@@ -158,11 +177,21 @@ export type HostRoundView = z.infer<typeof HostRoundView>;
 
 export const UpdateQuantQueueRequest = z.object({
   questionIds: z.array(Slug).max(QUANT_QUEUE_MAX),
+  /** The queue the desk showed, so that a stale desk cannot drop what another one added. */
+  was: z.array(Slug).max(QUANT_QUEUE_MAX).optional(),
 });
 export type UpdateQuantQueueRequest = z.infer<typeof UpdateQuantQueueRequest>;
 
 export const PoseQuantQuestionRequest = z.object({ questionId: Slug });
 export type PoseQuantQuestionRequest = z.infer<typeof PoseQuantQuestionRequest>;
+
+export const QUANT_OWN_CHARS = 4000;
+
+export const PoseOwnQuestionRequest = z.object({
+  prompt: z.string().trim().min(1).max(QUANT_OWN_CHARS),
+  answer: z.string().trim().max(QUANT_OWN_CHARS).default(''),
+});
+export type PoseOwnQuestionRequest = z.infer<typeof PoseOwnQuestionRequest>;
 
 export const RecordQuantHintRequest = z.object({
   index: z.int().min(0),
@@ -170,7 +199,17 @@ export const RecordQuantHintRequest = z.object({
 });
 export type RecordQuantHintRequest = z.infer<typeof RecordQuantHintRequest>;
 
-export const RecordQuantFollowUpRequest = z.object({ index: z.int().min(0) });
+export const UndoQuantHintRequest = z.object({
+  index: z.int().min(0),
+  /** How many hints the desk showed; any other number now, and nothing is taken back. */
+  given: z.int().min(1),
+});
+export type UndoQuantHintRequest = z.infer<typeof UndoQuantHintRequest>;
+
+export const RecordQuantFollowUpRequest = z.object({
+  index: z.int().min(0),
+  asked: z.boolean().default(true),
+});
 export type RecordQuantFollowUpRequest = z.infer<typeof RecordQuantFollowUpRequest>;
 
 export const HostVerdictInput = z.object({

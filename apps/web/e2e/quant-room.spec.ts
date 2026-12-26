@@ -24,6 +24,7 @@ const HOST_ONLY = [
   'Lighting both ends halves the time',
   'largest eigenvalue',
   'Counted the pairs without help',
+  'Roughly two hundred',
   'rb-prob-dice-eight',
   'rb-la-eigen-symmetric',
   '"queue"',
@@ -226,6 +227,36 @@ test.describe('creating a quant room', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Quant interview');
   });
 
+  test('what is lined up survives another page and a refresh, until the room exists', async ({
+    page,
+  }) => {
+    await setup(page, (b) => b.useRoomBank());
+    await page.goto('/quant/interviews?mode=host');
+    await page.getByRole('button', { name: 'Queue rb-teaser-ropes' }).click();
+    await page.getByRole('button', { name: 'Queue rb-prob-dice-eight' }).click();
+    await page.getByRole('radio', { name: '60 min' }).click();
+    await page.getByRole('radio', { name: 'Practise with the AI' }).click();
+    await expect(page.getByTestId('quant-room-setup')).toHaveCount(0);
+    await page.getByRole('radio', { name: 'Interview someone' }).click();
+    const items = page.getByTestId('setup-queue-item');
+    const lined = () => items.evaluateAll((els) => els.map((e) => e.getAttribute('data-question')));
+    await expect.poll(lined).toEqual(['rb-teaser-ropes', 'rb-prob-dice-eight']);
+    // One of them leaves the bank meanwhile.
+    await page.evaluate(() => {
+      const key = 'ipp-quant-room-setup';
+      const kept = JSON.parse(sessionStorage.getItem(key) ?? '{}');
+      sessionStorage.setItem(key, JSON.stringify({ ...kept, ids: [...kept.ids, 'rb-gone'] }));
+    });
+    await page.reload();
+    await expect.poll(lined).toEqual(['rb-teaser-ropes', 'rb-prob-dice-eight']);
+    await expect(page.getByTestId('setup-queue-gone')).toContainText('1 question left out');
+    await expect(page.getByRole('radio', { name: '60 min' })).toBeChecked();
+    await page.getByTestId('create-quant-room').click();
+    await expect(page).toHaveURL(/\/pads\/[0-9a-f-]{36}$/);
+    await page.goto('/quant/interviews?mode=host');
+    await expect(page.getByTestId('setup-queue-empty')).toBeVisible();
+  });
+
   test('one click makes one room, however long it takes to open', async ({ page }) => {
     const backend = await setup(page, (b) => b.useRoomBank());
     await page.goto('/quant/interviews?mode=host');
@@ -319,6 +350,17 @@ test.describe('the host and a guest candidate in one room', () => {
     await expect(c.getByTestId('question-timer')).toHaveCount(0);
     await expect(c.getByTestId('question-message')).toHaveCount(1);
 
+    // Work on the tab that is not showing leaves a mark on it, until it is opened.
+    await c.getByRole('textbox', { name: 'Scratchpad' }).fill('36 pairs');
+    await expect(h.getByRole('textbox', { name: 'Scratchpad' })).toHaveValue('36 pairs');
+    await expect(h.getByTestId('scratch-unseen')).toHaveCount(0);
+    await h.getByRole('tab', { name: 'Whiteboard' }).click();
+    await c.getByRole('textbox', { name: 'Scratchpad' }).fill('36 pairs, 5 good');
+    await expect(h.getByTestId('scratch-unseen')).toBeVisible();
+    await expect(c.getByTestId('scratch-unseen')).toHaveCount(0);
+    await h.getByRole('tab', { name: /^Scratchpad/ }).click();
+    await expect(h.getByTestId('scratch-unseen')).toHaveCount(0);
+
     const rungs = open.getByTestId('hint-rung');
     await expect(rungs.nth(0)).toHaveAttribute('data-state', 'next');
     await open.getByTestId('record-hint').click();
@@ -353,6 +395,17 @@ test.describe('the host and a guest candidate in one room', () => {
       'data-status',
       'queued',
     );
+    await expect(sheet.getByLabel('Search the bank')).toBeFocused();
+    await expect(sheet.getByTestId('bank-missed')).toHaveCount(0);
+    await c.getByLabel('Message', { exact: true }).fill('I am stuck');
+    await c.getByLabel('Message', { exact: true }).press('Enter');
+    await expect(sheet.getByTestId('bank-missed')).toContainText('I am stuck');
+    await h.screenshot({ path: 'e2e/.screens/quant-bank-missed.png' });
+    await sheet.getByTestId('bank-missed').click();
+    await expect(sheet).toHaveCount(0);
+    await expect(h.getByLabel('Message', { exact: true })).toBeFocused();
+    await h.getByTestId('open-bank').click();
+    await expect(sheet.getByTestId('bank-missed')).toHaveCount(0);
     const reserve = sheet.locator('[data-question="rb-cpp-vector-reserve"]');
     await reserve.locator('summary').first().click();
     await expect(reserve.getByTestId('host-answer')).toContainText('It prints');
@@ -375,24 +428,48 @@ test.describe('the host and a guest candidate in one room', () => {
       'Choose every option that applies.',
     );
 
+    // A question of the host's own: begun, kept while the bank is closed, and asked.
+    await h.getByTestId('open-bank').click();
+    await sheet.getByTestId('write-own').click();
+    const own = sheet.getByTestId('own-question');
+    await expect(own.getByRole('button', { name: 'Ask it now' })).toBeDisabled();
+    await own
+      .getByLabel('Your question')
+      .fill('How many piano tuners, for $n = 9$ million people?');
+    await own.getByLabel('The answer (optional)').fill('Roughly two hundred');
+    await expect(own.getByTestId('own-preview').locator('.katex')).toHaveCount(1);
+    await sheet.getByRole('button', { name: 'Close the bank' }).click();
+    await h.getByTestId('open-bank').click();
+    await expect(own.getByLabel('The answer (optional)')).toHaveValue('Roughly two hundred');
+    await h.screenshot({ path: 'e2e/.screens/quant-own.png' });
+    await own.getByRole('button', { name: 'Ask it now' }).click();
+    await h.getByTestId('confirm-pose').click();
+    await expect(open).toContainText('Question 4');
+    await expect(open).toContainText('Your own question');
+    await expect(open.getByTestId('host-answer')).toContainText('Roughly two hundred');
+    await expect(c.getByTestId('round-heading')).toHaveText('Question 4');
+    await expect(c.getByTestId('question-prompt').locator('.katex')).toHaveCount(1);
+    await expect(c.getByTestId('current-question')).not.toContainText('Medium');
+    await h.screenshot({ path: 'e2e/.screens/quant-own-desk.png' });
+
     await open.getByTestId('close-question').click();
     await expect(open).toHaveCount(0);
     await h.getByRole('tab', { name: /^Asked/ }).click();
     const asked = h.getByTestId('asked-item');
-    await expect(asked).toHaveCount(3);
-    await expect(asked.nth(2).getByTestId('asked-score')).toHaveText('75%');
-    await expect(asked.nth(0).getByTestId('asked-score')).toHaveText('No verdict');
-    await asked.nth(0).locator('summary').first().click();
-    await asked.nth(0).getByRole('radio', { name: '50%' }).click();
-    await asked.nth(0).getByTestId('save-verdict').click();
-    await expect(asked.nth(0).getByTestId('asked-score')).toHaveText('50%');
+    await expect(asked).toHaveCount(4);
+    await expect(asked.nth(3).getByTestId('asked-score')).toHaveText('75%');
+    await expect(asked.nth(1).getByTestId('asked-score')).toHaveText('No verdict');
+    await asked.nth(1).locator('summary').first().click();
+    await asked.nth(1).getByRole('radio', { name: '50%' }).click();
+    await asked.nth(1).getByTestId('save-verdict').click();
+    await expect(asked.nth(1).getByTestId('asked-score')).toHaveText('50%');
     const put = host.requests.filter((r) => r.path.endsWith('/host/round/verdict')).at(-1);
     expect(put?.body).toEqual({ index: 2, verdict: { score: 0.5, summary: '' } });
     await h.getByRole('tab', { name: /^Queue/ }).click();
     await expect(h.getByTestId('queue-item')).toHaveCount(2);
 
     await h.getByRole('button', { name: 'End interview' }).click();
-    await expect(h.getByTestId('end-round-note')).toContainText('3 questions asked');
+    await expect(h.getByTestId('end-round-note')).toContainText('4 questions asked');
     await h.getByRole('button', { name: 'End and see report' }).click();
     await expect(h).toHaveURL(new RegExp(`/pads/${QROOM_PAD_ID}/report$`));
     await expect(c.getByText('This interview has ended. The pad is read-only.')).toBeVisible();
@@ -512,12 +589,16 @@ test.describe('the host’s desk', () => {
     await page.getByRole('tab', { name: /^Queue/ }).click();
     const items = page.getByTestId('queue-item');
     await expect(items).toHaveCount(3);
+    const views = () => backend.requests.filter((r) => /\/pads\/[^/]+\/host$/.test(r.path)).length;
+    const before = views();
+    await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+    await expect.poll(views).toBeGreaterThan(before);
     await page.getByRole('button', { name: 'Move queued question 3 up' }).click();
     await expect(items.nth(1)).toHaveAttribute('data-question', 'rb-la-eigen-symmetric');
     await page.getByRole('button', { name: 'Remove queued question 1' }).click();
     await expect(items).toHaveCount(2);
     const puts = backend.requests.filter((r) => r.path.endsWith('/host/round/queue'));
-    expect(puts.map((r) => r.body)).toEqual([
+    expect(puts.map((r) => r.body)).toMatchObject([
       { questionIds: ['rb-prob-wait-six', 'rb-la-eigen-symmetric', 'rb-stats-n-minus-one'] },
       { questionIds: ['rb-la-eigen-symmetric', 'rb-stats-n-minus-one'] },
     ]);
@@ -536,6 +617,14 @@ test.describe('the host’s desk', () => {
       { index: 0, rung: 1 },
       { index: 0, rung: 0 },
     ]);
+    await open.getByRole('button', { name: 'Undo the last hint' }).click();
+    await expect(open.getByTestId('hints-recorded')).toHaveText('1 hint given');
+    await open.getByRole('button', { name: 'Undo the last hint' }).click();
+    await expect(open.getByTestId('record-hint')).toBeVisible();
+    await expect(open.getByRole('button', { name: 'Undo the last hint' })).toHaveCount(0);
+    await open.getByTestId('record-follow-up').click();
+    await open.getByRole('button', { name: 'Undo the follow-up' }).click();
+    await expect(open.getByTestId('follow-up-asked')).toHaveCount(0);
     backend.fail(/\/host\/round\/follow-up$/, 409, {
       error: { code: 'pad_ended', message: 'This interview has ended' },
     });
@@ -716,6 +805,7 @@ test.describe('the report', () => {
     await expect(first.getByTestId('review-score')).toHaveText('100%');
     await expect(first.getByTestId('review-time')).toHaveText('1:50 open');
     await expect(first.getByTestId('review-follow-up')).toBeVisible();
+    await expect(first.getByTestId('review-said')).toContainText('What the candidate said');
     await expect(first.getByTestId('review-verdict')).toContainText('Your verdict');
     await expect(first.getByTestId('review-solution')).toContainText('0.139');
     const second = reviews.nth(1);
@@ -738,6 +828,23 @@ test.describe('the report', () => {
     await expect(page.getByRole('heading', { name: 'Assessment' })).toBeVisible({
       timeout: 10_000,
     });
+  });
+
+  test('its questions can be lined up for the next candidate, and changed from there', async ({
+    page,
+  }) => {
+    await setup(page, (b) => b.useRoomBank());
+    await page.goto(`/pads/${QROOM_ENDED_PAD_ID}/report`);
+    const asked = await page.getByTestId('quant-question').count();
+    await page.getByRole('link', { name: 'Interview again with these questions' }).click();
+    await expect(page).toHaveURL(/\/quant\/interviews\?mode=host$/);
+    const items = page.getByTestId('setup-queue-item');
+    await expect(items.first()).toBeVisible();
+    const count = await items.count();
+    expect(count).toBeGreaterThanOrEqual(Math.max(1, asked));
+    await page.getByRole('button', { name: 'Remove question 1', exact: true }).click();
+    await page.reload();
+    await expect(items).toHaveCount(count - 1);
   });
 
   test('an empty room has nothing to assess', async ({ page }) => {
@@ -812,6 +919,18 @@ test.describe('on a phone', () => {
     await expect(strip.getByTestId('question-timer')).toHaveCount(0);
     await strip.click();
     await expect(c.getByTestId('question-prompt')).toContainText('measure exactly');
+    await c.getByRole('tab', { name: 'Chat' }).click();
+    await h.getByRole('tab', { name: 'Desk' }).click();
+    await open.getByTestId('close-question').click();
+    await expect(strip).toContainText('Waiting for the next question');
+    await h.getByRole('tab', { name: 'Scratchpad' }).last().click();
+    await h.getByRole('textbox', { name: 'Scratchpad' }).fill('look here');
+    await expect(c.getByTestId('scratch-unread')).toBeVisible();
+    await c.screenshot({ path: 'e2e/.screens/quant-strip-waiting.png' });
+    await h.getByRole('tab', { name: 'Desk' }).click();
+    await h.getByTestId('open-bank-idle').click();
+    await expect(h.getByTestId('bank-sheet')).toBeVisible();
+    await h.screenshot({ path: 'e2e/.screens/quant-bank-390.png' });
     for (const p of [h, c])
       expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     await hostCtx.close();

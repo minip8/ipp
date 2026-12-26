@@ -16,6 +16,7 @@ import {
   type QuizDifficulty,
   type Track,
 } from '@ipp/contracts';
+import { splitMath } from '@/components/math-guard';
 import { plural } from '@/lib/format';
 import { topicsOf } from '@/lib/track';
 
@@ -65,7 +66,28 @@ export function promptLine(prompt: string, max = 160): string {
     .replace(/```[\s\S]*?```/g, ' [code] ')
     .replace(/\s+/g, ' ')
     .trim();
-  return line.length > max ? `${line.slice(0, max - 1).trimEnd()}…` : line;
+  if (line.length <= max) return line;
+  // A formula or a span of code cut short shows as its source, so it stays whole or goes.
+  let out = '';
+  for (const { kind, text } of splitMath(line)) {
+    const room = max - 1 - out.length;
+    if (text.length <= room || (kind !== 'text' && out === '')) out += text;
+    else {
+      if (kind === 'text') out += text.slice(0, room);
+      break;
+    }
+  }
+  return `${out.trimEnd()}…`;
+}
+
+export const OWN_QUESTION = 'Your own question';
+
+/** What the host has to judge an answer by: the bank's solution, or their own note of it. */
+export function answerOf(
+  q: Pick<HostRoundQuestion, 'material' | 'own'>,
+): Pick<HostQuestionMaterial, 'solution' | 'tolerance'> | null {
+  if (q.own) return q.own.answer ? { solution: q.own.answer, tolerance: null } : null;
+  return q.material;
 }
 
 export const queueIds = (round: Pick<HostRoundView, 'queue'>): string[] =>
@@ -397,6 +419,15 @@ export function searchPublicBank(
     topics,
     subtopics,
   };
+}
+
+/** What arrived in the chat while the bank covered it. */
+export function missedLine(missed: readonly { name: string; text: string }[]): string | null {
+  const last = missed.at(-1);
+  if (!last) return null;
+  if (missed.length === 1) return `${last.name}: ${last.text}`;
+  const names = new Set(missed.map((m) => m.name));
+  return `${names.size === 1 ? last.name : 'Chat'}: ${missed.length} new messages`;
 }
 
 export function pageLabel(v: Pick<BankView, 'total' | 'offset' | 'items'>): string {

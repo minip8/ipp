@@ -75,13 +75,22 @@ export const ASSESSMENT_HREF = `${tabHref('software', 'practice')}/assessment`;
 export const assessmentHref = (id: string) => `${ASSESSMENT_HREF}/${id}`;
 
 export const TOPICS_PARAM = 'topics';
+/** The quant room whose questions to line up again. */
+export const AGAIN_PARAM = 'again';
 
 export function interviewsHref(
   track: Track,
-  opts: { problem?: string; topics?: readonly string[]; host?: boolean; view?: 'history' } = {},
+  opts: {
+    problem?: string;
+    topics?: readonly string[];
+    host?: boolean;
+    again?: string;
+    view?: 'history';
+  } = {},
 ): string {
   const q = new URLSearchParams();
-  if (opts.host) q.set('mode', 'host');
+  if (opts.host || opts.again) q.set('mode', 'host');
+  if (opts.again) q.set(AGAIN_PARAM, opts.again);
   if (opts.problem) q.set('problem', opts.problem);
   if (opts.topics?.length) q.set(TOPICS_PARAM, opts.topics.join(','));
   if (opts.view) q.set('view', opts.view);

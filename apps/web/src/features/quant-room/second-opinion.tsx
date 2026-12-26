@@ -35,7 +35,7 @@ import { api } from '@/lib/api';
 import { formatTimeOfDay } from '@/lib/format';
 import { qk, useAiKey } from '@/lib/queries';
 import { useHostRoom } from './host-room';
-import { defaultOpinionIndex, nearestStep, OPINION_VERDICT, pct } from './logic';
+import { defaultOpinionIndex, nearestStep, OPINION_VERDICT, OWN_QUESTION, pct } from './logic';
 import { InlineMd, SectionTitle } from './material';
 
 function List({
@@ -206,7 +206,8 @@ export function QuantSecondOpinionPanel() {
               {[...asked].reverse().map((q) => (
                 <SelectItem key={q.index} value={String(q.index)}>
                   Question {q.index + 1}
-                  {q.index === room.round?.open ? ' (open)' : ''} · {q.topicTitle}
+                  {q.index === room.round?.open ? ' (open)' : ''} ·{' '}
+                  {q.own ? OWN_QUESTION : q.topicTitle}
                 </SelectItem>
               ))}
             </SelectContent>

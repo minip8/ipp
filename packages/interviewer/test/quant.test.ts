@@ -205,16 +205,20 @@ describe('the clock', () => {
     expect(h.posted()).toHaveLength(2);
   });
 
-  it('no key, or no budget, still closes for time (no model call)', async () => {
-    for (const opts of [
-      { key: { ok: false as const, state: 'rejected' as const } },
-      { budget: () => ({ ok: false as const, reason: 'daily message limit reached' }) },
-    ]) {
-      const h = quantHarness(opts);
+  it('a removed key, or no budget, still closes for time (no model call)', async () => {
+    for (const removed of [true, false]) {
+      const h = quantHarness(
+        removed ? {} : { budget: () => ({ ok: false, reason: 'daily message limit reached' }) },
+      );
       await h.start();
+      const calls = h.turnCalls().length;
+      if (removed) {
+        h.key = { ok: false, state: 'missing' };
+        await h.send({ type: 'key_changed' });
+      }
       const c = h.clock();
       await h.advanceTo(c.posedAt + c.budgetMs + c.graceMs);
-      expect(h.turnCalls()).toHaveLength(0);
+      expect(h.turnCalls()).toHaveLength(calls);
       expect(h.applied().map((s) => s.type)).toEqual(['start', 'turn', 'close']);
       expect(h.round.questions[0]?.closedBy).toBe('timeout');
     }
@@ -304,6 +308,192 @@ describe('failure rules', () => {
     expect(h.tasks().filter((t) => t === 'opening' || t === 'nudge')).toEqual(['opening', 'nudge']);
     await h.advanceTo(c.posedAt + c.budgetMs + c.graceMs);
     expect(h.round.questions[0]?.closedBy).toBe('timeout');
+  });
+});
+
+describe('without a working key', () => {
+  const REJECTED = { ok: false as const, state: 'rejected' as const };
+  const NEW_KEY = {
+    ok: true as const,
+    keyId: 'k2',
+    provider: 'anthropic' as const,
+    apiKey: 'sk-ant-api03-other',
+  };
+  const newKey = async (h: QuantHarness) => {
+    h.key = NEW_KEY;
+    await h.send({ type: 'key_changed' });
+  };
+  const failing = () =>
+    scripted({
+      reply: (n) =>
+        n === 1
+          ? { error: 'permanent', keyFailure: 'invalid' }
+          : turn({ action: 'stay', message: 'Go on.' }),
+    });
+
+  it('a rejected key stops the clock, and a new one answers what was said meanwhile, once', async () => {
+    const h = quantHarness({ respond: failing() });
+    await started(h);
+    await h.advance(60);
+    const before = h.clock();
+    await h.say('I think the answer is 1/6');
+    expect(h.applied().at(-1)).toEqual({ type: 'pause' });
+    await h.say('six outcomes of thirty-six');
+    await h.advance(420);
+    expect(h.round.questions[0]).toMatchObject({ closedAt: null, nudgedAt: null });
+    expect(h.applied().filter((s) => s.type === 'pause')).toHaveLength(1);
+    const calls = h.calls.length;
+    await newKey(h);
+    expect(h.clock().posedAt).toBe(before.posedAt + 420_000);
+    expect(h.calls.length).toBe(calls + 1);
+    const asked = lastUser(h.calls.at(-1)?.req as ModelRequest);
+    expect(asked).toContain('I think the answer is 1/6');
+    expect(asked).toContain('six outcomes of thirty-six');
+    await h.advance(30);
+    expect(h.tasks().filter((t) => t === 'reply')).toHaveLength(2);
+  });
+
+  it('the clock goes on by itself when the allowance is used up, and cannot be stopped again', async () => {
+    const h = quantHarness({ respond: failing() });
+    await started(h);
+    const c = h.clock();
+    await h.say('hello?');
+    await h.advanceTo(c.posedAt + c.budgetMs + c.graceMs + 590_000);
+    expect(h.round.current).toBe(0);
+    await h.advance(20);
+    expect(h.round.questions[0]?.closedBy).toBe('timeout');
+    await h.say('and now?');
+    expect(h.round.pause ?? null).toBeNull();
+    const next = h.clock();
+    await h.advanceTo(next.posedAt + next.budgetMs + next.graceMs);
+    expect(h.round.questions[1]?.closedBy).toBe('timeout');
+  });
+
+  it('messages about a question that closed meanwhile never reach the next one', async () => {
+    const h = quantHarness();
+    await started(h);
+    h.key = { ok: false, state: 'missing' };
+    await h.say('ANSWERED-EARLIER');
+    const c = h.clock();
+    await h.advanceTo(c.posedAt + c.budgetMs + c.graceMs);
+    expect(h.round.current).toBe(1);
+    await newKey(h);
+    await h.say('about this one');
+    for (const call of h.calls.filter((x) => x.current === 1))
+      expect(JSON.stringify(call.req)).not.toContain('ANSWERED-EARLIER');
+  });
+
+  it('only a rejected key stops the clock: not a removed one, a failed lookup or a failing model', async () => {
+    const failures: ((h: QuantHarness) => void)[] = [
+      (h) => {
+        h.key = { ok: false, state: 'missing' };
+      },
+      (h) => {
+        h.keyLookup = () => {
+          throw new Error('redis is down');
+        };
+      },
+      () => {},
+    ];
+    for (const fail of failures) {
+      const h = quantHarness({
+        respond: scripted({ reply: () => ({ error: 'transient' }) }),
+      });
+      await started(h);
+      fail(h);
+      await h.send({ type: 'key_changed' });
+      await h.say('hello?');
+      expect(h.steps.some((s) => s.step.type === 'pause')).toBe(false);
+      const c = h.clock();
+      await h.advanceTo(c.posedAt + c.budgetMs + c.graceMs);
+      expect(h.round.questions[0]?.closedBy).toBe('timeout');
+    }
+  });
+
+  it('a failed key lookup is asked again, and the message answered then', async () => {
+    const h = quantHarness();
+    await started(h);
+    h.keyLookup = () => {
+      throw new Error('redis is down');
+    };
+    await h.say('hello?');
+    expect(h.tasks()).toEqual(['opening']);
+    h.keyLookup = null;
+    await h.advance(5);
+    expect(h.tasks()).toEqual(['opening', 'reply']);
+  });
+
+  it('a round does not begin without a key, and then begins with all its time', async () => {
+    for (const state of ['missing', 'rejected'] as const) {
+      const h = quantHarness({ key: { ok: false, state } });
+      await h.start();
+      await h.advance(3600);
+      expect(h.posted()).toHaveLength(0);
+      await newKey(h);
+      expect(h.tasks()).toEqual(['opening']);
+      expect(h.round.current).toBe(0);
+      expect(h.clock().roundEndsAt).toBeGreaterThanOrEqual(h.state.clock + 30 * 60_000 - 5_000);
+    }
+  });
+
+  it('a key refused at the opening leaves the round unstarted until there is another', async () => {
+    const h = quantHarness({
+      respond: scripted({
+        opening: (n) =>
+          n === 1
+            ? { error: 'permanent', keyFailure: 'invalid' }
+            : turn({ action: 'stay', message: 'Welcome.' }),
+      }),
+    });
+    await h.start();
+    expect(h.round.current).toBe(-1);
+    h.restart();
+    await h.start();
+    expect(h.round.current).toBe(-1);
+    await newKey(h);
+    expect(h.round.current).toBe(0);
+    expect(h.posted()).toHaveLength(1);
+  });
+
+  it('a restart during the pause still finds what was not answered', async () => {
+    const h = quantHarness({ respond: failing() });
+    await started(h);
+    await h.say('before the restart');
+    h.restart();
+    await h.start();
+    await newKey(h);
+    expect(h.tasks().filter((t) => t === 'reply')).toHaveLength(2);
+    expect(lastUser(h.calls.at(-1)?.req as ModelRequest)).toContain('before the restart');
+    h.restart();
+    await h.start();
+    expect(h.tasks().filter((t) => t === 'reply')).toHaveLength(2);
+  });
+
+  it('a key that fails on a close for time still closes, and the next question waits', async () => {
+    const h = quantHarness({
+      respond: scripted({ timeout: () => ({ error: 'permanent', keyFailure: 'invalid' }) }),
+    });
+    await started(h);
+    const c = h.clock();
+    await h.advanceTo(c.posedAt + c.budgetMs + c.graceMs);
+    expect(h.round.questions[0]?.closedBy).toBe('timeout');
+    expect(h.round.current).toBe(1);
+    expect(h.round.pause).toBeTruthy();
+    h.key = REJECTED;
+    await h.advance(300);
+    expect(h.round.questions[1]?.nudgedAt).toBeNull();
+  });
+
+  it('a refused key the store still hands out is not tried again and again', async () => {
+    const h = quantHarness({
+      respond: scripted({ reply: () => ({ error: 'permanent', keyFailure: 'invalid' }) }),
+    });
+    await started(h);
+    h.keyLookup = () => ({ ...NEW_KEY, keyId: 'k1' });
+    await h.say('hello?');
+    await h.advance(60);
+    expect(h.tasks().filter((t) => t === 'reply')).toHaveLength(1);
+    expect(h.round.pause).toBeTruthy();
   });
 });
 

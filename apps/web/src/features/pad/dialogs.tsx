@@ -34,6 +34,7 @@ import { soloDetail } from '@/features/problem/logic';
 import { isHosted, roundProgress } from '@/features/quant-pad/logic';
 import { hostedEndNote } from '@/features/quant-room/logic';
 import { formatDuration } from '@/lib/format';
+import { serverNow } from '@/lib/server-clock';
 import { cn } from '@/lib/utils';
 import {
   type EditorSettings,
@@ -285,7 +286,11 @@ export function ShortcutsDialog({
   );
 }
 
-function shareText(isRoom: boolean) {
+function shareText(isRoom: boolean, quant: boolean) {
+  if (quant)
+    return isRoom
+      ? 'Anyone with this link can join as a candidate: they type their name, no account needed. They can use the scratchpad, whiteboard and chat. Your notes, the answers and the report stay with you.'
+      : 'Anyone signed in with this link can join and use the scratchpad, whiteboard and chat. Share it with a friend or a mentor.';
   return isRoom
     ? 'Anyone with this link can join as a candidate: they type their name, no account needed. They can edit the code, run it and chat. Your notes, the solution and the report stay with you.'
     : 'Anyone signed in with this link can join, edit the code and chat. Share it with a friend playing interviewer, or a mentor.';
@@ -437,7 +442,9 @@ export function SharePopover({ children }: { children: React.ReactNode }) {
           <LinkIcon className="size-4 text-fg-muted" />{' '}
           {isRoom ? 'Invite your candidate' : 'Invite a collaborator'}
         </p>
-        <p className="mt-1 text-xs text-fg-muted">{shareText(isRoom)}</p>
+        <p className="mt-1 text-xs text-fg-muted">
+          {shareText(isRoom, state.pad.format === 'quant')}
+        </p>
         <ShareLink />
       </PopoverContent>
     </Popover>
@@ -461,7 +468,7 @@ export function ShareDialog({
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>{isRoom ? 'Invite your candidate' : 'Invite a collaborator'}</DialogTitle>
-          <DialogDescription>{shareText(isRoom)}</DialogDescription>
+          <DialogDescription>{shareText(isRoom, state.pad.format === 'quant')}</DialogDescription>
         </DialogHeader>
         <DialogBody className="pb-5">
           <ShareLink copyFailed={copyFailed} />
@@ -548,7 +555,7 @@ export function EndDialog({
   const [busy, setBusy] = useState(false);
   const elapsed = state.pad.clockWaiting
     ? 0
-    : (Date.now() - Date.parse(state.pad.startedAt)) / 1000;
+    : (serverNow() - Date.parse(state.pad.startedAt)) / 1000;
   const submissions = state.runs.filter(
     (r) => r.mode === 'submit' && r.status === 'finished' && !r.cancelled,
   );

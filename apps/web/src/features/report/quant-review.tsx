@@ -1,5 +1,5 @@
 'use client';
-import type { QuantQuestionReview, QuantReport } from '@ipp/contracts';
+import type { Message, QuantQuestionReview, QuantReport } from '@ipp/contracts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   CheckIcon,
@@ -7,6 +7,7 @@ import {
   ClockIcon,
   LightbulbIcon,
   MessageCircleQuestionIcon,
+  PlayIcon,
 } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { DifficultyBadge, toneText } from '@/components/domain';
@@ -17,11 +18,17 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
 import { Spinner } from '@/components/ui/spinner';
-import { EMPTY_VERDICT, hintsSummary, TYPE_LABEL, verdictOf } from '@/features/quant-room/logic';
+import {
+  EMPTY_VERDICT,
+  hintsSummary,
+  OWN_QUESTION,
+  TYPE_LABEL,
+  verdictOf,
+} from '@/features/quant-room/logic';
 import { VerdictForm } from '@/features/quant-room/verdict-form';
 import { questionHref } from '@/features/quiz/bank-logic';
 import { api } from '@/lib/api';
-import { plural } from '@/lib/format';
+import { formatClock, plural } from '@/lib/format';
 import { qk } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 import { GameReview } from './game-review';
@@ -30,6 +37,7 @@ import {
   hintsLabel,
   STATUS_LABEL,
   STATUS_TONE,
+  saidDuring,
   scoreView,
   timeLabel,
 } from './quant-logic';
@@ -46,7 +54,9 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 function Solution({ q }: { q: QuantQuestionReview }) {
   return (
     <div className="space-y-4 rounded-md border border-border bg-surface-2/60 px-4 py-3.5">
-      <Section title={q.type === 'game' ? 'Before anything was shown' : 'Solution'}>
+      <Section
+        title={q.type === 'game' ? 'Before anything was shown' : q.own ? 'Your answer' : 'Solution'}
+      >
         <div data-testid="review-solution">
           {q.type === 'game' ? (
             <p className="text-sm leading-relaxed tabular">{q.solution}</p>
@@ -124,13 +134,74 @@ function GiveVerdict({ padId, index }: { padId: string; index: number }) {
   );
 }
 
+/** The candidate's own words while the question was open; the playback has the whole exchange. */
+function Said({
+  q,
+  messages,
+  mine,
+  onPlay,
+}: {
+  q: QuantQuestionReview;
+  messages: readonly Message[];
+  mine: boolean;
+  onPlay?: (at: number) => void;
+}) {
+  const from = q.posedAt;
+  if (from === null) return null;
+  const said = saidDuring(q, messages);
+  return (
+    <div className="flex flex-wrap items-start gap-x-3 gap-y-2" data-testid="review-said">
+      {said.length === 0 ? (
+        <p className="min-w-0 flex-1 text-sm text-fg-muted">
+          Nothing was written in the chat while this was open.
+        </p>
+      ) : (
+        <details className="group min-w-0 flex-1 basis-64">
+          <summary className="flex cursor-pointer list-none items-center gap-1.5 text-sm font-medium select-none [&::-webkit-details-marker]:hidden">
+            <ChevronRightIcon
+              className="size-4 shrink-0 text-fg-subtle transition-transform group-open:rotate-90"
+              aria-hidden
+            />
+            {mine ? 'What you said' : 'What the candidate said'}
+            <span className="text-xs font-normal text-fg-subtle tabular">{said.length}</span>
+          </summary>
+          <ul className="mt-2 space-y-2 border-l-2 border-border pl-3">
+            {said.map((m) => (
+              <li key={m.id} className="text-sm leading-relaxed">
+                <time dateTime={m.createdAt} className="mr-2 text-2xs text-fg-subtle tabular">
+                  {formatClock((Date.parse(m.createdAt) - Date.parse(from)) / 1000)}
+                </time>
+                <span className="break-words whitespace-pre-wrap">{m.text}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      {onPlay && (
+        <Button size="xs" className="max-lg:h-9" onClick={() => onPlay(Date.parse(from))}>
+          <PlayIcon /> Play from here
+        </Button>
+      )}
+    </div>
+  );
+}
+
+type ChatRecord = {
+  /** The candidate's messages. */
+  said: readonly Message[];
+  mine: boolean;
+  onPlay?: (at: number) => void;
+};
+
 function QuestionReview({
   q,
+  record,
   hosted,
   padId,
   canGiveVerdict,
 }: {
   q: QuantQuestionReview;
+  record?: ChatRecord;
   hosted: boolean;
   padId?: string;
   canGiveVerdict: boolean;
@@ -138,7 +209,7 @@ function QuestionReview({
   const time = timeLabel(q);
   const score = q.verdict && scoreView(q.verdict.score);
   const reached = q.status !== 'not_reached';
-  const bankHref = q.type === 'game' ? null : questionHref(q.topic, q.questionId);
+  const bankHref = q.type === 'game' || q.own ? null : questionHref(q.topic, q.questionId);
   const head = (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
       <h3 className="font-medium">
@@ -148,9 +219,9 @@ function QuestionReview({
           <SourceLink href={bankHref}>Question {q.index + 1}</SourceLink>
         )}
       </h3>
-      <span className="text-sm text-fg-muted">· {q.topicTitle}</span>
-      <DifficultyBadge difficulty={q.difficulty} />
-      {hosted && q.type !== 'game' && (
+      <span className="text-sm text-fg-muted">· {q.own ? OWN_QUESTION : q.topicTitle}</span>
+      {!q.own && <DifficultyBadge difficulty={q.difficulty} />}
+      {hosted && q.type !== 'game' && !q.own && (
         <span className="rounded-[4px] border border-border px-1.5 text-2xs leading-[18px] text-fg-muted">
           {TYPE_LABEL[q.type]}
         </span>
@@ -225,6 +296,7 @@ function QuestionReview({
           </span>
         )}
       </p>
+      {record && <Said q={q} messages={record.said} mine={record.mine} onPlay={record.onPlay} />}
       {q.verdict ? (
         <div className="rounded-md border border-border px-4 py-3" data-testid="review-verdict">
           <Section title={hosted ? 'Your verdict' : 'Interviewer’s verdict'}>
@@ -241,17 +313,19 @@ function QuestionReview({
         <p className="text-sm text-fg-muted">No verdict was written for this answer.</p>
       )}
       {q.game && <GameReview game={q.game} />}
-      <Solution q={q} />
+      {(!q.own || q.solution) && <Solution q={q} />}
     </li>
   );
 }
 
 export function QuantReview({
   quant,
+  record,
   padId,
   canGiveVerdicts = false,
 }: {
   quant: QuantReport;
+  record?: ChatRecord;
   padId?: string;
   canGiveVerdicts?: boolean;
 }) {
@@ -275,6 +349,7 @@ export function QuantReview({
             <QuestionReview
               key={q.index}
               q={q}
+              record={record}
               hosted={hosted}
               padId={padId}
               canGiveVerdict={canGiveVerdicts}

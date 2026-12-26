@@ -14,6 +14,7 @@ import {
   LockIcon,
   PencilIcon,
   PlayIcon,
+  RotateCcwIcon,
   Trash2Icon,
 } from 'lucide-react';
 import dynamic from 'next/dynamic';
@@ -165,6 +166,7 @@ export function ReportPage({ id }: { id: string }) {
     enabled: ended,
     refetchInterval: (q) => (q.state.data?.status === 'pending' ? 3000 : false),
   });
+  const [jump, setJump] = useState<{ at: number } | null>(null);
   const playback = useQuery({
     queryKey: qk.playback(id),
     queryFn: async () => {
@@ -276,10 +278,17 @@ export function ReportPage({ id }: { id: string }) {
                 <time dateTime={pad.data.pad.startedAt}>{formatDate(pad.data.pad.startedAt)}</time>
               </p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {target && (
                 <Button variant="danger-ghost" size="sm" onClick={() => setConfirming(true)}>
                   <Trash2Icon /> {deleteCopy(target).action}
+                </Button>
+              )}
+              {quantRoom && isRoomHost && Boolean(pad.data.round?.questions.length) && (
+                <Button asChild size="sm">
+                  <Link href={interviewsHref('quant', { again: id })}>
+                    <RotateCcwIcon /> Interview again with these questions
+                  </Link>
                 </Button>
               )}
               {ended ? (
@@ -354,6 +363,16 @@ export function ReportPage({ id }: { id: string }) {
                   {report.data.quant && (
                     <QuantReview
                       quant={report.data.quant}
+                      record={{
+                        said: pad.data.messages.filter(
+                          (m) =>
+                            m.role === 'candidate' &&
+                            // As in the quiz's record: a practice round's answers are its owner's.
+                            (quantRoom || m.userId === pad.data.pad.ownerId),
+                        ),
+                        mine: !quantRoom && pad.data.role === 'owner',
+                        onPlay: playback.data ? (at) => setJump({ at }) : undefined,
+                      }}
                       padId={id}
                       canGiveVerdicts={isRoomHost}
                     />
@@ -389,6 +408,7 @@ export function ReportPage({ id }: { id: string }) {
                   playback={playback.data}
                   selfId={me.data?.id}
                   Text={quant ? LazyMathMarkdown : undefined}
+                  jump={jump}
                 />
               )}
             </div>

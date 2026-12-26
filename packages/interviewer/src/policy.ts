@@ -290,6 +290,7 @@ export function observe(s: PolicyState, trigger: Trigger, now: number): void {
       return;
 
     case 'language_changed':
+    case 'key_changed':
     case 'tick':
       return;
 

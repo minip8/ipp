@@ -5,7 +5,7 @@
  * chat message never leaves it behind. In a quant room (a hosted round) there is no clock, no
  * total and no AI: a calm waiting state until the host asks, and between questions.
  */
-import type { QuantQuestionView, QuantRoundView } from '@ipp/contracts';
+import { type QuantQuestionView, type QuantRoundView, roundNow } from '@ipp/contracts';
 import {
   ChevronRightIcon,
   ClockIcon,
@@ -35,6 +35,7 @@ import { hostedWaiting } from '@/features/quant-room/logic';
 import { questionHref } from '@/features/quiz/bank-logic';
 import { formatClock, plural } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { KeyLine } from './key-note';
 import {
   closedLabel,
   currentQuestion,
@@ -46,8 +47,14 @@ import {
   roundHeading,
 } from './logic';
 
+/** The round's clock, which stands still during a pause. */
+function useRoundNow() {
+  const { state } = usePad();
+  return roundNow(state.round?.pause, useNow());
+}
+
 function QuestionTimer({ q, className }: { q: QuantQuestionView; className?: string }) {
-  const now = useNow();
+  const now = useRoundNow();
   const c = questionClock(q, now);
   return (
     <span
@@ -79,7 +86,7 @@ function QuestionTimer({ q, className }: { q: QuantQuestionView; className?: str
 }
 
 function ClockBar({ q }: { q: QuantQuestionView }) {
-  const now = useNow();
+  const now = useRoundNow();
   const c = questionClock(q, now);
   return (
     <div className="space-y-1.5">
@@ -119,7 +126,7 @@ function Current({ q }: { q: QuantQuestionView }) {
         <span className="text-xs font-medium text-fg-muted" data-testid="question-topic">
           {q.topicTitle}
         </span>
-        <DifficultyBadge difficulty={q.difficulty} />
+        {!q.own && <DifficultyBadge difficulty={q.difficulty} />}
       </div>
       <div data-testid="question-prompt">
         <MathMarkdown className="text-[15px] leading-relaxed">{q.prompt}</MathMarkdown>
@@ -152,7 +159,11 @@ function Pending({ round }: { round: QuantRoundView }) {
       <span className="mb-3 flex size-10 items-center justify-center rounded-lg border border-border bg-surface-2 text-fg-subtle">
         <SparklesIcon className="size-5" aria-hidden />
       </span>
-      <p className="font-medium">The interviewer is about to start</p>
+      <p className="font-medium">
+        {state.interviewerAvailable
+          ? 'The interviewer is about to start'
+          : 'The interviewer cannot start yet'}
+      </p>
       <p className="mt-1 max-w-72 text-sm text-fg-muted">
         It says hello first. Then the first of {plural(round.total ?? 0, 'question')} appears here
         {each ? `, with about ${plural(each, 'minute')} for each` : ''}.
@@ -183,7 +194,31 @@ function HostedWaiting({ round }: { round: QuantRoundView }) {
   );
 }
 
-function Finished({ onEnd, ending }: { onEnd: () => void; ending: boolean }) {
+type EndProps = { onEnd: () => void; ending: boolean };
+
+/** What there is to do once the last question is closed; nothing for a collaborator. */
+function AfterRound({ onEnd, ending, className }: EndProps & { className?: string }) {
+  const { state, readOnly } = usePad();
+  const stage = useStage();
+  if (readOnly)
+    return (
+      <Button asChild variant="primary" size="sm" className={className}>
+        <Link href={`/pads/${state.pad.id}/report`}>
+          <FileBarChartIcon /> See the report
+        </Link>
+      </Button>
+    );
+  if (state.role !== 'owner') return null;
+  if (stage?.hasNext) return <NextStageButton />;
+  return (
+    <Button variant="primary" size="sm" className={className} onClick={onEnd} disabled={ending}>
+      {ending ? <Spinner /> : <FlagIcon />}{' '}
+      {stage ? 'End and see the results' : 'End and see the report'}
+    </Button>
+  );
+}
+
+function Finished({ onEnd, ending }: EndProps) {
   const { state, readOnly } = usePad();
   const stage = useStage();
   const owner = state.role === 'owner';
@@ -202,7 +237,7 @@ function Finished({ onEnd, ending }: { onEnd: () => void; ending: boolean }) {
           solutions.
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <NextStageButton />
+          <AfterRound onEnd={onEnd} ending={ending} />
           <EndInterviewHere />
         </div>
       </div>
@@ -222,26 +257,7 @@ function Finished({ onEnd, ending }: { onEnd: () => void; ending: boolean }) {
             ? 'That was the last question. End the pad for the report: a score for each answer, with the solutions.'
             : 'That was the last question. The pad’s owner ends it to get the report.'}
       </p>
-      {readOnly ? (
-        <Button asChild variant="primary" size="sm" className="mt-3 max-lg:h-10">
-          <Link href={`/pads/${state.pad.id}/report`}>
-            <FileBarChartIcon /> See the report
-          </Link>
-        </Button>
-      ) : (
-        owner && (
-          <Button
-            variant="primary"
-            size="sm"
-            className="mt-3 max-lg:h-10"
-            onClick={onEnd}
-            disabled={ending}
-          >
-            {ending ? <Spinner /> : <FlagIcon />}{' '}
-            {stage ? 'End and see the results' : 'End and see the report'}
-          </Button>
-        )
-      )}
+      <AfterRound onEnd={onEnd} ending={ending} className="mt-3 max-lg:h-10" />
     </div>
   );
 }
@@ -338,6 +354,7 @@ export function QuestionPanel({
         {current && !hosted && <QuestionTimer q={current} className="ml-auto" />}
       </header>
       <div className="stable-gutter min-h-0 flex-1 overflow-y-auto">
+        {!hosted && <KeyLine />}
         {hosted
           ? !current && <HostedWaiting round={round} />
           : round.phase === 'pending' && <Pending round={round} />}
@@ -350,11 +367,25 @@ export function QuestionPanel({
   );
 }
 
-export function QuestionStrip({ onOpen }: { onOpen: () => void }) {
-  const { state } = usePad();
+/** Above a phone's chat: the question, or what follows it. */
+export function QuestionStrip({ onOpen, onEnd, ending }: EndProps & { onOpen: () => void }) {
+  const { state, readOnly } = usePad();
   const round = state.round;
-  const current = round && currentQuestion(round);
-  if (!round || !current) return null;
+  if (!round) return null;
+  const current = currentQuestion(round);
+  if (!current) {
+    const hosted = isHosted(round);
+    if (hosted ? readOnly || round.questions.length === 0 : round.phase !== 'finished') return null;
+    return (
+      <div
+        className="flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-border bg-surface-2/60 px-3 py-2 text-xs font-medium"
+        data-testid="question-strip"
+      >
+        <span>{hosted ? hostedWaiting(round, false).title : 'Round finished'}</span>
+        {!hosted && <AfterRound onEnd={onEnd} ending={ending} className="h-9" />}
+      </div>
+    );
+  }
   return (
     <button
       type="button"

@@ -5,6 +5,12 @@
  * this module only decides what to say and which step to ask for, and keeps a mirror of the round's
  * version, phase and clock so the pump knows when the clock requires something.
  *
+ * Without a working key nothing is lost and nothing is spent (`checkKey`, the only place that stops or
+ * starts the round's clock). The round does not begin; once a question is open the clock stands still
+ * only if the provider rejected the key, and for a limited time (`QUANT_PAUSE_MAX_MS`), since a key can
+ * be taken away at will. The candidate's messages are held until a key works, and dropped when the
+ * question changes: a prompt never holds an earlier question's answers.
+ *
  * Per pass of the pad's pump, in this order:
  *  1. a candidate message (replies first, as for coding pads): a `turn` or a `close` (forced when
  *     the clock is up); before the first question, the opening (`start`); after the round, a
@@ -28,16 +34,18 @@
  * for time, stalls) are not streamed: they are often discarded when the candidate speaks.
  */
 import { randomUUID } from 'node:crypto';
-import type {
-  AiProvider,
-  Pad,
-  QuantClock,
-  QuantPhase,
-  QuantStep,
-  QuantStepResult,
-  QuantSubject,
-  QuantVerdict,
-  ReportAssessment,
+import {
+  type AiProvider,
+  isPaused,
+  type Message,
+  type Pad,
+  type QuantClock,
+  type QuantPhase,
+  type QuantStep,
+  type QuantStepResult,
+  type QuantSubject,
+  type QuantVerdict,
+  type ReportAssessment,
 } from '@ipp/contracts';
 import { ModelError, type ModelRequest, type ModelResponse } from '../model';
 import * as policy from '../policy';
@@ -181,11 +189,16 @@ interface QuantPad {
   padId: string;
   policy: policy.PolicyState;
   replyQueue: { text: string; via: 'text' | 'voice'; at: number }[];
+  held: QuantPad['replyQueue'];
+  /** Set whenever the key may have stopped or started working; the pump then runs `checkKey`. */
+  keyCheck: boolean;
   epoch: number;
   inflight: AbortController | null;
   inflightKind: 'decision' | 'reply' | null;
   released: boolean;
   keyId: string | null;
+  keyState: 'active' | 'missing' | 'rejected' | null;
+  keyNoticeFor: string | null;
   silentDecisions: { at: number; kind: string; reason: string }[];
   quant: QuantMirror | null;
 }
@@ -221,6 +234,7 @@ interface QuantCore<R extends QuantPad> {
   note(padId: string, text: string): Promise<void>;
   trace(padId: string, e: QuantTraceEvent): void;
   runtimeOf(padId: string): R | undefined;
+  isKeyNotice(text: string): boolean;
   messages: { replyFailed: string; rateLimited(provider: AiProvider): string };
   voiceSettleMs: number;
 }
@@ -247,6 +261,12 @@ const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 export function createQuantRuntime<R extends QuantPad>(core: QuantCore<R>) {
   const { deps } = core;
 
+  function setMirror(rt: R, next: QuantMirror): void {
+    const slot = (m: QuantMirror) => m.clock?.index ?? m.phase;
+    if (rt.quant && slot(rt.quant) !== slot(next)) rt.held = [];
+    rt.quant = next;
+  }
+
   function mirror(rt: R, ctx: QuantContext): void {
     const s = rt.policy;
     s.settings = { ...ctx.pad.interviewer };
@@ -256,13 +276,13 @@ export function createQuantRuntime<R extends QuantPad>(core: QuantCore<R>) {
     if (ctx.pad.status !== 'active') s.ended = true;
     if (ctx.round.phase === 'finished') s.wrappedUp = true;
     const m = rt.quant;
-    rt.quant = {
+    setMirror(rt, {
       version: ctx.round.version,
       phase: ctx.round.phase,
       clock: ctx.round.clock,
       total: ctx.round.total,
       attempted: m?.attempted ?? null,
-    };
+    });
     const c = ctx.round.clock;
     if (m && c && c.index !== (m.clock?.index ?? null)) freshQuestion(rt, c.posedAt);
   }
@@ -279,11 +299,22 @@ export function createQuantRuntime<R extends QuantPad>(core: QuantCore<R>) {
     mirror(rt, ctx);
     const s = rt.policy;
     const t = (m: { createdAt: string }) => Date.parse(m.createdAt);
-    const said = ctx.transcript.filter((m) => m.role === 'interviewer' && m.intent !== 'question');
     const lastCandidate = [...ctx.transcript].reverse().find((m) => m.role === 'candidate');
     const lastInterviewer = ctx.transcript.filter((m) => m.role === 'interviewer').at(-1);
-    // A restart never greets twice: the round has started, or something was already said.
-    if (ctx.round.phase !== 'pending' || said.length) s.greeted = true;
+    rt.keyCheck = true;
+    // What an earlier runtime left unanswered: it had no working key, or it was cut off mid-reply.
+    if (rt.replyQueue.length === 0) {
+      const tail: Message[] = [];
+      for (const m of [...ctx.transcript].reverse()) {
+        if (m.role === 'candidate') tail.unshift(m);
+        else if (!core.isKeyNotice(m.text)) break;
+      }
+      // Speech may have been left without a reply on purpose; text never is.
+      if (ctx.round.clock?.pause || tail.some((m) => m.via === 'text'))
+        rt.held = tail.map((m) => ({ text: m.text, via: m.via, at: t(m) }));
+    }
+    // A restart never greets twice: the greeting is what starts the round.
+    if (ctx.round.phase !== 'pending') s.greeted = true;
     // Otherwise this runtime opens the round itself. The host raises `session_started` once per
     // pad, so a runtime that starts after it (the API restarted, or the last socket closed while
     // the opening was in flight) would otherwise leave the round unstarted, its clock running,
@@ -488,13 +519,13 @@ export function createQuantRuntime<R extends QuantPad>(core: QuantCore<R>) {
     const t = core.now();
     const m = rt.quant;
     const before = m?.clock?.index ?? null;
-    rt.quant = {
+    setMirror(rt, {
       version: res.version,
       phase: res.phase,
       clock: res.clock,
       total: m?.total ?? 0,
       attempted: m?.attempted ?? null,
-    };
+    });
     const said = 'say' in step && step.say !== null && step.say.trim() !== '';
     if (said) policy.onInterviewerMessage(s, t, step.type === 'turn' && step.kind === 'proactive');
     if (step.type === 'start') s.greeted = true;
@@ -585,14 +616,67 @@ export function createQuantRuntime<R extends QuantPad>(core: QuantCore<R>) {
   const thinking = (rt: R, active: boolean) =>
     deps.emit(rt.padId, { type: 'interviewer.thinking', active });
 
+  /**
+   * Makes the round's clock and the held messages match the key. False when that could not be done
+   * now (the key store or the round could not be reached): the next pass tries again.
+   */
+  async function checkKey(rt: R): Promise<boolean> {
+    rt.keyCheck = false;
+    const s = rt.policy;
+    const key = await core.padKey(rt);
+    const m = rt.quant;
+    if (!m) return true;
+    const pending = m.phase === 'pending';
+    // The store can still hold the key the provider has just refused, if it could not be marked.
+    const refused = key ? key.keyId === rt.keyNoticeFor : rt.keyState === 'rejected';
+    if (!key || refused) {
+      if (!key && rt.keyState === null) {
+        rt.keyCheck = true;
+        return false;
+      }
+      if (pending) s.pending = s.pending.filter((p) => p.kind !== 'greeting');
+      const stop = pending || (m.phase === 'asking' && refused && !m.clock?.pause);
+      return !stop || setClock(rt, 'pause');
+    }
+    if (m.clock?.pause && !(await setClock(rt, 'resume'))) return false;
+    if (rt.held.length > 0) {
+      // Reads the round again first: held messages go when the question has changed.
+      await load(rt);
+      rt.replyQueue.unshift(...rt.held.splice(0));
+    }
+    if (pending && rt.replyQueue.length === 0) {
+      s.greeted = false;
+      policy.observe(s, { type: 'session_started' }, core.now());
+    }
+    return true;
+  }
+
+  async function setClock(rt: R, type: 'pause' | 'resume'): Promise<boolean> {
+    const res = await apply(rt, { type }, { trigger: 'key' });
+    if (res && (res.ok || res.reason !== 'stale')) return true;
+    rt.keyCheck = true;
+    return false;
+  }
+
+  function hold(rt: R, queued: QuantPad['replyQueue']): void {
+    rt.held.push(...queued);
+    rt.keyCheck = true;
+  }
+
   async function pump(rt: R): Promise<void> {
+    let reachable = true;
     for (;;) {
       if (rt.released || rt.policy.ended) return;
+      if (rt.keyCheck && reachable) {
+        reachable = await checkKey(rt);
+        continue;
+      }
       if (rt.replyQueue.length > 0) {
         await reply(rt);
         continue;
       }
       const t = core.now();
+      if (isPaused(rt.quant?.clock?.pause, t)) return;
       const due = quantDue(rt.quant?.clock ?? null, t);
       if (due && mayAttempt(rt, due, t)) {
         await clockTurn(rt, due);
@@ -646,7 +730,7 @@ export function createQuantRuntime<R extends QuantPad>(core: QuantCore<R>) {
     const via = queued.at(-1)?.via ?? 'text';
     if (!queued.length) return;
     const key = await core.padKey(rt);
-    if (!key) return;
+    if (!key) return hold(rt, queued);
     if (!(await core.budgetOk(rt, 'chat'))) return;
     thinking(rt, true);
     try {
@@ -707,9 +791,10 @@ export function createQuantRuntime<R extends QuantPad>(core: QuantCore<R>) {
             true,
           );
           if (!res?.ok) discard(rt, s);
+          if (r.why === 'key') rt.keyCheck = true;
           return;
         }
-        if (r.why === 'key') return discard(rt, s);
+        if (r.why === 'key') return hold(rt, queued);
         await saveCanned(
           rt,
           r.why === 'refused'
@@ -771,7 +856,7 @@ export function createQuantRuntime<R extends QuantPad>(core: QuantCore<R>) {
   async function opening(
     rt: R,
     ctx: QuantContext,
-    key: UsableKey | null,
+    key: UsableKey,
     queued: QuantPad['replyQueue'],
   ): Promise<void> {
     const voice = queued.at(-1)?.via === 'voice' || ctx.pad.interviewer.voice;
@@ -779,7 +864,7 @@ export function createQuantRuntime<R extends QuantPad>(core: QuantCore<R>) {
     let say: string = cannedOpening(shape);
     let note: string | undefined;
     let r: CallResult | null = null;
-    if (key && (queued.length > 0 || (await core.budgetOk(rt, 'proactive')))) {
+    if (queued.length > 0 || (await core.budgetOk(rt, 'proactive'))) {
       const epoch = rt.epoch;
       r = await call(rt, ctx, key, {
         task: openingTask({
@@ -793,6 +878,7 @@ export function createQuantRuntime<R extends QuantPad>(core: QuantCore<R>) {
         stream: true,
       });
       if (r.ok === false && r.why === 'aborted') return discard(rt, r.stream);
+      if (r.ok === false && r.why === 'key') return hold(rt, queued);
       if (queued.length === 0 && (rt.epoch !== epoch || rt.replyQueue.length > 0))
         return discard(rt, r.stream);
       if (r.ok) {
@@ -828,7 +914,8 @@ export function createQuantRuntime<R extends QuantPad>(core: QuantCore<R>) {
     });
     if (rt.released) return discard(rt, r.stream);
     if (!r.ok) {
-      if (r.why === 'aborted' || r.why === 'key') return discard(rt, r.stream);
+      if (r.why === 'aborted') return discard(rt, r.stream);
+      if (r.why === 'key') return hold(rt, queued);
       await saveCanned(
         rt,
         r.why === 'refused' ? QUANT_MESSAGES.refused : core.messages.replyFailed,
@@ -870,6 +957,7 @@ export function createQuantRuntime<R extends QuantPad>(core: QuantCore<R>) {
     const game = isGameEntry(entry);
     const nudgeLine = game ? QUANT_MESSAGES.gameNudge : QUANT_MESSAGES.nudge;
     const key = await core.padKey(rt);
+    if (!key) rt.keyCheck = true;
     let r: CallResult | null = null;
     let move: QuantMove | null = null;
     const usable =
@@ -890,6 +978,7 @@ export function createQuantRuntime<R extends QuantPad>(core: QuantCore<R>) {
         thinking(rt, false);
       }
       if (rt.released || rt.policy.ended) return;
+      if (!r.ok && r.why === 'key') rt.keyCheck = true;
       if ((r.ok === false && r.why === 'aborted') || rt.epoch !== epoch || rt.replyQueue.length) {
         core.trace(rt.padId, {
           type: 'quant',
@@ -933,6 +1022,10 @@ export function createQuantRuntime<R extends QuantPad>(core: QuantCore<R>) {
   }
 
   async function greeting(rt: R, m: policy.Moment): Promise<void> {
+    if (rt.held.length > 0) {
+      rt.keyCheck = true;
+      return;
+    }
     policy.markConsidered(rt.policy, m, core.now());
     const ctx = await load(rt);
     if (ctx?.round.phase !== 'pending' || rt.replyQueue.length > 0) {
@@ -945,6 +1038,7 @@ export function createQuantRuntime<R extends QuantPad>(core: QuantCore<R>) {
       return;
     }
     const key = await core.padKey(rt);
+    if (!key) return hold(rt, []);
     thinking(rt, true);
     try {
       await opening(rt, ctx, key, []);
@@ -957,7 +1051,7 @@ export function createQuantRuntime<R extends QuantPad>(core: QuantCore<R>) {
   async function stall(rt: R, m: policy.Moment): Promise<void> {
     const s = rt.policy;
     const key = await core.padKey(rt);
-    if (!key) return;
+    if (!key) return hold(rt, []);
     if (!(await core.budgetOk(rt, 'proactive'))) return;
     const ctx = await load(rt);
     const entry = ctx?.questions[0];
@@ -979,6 +1073,7 @@ export function createQuantRuntime<R extends QuantPad>(core: QuantCore<R>) {
     });
     const base = { trigger: 'stall', ...perf(r) };
     if (!r.ok) {
+      if (r.why === 'key') rt.keyCheck = true;
       core.trace(rt.padId, { type: 'quant', ...base, outcome: 'failed', why: r.why });
       return;
     }

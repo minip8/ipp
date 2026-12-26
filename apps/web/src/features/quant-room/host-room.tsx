@@ -5,7 +5,7 @@
  * and the host's steps (`…/host/round/*`), each answered with the new view. HOST-ONLY: mounted
  * only for the room's owner, and nothing it holds goes into the shared document or the chat.
  */
-import type { HostRoundView, HostView } from '@ipp/contracts';
+import type { HostRoundView, HostView, PoseOwnQuestionRequest } from '@ipp/contracts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   createContext,
@@ -29,9 +29,13 @@ import {
   isUnscoredNote,
   newerHostRound,
   openQuestion,
+  queueIds,
   type VerdictDraft,
   verdictOf,
 } from './logic';
+
+/** A question of the bank, by id, or one the host wrote. */
+export type ToPose = string | PoseOwnQuestionRequest;
 
 type Action = 'queue' | 'pose' | 'hint' | 'follow-up' | 'close' | 'verdict';
 
@@ -48,10 +52,12 @@ type HostRoom = {
   ended: boolean;
   busy: Action | null;
   setQueue: (ids: string[]) => Promise<boolean>;
-  requestPose: (questionId: string) => void;
-  pose: (questionId: string) => Promise<boolean>;
+  requestPose: (q: ToPose) => void;
+  pose: (q: ToPose) => Promise<boolean>;
   hint: (index: number, rung: number) => Promise<boolean>;
-  followUp: (index: number) => Promise<boolean>;
+  /** Takes back the last of the `given` hints this desk shows. */
+  undoHint: (index: number, given: number) => Promise<boolean>;
+  followUp: (index: number, asked: boolean) => Promise<boolean>;
   /** Closes with the draft's verdict; a note without a score is moved to "My notes" first. */
   close: (index: number, failure?: string) => Promise<boolean>;
   verdict: (index: number, d: VerdictDraft) => Promise<boolean>;
@@ -61,10 +67,14 @@ type HostRoom = {
   /** An unsaved edit of the verdict on a question already asked, if there is one. */
   askedDraft: (index: number) => VerdictDraft | null;
   setAskedDraft: (index: number, d: VerdictDraft) => void;
-  confirmPose: string | null;
+  confirmPose: ToPose | null;
   cancelPose: () => void;
+  /** The question being written, kept while the bank is closed; null when none is. */
+  ownDraft: PoseOwnQuestionRequest | null;
+  setOwnDraft: (d: PoseOwnQuestionRequest | null) => void;
   bankOpen: boolean;
   setBankOpen: (open: boolean) => void;
+  focusChat: () => void;
 };
 
 const Ctx = createContext<HostRoom | null>(null);
@@ -88,10 +98,12 @@ const STALE = new Set(['not_open', 'wrong_index', 'already_posed', 'not_closed',
 
 export function HostRoomProvider({
   notes,
+  focusChat,
   children,
 }: {
   /** "My notes", which own their text: a note is added through them, never beside them. */
   notes: RefObject<NotesHandle | null>;
+  focusChat: () => void;
   children: ReactNode;
 }) {
   const { state, readOnly } = usePad();
@@ -101,12 +113,14 @@ export function HostRoomProvider({
     queryKey: qk.hostView(padId),
     queryFn: () => api.hostView(padId),
     staleTime: Number.POSITIVE_INFINITY,
-    refetchOnWindowFocus: false,
+    // The host's other device changes what no event tells of: the queue, a verdict, a follow-up.
+    refetchOnWindowFocus: 'always',
   });
   const round = view.data?.round ?? null;
   const [busy, setBusy] = useState<Action | null>(null);
   const drafts = useVerdictDrafts(padId);
-  const [confirmPose, setConfirmPose] = useState<string | null>(null);
+  const [confirmPose, setConfirmPose] = useState<ToPose | null>(null);
+  const [ownDraft, setOwnDraft] = useState<PoseOwnQuestionRequest | null>(null);
   const [bankOpen, setBankOpen] = useState(false);
 
   // The members' view moved past the host's (a pose, a hint, a close, the end from another tab):
@@ -147,8 +161,17 @@ export function HostRoomProvider({
   );
 
   const value = useMemo<HostRoom>(() => {
-    const pose = (questionId: string) =>
-      run('pose', () => api.poseQuestion(padId, questionId), 'Could not ask that question');
+    const pose = async (q: ToPose) => {
+      const ok = await run(
+        'pose',
+        () => (typeof q === 'string' ? api.poseQuestion(padId, q) : api.poseOwnQuestion(padId, q)),
+        'Could not ask that question',
+      );
+      if (!ok) return false;
+      if (typeof q !== 'string') setOwnDraft(null);
+      setBankOpen(false);
+      return true;
+    };
     const openIndex = round?.open ?? null;
     const draft = (openIndex === null ? null : drafts.of(openIndex)) ?? EMPTY_VERDICT;
     const close = async (index: number, failure = 'Could not close the question') => {
@@ -174,26 +197,32 @@ export function HostRoomProvider({
       refetch: () => void view.refetch(),
       ended: readOnly || round?.ended === true,
       busy,
-      setQueue: (ids) => run('queue', () => api.setQueue(padId, ids), 'Could not change the queue'),
-      requestPose: (questionId) => {
-        if (openQuestion(round)) setConfirmPose(questionId);
-        else
-          void pose(questionId).then((ok) => {
-            if (ok) setBankOpen(false);
-          });
+      setQueue: (ids) =>
+        run(
+          'queue',
+          () => api.setQueue(padId, ids, round ? queueIds(round) : undefined),
+          'Could not change the queue',
+        ),
+      requestPose: (q) => {
+        if (openQuestion(round)) setConfirmPose(q);
+        else void pose(q);
       },
-      pose: async (questionId) => {
+      pose: async (q) => {
         setConfirmPose(null);
         const open = openQuestion(round);
         if (open && hasDraft(draft) && !(await close(open.index))) return false;
-        const ok = await pose(questionId);
-        if (ok) setBankOpen(false);
-        return ok;
+        return pose(q);
       },
       hint: (index, rung) =>
         run('hint', () => api.recordHint(padId, index, rung), 'Could not record the hint'),
-      followUp: (index) =>
-        run('follow-up', () => api.recordFollowUp(padId, index), 'Could not record the follow-up'),
+      undoHint: (index, given) =>
+        run('hint', () => api.undoHint(padId, index, given), 'Could not take the hint back'),
+      followUp: (index, asked) =>
+        run(
+          'follow-up',
+          () => api.recordFollowUp(padId, index, asked),
+          asked ? 'Could not record the follow-up' : 'Could not take the follow-up back',
+        ),
       close,
       verdict: async (index, d) => {
         const v = verdictOf(d);
@@ -214,10 +243,26 @@ export function HostRoomProvider({
       setAskedDraft: drafts.set,
       confirmPose,
       cancelPose: () => setConfirmPose(null),
+      ownDraft,
+      setOwnDraft,
       bankOpen,
       setBankOpen,
+      focusChat,
     };
-  }, [padId, view, round, readOnly, busy, run, drafts, notes, confirmPose, bankOpen]);
+  }, [
+    padId,
+    view,
+    round,
+    readOnly,
+    busy,
+    run,
+    drafts,
+    notes,
+    confirmPose,
+    ownDraft,
+    bankOpen,
+    focusChat,
+  ]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

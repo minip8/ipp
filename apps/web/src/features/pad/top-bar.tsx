@@ -28,6 +28,7 @@ import { soloDetail, soloHome } from '@/features/problem/logic';
 import { hostOf } from '@/features/room/logic';
 import { RenameRoomDialog } from '@/features/room/rename-dialog';
 import { formatTimeOfDay } from '@/lib/format';
+import { serverNow } from '@/lib/server-clock';
 import { useSessionEnded } from '@/lib/session';
 import { storage } from '@/lib/storage';
 import { interviewsHref } from '@/lib/track';
@@ -39,7 +40,7 @@ import { People } from './people';
 import { usePad, useSaveState } from './session';
 import { type SidePanelToggle, SidePanelToggles } from './side-panels';
 import { StageChip, useStage } from './stage';
-import { timerView } from './timer';
+import { padNow, timerView } from './timer';
 
 export function endLabel(state: Parameters<typeof soloDetail>[0], hasNext: boolean | undefined) {
   if (hasNext) return 'End stage';
@@ -47,9 +48,9 @@ export function endLabel(state: Parameters<typeof soloDetail>[0], hasNext: boole
 }
 
 export function useNow(intervalMs = 1000) {
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(serverNow);
   useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), intervalMs);
+    const t = setInterval(() => setNow(serverNow()), intervalMs);
     return () => clearInterval(t);
   }, [intervalMs]);
   return now;
@@ -62,7 +63,7 @@ function Timer() {
   useEffect(() => setHidden(storage.get('ipp:timer-hidden', false)), []);
   const { pad } = state;
   const ended = pad.status === 'ended';
-  const clock = timerView(pad, now);
+  const clock = timerView(pad, state.round ? padNow(state.round, now) : now);
   const { over, warn } = clock;
   const waiting = !ended && Boolean(pad.clockWaiting);
   const label = ended ? 'Ended' : clock.label;
@@ -142,14 +143,15 @@ function Timer() {
 }
 
 function Connection() {
-  const { socketStatus, collabStatus, socketRetryInMs, reconnect } = usePad();
+  const { state, socketStatus, collabStatus, socketRetryInMs, reconnect } = usePad();
+  const quant = state.pad.format === 'quant';
   const unsaved = useSaveState() === 'unsaved';
   const signedOut = useSessionEnded();
   const editorDown = collabStatus === 'disconnected';
   const denied = socketStatus === 'offline' || collabStatus === 'denied';
   if (socketStatus === 'open' && collabStatus === 'connected') {
     return (
-      <Tooltip label="Connected. Code and chat are live.">
+      <Tooltip label={`Connected. ${quant ? 'Scratchpad' : 'Code'} and chat are live.`}>
         <span
           className="flex size-7 items-center justify-center"
           role="status"
@@ -173,9 +175,11 @@ function Connection() {
       : denied
         ? `You no longer have access to this pad.${unsaved ? ' Your last edits are not saved: copy them before you leave.' : ''}`
         : editorDown && socketStatus === 'open'
-          ? 'The editor is reconnecting. Keep typing; your changes sync when it is back.'
+          ? `The ${quant ? 'scratchpad' : 'editor'} is reconnecting. Keep typing; your changes sync when it is back.`
           : socketStatus !== 'open' && !editorDown
-            ? 'Chat and run results are reconnecting.'
+            ? quant
+              ? 'The chat and the questions are reconnecting.'
+              : 'Chat and run results are reconnecting.'
             : 'Reconnecting. Keep typing; your changes sync when the connection is back.';
   return (
     <Tooltip
