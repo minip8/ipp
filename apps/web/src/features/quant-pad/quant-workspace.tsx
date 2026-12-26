@@ -261,45 +261,45 @@ export function QuantWorkspace() {
             ))}
           </div>
         )}
-        {compact && !keyboard && (
-          <PaneTabs
-            pane={pane}
-            onPane={setPane}
-            tabs={[
-              {
-                id: 'question',
-                label: isHost ? 'Desk' : 'Question',
-                Icon: HelpCircleIcon,
-                mark: unread.question && { testId: 'question-unread', spoken: 'new question' },
-              },
-              {
-                id: 'scratch',
-                label: 'Scratchpad',
-                Icon: NotebookPenIcon,
-                mark: scratchUnseen && { testId: 'scratch-unread', spoken: 'new work' },
-              },
-              {
-                id: 'chat',
-                label: isHost ? 'Chat & notes' : 'Chat',
-                Icon: MessagesSquareIcon,
-                count: unread.chat,
-              },
-            ]}
-          />
-        )}
-
-        {questionNode && createPortal(questionContent, questionNode, 'question')}
-        {scratchNode && createPortal(scratchContent, scratchNode, 'scratch')}
-        {chatNode && createPortal(chatContent, chatNode, 'chat')}
-
-        {compact && (
-          <ShareDialog
-            open={dialog === 'share'}
-            onOpenChange={(o) => setDialog(o ? 'share' : null)}
-          />
-        )}
-        {isHost ? <HostEndDialog {...end} compact={compact} /> : <EndDialog {...end} />}
       </main>
+      {compact && !keyboard && (
+        <PaneTabs
+          pane={pane}
+          onPane={setPane}
+          tabs={[
+            {
+              id: 'question',
+              label: isHost ? 'Desk' : 'Question',
+              Icon: HelpCircleIcon,
+              mark: unread.question && { testId: 'question-unread', spoken: 'new question' },
+            },
+            {
+              id: 'scratch',
+              label: 'Scratchpad',
+              Icon: NotebookPenIcon,
+              mark: scratchUnseen && { testId: 'scratch-unread', spoken: 'new work' },
+            },
+            {
+              id: 'chat',
+              label: isHost ? 'Chat & notes' : 'Chat',
+              Icon: MessagesSquareIcon,
+              count: unread.chat,
+            },
+          ]}
+        />
+      )}
+
+      {questionNode && createPortal(questionContent, questionNode, 'question')}
+      {scratchNode && createPortal(scratchContent, scratchNode, 'scratch')}
+      {chatNode && createPortal(chatContent, chatNode, 'chat')}
+
+      {compact && (
+        <ShareDialog
+          open={dialog === 'share'}
+          onOpenChange={(o) => setDialog(o ? 'share' : null)}
+        />
+      )}
+      {isHost ? <HostEndDialog {...end} compact={compact} /> : <EndDialog {...end} />}
     </div>
   );
   return isHost ? (

@@ -686,92 +686,92 @@ export function Workspace() {
             ))}
           </div>
         )}
-        {desktop ? (
-          <StatusBar cursor={cursor} />
-        ) : (
-          !keyboard && (
-            <PaneTabs
-              pane={pane}
-              onPane={setPane}
-              tabs={[
-                { id: 'problem', label: 'Problem', Icon: FileTextIcon },
-                { id: 'code', label: 'Code', Icon: CodeXmlIcon },
-                {
-                  id: 'console',
-                  label: 'Console',
-                  Icon: SquareTerminalIcon,
-                  busy: Boolean(running),
-                  mark: unread.console && { testId: 'console-unread', spoken: 'new result' },
-                },
-                {
-                  id: 'chat',
-                  label: pad.isRoom && pad.isHost ? 'Chat & notes' : 'Chat',
-                  Icon: MessagesSquareIcon,
-                  count: unread.chat,
-                },
-              ]}
-            />
-          )
-        )}
-
-        {problemNode && createPortal(problemContent, problemNode, 'problem')}
-        {editorNode && createPortal(editorContent, editorNode, 'editor')}
-        {consoleNode && createPortal(consoleContent, consoleNode, 'console')}
-        {chatNode && createPortal(chatContent, chatNode, 'chat')}
-
-        <SettingsDialog
-          open={dialog === 'settings'}
-          onOpenChange={(o) => setDialog(o ? 'settings' : null)}
-          compact={compact}
-        />
-        <ShortcutsDialog
-          open={dialog === 'shortcuts'}
-          onOpenChange={(o) => setDialog(o ? 'shortcuts' : null)}
-        />
-        {compact && (
-          <ShareDialog
-            open={dialog === 'share'}
-            onOpenChange={(o) => setDialog(o ? 'share' : null)}
-          />
-        )}
-        <ResetDialog
-          open={dialog === 'reset'}
-          onOpenChange={(o) => setDialog(o ? 'reset' : null)}
-          onConfirm={() => {
-            const starter = problem ? problem.scaffolds[lang] : BLANK_SCAFFOLDS[lang];
-            if (starter === undefined) return;
-            const undo = editorRef.current?.replaceAll(starter);
-            if (undo)
-              toast.message('Code reset', {
-                id: RESET_TOAST,
-                duration: 15_000,
-                // Below, it would lie over a phone's run buttons and tab bar.
-                position: compact ? 'top-center' : undefined,
-                action: { label: 'Undo', onClick: undo },
-              });
-          }}
-          // Not on a phone, where the focus would bring up the keyboard over the code.
-          onReset={() => !compact && editorRef.current?.focus()}
-        />
-        {pad.isHost && (
-          <ChangeProblemDialog
-            open={dialog === 'problem'}
-            onOpenChange={(o) => setDialog(o ? 'problem' : null)}
-          />
-        )}
-        <EndDialog
-          open={dialog === 'end'}
-          onOpenChange={(o) => setDialog(o ? 'end' : null)}
-          onSubmit={submit}
-          onEnded={() =>
-            router.push(
-              soloDetail(state)
-                ? soloHome({ pad: state.pad, assessment: pad.assessment }).href
-                : `/pads/${state.pad.id}/report`,
-            )
-          }
-        />
       </main>
+      {desktop ? (
+        <StatusBar cursor={cursor} />
+      ) : (
+        !keyboard && (
+          <PaneTabs
+            pane={pane}
+            onPane={setPane}
+            tabs={[
+              { id: 'problem', label: 'Problem', Icon: FileTextIcon },
+              { id: 'code', label: 'Code', Icon: CodeXmlIcon },
+              {
+                id: 'console',
+                label: 'Console',
+                Icon: SquareTerminalIcon,
+                busy: Boolean(running),
+                mark: unread.console && { testId: 'console-unread', spoken: 'new result' },
+              },
+              {
+                id: 'chat',
+                label: pad.isRoom && pad.isHost ? 'Chat & notes' : 'Chat',
+                Icon: MessagesSquareIcon,
+                count: unread.chat,
+              },
+            ]}
+          />
+        )
+      )}
+
+      {problemNode && createPortal(problemContent, problemNode, 'problem')}
+      {editorNode && createPortal(editorContent, editorNode, 'editor')}
+      {consoleNode && createPortal(consoleContent, consoleNode, 'console')}
+      {chatNode && createPortal(chatContent, chatNode, 'chat')}
+
+      <SettingsDialog
+        open={dialog === 'settings'}
+        onOpenChange={(o) => setDialog(o ? 'settings' : null)}
+        compact={compact}
+      />
+      <ShortcutsDialog
+        open={dialog === 'shortcuts'}
+        onOpenChange={(o) => setDialog(o ? 'shortcuts' : null)}
+      />
+      {compact && (
+        <ShareDialog
+          open={dialog === 'share'}
+          onOpenChange={(o) => setDialog(o ? 'share' : null)}
+        />
+      )}
+      <ResetDialog
+        open={dialog === 'reset'}
+        onOpenChange={(o) => setDialog(o ? 'reset' : null)}
+        onConfirm={() => {
+          const starter = problem ? problem.scaffolds[lang] : BLANK_SCAFFOLDS[lang];
+          if (starter === undefined) return;
+          const undo = editorRef.current?.replaceAll(starter);
+          if (undo)
+            toast.message('Code reset', {
+              id: RESET_TOAST,
+              duration: 15_000,
+              // Below, it would lie over a phone's run buttons and tab bar.
+              position: compact ? 'top-center' : undefined,
+              action: { label: 'Undo', onClick: undo },
+            });
+        }}
+        // Not on a phone, where the focus would bring up the keyboard over the code.
+        onReset={() => !compact && editorRef.current?.focus()}
+      />
+      {pad.isHost && (
+        <ChangeProblemDialog
+          open={dialog === 'problem'}
+          onOpenChange={(o) => setDialog(o ? 'problem' : null)}
+        />
+      )}
+      <EndDialog
+        open={dialog === 'end'}
+        onOpenChange={(o) => setDialog(o ? 'end' : null)}
+        onSubmit={submit}
+        onEnded={() =>
+          router.push(
+            soloDetail(state)
+              ? soloHome({ pad: state.pad, assessment: pad.assessment }).href
+              : `/pads/${state.pad.id}/report`,
+          )
+        }
+      />
     </div>
   );
 }
