@@ -450,7 +450,8 @@ function HistoryCards({
                   </Link>
                 </Button>
               )}
-              {v.report && (
+              {/* A phone has room for three; the row itself opens the report. */}
+              {v.report && !(v.problem && v.again) && (
                 <Button asChild variant="ghost" size="icon" className="size-10 [&_svg]:size-[18px]">
                   <Link href={v.report.href} aria-label={v.report.label}>
                     <FileTextIcon />
