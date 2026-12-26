@@ -33,6 +33,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { AiKeyPrompt } from '@/features/ai-key/ai-key-prompt';
 import { ApiRequestError, api } from '@/lib/api';
 import { formatRelative, humanize, plural } from '@/lib/format';
+import { usePageTitle } from '@/lib/page-title';
 import { hasNothingToShow, qk, useAiKey, useMe } from '@/lib/queries';
 import { useSearchText } from '@/lib/search-text';
 import { practiceHref, topicsOf, trackForTopic } from '@/lib/track';
@@ -148,6 +149,7 @@ export function QuestionBank({ topic }: { topic: string }) {
   const topics = useQuery({ queryKey: qk.quizTopics, queryFn: api.quizTopics, staleTime: 60_000 });
   const current = useTrack();
   const here = topics.data?.find((t) => t.slug === topic);
+  usePageTitle(here && `${here.title} questions`);
   const track = here ? trackForTopic(here, current) : current;
   const pickable = useMemo(() => topicsOf(topics.data ?? [], track), [topics.data, track]);
   const [keep, setKeep] = useState<Set<string>>(() => new Set(selected ? [selected] : []));

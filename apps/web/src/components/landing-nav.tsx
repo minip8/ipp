@@ -44,37 +44,44 @@ export function LandingHeader() {
 export function LandingActions() {
   const { loading, account } = useAccount();
   return (
-    <div className="mt-7 flex flex-wrap items-center gap-3">
-      {account ? (
-        <>
-          <Button asChild variant="primary" size="lg">
-            <Link href={tabHref('software', 'interviews')}>
-              Start a coding interview <ArrowRightIcon />
-            </Link>
+    <>
+      <div className="mt-7 flex flex-wrap items-center gap-3">
+        {account ? (
+          <>
+            <Button asChild variant="primary" size="lg">
+              <Link href={tabHref('software', 'interviews')}>
+                Start a coding interview <ArrowRightIcon />
+              </Link>
+            </Button>
+            <Button asChild variant="secondary" size="lg">
+              <Link href={tabHref('quant', 'practice')}>
+                Quant questions <ArrowRightIcon />
+              </Link>
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button asChild variant="primary" size="lg">
+              <Link href="/sign-up">
+                Create an account <ArrowRightIcon />
+              </Link>
+            </Button>
+            <Button asChild variant="secondary" size="lg">
+              <Link href="/try">Try a one-minute test</Link>
+            </Button>
+          </>
+        )}
+        {!loading && !account && (
+          <Button asChild variant="ghost" size="lg">
+            <Link href="/sign-in">I have an account</Link>
           </Button>
-          <Button asChild variant="secondary" size="lg">
-            <Link href={tabHref('quant', 'practice')}>
-              Quant questions <ArrowRightIcon />
-            </Link>
-          </Button>
-        </>
-      ) : (
-        <>
-          <Button asChild variant="primary" size="lg">
-            <Link href="/sign-up">
-              Create an account <ArrowRightIcon />
-            </Link>
-          </Button>
-          <Button asChild variant="secondary" size="lg">
-            <Link href="/try">Try a one-minute test</Link>
-          </Button>
-        </>
+        )}
+      </div>
+      {!account && (
+        <p className="mt-3 text-sm text-fg-muted">
+          Free. The AI interviewer runs on your own API key; everything else works without one.
+        </p>
       )}
-      {!loading && !account && (
-        <Button asChild variant="ghost" size="lg">
-          <Link href="/sign-in">I have an account</Link>
-        </Button>
-      )}
-    </div>
+    </>
   );
 }

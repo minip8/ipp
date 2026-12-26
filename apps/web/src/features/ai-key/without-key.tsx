@@ -1,6 +1,6 @@
 import type { Track } from '@ipp/contracts';
 import Link from 'next/link';
-import { MARKETPLACE } from '@/features/problem/open-in-editor';
+import { MARKETPLACE } from '@/lib/links';
 import { GAMES_HREF, libraryHref, practiceHref } from '@/lib/track';
 
 const LINK = 'font-medium text-accent-text underline-offset-2 hover:underline';

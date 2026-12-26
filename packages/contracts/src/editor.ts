@@ -5,7 +5,7 @@
 import { z } from 'zod';
 import { CAPS, Id, IsoDate, Language, Slug } from './common';
 import { RunVerdict } from './judge';
-import { EditorProblem, ProblemProgress, ProblemSummary } from './problem';
+import { Difficulty, EditorProblem, ProblemProgress, ProblemSummary } from './problem';
 
 export const EDITOR_CONNECT = { expiresInSec: 600, intervalSec: 3 } as const;
 
@@ -102,3 +102,21 @@ export type LocalRun = z.infer<typeof LocalRun>;
 export const LocalRunDetail = LocalRun.extend({ source: z.string() });
 export type LocalRunDetail = z.infer<typeof LocalRunDetail>;
 export const LOCAL_RUNS_SHOWN = 50;
+
+/** Where the caller's days begin, in minutes east of UTC. */
+export const LocalRunDaysQuery = z.object({
+  offsetMin: z.coerce.number().int().min(-840).max(840).default(0),
+});
+
+/** One problem's runs of one day, as a row of the practice history. */
+export const LocalRunDay = z.object({
+  problemSlug: Slug,
+  problemTitle: z.string(),
+  /** Null for a problem that no longer exists. */
+  difficulty: Difficulty.nullable(),
+  day: z.iso.date(),
+  lastRanAt: IsoDate,
+  best: LocalRun.pick({ mode: true, language: true, verdict: true, passed: true, total: true }),
+});
+export type LocalRunDay = z.infer<typeof LocalRunDay>;
+export const LOCAL_RUN_DAYS_SHOWN = 200;

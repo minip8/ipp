@@ -25,6 +25,7 @@ import {
 } from '@/features/new/logic';
 import { ApiRequestError, api } from '@/lib/api';
 import { useOnScreen } from '@/lib/layout-hooks';
+import { usePageTitle } from '@/lib/page-title';
 import { hasNothingToShow, qk, useProblemProgress } from '@/lib/queries';
 import { libraryHref, problemHref } from '@/lib/track';
 import { cn } from '@/lib/utils';
@@ -102,6 +103,7 @@ function Problem({ problem, status }: { problem: ProblemDetail; status: ProblemS
 
 export function ProblemPage({ slug }: { slug: string }) {
   const problem = useQuery({ queryKey: qk.problem(slug), queryFn: () => api.problem(slug) });
+  usePageTitle(problem.data?.title);
   const progress = useProblemProgress();
   const status: ProblemStatus | null = progress.data
     ? (progress.data.find((p) => p.slug === slug)?.status ?? 'new')

@@ -29,6 +29,7 @@ import { and, eq, max, sql } from '@ipp/db/orm';
 import { type RawData, WebSocketServer } from 'ws';
 import * as Y from 'yjs';
 import type { Ctx } from '../context';
+import type { Tx } from '../pads/create';
 import { isForeignKeyViolation } from '../pg';
 import { closeIfRemoved } from './sockets';
 import {
@@ -95,13 +96,41 @@ const padIdOf = (documentName: string): string | null => {
   return m ? (m[1] ?? null) : null;
 };
 
-function seedDoc(doc: Y.Doc, problem: StarterSource | null | 'none'): void {
+type OwnCode = { language: Language; source: string };
+
+function seedDoc(doc: Y.Doc, problem: StarterSource | null | 'none', own?: OwnCode): void {
   doc.transact(() => {
     if (problem !== 'none')
       for (const lang of LANGUAGES)
-        doc.getText(YDOC.code(lang)).insert(0, problemScaffold(problem, lang));
+        doc
+          .getText(YDOC.code(lang))
+          .insert(0, own?.language === lang ? own.source : problemScaffold(problem, lang));
     doc.getText(YDOC.notes);
   });
+}
+
+/** The pad's first state, also as row 1 of its history. False when it already has one. */
+async function insertSeed(tx: Tx, padId: string, state: Uint8Array): Promise<boolean> {
+  const inserted = await tx
+    .insert(padDocs)
+    .values({ padId, state })
+    .onConflictDoNothing()
+    .returning({ padId: padDocs.padId });
+  if (inserted.length === 0) return false;
+  await tx.insert(padUpdates).values({ padId, seq: 1, update: state });
+  return true;
+}
+
+/** For a pad that starts from code of its owner's: in the transaction that makes the pad. */
+export async function seedWithCode(
+  tx: Tx,
+  padId: string,
+  problem: StarterSource,
+  own: OwnCode,
+): Promise<void> {
+  const doc = new Y.Doc();
+  seedDoc(doc, problem, own);
+  await insertSeed(tx, padId, Y.encodeStateAsUpdate(doc));
 }
 
 export class Collab {
@@ -413,16 +442,7 @@ export class Collab {
     const doc = new Y.Doc();
     seedDoc(doc, starter.problem);
     const update = Y.encodeStateAsUpdate(doc);
-    const won = await db.transaction(async (tx) => {
-      const inserted = await tx
-        .insert(padDocs)
-        .values({ padId, state: update })
-        .onConflictDoNothing()
-        .returning({ padId: padDocs.padId });
-      if (inserted.length === 0) return false;
-      await tx.insert(padUpdates).values({ padId, seq: 1, update });
-      return true;
-    });
+    const won = await db.transaction((tx) => insertSeed(tx, padId, update));
     if (won) return update;
     const [again] = await db
       .select({ state: padDocs.state })

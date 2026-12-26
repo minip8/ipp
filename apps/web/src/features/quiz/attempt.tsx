@@ -34,6 +34,7 @@ import { rejectedTitle } from '@/features/ai-key/logic';
 import { DeleteAttemptButton } from '@/features/delete-history/delete-attempt-button';
 import { ApiRequestError, api, errorMessage } from '@/lib/api';
 import { plural } from '@/lib/format';
+import { usePageTitle } from '@/lib/page-title';
 import { hasNothingToShow, qk, useAiKey, useMe } from '@/lib/queries';
 import type { TimedQuizAttempt } from '@/lib/schemas';
 import { practiceHref } from '@/lib/track';
@@ -50,6 +51,7 @@ import {
   isUnsendable,
   newsIn,
   outcomeOf,
+  quizTitle,
   resumeIndex,
   toResponse,
   type UnsavedAnswer,
@@ -99,6 +101,12 @@ function AttemptSkeleton() {
 
 export function QuizAttemptView({ id }: { id: string }) {
   const attempt = useQuery({ queryKey: qk.attempt(id), queryFn: () => api.attempt(id) });
+  const bank = useQuery({
+    queryKey: qk.quizTopics,
+    queryFn: api.quizTopics,
+    staleTime: 5 * 60_000,
+  });
+  usePageTitle(attempt.data && bank.data && quizTitle(attempt.data.topics, bank.data));
   const back = practiceHref(useTrack());
   // Whose drafts to restore, which happens once, when the quiz opens.
   const me = useMe();

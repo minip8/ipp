@@ -34,9 +34,9 @@ How the website side works:
 
 Publishing: `pnpm run package`, then upload the file to the Marketplace, or
 `vsce publish --packagePath interview-plus-plus.vsix` with a token. It is 1.6 MB and is tested as
-installed, on macOS and Windows too. Google's Antigravity IDE installs from
-[Open VSX](https://open-vsx.org) instead, where the extension is not yet: sign the publisher agreement
-there, then `npx ovsx create-namespace minip8` and `npx ovsx publish interview-plus-plus.vsix`, with a token.
+installed, on macOS and Windows too. Google's Antigravity IDE and the other editors made from VS Code
+install from [Open VSX](https://open-vsx.org/extension/minip8/interview-plus-plus-vscode) instead, which has
+0.1.1 too: publish each release there as well, with `npx ovsx publish interview-plus-plus.vsix` and a token.
 
 Release 0.1.1 before the website's "Open in VS Code" button: 0.1.0 ignores its links.
 

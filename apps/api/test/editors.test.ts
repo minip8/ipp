@@ -2,12 +2,14 @@ import { randomUUID } from 'node:crypto';
 import {
   type ClaimEditorTokenResponse,
   EditorProblemResponse,
+  LocalRunDay,
   ProblemProgress,
   type StartEditorConnectResponse,
 } from '@ipp/contracts';
-import { problems } from '@ipp/db';
+import { padUpdates, problems } from '@ipp/db';
 import { eq } from '@ipp/db/orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import { DEFAULT_LIMITS } from '../src/config';
 import { Client, flushRedis, type Harness, startApi } from './helpers/harness';
 
@@ -213,5 +215,84 @@ describe('local runs', () => {
     await send({ ranAt: '2999-01-01T00:00:00Z' });
     const [p] = await progress(c);
     expect(new Date(p?.lastActivityAt ?? 0).getTime()).toBeLessThanOrEqual(Date.now());
+  });
+
+  it('make one row per problem and day of the user, with the best result', async () => {
+    const a = await account('Kim');
+    const b = await account('Lee');
+    const token = await connect(a.c);
+    const send = (over: object) => ext('POST', '/ext/runs', token, run(over));
+    // 23:30 and 00:30 in Sydney's summer, one UTC day.
+    await send({ ranAt: '2026-01-10T12:30:00Z', verdict: 'wrong_answer', passed: 2 });
+    await send({ ranAt: '2026-01-10T13:30:00Z' });
+    await send({ ranAt: '2026-01-10T13:40:00Z', verdict: 'wrong_answer', passed: 0 });
+    await send({ ranAt: '2026-01-10T13:50:00Z', mode: 'samples' });
+    await ext('POST', '/ext/runs', await connect(b.c), run({ ranAt: '2026-01-10T13:55:00Z' }));
+
+    const days = async (c: Client, q: string) =>
+      z.array(LocalRunDay).parse((await c.get(`/api/local-runs/days${q}`)).json);
+    expect(await days(a.c, '?offsetMin=660')).toMatchObject([
+      {
+        day: '2026-01-11',
+        lastRanAt: '2026-01-10T13:50:00.000Z',
+        best: { mode: 'submit', verdict: 'accepted', passed: 3 },
+      },
+      { day: '2026-01-10', best: { verdict: 'wrong_answer', passed: 2 } },
+    ]);
+    expect(await days(a.c, '')).toHaveLength(1);
+    expect(await days(b.c, '')).toMatchObject([{ lastRanAt: '2026-01-10T13:55:00.000Z' }]);
+    expect((await a.c.get('/api/local-runs/days?offsetMin=9999')).status).toBe(400);
+  });
+});
+
+describe('continuing a run on the website', () => {
+  const own = 'class Solution:\r\n    mine = 1\r\n';
+  const padsOf = async (c: Client) => (await c.get('/api/pads')).json as { id: string }[];
+
+  it('makes a solo pad that starts from the code of the run', async () => {
+    const { c } = await account('Mia');
+    const mine = run({ source: own });
+    await ext('POST', '/ext/runs', await connect(c), mine);
+    const res = await c.post(`/api/local-runs/${mine.id}/continue`);
+    expect(res.status, res.text).toBe(200);
+    const texts = await h.api.ctx.collab.readTexts(res.json.id);
+    expect(texts.code.python).toBe('class Solution:\n    mine = 1\n');
+    expect(texts.code.cpp).not.toBe('');
+    expect(await padsOf(c)).toMatchObject([
+      { id: res.json.id, solo: true, problemSlug: SLUG, language: 'python', status: 'active' },
+    ]);
+    // The replay starts from an empty document, so the code must be in its history.
+    const history = await h.api.ctx.db
+      .select({ seq: padUpdates.seq })
+      .from(padUpdates)
+      .where(eq(padUpdates.padId, res.json.id));
+    expect(history).toEqual([{ seq: 1 }]);
+  });
+
+  it('is only for the one who ran it', async () => {
+    const a = await account('Ned');
+    const b = await account('Oda');
+    const mine = run({ source: own });
+    await ext('POST', '/ext/runs', await connect(a.c), mine);
+    expect((await b.c.post(`/api/local-runs/${mine.id}/continue`)).status).toBe(404);
+    expect(await padsOf(b.c)).toEqual([]);
+
+    const room = await a.c.post('/api/pads', { kind: 'room', language: 'python', blank: true });
+    const guest = new Client(h.base, `198.51.101.${++ipCounter}`);
+    await guest.post('/api/pads/join-guest', { shareToken: room.json.shareToken, name: 'Pia' });
+    expect((await guest.post(`/api/local-runs/${mine.id}/continue`)).status).toBe(403);
+    expect((await guest.get('/api/local-runs/days')).status).toBe(403);
+  });
+
+  it('refuses a problem that was retired', async () => {
+    const { c } = await account('Quy');
+    const mine = run({ source: own });
+    await ext('POST', '/ext/runs', await connect(c), mine);
+    const { db } = h.api.ctx;
+    await db.update(problems).set({ active: false }).where(eq(problems.slug, SLUG));
+    const res = await c.post(`/api/local-runs/${mine.id}/continue`);
+    await db.update(problems).set({ active: true }).where(eq(problems.slug, SLUG));
+    expect(res.status).toBe(404);
+    expect(await padsOf(c)).toEqual([]);
   });
 });
