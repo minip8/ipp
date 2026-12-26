@@ -66,7 +66,7 @@ function RoomBadge({ p }: { p: PadSummary }) {
   if (p.kind !== 'room') return null;
   return (
     <Badge tone="outline">
-      <UsersIcon /> {p.role === 'owner' ? 'Hosting' : 'Candidate'}
+      <UsersIcon /> {p.role === 'owner' ? 'Hosting' : p.observer ? 'Observer' : 'Candidate'}
     </Badge>
   );
 }
@@ -98,7 +98,7 @@ export function PadOutcome({ p }: { p: PadSummary }) {
   return p.accepted ? (
     <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-ok-text">
       <CircleCheckIcon className="size-4 text-ok" aria-hidden />{' '}
-      {p.kind === 'room' && p.role === 'owner' ? 'Candidate solved it' : 'Solved'}
+      {p.kind === 'room' && (p.role === 'owner' || p.observer) ? 'Candidate solved it' : 'Solved'}
     </span>
   ) : (
     <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-fg-muted">

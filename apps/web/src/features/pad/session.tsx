@@ -55,7 +55,11 @@ type PadSession = {
   socketRetryInMs: number | null;
   collabStatus: CollabStatus;
   synced: boolean;
+  /** The interview is over, or the viewer only watches it. */
   readOnly: boolean;
+  ended: boolean;
+  /** Watches and chats: see `PadMember.observer`. */
+  isObserver: boolean;
   running: Run | undefined;
   /** Custom test inputs sent with each custom run (the Run itself does not echo them). */
   runInputs: Map<string, CustomTest[]>;
@@ -80,6 +84,7 @@ type PadSession = {
   changeProblem: (problemSlug: string | null) => Promise<boolean>;
   removeMember: (userId: string) => Promise<boolean>;
   replaceInvite: () => Promise<boolean>;
+  inviteObservers: () => Promise<boolean>;
   changeClock: (change: RoomClockRequest) => Promise<void>;
   extendPad: () => Promise<void>;
   rename: (title: string) => Promise<boolean>;
@@ -497,6 +502,16 @@ export function PadSessionProvider({
     }
   }, [padId]);
 
+  const inviteObservers = useCallback(async () => {
+    try {
+      dispatch({ type: 'pad.set', pad: (await api.observerLink(padId)).pad });
+      return true;
+    } catch (e) {
+      toast.error('Could not make the link', { description: errorMessage(e) });
+      return false;
+    }
+  }, [padId]);
+
   const changeClock = useCallback(
     async (change: RoomClockRequest) => {
       try {
@@ -594,7 +609,9 @@ export function PadSessionProvider({
     wasSignedOut.current = signedOut;
   }, [signedOut, reconnect]);
 
-  const readOnly = state.pad.status === 'ended';
+  const ended = state.pad.status === 'ended';
+  const isObserver = detail.observer === true;
+  const readOnly = ended || isObserver;
   useEffect(() => {
     if (!collab || readOnly) return;
     const warn = (e: BeforeUnloadEvent) => {
@@ -625,6 +642,8 @@ export function PadSessionProvider({
       collabStatus,
       synced,
       readOnly,
+      ended,
+      isObserver,
       running,
       runInputs,
       selectedRunId,
@@ -645,6 +664,7 @@ export function PadSessionProvider({
       changeProblem,
       removeMember,
       replaceInvite,
+      inviteObservers,
       changeClock,
       extendPad,
       rename,
@@ -666,6 +686,8 @@ export function PadSessionProvider({
       collabStatus,
       synced,
       readOnly,
+      ended,
+      isObserver,
       running,
       selectedRunId,
       asking,
@@ -683,6 +705,7 @@ export function PadSessionProvider({
       changeProblem,
       removeMember,
       replaceInvite,
+      inviteObservers,
       changeClock,
       extendPad,
       rename,

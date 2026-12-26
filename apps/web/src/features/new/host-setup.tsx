@@ -11,6 +11,7 @@ import { FieldHint, Input, Label } from '@/components/ui/input';
 import { Segmented } from '@/components/ui/segmented';
 import { Spinner } from '@/components/ui/spinner';
 import { ROOM_NAME_MAX } from '@/features/room/logic';
+import { FollowNote, useFollowedRoom } from '@/features/room/next-room';
 import { api } from '@/lib/api';
 import { useFitBelow, useOnScreen } from '@/lib/layout-hooks';
 import { loadStartPrefs, type StartPrefs, saveStartPrefs } from '@/lib/prefs';
@@ -58,6 +59,7 @@ export function HostSetup({ header }: { header?: ReactNode }) {
   const [blankChosen, setBlankChosen] = useState(false);
   const [prefs, setPrefs] = useState<StartPrefs>(() => loadStartPrefs());
   const [name, setName] = useState('');
+  const followed = useFollowedRoom();
   const ids = { lang: useId(), dur: useId(), name: useId() };
 
   const current = library.find((p) => p.slug === selected);
@@ -116,6 +118,7 @@ export function HostSetup({ header }: { header?: ReactNode }) {
         language,
         durationMin: prefs.durationMin,
         ...(name.trim() ? { title: name.trim() } : {}),
+        ...(followed ? { follows: followed.id } : {}),
       });
     },
     onSuccess: (pad) => {
@@ -268,6 +271,7 @@ export function HostSetup({ header }: { header?: ReactNode }) {
           </div>
 
           <div className="space-y-5 p-4">
+            <FollowNote room={followed} />
             <div className="space-y-1.5">
               <Label id={ids.lang}>Language</Label>
               <Segmented

@@ -30,12 +30,12 @@ function useTitleNews() {
 
 /** Says who arrives, comes back, drops or leaves. The toasts are a polite live region. */
 export function RoomAnnouncements() {
-  const { state, me, isRoom, readOnly } = usePad();
+  const { state, me, isRoom, ended } = usePad();
   const { here, known } = usePresence();
   const watch = useRef<RoomWatch | null>(null);
   const said = useRef<(string | number)[]>([]).current;
   const setTitle = useTitleNews();
-  const watching = isRoom && !readOnly && known;
+  const watching = isRoom && !ended && known;
   const { members } = state;
   useEffect(() => {
     if (!watching) return;

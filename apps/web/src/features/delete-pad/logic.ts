@@ -46,8 +46,8 @@ export function deleteCopy(t: DeleteTarget): DeleteCopy {
         lostHeading: 'What changes for you',
         lost: [
           t.room === 'quant'
-            ? 'You lose the pad: the questions, your answers and the chat.'
-            : 'You lose the pad: your code, the chat and the runs.',
+            ? 'You lose the pad: the questions, the answers and the chat.'
+            : 'You lose the pad: the code, the chat and the runs.',
         ],
       };
     return {

@@ -20,7 +20,6 @@ import {
   ownPick,
   type PadDetail,
   type PadFeedback,
-  type PadRole,
   type Playback,
   PoseOwnQuestionRequest,
   PoseQuantQuestionRequest,
@@ -72,8 +71,10 @@ import { padSummaries, recentPads } from '../pads/list';
 import { problemsSoFar, problemsUsed } from '../pads/problems-used';
 import type { PadRow } from '../pads/service';
 import {
+  addObserverLink,
   announceName,
   assertLanguageOffered,
+  byLink,
   changeClock,
   changeLanguage,
   changeProblem,
@@ -83,7 +84,9 @@ import {
   generateAssessment,
   joinByLink,
   leavePad,
+  nextRoom,
   padForMember,
+  padForParticipant,
   padMembersOf,
   publicProblem,
   removeMember,
@@ -101,7 +104,7 @@ import {
 } from '../quant/room';
 import { applyHostStep, loadRound, postQuote, quantReport, roundView } from '../quant/round';
 import { toPublicRun } from '../runs/redact';
-import { eventView, messageView, padView, storedRun } from '../views';
+import { eventView, messageView, padView, roleView, storedRun } from '../views';
 
 const JoinRequest = z.object({ shareToken: z.string().min(1).max(200) });
 
@@ -226,13 +229,38 @@ export function padRoutes(ctx: Ctx) {
       .select({ role: padMembers.role })
       .from(padMembers)
       .where(and(eq(padMembers.padId, padId), eq(padMembers.userId, user.id)));
-    return row ? { padId, role: row.role } : null;
+    return row ? { padId, role: roleView(row.role).role } : null;
+  }
+
+  /** The ended room a new one follows: its creator was the candidate there, and hosts this one. */
+  async function followedRoom(user: SessionUser, body: CreatePadRequest): Promise<PadRow | null> {
+    if (!body.follows) return null;
+    const { pad, role } = await padForMember(ctx, body.follows, user.id);
+    if (body.kind !== 'room' || pad.kind !== 'room')
+      throw badRequest('Only a room can follow a room', 'validation_error');
+    if (role !== 'collaborator')
+      throw forbidden('Only someone who was interviewed there can take the next turn');
+    if (pad.status !== 'ended') throw conflict('pad_active', 'That interview has not ended yet');
+    return pad;
+  }
+
+  /** Its link goes to the host of the room before, and to nobody else who was in it. */
+  function announceNext(followed: PadRow | null, user: SessionUser, row: PadRow): void {
+    if (!followed) return;
+    const next = { hostName: user.name, shareToken: row.shareToken };
+    for (const userId of [followed.ownerId, user.id])
+      ctx.rooms.broadcast(
+        followed.id,
+        { type: 'pad.next', next: { ...next, mine: userId === user.id } },
+        userId,
+      );
   }
 
   r.post('/pads', async (c) => {
     const user = requireAccount(c);
     const body = await parseBody(c, CreatePadRequest);
-    if (body.format === 'quant') return c.json(await createQuantRoom(user, body));
+    const followed = await followedRoom(user, body);
+    if (body.format === 'quant') return c.json(await createQuantRoom(user, body, followed));
     if (body.queue) throw badRequest('Only a quant room has a queue', 'validation_error');
     const language: Language = body.language ?? 'python';
     if (body.blank && body.kind !== 'room')
@@ -271,6 +299,7 @@ export function padRoutes(ctx: Ctx) {
         titled: Boolean(body.title?.trim()),
         kind: body.kind,
         clockWaiting: body.kind === 'room',
+        followsId: followed?.id ?? null,
         problemSlug: problem?.slug ?? null,
         language,
         durationMin: body.durationMin,
@@ -280,10 +309,15 @@ export function padRoutes(ctx: Ctx) {
             : body.interviewer,
       }),
     );
+    announceNext(followed, user, row);
     return c.json(padView(row, user.id));
   });
 
-  async function createQuantRoom(user: SessionUser, body: CreatePadRequest) {
+  async function createQuantRoom(
+    user: SessionUser,
+    body: CreatePadRequest,
+    followed: PadRow | null,
+  ) {
     if (body.kind !== 'room')
       throw badRequest(
         'A quant pad here is a room; a practice quant round is POST /api/pads/quant',
@@ -303,12 +337,14 @@ export function padRoutes(ctx: Ctx) {
           titled: Boolean(body.title?.trim()),
           kind: 'room',
           clockWaiting: true,
+          followsId: followed?.id ?? null,
           durationMin: body.durationMin,
           interviewer: { ...body.interviewer, enabled: false, voice: false },
         },
         createHostedRound(queue),
       ),
     );
+    announceNext(followed, user, row);
     return padView(row, user.id);
   }
 
@@ -342,7 +378,7 @@ export function padRoutes(ctx: Ctx) {
   r.post('/pads/:id/round/quote', async (c) => {
     const user = requireUser(c);
     const body = await parseBody(c, PostQuantQuoteRequest);
-    const { pad } = await padForMember(ctx, c.req.param('id'), user.id);
+    const { pad } = await padForParticipant(ctx, c.req.param('id'), user.id);
     if (pad.format !== 'quant')
       throw conflict('wrong_format', 'Only a quant round has a market to quote');
     if (pad.status !== 'active') throw quoteRefused('ended');
@@ -381,7 +417,7 @@ export function padRoutes(ctx: Ctx) {
       .select({ pad: pads, hostName: users.name })
       .from(pads)
       .innerJoin(users, eq(users.id, pads.ownerId))
-      .where(eq(pads.shareToken, token));
+      .where(byLink(token));
     if (!row) throw notFound('Invite');
     const info: InviteInfo = {
       kind: row.pad.kind,
@@ -390,6 +426,7 @@ export function padRoutes(ctx: Ctx) {
       hostName: row.hostName,
       status: row.pad.status,
       member: await membershipOf(row.pad.id, c.get('user')),
+      ...(row.pad.observerToken === token ? { observer: true } : {}),
     };
     return c.json(info);
   });
@@ -398,7 +435,7 @@ export function padRoutes(ctx: Ctx) {
     const user = requireUser(c);
     await inviteLimit(c);
     const { shareToken } = await parseBody(c, JoinRequest);
-    const [pad] = await db.select().from(pads).where(eq(pads.shareToken, shareToken));
+    const [pad] = await db.select().from(pads).where(byLink(shareToken));
     if (!pad) throw notFound('Pad');
     if (user.guest && pad.kind !== 'room')
       throw new HttpError(403, 'account_required', 'Sign in with an account to join this pad');
@@ -412,7 +449,7 @@ export function padRoutes(ctx: Ctx) {
     const body = await parseBody(c, JoinGuestRequest);
     const name = cleanName(body.name);
     if (!name) throw badRequest('Enter your name', 'validation_error');
-    const [pad] = await db.select().from(pads).where(eq(pads.shareToken, body.shareToken));
+    const [pad] = await db.select().from(pads).where(byLink(body.shareToken));
     if (pad?.kind !== 'room') throw notFound('Invite');
     const current = c.get('user');
     if (current) {
@@ -461,7 +498,7 @@ export function padRoutes(ctx: Ctx) {
       : [];
     if (pad.problemSlug && !row) throw notFound('Problem');
     const roomCandidate = pad.kind === 'room' && role !== 'owner';
-    const [problem, members, msgs, runRows, key, round, interview, assessment, paused] =
+    const [problem, members, msgs, runRows, key, round, interview, assessment, paused, next] =
       await Promise.all([
         publicProblem(ctx, row ?? null),
         padMembersOf(ctx, pad.id),
@@ -480,10 +517,11 @@ export function padRoutes(ctx: Ctx) {
         padInterviewOf(ctx, pad, user.id),
         padAssessmentOf(ctx, pad, user.id),
         pad.status === 'active' ? ctx.ai.pauseOf(pad) : null,
+        nextRoom(ctx, pad, { id: user.id, role }),
       ]);
     const detail: PadDetail = {
       pad: padView(pad, user.id),
-      role,
+      ...roleView(role),
       problem,
       members,
       assessment,
@@ -495,7 +533,8 @@ export function padRoutes(ctx: Ctx) {
       interviewerPaused: paused,
       round,
       interview,
-      feedback: pad.status === 'ended' ? pad.feedback : null,
+      feedback: pad.status === 'ended' && role !== 'observer' ? pad.feedback : null,
+      next,
       now: new Date().toISOString(),
     };
     return c.json(detail);
@@ -720,7 +759,8 @@ export function padRoutes(ctx: Ctx) {
     await hostEventLimit(user.id);
     const feedback: PadFeedback = { text, sentAt: new Date().toISOString() };
     await db.update(pads).set({ feedback }).where(eq(pads.id, pad.id));
-    ctx.rooms.broadcast(pad.id, { type: 'pad.feedback', feedback });
+    for (const m of await padMembersOf(ctx, pad.id))
+      if (!m.observer) ctx.rooms.broadcast(pad.id, { type: 'pad.feedback', feedback }, m.userId);
     return c.json(feedback);
   });
 
@@ -728,6 +768,13 @@ export function padRoutes(ctx: Ctx) {
     const { pad, user } = await roomForHost(c);
     await hostEventLimit(user.id);
     await replaceLink(ctx, pad.id);
+    return c.json(await roomAccess(pad.id, user.id));
+  });
+
+  r.post('/pads/:id/host/observers', async (c) => {
+    const { pad, user } = await roomForHost(c);
+    await hostEventLimit(user.id);
+    await addObserverLink(ctx, pad.id);
     return c.json(await roomAccess(pad.id, user.id));
   });
 
@@ -756,7 +803,7 @@ export function padRoutes(ctx: Ctx) {
   r.patch('/pads/:id', async (c) => {
     const user = requireUser(c);
     const body = await parseBody(c, UpdatePadRequest);
-    let { pad, role } = await padForMember(ctx, c.req.param('id'), user.id);
+    let { pad, role } = await padForParticipant(ctx, c.req.param('id'), user.id);
     if ((body.title !== undefined || body.interviewer !== undefined) && role !== 'owner') {
       throw forbidden('Only the owner can change the title or interviewer settings');
     }
@@ -870,7 +917,7 @@ export function padRoutes(ctx: Ctx) {
     return c.json(await reportView(pad, row, role));
   });
 
-  async function reportView(pad: PadRow, row: ReportRow, role: PadRole): Promise<Report> {
+  async function reportView(pad: PadRow, row: ReportRow, role: string): Promise<Report> {
     let unavailable: Report['assessmentUnavailable'] = null;
     if (!row.assessment && row.status !== 'pending') {
       if (pad.kind === 'room' && row.status !== 'failed') unavailable = 'not_requested';

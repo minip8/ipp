@@ -173,8 +173,8 @@ function Pending({ round }: { round: QuantRoundView }) {
 }
 
 function HostedWaiting({ round }: { round: QuantRoundView }) {
-  const { readOnly } = usePad();
-  const w = hostedWaiting(round, readOnly);
+  const { ended } = usePad();
+  const w = hostedWaiting(round, ended);
   return (
     <div
       className="flex flex-col items-center px-6 py-12 text-center"
@@ -182,7 +182,7 @@ function HostedWaiting({ round }: { round: QuantRoundView }) {
       role="status"
     >
       <span className="mb-3 flex size-10 items-center justify-center rounded-lg border border-border bg-surface-2 text-fg-subtle">
-        {readOnly ? (
+        {ended ? (
           <FlagIcon className="size-5" aria-hidden />
         ) : (
           <HelpCircleIcon className="size-5" aria-hidden />
@@ -198,9 +198,9 @@ type EndProps = { onEnd: () => void; ending: boolean };
 
 /** What there is to do once the last question is closed; nothing for a collaborator. */
 function AfterRound({ onEnd, ending, className }: EndProps & { className?: string }) {
-  const { state, readOnly } = usePad();
+  const { state, ended } = usePad();
   const stage = useStage();
-  if (readOnly)
+  if (ended)
     return (
       <Button asChild variant="primary" size="sm" className={className}>
         <Link href={`/pads/${state.pad.id}/report`}>
@@ -219,10 +219,10 @@ function AfterRound({ onEnd, ending, className }: EndProps & { className?: strin
 }
 
 function Finished({ onEnd, ending }: EndProps) {
-  const { state, readOnly } = usePad();
+  const { state, ended } = usePad();
   const stage = useStage();
   const owner = state.role === 'owner';
-  if (stage?.hasNext && owner && !readOnly)
+  if (stage?.hasNext && owner && !ended)
     return (
       <div
         className="mx-5 my-5 rounded-lg border border-border bg-surface-2 px-4 py-4 max-lg:mx-4"
@@ -251,7 +251,7 @@ function Finished({ onEnd, ending }: EndProps) {
         <FlagIcon className="size-4 text-accent-text" aria-hidden /> Round finished
       </p>
       <p className="mt-1 text-sm text-fg-muted">
-        {readOnly
+        {ended
           ? 'The report has a score for each answer, with the solutions.'
           : owner
             ? 'That was the last question. End the pad for the report: a score for each answer, with the solutions.'
@@ -369,13 +369,13 @@ export function QuestionPanel({
 
 /** Above a phone's chat: the question, or what follows it. */
 export function QuestionStrip({ onOpen, onEnd, ending }: EndProps & { onOpen: () => void }) {
-  const { state, readOnly } = usePad();
+  const { state, ended } = usePad();
   const round = state.round;
   if (!round) return null;
   const current = currentQuestion(round);
   if (!current) {
     const hosted = isHosted(round);
-    if (hosted ? readOnly || round.questions.length === 0 : round.phase !== 'finished') return null;
+    if (hosted ? ended || round.questions.length === 0 : round.phase !== 'finished') return null;
     return (
       <div
         className="flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-border bg-surface-2/60 px-3 py-2 text-xs font-medium"

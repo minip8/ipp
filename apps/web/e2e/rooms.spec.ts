@@ -396,7 +396,7 @@ test.describe('the host in the room', () => {
     await expect(page.getByText('Grace Hopper changed the problem to Two Sum')).toBeVisible();
     await page.screenshot({ path: 'e2e/.screens/room-problem-news-390.png' });
 
-    const { pad } = makeRoomDetail({ as: 'candidate', pad: { language: 'cpp' } });
+    const { pad } = makeRoomDetail({ as: 'candidate', pad: { language: 'java' } });
     backend.push({ type: 'pad.updated', pad, by: HOST_MEMBER.userId });
     await expect(page.getByText(/^Grace Hopper switched to/)).toBeVisible();
   });
@@ -682,5 +682,100 @@ test.describe('after the interview', () => {
     await expect(page.getByRole('link', { name: /report/i })).toHaveCount(0);
     await page.goto(`/pads/${ROOM_PAD_ID}/report`);
     await expect(page.getByText('This report is for the interviewer')).toBeVisible();
+  });
+});
+
+test.describe('taking turns', () => {
+  const ended = { status: 'ended', endedAt: iso(-60), startedAt: iso(-2700) } as const;
+  const GRACE = {
+    userId: 'user_grace',
+    name: 'Grace Hopper',
+    role: 'owner' as const,
+    guest: false,
+  };
+  const ME = { userId: USER.id, name: USER.name, role: 'collaborator' as const, guest: false };
+
+  test('the candidate sets up the next room with the roles swapped', async ({ page }) => {
+    const backend = await setup(page, (b) =>
+      candidateRoom(b, { pad: ended, members: [GRACE, ME] }),
+    );
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/pads/${ROOM_PAD_ID}`);
+    const swap = page.getByTestId('swap-roles');
+    await expect(swap).toContainText('Interview Grace Hopper next');
+    await page.screenshot({ path: 'e2e/.screens/room-swap-390.png' });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await swap.click();
+    await expect(page.getByTestId('follow-note')).toContainText('Grace Hopper gets a button');
+    await page.getByRole('button', { name: 'Start with a blank editor' }).click();
+    await page.screenshot({ path: 'e2e/.screens/room-follow-1440.png' });
+    await page.getByRole('button', { name: 'Create room' }).click();
+    await expect
+      .poll(() => backend.requests.find((r) => r.method === 'POST' && r.path === '/api/pads')?.body)
+      .toMatchObject({ kind: 'room', follows: ROOM_PAD_ID });
+  });
+
+  test('the host is asked in from the old room', async ({ page }) => {
+    const backend = await setup(page, (b) => {
+      b.pads.set(ROOM_PAD_ID, makeRoomDetail({ pad: ended, members: [HOST_MEMBER, GUEST_MEMBER] }));
+    });
+    await page.goto(`/pads/${ROOM_PAD_ID}`);
+    await expect(page.getByRole('status', { name: 'Connected' })).toBeVisible();
+    await expect(page.getByTestId('swap-roles')).toHaveCount(0);
+    backend.push({
+      type: 'pad.next',
+      next: { hostName: 'Casey Jones', mine: false, shareToken: 'room_next' },
+    });
+    const offer = page.getByTestId('next-room');
+    await expect(offer).toContainText('Casey Jones is ready to interview you.');
+    await expect(offer.getByRole('link', { name: 'Join' })).toHaveAttribute(
+      'href',
+      '/join/room_next',
+    );
+    await page.screenshot({ path: 'e2e/.screens/room-next-1440.png' });
+  });
+});
+
+test.describe('observers', () => {
+  test('the host invites one with a link of its own', async ({ page }) => {
+    await openAsHost(page);
+    await page.getByRole('button', { name: 'Invite', exact: true }).click();
+    await page.getByRole('button', { name: 'Get an observer link' }).click();
+    await expect(page.getByLabel('Observer link')).toHaveValue(/\/join\/room_watch$/);
+    await expect(page.getByLabel('Share link')).toHaveValue(new RegExp(`/join/${ROOM_TOKEN}$`));
+    await page.screenshot({ path: 'e2e/.screens/room-observer-invite-1440.png' });
+  });
+
+  test('one watches and chats, and is not measured', async ({ page }) => {
+    const backend = await setup(page, (b) => {
+      candidateRoom(b, {
+        members: [
+          { userId: 'user_grace', name: 'Grace Hopper', role: 'owner', guest: false },
+          GUEST_MEMBER,
+          { userId: USER.id, name: USER.name, role: 'collaborator', observer: true, guest: false },
+        ],
+      });
+      const room = b.pads.get(ROOM_PAD_ID);
+      if (room) room.observer = true;
+    });
+    await page.goto(`/pads/${ROOM_PAD_ID}`);
+    await editorReady(page);
+    await expect(page.getByTestId('room-role')).toHaveText('· you are watching');
+    await expect(page.getByTestId('submit')).toBeDisabled();
+    const lines = page.locator('.view-lines');
+    await lines.click();
+    await page.keyboard.type('observer types');
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event('blur'));
+    });
+    await page.getByPlaceholder('Message the room…').fill('Hello');
+    await page.keyboard.press('Enter');
+    await expect.poll(() => backend.received.some((e) => e.type === 'chat.send')).toBe(true);
+    await expect(lines).not.toContainText('observer types');
+    await page.screenshot({ path: 'e2e/.screens/room-observer-1440.png' });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByRole('tab', { name: 'Code' }).click();
+    await page.screenshot({ path: 'e2e/.screens/room-observer-390.png' });
+    expect(backend.received.filter((e) => e.type === 'telemetry')).toEqual([]);
   });
 });

@@ -260,12 +260,12 @@ const heading = ({ pad, problem }: { pad: Pad; problem: { title: string } | null
   pad.kind === 'room' && pad.titled ? pad.title : (problem?.title ?? pad.title);
 
 function CompactTopBar({ onSettings, onShortcuts, onEnd, onShare }: TopBarProps) {
-  const { state, readOnly, isRoom, isHost, rename } = usePad();
+  const { state, ended, isRoom, isHost, rename } = usePad();
   const [renaming, setRenaming] = useState(false);
   const stage = useStage();
-  const canShare = !readOnly && Boolean(state.pad.shareToken) && Boolean(onShare);
-  const canEnd = !readOnly && state.role === 'owner';
-  const canReport = readOnly && (!isRoom || isHost);
+  const canShare = !ended && Boolean(state.pad.shareToken) && Boolean(onShare);
+  const canEnd = !ended && state.role === 'owner';
+  const canReport = ended && (!isRoom || isHost);
   return (
     <header className="flex h-12 shrink-0 items-center gap-1.5 border-b border-border bg-surface pr-1 pl-2">
       <Home className="flex size-9 shrink-0 items-center justify-center" />
@@ -335,7 +335,7 @@ function CompactTopBar({ onSettings, onShortcuts, onEnd, onShare }: TopBarProps)
 
 export function TopBar(props: TopBarProps) {
   const { onSettings, onShortcuts, onEnd, panels = [], compact } = props;
-  const { state, readOnly, isRoom, isHost, rename } = usePad();
+  const { state, ended, isRoom, isHost, isObserver, rename } = usePad();
   const [renaming, setRenaming] = useState(false);
   const stage = useStage();
   const host = hostOf(state.members);
@@ -372,7 +372,13 @@ export function TopBar(props: TopBarProps) {
         {state.round && <RoundBadge round={state.round} />}
         {isRoom ? (
           <span className="truncate text-xs text-fg-subtle" data-testid="room-role">
-            {isHost ? '· you are hosting' : host ? `· interview with ${host.name}` : '· interview'}
+            {isHost
+              ? '· you are hosting'
+              : isObserver
+                ? '· you are watching'
+                : host
+                  ? `· interview with ${host.name}`
+                  : '· interview'}
           </span>
         ) : (
           state.role === 'collaborator' && (
@@ -385,7 +391,7 @@ export function TopBar(props: TopBarProps) {
         <People />
         <Timer />
         <span className="mx-1 h-4 w-px bg-border" aria-hidden />
-        {!readOnly && (
+        {!ended && (
           <SharePopover>
             <Button size="sm" variant="ghost">
               <UserPlusIcon /> Invite
@@ -417,7 +423,7 @@ export function TopBar(props: TopBarProps) {
             </Button>
           </Tooltip>
         )}
-        {readOnly
+        {ended
           ? (!isRoom || isHost) && (
               <Button
                 asChild

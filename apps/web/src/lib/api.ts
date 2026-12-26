@@ -313,6 +313,8 @@ export const api = {
       body: { text } satisfies SendFeedbackRequest,
     }),
   replaceInvite: (id: string) => request(`/pads/${id}/host/invite`, RoomAccess, { method: 'POST' }),
+  observerLink: (id: string) =>
+    request(`/pads/${id}/host/observers`, RoomAccess, { method: 'POST' }),
   reviewSolution: (id: string, question?: string) =>
     request(`/pads/${id}/review`, SolutionReview, {
       method: 'POST',

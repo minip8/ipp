@@ -6,11 +6,11 @@ import { and, eq, isNull } from '@ipp/db/orm';
 import { WebSocket, WebSocketServer } from 'ws';
 import type { Ctx } from '../context';
 import { HttpError } from '../http/errors';
-import { changeLanguage } from '../pads/service';
+import { changeLanguage, observerRefused } from '../pads/service';
 import { roundView } from '../quant/round';
 import { messageView } from '../views';
 import type { RoomClient } from './rooms';
-import { admitMember, closeIfRemoved, startHeartbeat } from './sockets';
+import { admitMember, closeIfRemoved, memberRole, startHeartbeat } from './sockets';
 
 const MAX_FRAME_BYTES = 64 * 1024;
 
@@ -120,6 +120,13 @@ export class EventsGateway {
     if (pad?.status !== 'active') {
       return send(client, { type: 'error', code: 'pad_ended', message: 'This pad has ended' });
     }
+    // Asked for each event and not once per socket: a guest's role moves with them to an account.
+    const observer = pad.kind === 'room' && (await memberRole(ctx, padId, userId)) === 'observer';
+    if (observer && ev.type === 'telemetry') return;
+    if (observer && ev.type === 'language') {
+      const { code, message } = observerRefused();
+      return send(client, { type: 'error', code, message });
+    }
     if (ev.type === 'telemetry' || ev.type === 'language') {
       const wait = await ctx.limiter.hit([
         { key: `padev:u:${userId}:${padId}`, ...ctx.config.limits.padEvents.userBurst },
@@ -159,7 +166,11 @@ export class EventsGateway {
           .insert(messages)
           .values({
             padId,
-            role: pad.kind === 'room' && pad.ownerId === userId ? 'interviewer' : 'candidate',
+            role:
+              observer || (pad.kind === 'room' && pad.ownerId === userId)
+                ? 'interviewer'
+                : 'candidate',
+            observer,
             kind: 'chat',
             intent: null,
             text,

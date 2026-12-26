@@ -6,6 +6,7 @@ import {
   type Message,
   type MessageIntent,
   type Pad,
+  type PadRole,
   type ProblemDetail,
   type ProblemSummary,
   problemScaffolds,
@@ -17,6 +18,7 @@ import {
 import type {
   interviews,
   interviewTemplates,
+  PadRole as MemberRole,
   messages,
   pads,
   problems,
@@ -35,6 +37,10 @@ type MessageRow = typeof messages.$inferSelect;
 type EventRow = typeof timelineEvents.$inferSelect;
 type RunRow = typeof runs.$inferSelect;
 
+/** An observer is a collaborator to the browser, with a mark (see `PadMember`). */
+export const roleView = (role: MemberRole): { role: PadRole; observer?: true } =>
+  role === 'observer' ? { role: 'collaborator', observer: true } : { role };
+
 export function padView(row: PadRow, viewerId: string | null): Pad {
   return {
     id: row.id,
@@ -48,6 +54,7 @@ export function padView(row: PadRow, viewerId: string | null): Pad {
     durationMin: row.durationMin,
     interviewer: row.interviewer,
     shareToken: viewerId !== null && viewerId === row.ownerId ? row.shareToken : null,
+    ...(viewerId === row.ownerId ? { observerToken: row.observerToken } : {}),
     startedAt: row.startedAt.toISOString(),
     endedAt: row.endedAt?.toISOString() ?? null,
     interviewId: row.interviewId,
@@ -96,6 +103,7 @@ export function messageView(row: MessageRow): Message {
     text: row.text,
     via: row.via,
     userId: row.userId,
+    ...(row.observer ? { observer: true } : {}),
     createdAt: row.createdAt.toISOString(),
   };
 }

@@ -203,6 +203,7 @@ function EventRow({
 export function speaker(message: Message, selfId?: string, names?: Map<string, string>): string {
   if (message.userId && selfId && message.userId === selfId) return 'You';
   const named = message.userId ? names?.get(message.userId) : undefined;
+  if (message.observer) return named ? `${named} (observer)` : 'Observer';
   if (named) return named;
   if (message.role === 'interviewer') return 'Interviewer';
   if (names) return 'Candidate';

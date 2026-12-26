@@ -127,7 +127,7 @@ export class Collab {
         const claims = await ctx.tickets.redeem(token);
         if (!padId || !claims || claims.padId !== padId) throw denied('unauthorized');
         const [row] = await ctx.db
-          .select({ status: pads.status })
+          .select({ status: pads.status, role: padMembers.role })
           .from(pads)
           .innerJoin(
             padMembers,
@@ -135,7 +135,7 @@ export class Collab {
           )
           .where(eq(pads.id, padId));
         if (!row) throw denied('forbidden');
-        connectionConfig.readOnly = row.status !== 'active';
+        connectionConfig.readOnly = row.status !== 'active' || row.role === 'observer';
         const [u] = await ctx.db
           .select({ name: user.name })
           .from(user)

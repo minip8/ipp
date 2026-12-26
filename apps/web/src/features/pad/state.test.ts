@@ -61,6 +61,7 @@ const detail: PadDetail = {
   round: null,
   interview: null,
   feedback: null,
+  next: null,
 };
 const msg = (over: Partial<Message>): Message => ({
   id: '00000000-0000-4000-8000-0000000000aa',

@@ -150,11 +150,13 @@ export function historyRows(
 
 /**
  * Coding problems the user solved across the rows, the stages of staged interviews included. In a
- * room they hosted, the candidate did.
+ * room they hosted or watched, the candidate did.
  */
 export function solvedCount(rows: readonly HistoryRow[], pads: readonly PadSummary[]): number {
   const accepted = new Set(
-    pads.filter((p) => p.accepted && !(p.kind === 'room' && p.role === 'owner')).map((p) => p.id),
+    pads
+      .filter((p) => p.accepted && !p.observer && !(p.kind === 'room' && p.role === 'owner'))
+      .map((p) => p.id),
   );
   return rows
     .flatMap((r) => (r.kind === 'pad' ? [r.pad.id] : r.interview.stages.map((s) => s.pad?.id)))

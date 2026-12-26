@@ -48,7 +48,7 @@ function BlankProblem({ onChangeProblem }: { onChangeProblem?: () => void }) {
 }
 
 function ProblemTab({ onChangeProblem }: { onChangeProblem?: () => void }) {
-  const { state, me, readOnly, isRoom, isHost } = usePad();
+  const { state, me, ended, isRoom, isHost } = usePad();
   const { problem } = state;
   if (!problem) return <BlankProblem onChangeProblem={onChangeProblem} />;
   return (
@@ -56,7 +56,7 @@ function ProblemTab({ onChangeProblem }: { onChangeProblem?: () => void }) {
       <div>
         <div className="flex items-start justify-between gap-2">
           <h2 className="text-lg font-semibold tracking-tight">
-            {readOnly && !me.guest ? (
+            {ended && !me.guest ? (
               <SourceLink href={problemHref(problem.slug)}>{problem.title}</SourceLink>
             ) : (
               problem.title
@@ -64,7 +64,7 @@ function ProblemTab({ onChangeProblem }: { onChangeProblem?: () => void }) {
           </h2>
           <ChangeProblemButton onClick={onChangeProblem} label="Change" />
         </div>
-        <ProblemBadges problem={problem} hints={!isRoom || isHost || readOnly} className="mt-1.5" />
+        <ProblemBadges problem={problem} hints={!isRoom || isHost || ended} className="mt-1.5" />
       </div>
       <ProblemStatement problem={problem} />
     </div>

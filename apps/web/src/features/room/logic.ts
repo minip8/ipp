@@ -12,11 +12,16 @@ import { LANG_LABEL } from '@/components/domain';
 
 export const cleanGuestName = (raw: string) => cleanName(raw).slice(0, GUEST_NAME_MAX);
 
-export const candidatesOf = (members: PadMember[]) => members.filter((m) => m.role !== 'owner');
+export const candidatesOf = (members: PadMember[]) =>
+  members.filter((m) => m.role !== 'owner' && !m.observer);
 export const hostOf = (members: PadMember[]) => members.find((m) => m.role === 'owner');
 
-export function authorName(m: Pick<Message, 'role' | 'userId'>, members: PadMember[]): string {
+export function authorName(
+  m: Pick<Message, 'role' | 'userId' | 'observer'>,
+  members: PadMember[],
+): string {
   const known = m.userId ? members.find((x) => x.userId === m.userId) : undefined;
+  if (m.observer) return known ? `${known.name} (observer)` : 'Observer';
   if (known) return known.name;
   return m.role === 'interviewer' ? 'Interviewer' : 'Candidate';
 }
@@ -43,6 +48,7 @@ export type Person = {
   userId: string;
   name: string;
   owner: boolean;
+  observer?: boolean;
   here: boolean;
   color?: string;
 };
@@ -59,6 +65,7 @@ export function peopleOf(members: PadMember[], here: Present[], me: string): Per
     userId: m.userId,
     name: m.name,
     owner: m.role === 'owner',
+    observer: m.observer,
     here: m.userId === me || open.has(m.userId),
     color: open.get(m.userId)?.color,
   }));
