@@ -397,7 +397,7 @@ test.describe('the host in the room', () => {
     await page.screenshot({ path: 'e2e/.screens/room-problem-news-390.png' });
 
     const { pad } = makeRoomDetail({ as: 'candidate', pad: { language: 'java' } });
-    backend.push({ type: 'pad.updated', pad, by: HOST_MEMBER.userId });
+    backend.push({ type: 'pad.updated', pad, by: 'user_grace' });
     await expect(page.getByText(/^Grace Hopper switched to/)).toBeVisible();
   });
 });
