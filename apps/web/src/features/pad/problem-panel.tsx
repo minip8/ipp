@@ -6,7 +6,7 @@ import {
   FileTextIcon,
   NotebookPenIcon,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { SourceLink } from '@/components/source-link';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -48,7 +48,7 @@ function BlankProblem({ onChangeProblem }: { onChangeProblem?: () => void }) {
 }
 
 function ProblemTab({ onChangeProblem }: { onChangeProblem?: () => void }) {
-  const { state, me, readOnly } = usePad();
+  const { state, me, readOnly, isRoom, isHost } = usePad();
   const { problem } = state;
   if (!problem) return <BlankProblem onChangeProblem={onChangeProblem} />;
   return (
@@ -64,7 +64,7 @@ function ProblemTab({ onChangeProblem }: { onChangeProblem?: () => void }) {
           </h2>
           <ChangeProblemButton onClick={onChangeProblem} label="Change" />
         </div>
-        <ProblemBadges problem={problem} className="mt-1.5" />
+        <ProblemBadges problem={problem} hints={!isRoom || isHost || readOnly} className="mt-1.5" />
       </div>
       <ProblemStatement problem={problem} />
     </div>
@@ -90,8 +90,13 @@ export function ProblemPanel({
   className?: string;
   onChangeProblem?: () => void;
 }) {
-  const { isHost, isRoom } = usePad();
+  const { isHost, isRoom, state } = usePad();
   const [tab, setTab] = useState('problem');
+  const slug = state.pad.problemSlug;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a candidate is shown each new problem
+  useEffect(() => {
+    if (!isHost) setTab('problem');
+  }, [slug, isHost]);
   return (
     <Tabs
       value={tab}

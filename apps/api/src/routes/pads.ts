@@ -806,7 +806,7 @@ export function padRoutes(ctx: Ctx) {
         { key: `padev:u:${user.id}:${pad.id}`, ...ctx.config.limits.padEvents.userBurst },
       ]);
       if (wait > 0) throw rateLimited(wait);
-      pad = (await changeLanguage(ctx, pad.id, body.language)) ?? pad;
+      pad = (await changeLanguage(ctx, pad.id, body.language, user.id)) ?? pad;
     } else if (body.title !== undefined || body.interviewer !== undefined) {
       ctx.rooms.broadcast(pad.id, { type: 'pad.updated', pad: padView(pad, null) });
     }

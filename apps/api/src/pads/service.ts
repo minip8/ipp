@@ -100,6 +100,7 @@ export async function changeLanguage(
   ctx: Ctx,
   padId: string,
   language: Language,
+  by: string,
 ): Promise<PadRow | null> {
   const [pad] = await ctx.db.select({ format: pads.format }).from(pads).where(eq(pads.id, padId));
   if (pad?.format === 'quant') throw wrongFormat('language');
@@ -116,7 +117,7 @@ export async function changeLanguage(
     .returning();
   if (!row) return null;
   await ctx.db.insert(timelineEvents).values({ padId, event: { type: 'language', language } });
-  ctx.rooms.broadcast(padId, { type: 'pad.updated', pad: padView(row, null) });
+  ctx.rooms.broadcast(padId, { type: 'pad.updated', pad: padView(row, null), by });
   ctx.ai.trigger(padId, { type: 'language_changed', language });
   return row;
 }

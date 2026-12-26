@@ -290,6 +290,18 @@ test.describe('the host in the room', () => {
     expect(backend.reviews).toEqual([undefined, 'Is the loop bound right?']);
     await page.getByRole('tab', { name: /Chat/ }).click();
     await expect(page.getByRole('region', { name: 'Chat' })).not.toContainText('Has a problem');
+
+    await page.getByRole('tab', { name: 'Second opinion' }).click();
+    await page.getByRole('button', { name: 'Add to my notes' }).last().click();
+    await expect(page.getByRole('button', { name: 'In your notes' })).toBeVisible();
+    const detail = makeRoomDetail({ pad: { problemSlug: 'lru-cache' } });
+    backend.push({ type: 'pad.problem', pad: detail.pad, problem: detail.problem });
+    await expect(page.getByTestId('review').first()).toBeHidden();
+    await page.getByText('Earlier problems (2)').click();
+    await expect(page.getByTestId('review').first()).toContainText('Two Sum');
+    await page.screenshot({ path: 'e2e/.screens/room-reviews-1440.png' });
+    await page.getByRole('tab', { name: 'My notes' }).click();
+    await expect(page.getByLabel('Your private notes')).toHaveValue(/AI review of Two Sum/);
   });
 
   test('the second opinion needs the host’s own key', async ({ page }) => {
@@ -344,10 +356,27 @@ test.describe('the host in the room', () => {
     });
     await page.goto(`/pads/${ROOM_PAD_ID}`);
     await editorReady(page);
-    const detail = makeRoomDetail({ as: 'candidate', pad: { problemSlug: 'lru-cache' } });
-    backend.push({ type: 'pad.problem', pad: detail.pad, problem: detail.problem });
+    await expect(page.getByRole('button', { name: 'Show topics' })).toHaveCount(0);
+    await page.getByRole('tab', { name: 'Shared notes' }).click();
+    const change = (problemSlug: string) => {
+      const detail = makeRoomDetail({ as: 'candidate', pad: { problemSlug } });
+      backend.push({ type: 'pad.problem', pad: detail.pad, problem: detail.problem });
+    };
+    change('lru-cache');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('LRU Cache');
     await expect(page.getByRole('heading', { level: 2, name: 'LRU Cache' })).toBeVisible();
+    await expect(page.getByText('Grace Hopper changed the problem to LRU Cache')).toBeVisible();
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByRole('tab', { name: 'Code' }).click();
+    change('two-sum');
+    await expect(page.getByRole('heading', { level: 2, name: 'Two Sum' })).toBeVisible();
+    await expect(page.getByText('Grace Hopper changed the problem to Two Sum')).toBeVisible();
+    await page.screenshot({ path: 'e2e/.screens/room-problem-news-390.png' });
+
+    const { pad } = makeRoomDetail({ as: 'candidate', pad: { language: 'cpp' } });
+    backend.push({ type: 'pad.updated', pad, by: HOST_MEMBER.userId });
+    await expect(page.getByText(/^Grace Hopper switched to/)).toBeVisible();
   });
 });
 

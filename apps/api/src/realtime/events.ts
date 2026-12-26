@@ -194,7 +194,7 @@ export class EventsGateway {
       }
       case 'language': {
         try {
-          await changeLanguage(ctx, padId, ev.language as Language);
+          await changeLanguage(ctx, padId, ev.language as Language, userId);
         } catch (err) {
           // e.g. language_unavailable (the problem does not offer this language), or
           // wrong_format (a quant pad has no language).

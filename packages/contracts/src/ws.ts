@@ -31,7 +31,12 @@ export const ServerEvent = z.discriminatedUnion('type', [
     /** Absent: unchanged. */
     paused: InterviewerPause.nullable().optional(),
   }),
-  z.object({ type: z.literal('pad.updated'), pad: Pad }),
+  z.object({
+    type: z.literal('pad.updated'),
+    pad: Pad,
+    /** Who changed the language, when that is what changed. */
+    by: z.string().optional(),
+  }),
   z.object({ type: z.literal('pad.problem'), pad: Pad, problem: ProblemDetail.nullable() }),
   /** Someone new, or a member whose name changed. */
   z.object({ type: z.literal('member.joined'), member: PadMember }),

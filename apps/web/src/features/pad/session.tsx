@@ -25,7 +25,7 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { toast } from 'sonner';
-import { runsForProblem } from '@/features/room/logic';
+import { languageNews, runsForProblem } from '@/features/room/logic';
 import { ApiRequestError, api, errorMessage, formatRetry } from '@/lib/api';
 import { wsBaseUrl } from '@/lib/env';
 import { qk } from '@/lib/queries';
@@ -198,7 +198,11 @@ export function PadSessionProvider({
     const s = new PadSocket({
       url: (ticket) => `${wsBaseUrl()}/ws/pads/${padId}?ticket=${encodeURIComponent(ticket)}`,
       getTicket,
-      onEvent: (event) => dispatch({ type: 'event', event }),
+      onEvent: (event) => {
+        const news = languageNews(stateRef.current, event);
+        if (news) toast.message(news, { id: 'language-news', position: 'top-center' });
+        dispatch({ type: 'event', event });
+      },
       onStatus: (st, d) => {
         setSocketStatus(st);
         setSocketRetryInMs(d?.retryInMs ?? null);
