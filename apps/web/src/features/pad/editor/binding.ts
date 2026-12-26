@@ -69,6 +69,8 @@ export class MonacoBinding {
     private readonly editor: Editor,
     private readonly awareness: Awareness | null,
     private readonly bufferName: string,
+    /** The server's name for a user; the one in awareness is whatever their browser sent. */
+    private readonly nameOf: (userId: string | undefined) => string | undefined = () => undefined,
   ) {
     const doc = ytext.doc;
     if (!doc) throw new Error('Y.Text is not attached to a document');
@@ -229,7 +231,7 @@ export class MonacoBinding {
       }
       if (!anchor || !head || anchor.type !== this.ytext || head.type !== this.ytext) return;
       const color = user?.color ?? '#8b5cf6';
-      const name = user?.name ?? 'Guest';
+      const name = this.nameOf(user?.userId) ?? user?.name ?? 'Guest';
       css.push(
         `.yRemoteSelection-${clientId}{background-color:${color}33}`,
         `.yRemoteSelectionHead-${clientId}{border-left:2px solid ${color};position:relative}`,

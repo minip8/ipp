@@ -223,7 +223,7 @@ function ShapeView({ s, selected }: { s: Shape; selected: boolean }) {
 }
 
 export function Whiteboard({ active }: { active: boolean }) {
-  const { collab, readOnly } = usePad();
+  const { collab, readOnly, isRoom, state } = usePad();
   const map = useMemo(() => collab?.doc.getMap<unknown>(YDOC.drawing) ?? null, [collab]);
   const [undo, setUndo] = useState<Y.UndoManager | null>(null);
   const [shapes, setShapes] = useState<Shape[]>([]);
@@ -233,9 +233,14 @@ export function Whiteboard({ active }: { active: boolean }) {
   const [view, setView] = useState({ x: 0, y: 0, k: 1 });
   const [draft, setDraft] = useState<Shape | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
-  const [textAt, setTextAt] = useState<{ x: number; y: number; sx: number; sy: number } | null>(
-    null,
-  );
+  /** Where text is being typed; `id` is that of the text it changes. */
+  const [textAt, setTextAt] = useState<{
+    x: number;
+    y: number;
+    sx: number;
+    sy: number;
+    id?: string;
+  } | null>(null);
   const [textValue, setTextValue] = useState('');
   const [confirmClear, setConfirmClear] = useState(false);
   const svg = useRef<SVGSVGElement>(null);
@@ -280,6 +285,10 @@ export function Whiteboard({ active }: { active: boolean }) {
     };
   }, [map]);
 
+  useEffect(() => {
+    if (active) svg.current?.focus({ preventScroll: true });
+  }, [active]);
+
   const write = useCallback((fn: () => void) => map?.doc?.transact(fn, 'wb'), [map]);
 
   const toWorld = (e: { clientX: number; clientY: number }) => {
@@ -315,6 +324,8 @@ export function Whiteboard({ active }: { active: boolean }) {
     }
     if (effectiveTool === 'text') {
       commitText();
+      const old = textUnder(p);
+      if (old) return editText(old);
       const r = svg.current?.getBoundingClientRect();
       setTextAt({ x: p.x, y: p.y, sx: e.clientX - (r?.left ?? 0), sy: e.clientY - (r?.top ?? 0) });
       setTextValue('');
@@ -338,6 +349,37 @@ export function Whiteboard({ active }: { active: boolean }) {
         : { id: uid(), z, color, width, type: effectiveTool, x1: p.x, y1: p.y, x2: p.x, y2: p.y };
     setDraft(s);
     drag.current = { kind: 'draw', ...base };
+  };
+
+  const textUnder = (p: { x: number; y: number }) =>
+    [...shapes].reverse().find((s) => s.type === 'text' && hitTest(s, p.x, p.y, 6 / view.k));
+
+  const editText = (s: Shape) => {
+    if (s.type !== 'text') return;
+    const y = s.y - 6;
+    setSelected(null);
+    setTextAt({
+      id: s.id,
+      x: s.x,
+      y,
+      sx: s.x * view.k + view.x,
+      sy: y * view.k + view.y,
+    });
+    setTextValue(s.text);
+  };
+
+  const onDoubleClick = (e: React.MouseEvent) => {
+    if (effectiveTool !== 'select') return;
+    const old = textUnder(toWorld(e));
+    if (old) editText(old);
+  };
+
+  /** For the selected shape, and for what is drawn next. */
+  const restyle = (style: { color?: Color; width?: number }) => {
+    if (style.color) setColor(style.color);
+    if (style.width) setWidth(style.width);
+    const s = selected && parseShape(selected, map?.get(selected));
+    if (s && !readOnly) write(() => map?.set(s.id, { ...s, ...style }));
   };
 
   // The default action of a mouse press moves the focus to the board, which would close the text
@@ -416,7 +458,13 @@ export function Whiteboard({ active }: { active: boolean }) {
   };
 
   const commitText = () => {
-    if (textAt && textValue.trim()) {
+    if (textAt?.id) {
+      // Someone else may have moved or deleted it meanwhile.
+      const s = parseShape(textAt.id, map?.get(textAt.id));
+      const text = textValue.slice(0, 500);
+      if (s?.type === 'text' && s.text !== text)
+        write(() => (text.trim() ? map?.set(s.id, { ...s, text }) : map?.delete(s.id)));
+    } else if (textAt && textValue.trim()) {
       const s: Shape = {
         id: uid(),
         z: Date.now(),
@@ -441,12 +489,23 @@ export function Whiteboard({ active }: { active: boolean }) {
       return { k, x: px - ((px - v.x) * k) / v.k, y: py - ((py - v.y) * k) / v.k };
     });
 
-  const onWheel = (e: React.WheelEvent) => {
+  const onWheel = (e: WheelEvent) => {
+    e.preventDefault();
     if (e.ctrlKey || e.metaKey) {
       const r = svg.current?.getBoundingClientRect();
       zoom(e.deltaY < 0 ? 1.1 : 1 / 1.1, e.clientX - (r?.left ?? 0), e.clientY - (r?.top ?? 0));
     } else setView((v) => ({ ...v, x: v.x - e.deltaX, y: v.y - e.deltaY }));
   };
+
+  const onWheelRef = useRef(onWheel);
+  onWheelRef.current = onWheel;
+  useEffect(() => {
+    const el = svg.current;
+    const wheel = (e: WheelEvent) => onWheelRef.current(e);
+    // React listens passively, and then the browser zooms the whole page as well.
+    el?.addEventListener('wheel', wheel, { passive: false });
+    return () => el?.removeEventListener('wheel', wheel);
+  }, []);
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (textAt) return;
@@ -473,6 +532,8 @@ export function Whiteboard({ active }: { active: boolean }) {
     if (t) setTool(t.id);
     if (e.key === 'Escape') setSelected(null);
   };
+
+  const shown = shapes.find((s) => s.id === selected) ?? { color, width };
 
   const cursor =
     effectiveTool === 'hand'
@@ -505,7 +566,7 @@ export function Whiteboard({ active }: { active: boolean }) {
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
-        onWheel={onWheel}
+        onDoubleClick={onDoubleClick}
       >
         <defs>
           <pattern
@@ -521,9 +582,10 @@ export function Whiteboard({ active }: { active: boolean }) {
         </defs>
         <rect width="100%" height="100%" fill="url(#wb-dots)" />
         <g transform={`translate(${view.x} ${view.y}) scale(${view.k})`}>
-          {shapes.map((s) => (
-            <ShapeView key={s.id} s={s} selected={s.id === selected} />
-          ))}
+          {shapes.map(
+            (s) =>
+              s.id !== textAt?.id && <ShapeView key={s.id} s={s} selected={s.id === selected} />,
+          )}
           {draft && <ShapeView s={draft} selected={false} />}
         </g>
       </svg>
@@ -578,13 +640,15 @@ export function Whiteboard({ active }: { active: boolean }) {
               key={c}
               type="button"
               role="radio"
-              aria-checked={color === c}
+              aria-checked={shown.color === c}
               aria-label={c === 'ink' ? 'Ink' : c[0]?.toUpperCase() + c.slice(1)}
-              onClick={() => setColor(c)}
+              onClick={() => restyle({ color: c })}
               disabled={readOnly}
               className={cn(
                 'size-5 rounded-full border-2 transition-transform max-lg:size-7',
-                color === c ? 'scale-110 border-accent' : 'border-transparent hover:scale-110',
+                shown.color === c
+                  ? 'scale-110 border-accent'
+                  : 'border-transparent hover:scale-110',
               )}
             >
               <span className="block size-full rounded-full" style={{ background: COLORS[c] }} />
@@ -599,13 +663,13 @@ export function Whiteboard({ active }: { active: boolean }) {
               key={w}
               type="button"
               role="radio"
-              aria-checked={width === w}
+              aria-checked={shown.width === w}
               aria-label={`Stroke ${w}`}
               disabled={readOnly}
-              onClick={() => setWidth(w)}
+              onClick={() => restyle({ width: w })}
               className={cn(
                 'flex size-7 items-center justify-center rounded-md hover:bg-surface-3 max-lg:size-8',
-                width === w && 'bg-surface-3',
+                shown.width === w && 'bg-surface-3',
               )}
             >
               <span className="rounded-full bg-fg" style={{ width: 14, height: w }} />
@@ -711,7 +775,9 @@ export function Whiteboard({ active }: { active: boolean }) {
         <p className="pointer-events-none absolute inset-x-0 top-1/2 px-6 text-center text-sm text-fg-subtle">
           Sketch your data structures, draw the recursion tree, or walk through an example.
           <br />
-          Everyone in the pad sees it live.
+          {!isRoom && state.pad.interviewer.enabled
+            ? 'The AI interviewer cannot see drawings, so describe yours in the chat.'
+            : 'Everyone in the pad sees it live.'}
         </p>
       )}
     </div>

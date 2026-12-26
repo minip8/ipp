@@ -24,6 +24,9 @@ export function useVoice({
   const [mode, setModeState] = useState<VoiceMode>(() =>
     storage.get<VoiceMode>('ipp:voice-mode', 'push'),
   );
+  const [headphones, setHeadphonesState] = useState(() =>
+    storage.get<boolean>('ipp:voice-headphones', false),
+  );
   const [listening, setListening] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const [interim, setInterim] = useState('');
@@ -39,6 +42,7 @@ export function useVoice({
   // biome-ignore lint/correctness/useExhaustiveDependencies: the transport is created once per mount
   useEffect(() => {
     const t = transportFactory();
+    t.setHeadphones(headphones);
     setTransport(t);
     const offs = [
       t.on('interim', setInterim),
@@ -79,6 +83,15 @@ export function useVoice({
     [transport],
   );
 
+  const setHeadphones = useCallback(
+    (on: boolean) => {
+      setHeadphonesState(on);
+      storage.set('ipp:voice-headphones', on);
+      transport?.setHeadphones(on);
+    },
+    [transport],
+  );
+
   const start = useCallback(() => {
     setError(null);
     transport?.startListening({ continuous: mode === 'handsfree' });
@@ -93,6 +106,8 @@ export function useVoice({
     },
     mode,
     setMode,
+    headphones,
+    setHeadphones,
     listening,
     speaking,
     interim,

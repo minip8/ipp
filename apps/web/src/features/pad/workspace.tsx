@@ -9,12 +9,14 @@ import {
   MessagesSquareIcon,
   PenToolIcon,
   PlayIcon,
+  Redo2Icon,
   RotateCcwIcon,
   SendIcon,
   SquareTerminalIcon,
+  Undo2Icon,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Group, Panel, type PanelImperativeHandle, useDefaultLayout } from 'react-resizable-panels';
 import { toast } from 'sonner';
@@ -40,7 +42,12 @@ import { ClockNews } from './clock-news';
 import { ConsolePanel, compileAll, useConsoleState } from './console/console-panel';
 import { EndDialog, ResetDialog, SettingsDialog, ShareDialog, ShortcutsDialog } from './dialogs';
 import { undoManagerOf } from './editor/binding';
-import { CodeEditor, type EditorCommand, type EditorHandle } from './editor/code-editor';
+import {
+  CodeEditor,
+  type EditorCommand,
+  type EditorHandle,
+  type EditorKey,
+} from './editor/code-editor';
 import { savedEditorSettingKeys, useEditorSettings } from './editor/settings';
 import {
   clearUnread,
@@ -123,6 +130,41 @@ function CompactRunButtons({
           </Button>
         </>
       )}
+    </div>
+  );
+}
+
+const KEYS = [...'{}()[];:<>='];
+
+/** Above a phone's keyboard, which has no Tab and no undo and hides the brackets. */
+function KeyRow({ onKey }: { onKey: (key: EditorKey) => void }) {
+  const key = (label: string, value: EditorKey, face: ReactNode, className?: string) => (
+    <Button
+      key={label}
+      size="icon"
+      variant="ghost"
+      aria-label={label}
+      className={cn('h-10 w-9 shrink-0 font-mono text-base', className)}
+      onClick={() => onKey(value)}
+    >
+      {face}
+    </Button>
+  );
+  return (
+    <div
+      className="flex shrink-0 items-center border-t border-border bg-surface px-1"
+      role="toolbar"
+      aria-label="Editor keys"
+      // The focus must stay in the editor, or the keyboard closes.
+      onMouseDown={(e) => e.preventDefault()}
+    >
+      {key('Undo', 'undo', <Undo2Icon />)}
+      {key('Redo', 'redo', <Redo2Icon />)}
+      {key('Tab', 'tab', 'Tab', 'w-11 font-sans text-sm')}
+      <span className="mx-1 h-5 w-px shrink-0 bg-border" aria-hidden />
+      <div className="flex min-w-0 flex-1 overflow-x-auto [scrollbar-width:none]">
+        {KEYS.map((text) => key(text, { text }, text))}
+      </div>
     </div>
   );
 }
@@ -257,6 +299,8 @@ export function Workspace() {
   const chatPanel = useSidePanel();
   const consolePanel = useRef<PanelImperativeHandle>(null);
   const [view, setView] = useState<'code' | 'board'>('code');
+  // Kept from its first use on, with its zoom, tool and undo history.
+  const [boardOpened, setBoardOpened] = useState(false);
   const [dialog, setDialog] = useState<
     null | 'settings' | 'shortcuts' | 'end' | 'reset' | 'problem' | 'share'
   >(null);
@@ -435,7 +479,10 @@ export function Workspace() {
             type="button"
             role="tab"
             aria-selected={view === 'board'}
-            onClick={() => setView('board')}
+            onClick={() => {
+              setView('board');
+              setBoardOpened(true);
+            }}
             className={viewTab('board')}
           >
             <PenToolIcon className={compact ? 'size-4' : 'size-3.5'} aria-hidden />{' '}
@@ -504,15 +551,21 @@ export function Workspace() {
           diagnosticsRun={latestFinished}
           onPaste={(chars) => chars > 0 && watched && telemetry('paste', chars)}
           onCursor={(line, col) => setCursor({ line, col })}
+          nameOf={(id) => state.members.find((m) => m.userId === id)?.name}
           compact={compact}
         />
-        {view === 'board' && (
-          <div className="absolute inset-0">
-            <Whiteboard active />
+        {boardOpened && (
+          <div className="absolute inset-0" hidden={view !== 'board'}>
+            <Whiteboard active={view === 'board'} />
           </div>
         )}
       </div>
-      {compact && <CompactRunButtons onRun={run} onTests={runTests} onSubmit={submit} />}
+      {compact &&
+        (keyboard && view === 'code' && !readOnly ? (
+          <KeyRow onKey={(k) => editorRef.current?.press(k)} />
+        ) : (
+          <CompactRunButtons onRun={run} onTests={runTests} onSubmit={submit} />
+        ))}
     </div>
   );
   const consoleContent = (

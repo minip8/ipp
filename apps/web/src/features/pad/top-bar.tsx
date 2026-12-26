@@ -256,7 +256,7 @@ function Home({ className }: { className?: string }) {
   );
 }
 
-const heading = ({ pad, problem }: { pad: Pad; problem: { title: string } | null }) =>
+export const heading = ({ pad, problem }: { pad: Pad; problem: { title: string } | null }) =>
   pad.kind === 'room' && pad.titled ? pad.title : (problem?.title ?? pad.title);
 
 function CompactTopBar({ onSettings, onShortcuts, onEnd, onShare }: TopBarProps) {
