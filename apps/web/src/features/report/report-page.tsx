@@ -380,7 +380,11 @@ export function ReportPage({ id }: { id: string }) {
                   </div>
                 </Card>
               )}
-              {isRoomHost && <FeedbackCard detail={pad.data} />}
+              {isRoomHost && (
+                <div className="print:hidden">
+                  <FeedbackCard detail={pad.data} />
+                </div>
+              )}
 
               {playback.isPending ? (
                 <SectionSkeleton className="h-[600px] w-full" />

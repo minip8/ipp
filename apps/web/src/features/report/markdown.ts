@@ -1,5 +1,6 @@
 import type { PadDetail, Report } from '@ipp/contracts';
 import { recommendationLabel } from '@/features/interview/logic';
+import { candidatesOf, roomNote } from '@/features/room/logic';
 import { formatDateTime, formatDuration } from '@/lib/format';
 import { answeredDetail, hostedAskedDetail, roundFigures, scoreView } from './quant-logic';
 import { DIMENSION_LABEL, SCORE_WORD } from './scorecard';
@@ -32,10 +33,17 @@ function stats({ stats: s, quant, problems }: Report): string[] {
  */
 export function reportMarkdown(pad: PadDetail, report: Report, opts: { notes: boolean }): string {
   const a = report.assessment;
+  const who =
+    pad.pad.kind === 'room'
+      ? roomNote(
+          { ...pad.pad, problemTitle: pad.problem?.title ?? null },
+          candidatesOf(pad.members).map((m) => m.name),
+        )
+      : '';
   const notes = opts.notes ? report.hostNotes?.trim() : '';
   return `${[
     `# ${pad.problem?.title ?? pad.pad.title}`,
-    formatDateTime(pad.pad.startedAt),
+    [formatDateTime(pad.pad.startedAt), who].filter(Boolean).join(' · '),
     ...section('Figures', stats(report)),
     ...(a
       ? [

@@ -88,7 +88,7 @@ test('what to practise next: the problem again until solved, then two unsolved o
   const next = page.getByTestId('practise-next');
   await expect(next.getByRole('link').first()).toHaveAttribute('href', /problems\/lru-cache$/);
   await expect(next.getByRole('link')).toHaveCount(2);
-  await expect(next).toContainText('Transactional');
+  await expect(next).toContainText('Key-Value Store with Transactions');
   await look(page, 'report-next');
 
   await page.goto(`/pads/${QUANT_ENDED_PAD_ID}/report`);
@@ -110,6 +110,7 @@ test('the host copies a report without the private notes unless they are ticked'
       makeRoomDetail({ pad: { status: 'ended', endedAt: iso(-60), startedAt: iso(-2700) } }),
     );
     b.report = REPORT_READY;
+    b.roomAssessed = true;
     b.hostNotes.set(ROOM_PAD_ID, 'Private: lean hire');
   });
   await page.goto(`/pads/${ROOM_PAD_ID}/report`);
@@ -142,10 +143,10 @@ test('printed: everything said and written, without the site, the controls and t
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeHidden();
   await expect(page.getByRole('slider', { name: 'Playback position' })).toBeHidden();
   await expect(page.getByRole('button', { name: 'Open pad' })).toBeHidden();
-  const lightness = await page
+  const ink = await page
     .getByRole('heading', { level: 1 })
     .evaluate((el) => getComputedStyle(el).color);
-  expect(lightness).toContain('0.22');
+  expect(Number(/^lab\(([\d.]+)/.exec(ink)?.[1])).toBeLessThan(30);
   if (SHOOT) await page.screenshot({ path: 'e2e/.screens/report-print.png', fullPage: true });
 
   await page.goto(`/pads/${QROOM_ENDED_PAD_ID}/report`);

@@ -3,8 +3,9 @@ import { expect, it } from 'vitest';
 import { reportMarkdown } from './markdown';
 
 const pad = {
-  pad: { title: 'Room', startedAt: '2026-12-26T10:00:00.000Z' },
+  pad: { title: 'Room', kind: 'room', startedAt: '2026-12-26T10:00:00.000Z' },
   problem: null,
+  members: [],
 } as unknown as PadDetail;
 const report = {
   stats: {
