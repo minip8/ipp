@@ -1022,6 +1022,10 @@ export function createQuantRuntime<R extends QuantPad>(core: QuantCore<R>) {
   }
 
   async function greeting(rt: R, m: policy.Moment): Promise<void> {
+    if (rt.held.length > 0) {
+      rt.keyCheck = true;
+      return;
+    }
     policy.markConsidered(rt.policy, m, core.now());
     const ctx = await load(rt);
     if (ctx?.round.phase !== 'pending' || rt.replyQueue.length > 0) {

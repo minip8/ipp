@@ -154,7 +154,7 @@ export const requestText = (req: ModelRequest) =>
 export type Reply =
   | string
   | { refused: true; text?: string }
-  | { error: 'transient' | 'permanent' }
+  | { error: 'transient' | 'permanent'; keyFailure?: ModelError['keyFailure'] }
   | { hang: true; partial?: string };
 
 export interface RecordedCall<S = unknown> {
@@ -320,7 +320,7 @@ export class ScriptedModel<S = unknown> implements ModelClient {
         });
       } else r = reply;
       if (typeof r === 'object' && 'error' in r)
-        throw new ModelError(r.error, `scripted ${r.error} failure`, 500);
+        throw new ModelError(r.error, `scripted ${r.error} failure`, 500, r.keyFailure);
       const refused = typeof r === 'object' && 'refused' in r;
       const text = typeof r === 'string' ? r : (r.text ?? '');
       if (!refused) stream(!sent ? text : text.startsWith(sent) ? text.slice(sent.length) : '');

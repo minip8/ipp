@@ -17,6 +17,7 @@ import {
 } from '@ipp/db';
 import { asc, eq, inArray } from '@ipp/db/orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { sweepQuantRounds } from '../src/quant/sweeper';
 import {
   Client,
   EventSocket,
@@ -160,7 +161,9 @@ afterEach(() => {
   const problems = h.logs
     .slice(logMark)
     .map((l) => JSON.parse(l) as { level: number; msg?: string })
-    .filter((l) => l.level >= 40 && !/model call failed/.test(l.msg ?? ''));
+    .filter(
+      (l) => l.level >= 40 && !/model call failed|key refused by the provider/.test(l.msg ?? ''),
+    );
   expect(problems, 'warnings and errors').toEqual([]);
 });
 
@@ -693,7 +696,7 @@ describe('a quant round with the real interviewer', () => {
     s.close();
   });
 
-  it('runs the clock without a key: canned opening, nudge and close, never a model call', {
+  it('waits for a key to begin; with the key removed later its clock runs on, never a model call', {
     timeout: 60_000,
   }, async () => {
     const a = await account('Keyless');
@@ -702,9 +705,16 @@ describe('a quant round with the real interviewer', () => {
     expect((await a.del('/api/ai-key')).status).toBe(200);
     const s = await openEvents(a, id);
     await s.waitFor('round.updated', (e) => e.round.version === 1, 15_000);
+    await clock.advance(30 * 60_000);
+    await ticks(id, 2);
+    expect(saidAfter(s, 0)).toEqual([]);
+    await a.saveKey(a.apiKey);
+    const { round: view } = await s.waitFor('round.updated', (e) => e.round.version === 2, 15_000);
     expect(saidAfter(s, 0).map((x) => x.intent)).toEqual(['greeting', 'question']);
-    expect(saidAfter(s, 0)[0]?.text).toMatch(/^Welcome\. I'll ask you a few quant questions/);
+    expect(view.pausedMs).toBeGreaterThanOrEqual(30 * 60_000);
+    expect(view.pause).toBeNull();
 
+    expect((await a.del('/api/ai-key')).status).toBe(200);
     let mark = say(s, 'Hello? Is anyone there?');
     await ticks(id, 3);
     expect(saidAfter(s, mark)).toEqual([]);
@@ -713,28 +723,58 @@ describe('a quant round with the real interviewer', () => {
     const posedAt = Date.parse(q0.posedAt);
     mark = s.events.length;
     await clock.advanceTo(posedAt + q0.budgetSec * 1000 + 1_000);
-    expect((await stepEvents(s, mark, 2)).map(label)).toEqual([
+    expect((await stepEvents(s, mark, 3)).map(label)).toEqual([
       'interviewer:time_check',
-      'round:2',
+      'round:3',
     ]);
     expect(saidAfter(s, mark)[0]?.text).toBe(
       "We're at the time I'd planned for this one. What's your best answer?",
     );
     mark = s.events.length;
     await clock.advanceTo(posedAt + (q0.budgetSec + quantGraceSec(q0.budgetSec)) * 1000 + 1_000);
-    expect((await stepEvents(s, mark, 3)).map(label)).toEqual([
+    expect((await stepEvents(s, mark, 4)).map(label)).toEqual([
       'interviewer:feedback',
       'interviewer:question',
-      'round:3',
+      'round:4',
     ]);
     expect(saidAfter(s, mark)[0]?.text).toBe(CANNED_TIMEOUT);
     expect((await roundRow(id)).state.questions[0]).toMatchObject({
       closedBy: 'timeout',
       verdict: null,
     });
-    expect(a.model.calls).toEqual([]);
+    expect(a.model.calls.map((c) => c.task)).toEqual(['opening']);
     await expectBrowserClean(id, [...s.raw, ...(await httpTexts(a, id))]);
     s.close();
+  });
+
+  it('stops the clock when the provider rejects the key, with or without anyone there, and then answers', {
+    timeout: 60_000,
+  }, async () => {
+    const { a, s, id, model } = await started('Rejected');
+    model.script('reply', { error: 'permanent', keyFailure: 'invalid' });
+    say(s, 'Is it one sixth?');
+    await s.waitFor('round.updated', (e) => e.round.pause !== null, 15_000);
+    const state = (await roundRow(id)).state;
+    const q0 = must(state.questions[0]);
+    if (!q0.posedAt || !q0.budgetSec) throw new Error('not posed');
+    const over = Date.parse(q0.posedAt) + (q0.budgetSec + quantGraceSec(q0.budgetSec)) * 1000;
+    await clock.advanceTo(over + 1_000);
+    await ticks(id, 2);
+    s.close();
+    await eventually(() => h.api.ctx.rooms.count(id) === 0);
+    const onlyThis = (padId: string) => padId !== id || h.api.ctx.rooms.count(padId) > 0;
+    expect(await sweepQuantRounds(h.api.ctx, onlyThis)).toBe(0);
+    expect((await roundRow(id)).state.current).toBe(0);
+
+    const back = await openEvents(a, id);
+    await ticks(id, 1);
+    await a.saveKey(a.apiKey);
+    await eventually(() => model.of('reply').length === 2, 15_000, 'the second reply');
+    expect(finalTurn(must(model.of('reply')[1])).user).toContain('Is it one sixth?');
+    const after = (await roundRow(id)).state;
+    expect(after.pause).toBeNull();
+    expect(after.pausedMs).toBeGreaterThan(over - Date.parse(q0.posedAt) - 60_000);
+    back.close();
   });
 
   it('answers a candidate message that arrives while a timeout turn is in flight, and closes once', {
@@ -862,13 +902,9 @@ describe('a quant round with the real interviewer', () => {
     const calls = m.calls.length;
     mark = s.events.length;
     await ticks(id, 5);
-    const starts = rig.of('session_started', id).length;
+    const starts = rig.of('key_changed', id).length;
     await a.saveKey(a.apiKey);
-    await eventually(
-      () => rig.of('session_started', id).length > starts,
-      10_000,
-      'session_started',
-    );
+    await eventually(() => rig.of('key_changed', id).length > starts, 10_000, 'key_changed');
     await ticks(id, 5);
     await clock.advance(20_000);
     await ticks(id, 5);

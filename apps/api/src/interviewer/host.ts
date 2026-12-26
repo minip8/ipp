@@ -169,6 +169,7 @@ export class InterviewerHost {
         id: pads.id,
         status: pads.status,
         kind: pads.kind,
+        format: pads.format,
         interviewer: pads.interviewer,
       })
       .from(pads)
@@ -180,8 +181,10 @@ export class InterviewerHost {
         { type: 'interviewer.status', key: state, model },
         p.kind === 'room' ? userId : undefined,
       );
-      if (state === 'active' && p.status === 'active' && p.interviewer.enabled)
-        this.interviewer.handle(p.id, { type: 'session_started' });
+      if (p.status !== 'active' || !p.interviewer.enabled) continue;
+      // A quant round's clock and unanswered messages depend on losing the key as well.
+      if (p.format === 'quant') this.interviewer.handle(p.id, { type: 'key_changed' });
+      else if (state === 'active') this.interviewer.handle(p.id, { type: 'session_started' });
     }
   }
 

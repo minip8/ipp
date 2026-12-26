@@ -325,6 +325,8 @@ describe('creating a quant round', () => {
     expect(detail.json.runs).toEqual([]);
     expect(detail.json.round).toEqual({
       mode: 'ai',
+      pause: null,
+      pausedMs: 0,
       path: 'trader',
       subject: 'quant',
       total: 4,
@@ -498,6 +500,8 @@ describe('a round, step by step', () => {
         const e = await s.waitFor('round.updated');
         expect(e.round).toEqual({
           mode: 'ai',
+          pause: null,
+          pausedMs: 0,
           path: 'trader',
           subject: 'quant',
           total: 3,
