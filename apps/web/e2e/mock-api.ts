@@ -16,9 +16,11 @@ import {
   type DrillHistory,
   type DrillRun,
   drillScore,
+  ExtendPadRequest,
   effectiveModel,
   type HostView,
   type InviteInfo,
+  isExtendable,
   isFullMix,
   JoinGuestRequest,
   LANGUAGE_LABELS,
@@ -47,6 +49,7 @@ import {
   SetTrackRequest,
   type SignInMethod,
   SubmitAnswerRequest,
+  sourceHash,
   type Track,
   topicInTrack,
   UpdateHostNotesRequest,
@@ -371,6 +374,12 @@ export class MockBackend {
     const provider = this.aiKey.state === 'active' ? this.aiKey.provider : null;
     return {
       ...d,
+      runs: [
+        ...d.runs,
+        ...[...this.runs.values()].filter(
+          (r) => r.padId === d.pad.id && !d.runs.some((x) => x.id === r.id),
+        ),
+      ],
       interview: this.interviews.padInterview(d.pad.id),
       assessment: this.assessments.padAssessment(d.pad.id),
       interviewerKey: this.aiKey.state,
@@ -456,6 +465,11 @@ export class MockBackend {
   setKey(next: AiKeyStatus) {
     this.aiKey = next;
     this.push({ type: 'interviewer.status', key: next.state });
+  }
+
+  pauseInterviewer(paused: PadDetail['interviewerPaused']) {
+    for (const [id, d] of this.pads) this.pads.set(id, { ...d, interviewerPaused: paused });
+    this.push({ type: 'interviewer.status', key: this.aiKey.state, paused });
   }
 
   private status(status: number, code: string, message: string, retryAfter?: number) {
@@ -622,6 +636,7 @@ export class MockBackend {
       }
     }
     const usage = this.aiUsage.handle(method, path, body, this.aiKey, !!this.me.guest);
+    if (path === '/api/ai-limits' && !(usage instanceof Response)) this.pauseInterviewer(null);
     if (usage !== undefined) return usage;
     if (path === '/api/ai-key/models' && method === 'GET') {
       this.modelListCalls++;
@@ -821,6 +836,14 @@ export class MockBackend {
         return quant
           ? this.quant.quote(id, body, this.detail(pad).interviewerKey === 'active')
           : this.status(409, 'wrong_format', 'Only a quant round has markets');
+      if (rest === '/clock' && method === 'POST') {
+        const { minutes } = ExtendPadRequest.parse(body);
+        if (!isExtendable(pad.pad, Boolean(pad.assessment)))
+          return this.status(409, 'clock_limit', 'This clock cannot be made any longer here');
+        pad.pad = { ...pad.pad, durationMin: (pad.pad.durationMin ?? 0) + minutes };
+        this.push({ type: 'pad.updated', pad: { ...pad.pad, shareToken: null } });
+        return pad.pad;
+      }
       const room = pad.pad.kind === 'room';
       const hostOnly = () => this.status(403, 'forbidden', 'Only the host of a room can do this');
       if (rest.startsWith('/host') || rest === '/review' || rest === '/problem') {
@@ -914,6 +937,7 @@ export class MockBackend {
           padId: id,
           language: req.language,
           problemSlug: pad.pad.problemSlug,
+          ...(req.mode === 'submit' ? { sourceHash: sourceHash(req.source) } : {}),
         };
         this.runs.set(runId, queued);
         const script = this.nextRun ?? defaultScript(req.mode);
@@ -921,6 +945,21 @@ export class MockBackend {
         setTimeout(() => void this.playRun(runId, req.mode, script, req.language), 50);
         return new Response(JSON.stringify(queued), { status: 201 });
       }
+    }
+    r = m(/^\/api\/runs\/([0-9a-f-]{36})\/cancel$/);
+    if (r) {
+      const run = this.runs.get(r[1] ?? '');
+      if (!run) return this.status(404, 'not_found', 'Run not found.');
+      if (run.status === 'finished') return run;
+      const stopped: Run = {
+        ...run,
+        status: 'finished',
+        cancelled: true,
+        finishedAt: new Date().toISOString(),
+      };
+      this.runs.set(run.id, stopped);
+      this.push({ type: 'run.finished', run: stopped });
+      return stopped;
     }
     r = m(/^\/api\/runs\/([0-9a-f-]{36})$/);
     if (r) return this.runs.get(r[1] ?? '') ?? this.status(404, 'not_found', 'Run not found.');
@@ -1198,7 +1237,13 @@ export class MockBackend {
       this.push({ type: 'run.progress', runId, event: { type: 'compiling' } });
       await sleep(this.runDelayMs / 2);
     }
-    const final = { ...script(runId, mode), mode, padId: queued.padId, language };
+    const final = {
+      ...script(runId, mode),
+      mode,
+      padId: queued.padId,
+      language,
+      sourceHash: queued.sourceHash,
+    };
     if (mode === 'file' && final.file?.stdout) {
       for (const line of final.file.stdout.split(/(?<=\n)/)) {
         this.push({
@@ -1216,6 +1261,7 @@ export class MockBackend {
       }
     }
     await sleep(this.runDelayMs / 2);
+    if (this.runs.get(runId)?.cancelled) return;
     this.runs.set(runId, final);
     this.push({ type: 'run.finished', run: final });
   }

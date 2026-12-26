@@ -114,6 +114,23 @@ test.describe('the quant pad', () => {
     expect(b.received.some((e) => e.type === 'language')).toBe(false);
   });
 
+  test('a scratchpad dragged shut comes back from the top bar', async ({ page }) => {
+    await openQuantPad(page);
+    const pad = page.getByRole('textbox', { name: 'Scratchpad' });
+    await expect(pad).toBeInViewport();
+    const box = await page.getByRole('separator').last().boundingBox();
+    if (!box) throw new Error('no handle');
+    await page.mouse.move(box.x, box.y + 200);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 700, box.y + 200, { steps: 8 });
+    await page.mouse.up();
+    await expect(pad).not.toBeInViewport();
+    const toggle = page.getByRole('button', { name: 'Scratchpad panel' });
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await toggle.click();
+    await expect(pad).toBeInViewport({ ratio: 1 });
+  });
+
   test('at 390: question, scratchpad and chat panes, the question kept above the chat', async ({
     page,
   }) => {

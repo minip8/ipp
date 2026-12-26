@@ -103,12 +103,14 @@ describe('mock assessments', () => {
     expect((await owner.c.get(`/api/assessments/${a.id}`)).json.status).toBe('active');
   });
 
-  it('gives no one more time: a room’s clock controls refuse its pads', async () => {
+  it('gives no one more time: neither clock control moves the shared deadline', async () => {
     const { c } = await user('Ida');
     const a = await start(c);
-    for (const p of a.problems)
+    for (const p of a.problems) {
       for (const change of [{ action: 'extend', minutes: 15 }, { action: 'restart' }])
         expect((await c.post(`/api/pads/${p.padId}/host/clock`, change)).status).toBe(403);
+      expect((await c.post(`/api/pads/${p.padId}/clock`, { minutes: 10 })).status).toBe(409);
+    }
     expect((await c.get(`/api/assessments/${a.id}`)).json.deadline).toBe(a.deadline);
   });
 

@@ -285,6 +285,10 @@ export function observe(s: PolicyState, trigger: Trigger, now: number): void {
       }
       return;
 
+    case 'clock_changed':
+      moreTime(s, trigger.durationMin, now);
+      return;
+
     case 'language_changed':
     case 'tick':
       return;
@@ -294,6 +298,22 @@ export function observe(s: PolicyState, trigger: Trigger, now: number): void {
       s.pending = [];
       return;
   }
+}
+
+/** What was said about the old end is said again as the new one comes near. */
+function moreTime(s: PolicyState, durationMin: number | null, now: number): void {
+  s.durationMs = durationMin === null ? null : durationMin * 60_000;
+  s.pending = s.pending.filter((p) => p.kind !== 'time_check' && p.kind !== 'time_up');
+  if (s.startedAt === null || s.durationMs === null) return;
+  const remaining = s.durationMs - (now - s.startedAt);
+  if (remaining <= 0) return;
+  s.wrappedUp = false;
+  s.firedTimeChecks = [
+    ...s.firedTimeChecks.filter((id) => id === 'half'),
+    // Whoever just added time knows how much is left.
+    ...(remaining <= 10 * 60_000 ? ['ten'] : []),
+    ...(remaining <= 5 * 60_000 ? ['five'] : []),
+  ];
 }
 
 function onRun(s: PolicyState, t: Tuning, run: Run, hiddenFailures: number, now: number): void {

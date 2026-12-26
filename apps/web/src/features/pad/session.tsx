@@ -39,6 +39,7 @@ import {
   type SaveState,
   saveStateOf,
 } from './collab';
+import { loadRunInputs, saveRunInputs } from './console/kept';
 import { PadSocket, SocketRefused, type SocketStatus } from './socket';
 import { activeRun, initPadState, type PadState, padReducer } from './state';
 
@@ -60,7 +61,15 @@ type PadSession = {
   runInputs: Map<string, CustomTest[]>;
   selectedRunId: string | null;
   selectRun: (id: string | null) => void;
-  startRun: (mode: RunMode, opts?: RunOptions) => Promise<void>;
+  /** Of a run under way, or being asked for. */
+  busyMode: RunMode | null;
+  /** Null once the server has accepted the run. */
+  startRun: (mode: RunMode, opts?: RunOptions) => Promise<RunRefusal | null>;
+  refusal: RunRefusal | null;
+  dismissRefusal: () => void;
+  stopRun: (id: string) => Promise<void>;
+  /** By this browser's clock, for the runs it started itself. */
+  runStarts: Map<string, number>;
   sendChat: (text: string, via?: 'text' | 'voice') => void;
   retryPending: (localId: string) => void;
   setLanguage: (lang: Language) => Promise<void>;
@@ -72,6 +81,7 @@ type PadSession = {
   removeMember: (userId: string) => Promise<boolean>;
   replaceInvite: () => Promise<boolean>;
   changeClock: (change: RoomClockRequest) => Promise<void>;
+  extendPad: () => Promise<void>;
   rename: (title: string) => Promise<boolean>;
   updateInterviewer: (patch: Partial<InterviewerSettings>) => Promise<void>;
   /** The owner just saved a key here; do not wait for the socket to say so. */
@@ -113,39 +123,46 @@ const isPadGone = (e: unknown) =>
   (e instanceof SocketRefused && (e.code === 4404 || e.code === 4403)) ||
   (e instanceof ApiRequestError && (e.status === 404 || e.status === 403));
 
-function runErrorToast(e: unknown) {
+export type RunRefusal = { title: string; description: string; retryAfter?: number };
+
+function refusalOf(e: unknown): RunRefusal {
   if (e instanceof ApiRequestError) {
     if (e.code === 'run_in_flight')
-      return toast.message('A run is already in progress', {
+      return {
+        title: 'A run is already in progress',
         description: 'Wait for it to finish, then try again.',
-      });
+        retryAfter: e.retryAfter,
+      };
     if (e.isRateLimited)
-      return toast.warning('Run limit reached', {
+      return {
+        title: 'Run limit reached',
         description: e.retryAfter
           ? `You can run code again in ${formatRetry(e.retryAfter)}.`
           : e.message,
-      });
+        retryAfter: e.retryAfter,
+      };
     if (e.code === 'queue_unavailable')
-      return toast.error('Code execution is unavailable', {
+      return {
+        title: 'Code execution is unavailable',
         description:
           'The judge cannot be reached right now. Your code is safe; try again in a minute.',
-      });
+      };
     if (e.status === 503)
-      return toast.warning('The judge is busy', {
+      return {
+        title: 'The judge is busy',
         description: 'Too many runs are queued right now. Try again in a few seconds.',
-      });
+      };
     if (e.code === 'pad_ended')
-      return toast.message('This interview has ended', {
-        description: 'The pad is read-only now.',
-      });
+      return { title: 'This interview has ended', description: 'The pad is read-only now.' };
     if (e.code === 'invalid_custom_test')
-      return toast.error('A custom test does not match the signature', { description: e.message });
+      return { title: 'A custom test does not match the signature', description: e.message };
     if (e.status === 413)
-      return toast.error('Your code is too large to run', {
+      return {
+        title: 'Your code is too large to run',
         description: 'Source files are limited to 64 KB.',
-      });
+      };
   }
-  toast.error('Could not start the run', { description: errorMessage(e) });
+  return { title: 'Could not start the run', description: errorMessage(e) };
 }
 
 export function PadSessionProvider({
@@ -169,7 +186,10 @@ export function PadSessionProvider({
   const [collab, setCollab] = useState<Collab | null>(null);
   const [selectedRunId, selectRun] = useState<string | null>(null);
   const socketRef = useRef<PadSocket | null>(null);
-  const runInputs = useRef(new Map<string, CustomTest[]>()).current;
+  const [runInputs] = useState(() => loadRunInputs(padId));
+  const [refusal, setRefusal] = useState<RunRefusal | null>(null);
+  const [asking, setAsking] = useState<RunMode | null>(null);
+  const runStarts = useRef(new Map<string, number>()).current;
   const localSeq = useRef(0);
 
   const getTicket = useCallback(async () => (await api.wsTicket(padId)).ticket, [padId]);
@@ -325,14 +345,25 @@ export function PadSessionProvider({
     [collab],
   );
 
+  const askingRef = useRef(false);
   const startRun = useCallback(
     async (mode: RunMode, opts: RunOptions = {}) => {
       const s = stateRef.current;
-      if (activeRun(s)) {
-        toast.message('A run is already in progress');
-        return;
-      }
+      const refuse = (r: RunRefusal) => {
+        setRefusal(r);
+        return r;
+      };
+      if (askingRef.current || activeRun(s))
+        return refuse({
+          title: 'A run is already in progress',
+          description: 'Wait for it to finish, then try again.',
+          retryAfter: 2,
+        });
+      askingRef.current = true;
+      setAsking(mode);
+      setRefusal(null);
       const language = s.pad.language;
+      const startedAt = Date.now();
       try {
         const run = await api.createRun(padId, {
           mode,
@@ -341,15 +372,32 @@ export function PadSessionProvider({
           stdin: mode === 'file' ? (opts.stdin ?? '') : '',
           customTests: mode === 'custom' ? (opts.customTests ?? []) : [],
         });
-        if (mode === 'custom') runInputs.set(run.id, opts.customTests ?? []);
+        if (mode === 'custom') {
+          runInputs.set(run.id, opts.customTests ?? []);
+          saveRunInputs(padId, runInputs);
+        }
+        runStarts.set(run.id, startedAt);
         selectRun(null);
         dispatch({ type: 'run.upsert', run });
+        return null;
       } catch (e) {
-        runErrorToast(e);
+        return refuse(refusalOf(e));
+      } finally {
+        askingRef.current = false;
+        setAsking(null);
       }
     },
-    [padId, source, runInputs],
+    [padId, source, runInputs, runStarts],
   );
+  const dismissRefusal = useCallback(() => setRefusal(null), []);
+
+  const stopRun = useCallback(async (id: string) => {
+    try {
+      dispatch({ type: 'run.upsert', run: await api.cancelRun(id) });
+    } catch (e) {
+      toast.error('Could not stop the run', { description: errorMessage(e) });
+    }
+  }, []);
 
   const sendChat = useCallback(
     (text: string, via: 'text' | 'voice' = 'text') => {
@@ -456,6 +504,14 @@ export function PadSessionProvider({
     [padId],
   );
 
+  const extendPad = useCallback(async () => {
+    try {
+      dispatch({ type: 'pad.set', pad: await api.extendPad(padId) });
+    } catch (e) {
+      toast.error('Could not add time', { description: errorMessage(e) });
+    }
+  }, [padId]);
+
   const rename = useCallback(
     async (title: string) => {
       try {
@@ -553,7 +609,7 @@ export function PadSessionProvider({
   );
   const isHost = isRoom && state.role === 'owner';
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runInputs is a stable Map instance
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runInputs and runStarts are stable Map instances
   const value = useMemo<PadSession>(
     () => ({
       state: visible,
@@ -569,7 +625,12 @@ export function PadSessionProvider({
       runInputs,
       selectedRunId,
       selectRun,
+      busyMode: asking ?? running?.mode ?? null,
       startRun,
+      refusal,
+      dismissRefusal,
+      stopRun,
+      runStarts,
       sendChat,
       retryPending,
       setLanguage,
@@ -581,6 +642,7 @@ export function PadSessionProvider({
       removeMember,
       replaceInvite,
       changeClock,
+      extendPad,
       rename,
       updateInterviewer,
       setInterviewerKey,
@@ -602,7 +664,11 @@ export function PadSessionProvider({
       readOnly,
       running,
       selectedRunId,
+      asking,
       startRun,
+      refusal,
+      dismissRefusal,
+      stopRun,
       sendChat,
       retryPending,
       setLanguage,
@@ -614,6 +680,7 @@ export function PadSessionProvider({
       removeMember,
       replaceInvite,
       changeClock,
+      extendPad,
       rename,
       updateInterviewer,
       setInterviewerKey,

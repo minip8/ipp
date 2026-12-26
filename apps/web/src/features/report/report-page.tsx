@@ -167,7 +167,10 @@ export function ReportPage({ id }: { id: string }) {
   });
   const playback = useQuery({
     queryKey: qk.playback(id),
-    queryFn: () => api.playback(id),
+    queryFn: async () => {
+      const p = await api.playback(id);
+      return { ...p, events: [...p.events, ...p.extensions] };
+    },
     enabled: ended,
     staleTime: Number.POSITIVE_INFINITY,
   });

@@ -28,6 +28,7 @@ const stored = (result: JudgeResult | null, hiddenIds: string[]): StoredRun => (
   testCount: result?.tests.length ?? 4,
   createdAt: new Date('2026-01-01T00:00:00Z'),
   finishedAt: result ? new Date('2026-01-01T00:00:01Z') : null,
+  source: '',
 });
 
 describe('toPublicRun (the redaction point)', () => {

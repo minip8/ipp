@@ -26,6 +26,7 @@ import {
   DiscussionReplyResponse,
   DrillHistory,
   EditorConnectInfo,
+  type ExtendPadRequest,
   HostBankPage,
   type HostBankQuery,
   HostNotes,
@@ -51,6 +52,7 @@ import {
   PadSummary,
   Playback,
   type PostQuantQuoteRequest,
+  PRACTICE_EXTEND_MIN,
   ProblemDetail,
   ProblemProgress,
   ProblemSummary,
@@ -293,6 +295,11 @@ export const api = {
     }),
   changeClock: (id: string, body: RoomClockRequest) =>
     request(`/pads/${id}/host/clock`, Pad, { method: 'POST', body }),
+  extendPad: (id: string) =>
+    request(`/pads/${id}/clock`, Pad, {
+      method: 'POST',
+      body: { minutes: PRACTICE_EXTEND_MIN } satisfies ExtendPadRequest,
+    }),
   sendFeedback: (id: string, text: string) =>
     request(`/pads/${id}/host/feedback`, PadFeedback, {
       method: 'PUT',
@@ -384,6 +391,7 @@ export const api = {
   createRun: (padId: string, body: CreateRunRequest) =>
     request(`/pads/${padId}/runs`, Run, { method: 'POST', body }),
   run: (id: string) => request(`/runs/${id}`, Run),
+  cancelRun: (id: string) => request(`/runs/${id}/cancel`, Run, { method: 'POST' }),
   wsTicket: (padId: string) =>
     request('/ws-ticket', WsTicketResponse, { method: 'POST', body: { padId } }),
   quizTopics: () => request('/quiz/topics', z.array(QuizTopicStats)),

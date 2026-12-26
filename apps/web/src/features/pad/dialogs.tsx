@@ -45,6 +45,7 @@ import { touchEditorSettings } from './layout';
 import { usePad } from './session';
 import { SHORTCUTS } from './shortcuts';
 import { useStage } from './stage';
+import { unsubmitted } from './state';
 
 function SettingRow({
   label,
@@ -474,21 +475,34 @@ export function ResetDialog({
   open,
   onOpenChange,
   onConfirm,
+  onReset,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
   onConfirm: () => void;
+  /** Once the dialog has closed after a reset: the place to move the focus. */
+  onReset: () => void;
 }) {
   const { state } = usePad();
+  const confirmed = useRef(false);
   const lang = LANG_LABEL[state.pad.language];
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-sm" role="alertdialog">
+      <DialogContent
+        className="max-w-sm"
+        role="alertdialog"
+        onCloseAutoFocus={(e) => {
+          if (!confirmed.current) return;
+          confirmed.current = false;
+          e.preventDefault();
+          onReset();
+        }}
+      >
         <DialogHeader>
           <DialogTitle>Reset {lang} to the starter code?</DialogTitle>
           <DialogDescription>
             Your {lang} code is replaced for everyone in this pad. Code in other languages is kept.
-            You can undo with <Kbd keys="Mod+Z" />.
+            You can undo this.
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
@@ -498,6 +512,7 @@ export function ResetDialog({
           <Button
             variant="danger"
             onClick={() => {
+              confirmed.current = true;
               onConfirm();
               onOpenChange(false);
             }}
@@ -514,17 +529,19 @@ export function EndDialog({
   open,
   onOpenChange,
   onEnded,
+  onSubmit,
   first = null,
   disabled = false,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
   onEnded: () => void;
+  onSubmit?: () => void;
   /** What to do before ending, and what to say about it. Ending is called off when it fails. */
   first?: { note: string; form: React.ReactNode; run: () => Promise<boolean> } | null;
   disabled?: boolean;
 }) {
-  const { state, endPad, isRoom, assessment } = usePad();
+  const { state, endPad, isRoom, assessment, source, synced, running } = usePad();
   const router = useRouter();
   const stage = useStage();
   const solo = soloDetail(state);
@@ -532,9 +549,17 @@ export function EndDialog({
   const elapsed = state.pad.clockWaiting
     ? 0
     : (Date.now() - Date.parse(state.pad.startedAt)) / 1000;
-  const submissions = state.runs.filter((r) => r.mode === 'submit' && r.status === 'finished');
+  const submissions = state.runs.filter(
+    (r) => r.mode === 'submit' && r.status === 'finished' && !r.cancelled,
+  );
   const lastSubmit = submissions.at(-1);
   const accepted = submissions.some((r) => r.verdict === 'accepted');
+  const submitting = running?.mode === 'submit';
+  const { problem } = state;
+  const left =
+    open && synced && problem
+      ? unsubmitted(state.runs, source(), problem.scaffolds[state.pad.language])
+      : null;
   const round = state.round;
   const progress = round && roundProgress(round);
   const hosted = round !== null && isHosted(round);
@@ -601,7 +626,9 @@ export function EndDialog({
             </p>
           ) : (
             <div className="mt-3 text-sm">
-              {lastSubmit?.verdict ? (
+              {submitting ? (
+                <p className="text-fg-muted">A submission is still running.</p>
+              ) : lastSubmit?.verdict ? (
                 <p className="flex items-center gap-2">
                   Last submission <RunVerdictBadge verdict={lastSubmit.verdict} />
                 </p>
@@ -616,6 +643,11 @@ export function EndDialog({
               {!accepted && submissions.length > 0 && (
                 <p className="mt-1 text-fg-muted">No submission has passed every test yet.</p>
               )}
+              {left === 'changed' && (
+                <p className="mt-1 font-medium text-warn-text" data-testid="code-changed">
+                  {isRoom ? 'The' : 'Your'} code has changed since that submission.
+                </p>
+              )}
             </div>
           )}
           {first?.form}
@@ -624,6 +656,17 @@ export function EndDialog({
           <Button variant="ghost" disabled={busy} onClick={() => onOpenChange(false)}>
             Keep going
           </Button>
+          {left && onSubmit && (
+            <Button
+              disabled={busy || Boolean(running)}
+              onClick={() => {
+                onOpenChange(false);
+                onSubmit();
+              }}
+            >
+              Submit first
+            </Button>
+          )}
           <Button
             variant="primary"
             disabled={busy || disabled}

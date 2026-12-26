@@ -1,4 +1,5 @@
 import {
+  CLOCK_MAX_MIN,
   LANGUAGE_LABELS,
   type Language,
   PAD_MEMBERS_MAX,
@@ -6,8 +7,6 @@ import {
   type PadProblem,
   type PadRole,
   type Report,
-  ROOM_CLOCK_MAX_MIN,
-  type RoomClockRequest,
 } from '@ipp/contracts';
 import {
   type Db,
@@ -28,6 +27,7 @@ import { badRequest, conflict, notFound } from '../http/errors';
 import { isForeignKeyViolation } from '../pg';
 import { finishRound } from '../quant/round';
 import { padView, problemDetail } from '../views';
+import { addedMinutes } from './clock';
 import { newShareToken } from './create';
 
 export type PadRow = typeof pads.$inferSelect;
@@ -124,7 +124,11 @@ export async function computeStats(ctx: Ctx, pad: PadRow): Promise<Report['stats
   const [runAgg] = await ctx.db
     .select({
       runs: count(),
-      submissions: sql<number>`count(*) filter (where ${runs.mode} = 'submit')`.mapWith(Number),
+      // Not the ones that were stopped, which say nothing about the code.
+      submissions:
+        sql<number>`count(*) filter (where ${runs.mode} = 'submit' and not (${runs.status} = 'finished' and ${runs.result} is null))`.mapWith(
+          Number,
+        ),
       accepted: sql<boolean>`coalesce(bool_or(${runs.mode} = 'submit' and ${runs.verdict} = 'accepted'), false)`,
     })
     .from(runs)
@@ -143,6 +147,7 @@ export async function computeStats(ctx: Ctx, pad: PadRow): Promise<Report['stats
     .where(eq(messages.padId, pad.id));
   const end = pad.endedAt ?? new Date();
   const quant = pad.format === 'quant';
+  const addedMin = await addedMinutes(ctx, pad.id);
   return {
     durationSec: Math.max(0, Math.round((end.getTime() - pad.startedAt.getTime()) / 1000)),
     runs: quant ? null : (runAgg?.runs ?? 0),
@@ -150,6 +155,8 @@ export async function computeStats(ctx: Ctx, pad: PadRow): Promise<Report['stats
     accepted: quant ? null : Boolean(runAgg?.accepted),
     candidateMessages: msgAgg?.candidate ?? 0,
     interviewerMessages: msgAgg?.interviewer ?? 0,
+    plannedMin: pad.durationMin === null ? null : pad.durationMin - addedMin,
+    addedMin,
   };
 }
 
@@ -443,12 +450,10 @@ export async function joinByLink(ctx: Ctx, shareToken: string, userId: string): 
   return pad.id;
 }
 
-/** The host starts a room's clock again, or gives everyone more time. */
-export async function changeClock(
-  ctx: Ctx,
-  padId: string,
-  change: RoomClockRequest,
-): Promise<PadRow> {
+type ClockChange = { action: 'restart' } | { action: 'extend'; minutes: number };
+
+/** Starts a pad's clock again, or gives everyone in it more time. */
+export async function changeClock(ctx: Ctx, padId: string, change: ClockChange): Promise<PadRow> {
   const active = and(eq(pads.id, padId), eq(pads.status, 'active'));
   const [row] =
     change.action === 'restart'
@@ -457,11 +462,7 @@ export async function changeClock(
           .set({ startedAt: new Date(), clockWaiting: false })
           .where(active)
           .returning()
-      : await ctx.db
-          .update(pads)
-          .set({ durationMin: sql`${pads.durationMin} + ${change.minutes}` })
-          .where(and(active, sql`${pads.durationMin} + ${change.minutes} <= ${ROOM_CLOCK_MAX_MIN}`))
-          .returning();
+      : await extendClock(ctx, padId, change.minutes);
   if (!row) {
     const [pad] = await ctx.db.select({ status: pads.status }).from(pads).where(eq(pads.id, padId));
     throw pad?.status === 'active'
@@ -469,7 +470,31 @@ export async function changeClock(
       : conflict('pad_ended', 'This interview has ended');
   }
   ctx.rooms.broadcast(padId, { type: 'pad.updated', pad: padView(row, null) });
+  ctx.ai.trigger(padId, { type: 'clock_changed', durationMin: row.durationMin });
   return row;
+}
+
+/** With its place in the timeline, or the report would pass the new length off as the planned one. */
+function extendClock(ctx: Ctx, padId: string, minutes: number): Promise<PadRow[]> {
+  return ctx.db.transaction(async (tx) => {
+    const rows = await tx
+      .update(pads)
+      .set({ durationMin: sql`${pads.durationMin} + ${minutes}` })
+      .where(
+        and(
+          eq(pads.id, padId),
+          eq(pads.status, 'active'),
+          sql`${pads.durationMin} + ${minutes} <= ${CLOCK_MAX_MIN}`,
+        ),
+      )
+      .returning();
+    const durationMin = rows[0]?.durationMin;
+    if (durationMin)
+      await tx
+        .insert(timelineEvents)
+        .values({ padId, event: { type: 'extended', minutes, durationMin } });
+    return rows;
+  });
 }
 
 /** Tells the rooms a guest is in about their new name. */

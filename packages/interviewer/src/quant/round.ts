@@ -647,9 +647,9 @@ export function createQuantRuntime<R extends QuantPad>(core: QuantCore<R>) {
     if (!queued.length) return;
     const key = await core.padKey(rt);
     if (!key) return;
+    if (!(await core.budgetOk(rt, 'chat'))) return;
     thinking(rt, true);
     try {
-      if (!(await core.budgetOk(rt, 'chat'))) return;
       const ctx = await load(rt);
       if (!ctx) return;
       if (ctx.round.phase === 'pending') return await opening(rt, ctx, key, queued);

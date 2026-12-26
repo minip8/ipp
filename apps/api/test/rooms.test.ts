@@ -3,6 +3,7 @@ import {
   BLANK_SCAFFOLDS,
   HostView,
   InviteInfo,
+  Pad,
   PadDetail,
   PadProblem,
   PadSummary,
@@ -448,6 +449,54 @@ describe('the clock of a room', () => {
     const open = await room({ blank: true, durationMin: null });
     const url = `/api/pads/${open.pad.id}/host/clock`;
     expect((await open.host.post(url, { action: 'extend', minutes: 5 })).status).toBe(409);
+  });
+});
+
+describe('the clock of a practice pad', () => {
+  const practice = async (durationMin: number | null = 45) => {
+    const c = new Client(h.base, nextIp());
+    await c.signUp('Solo');
+    const body = { problemSlug: 'two-sum', language: 'python', durationMin };
+    return { c, pad: (await c.post('/api/pads', body)).json as Pad };
+  };
+  const extend = async (c: Client, id: string, minutes = 10) => {
+    const res = await c.post(`/api/pads/${id}/clock`, { minutes });
+    return res.status === 200 ? Pad.parse(res.json).durationMin : (res.json.error.code as string);
+  };
+
+  it('its owner adds time, and the report says so', async () => {
+    const { c, pad } = await practice();
+    expect(await Promise.all([extend(c, pad.id), extend(c, pad.id)])).toEqual(
+      expect.arrayContaining([55, 65]),
+    );
+    expect(await extend(c, pad.id, 500)).toBe('validation_error');
+    await c.post(`/api/pads/${pad.id}/end`);
+    expect(await extend(c, pad.id)).toBe('pad_ended');
+    const report = Report.parse((await c.get(`/api/pads/${pad.id}/report`)).json);
+    expect(report.stats).toMatchObject({ plannedMin: 45, addedMin: 20 });
+    const playback = Playback.parse((await c.get(`/api/pads/${pad.id}/playback`)).json);
+    expect(playback.extensions.map((e) => e.event)).toEqual([
+      { type: 'extended', minutes: 10, durationMin: 55 },
+      { type: 'extended', minutes: 10, durationMin: 65 },
+    ]);
+    expect(playback.events.some((e) => e.event.type === 'extended')).toBe(false);
+  });
+
+  it('not a friend, not in a room or a quant round, and not without a limit or beyond the most', async () => {
+    const { c, pad } = await practice();
+    const friend = new Client(h.base, nextIp());
+    await friend.signUp('Friend');
+    expect(await extend(friend, pad.id)).toBe('not_found');
+    await friend.post('/api/pads/join', { shareToken: pad.shareToken });
+    expect(await extend(friend, pad.id)).toBe('forbidden');
+    await h.api.ctx.db.update(pads).set({ durationMin: 595 }).where(eq(pads.id, pad.id));
+    expect(await extend(c, pad.id)).toBe('clock_limit');
+    const open = await practice(null);
+    expect(await extend(open.c, open.pad.id)).toBe('clock_limit');
+    const { host, pad: hosted } = await room({ problemSlug: 'two-sum' });
+    expect(await extend(host, hosted.id)).toBe('clock_limit');
+    const quant = await room({ format: 'quant' });
+    expect(await extend(quant.host, quant.pad.id)).toBe('wrong_format');
   });
 });
 

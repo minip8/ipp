@@ -1,5 +1,5 @@
 'use client';
-import { type Pad, padTrack } from '@ipp/contracts';
+import { isExtendable, type Pad, PRACTICE_EXTEND_MIN, padTrack } from '@ipp/contracts';
 import {
   ClockIcon,
   EyeIcon,
@@ -18,8 +18,7 @@ import {
   WifiOffIcon,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
-import { toast } from 'sonner';
+import { useEffect, useState } from 'react';
 import { DifficultyBadge, RoundBadge } from '@/components/domain';
 import { LogoMark } from '@/components/logo';
 import { Button } from '@/components/ui/button';
@@ -38,10 +37,11 @@ import { AssessmentChip } from './assessment-chip';
 import { SharePopover } from './dialogs';
 import { People } from './people';
 import { usePad, useSaveState } from './session';
+import { type SidePanelToggle, SidePanelToggles } from './side-panels';
 import { StageChip, useStage } from './stage';
-import { clockNews, timerView } from './timer';
+import { timerView } from './timer';
 
-function endLabel(state: Parameters<typeof soloDetail>[0], hasNext: boolean | undefined) {
+export function endLabel(state: Parameters<typeof soloDetail>[0], hasNext: boolean | undefined) {
   if (hasNext) return 'End stage';
   return soloDetail(state) ? 'Finish' : 'End interview';
 }
@@ -56,21 +56,15 @@ export function useNow(intervalMs = 1000) {
 }
 
 function Timer() {
-  const { state, isHost, changeClock } = usePad();
+  const { state, isHost, changeClock, extendPad, assessment } = usePad();
   const now = useNow();
   const [hidden, setHidden] = useState(false);
   useEffect(() => setHidden(storage.get('ipp:timer-hidden', false)), []);
   const { pad } = state;
   const ended = pad.status === 'ended';
   const clock = timerView(pad, now);
-  const { over, warn, left } = clock;
+  const { over, warn } = clock;
   const waiting = !ended && Boolean(pad.clockWaiting);
-  const before = useRef<number | null>(null);
-  useEffect(() => {
-    const news = clockNews(before.current, left);
-    before.current = left;
-    if (news) toast.message(news, { position: 'top-center', duration: 10_000 });
-  }, [left]);
   const label = ended ? 'Ended' : clock.label;
   const toggle = () => {
     setHidden((h) => {
@@ -78,7 +72,8 @@ function Timer() {
       return !h;
     });
   };
-  const controls = isHost && !ended;
+  const extendable = state.role === 'owner' && isExtendable(pad, assessment !== null);
+  const controls = (isHost && !ended) || extendable;
   const length = `${pad.durationMin} min${soloDetail(state) ? '' : ' interview'}`;
   const about = `${pad.durationMin === null ? 'No time limit' : length}, ${
     waiting ? 'starts when your candidate joins' : `started ${formatTimeOfDay(pad.startedAt)}`
@@ -116,7 +111,13 @@ function Timer() {
         <MenuTrigger asChild>{button}</MenuTrigger>
       </Tooltip>
       <MenuContent align="end" className="w-56">
-        {pad.durationMin !== null &&
+        {extendable && (
+          <MenuItem onSelect={() => void extendPad()}>
+            <PlusIcon /> {PRACTICE_EXTEND_MIN} more minutes
+          </MenuItem>
+        )}
+        {isHost &&
+          pad.durationMin !== null &&
           ([5, 15] as const).map((minutes) => (
             <MenuItem
               key={minutes}
@@ -125,10 +126,12 @@ function Timer() {
               <PlusIcon /> {minutes} more minutes
             </MenuItem>
           ))}
-        <MenuItem onSelect={() => void changeClock({ action: 'restart' })}>
-          {waiting ? <PlayIcon /> : <RotateCcwIcon />}{' '}
-          {waiting ? 'Start the clock now' : 'Restart the clock'}
-        </MenuItem>
+        {isHost && (
+          <MenuItem onSelect={() => void changeClock({ action: 'restart' })}>
+            {waiting ? <PlayIcon /> : <RotateCcwIcon />}{' '}
+            {waiting ? 'Start the clock now' : 'Restart the clock'}
+          </MenuItem>
+        )}
         <MenuSeparator />
         <MenuItem onSelect={toggle}>
           {hidden ? <EyeIcon /> : <EyeOffIcon />} {hidden ? 'Show the time' : 'Hide the time'}
@@ -210,6 +213,7 @@ type TopBarProps = {
   onShortcuts?: () => void;
   onEnd: () => void;
   onShare?: () => void;
+  panels?: SidePanelToggle[];
   /** The phone layout: what does not fit in 360 px goes into a menu. */
   compact?: boolean;
 };
@@ -326,7 +330,7 @@ function CompactTopBar({ onSettings, onShortcuts, onEnd, onShare }: TopBarProps)
 }
 
 export function TopBar(props: TopBarProps) {
-  const { onSettings, onShortcuts, onEnd, compact } = props;
+  const { onSettings, onShortcuts, onEnd, panels = [], compact } = props;
   const { state, readOnly, isRoom, isHost, rename } = usePad();
   const [renaming, setRenaming] = useState(false);
   const stage = useStage();
@@ -384,6 +388,7 @@ export function TopBar(props: TopBarProps) {
             </Button>
           </SharePopover>
         )}
+        <SidePanelToggles toggles={panels} />
         {onShortcuts && (
           <Tooltip label="Keyboard shortcuts" shortcut="Mod+/">
             <Button

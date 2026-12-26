@@ -6,7 +6,7 @@ import {
   type PublicTestResult,
   type Run,
 } from '@ipp/contracts';
-import { AlertTriangleIcon, EyeOffIcon, TerminalIcon } from 'lucide-react';
+import { AlertTriangleIcon, EyeOffIcon, SquareIcon, TerminalIcon } from 'lucide-react';
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import {
   RunVerdictIcon,
@@ -16,6 +16,8 @@ import {
   toneSoft,
   toneText,
 } from '@/components/domain';
+import { Button } from '@/components/ui/button';
+import { Spinner } from '@/components/ui/spinner';
 import { Tooltip } from '@/components/ui/tooltip';
 import { formatMs, plural } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -133,17 +135,15 @@ function DiffValue({
 
 function TestDetail({
   test,
-  run,
   custom,
 }: {
   test: Extract<PublicTestResult, { hidden: false }>;
-  run: Run;
   custom: CustomTest | null;
 }) {
   const { problem } = usePad().state;
   const sample = problem?.sampleTests.find((t) => t.id === test.id);
   const input = sample ?? custom;
-  const expected = sample?.expected ?? null;
+  const expected = sample?.expected ?? custom?.expected ?? null;
   const view =
     input && problem ? describeTest(problem.signature, input, expected, test.actual) : null;
   const v = TEST_VERDICT[test.verdict];
@@ -255,9 +255,9 @@ function TestDetail({
           {test.stderr && <OutputBlock label="Stderr" text={test.stderr} tone="bad" />}
         </div>
       )}
-      {run.mode === 'custom' && (
+      {test.verdict === 'ran' && (
         <p className="text-xs text-fg-muted">
-          Custom tests have no expected output; compare the result with what you expect.
+          This test has no expected result. Give it one under Custom tests to have it checked.
         </p>
       )}
     </div>
@@ -357,6 +357,7 @@ export function RunResult({
   customInputs?: CustomTest[];
 }) {
   const head = runHeadline(run);
+  const partial = usePad().state.progress[run.id];
   const visible = run.tests.filter(
     (t): t is Extract<PublicTestResult, { hidden: false }> => !t.hidden,
   );
@@ -371,6 +372,8 @@ export function RunResult({
   const current = visible.find((t) => t.id === selected) ?? visible[0];
   const sampleIndex = (id: string) =>
     `${run.mode === 'custom' ? 'Custom' : 'Sample'} ${visible.findIndex((t) => t.id === id) + 1}`;
+  const counted =
+    run.mode === 'custom' ? run.tests.filter((t) => t.verdict !== 'ran').length : run.total;
   const totalMs = run.tests.reduce((s, t) => s + t.timeMs, 0) || run.file?.timeMs || 0;
 
   return (
@@ -380,9 +383,9 @@ export function RunResult({
           {run.verdict && <RunVerdictIcon verdict={run.verdict} className="size-5 self-center" />}
           {head.label}
         </h3>
-        {run.total > 0 && run.mode !== 'custom' && (
+        {counted > 0 && !run.cancelled && (
           <span className="text-sm text-fg-muted tabular">
-            {run.passed} / {run.total} tests passed
+            {run.passed} / {counted} tests passed
           </span>
         )}
         <span className="text-xs text-fg-subtle">
@@ -394,6 +397,15 @@ export function RunResult({
         </span>
       </div>
 
+      {run.cancelled && (
+        <>
+          <p className="text-sm text-fg-muted">This run was stopped before it finished.</p>
+          {partial?.stdout && <OutputBlock label="Stdout until then" text={partial.stdout} />}
+          {partial?.stderr && (
+            <OutputBlock label="Stderr until then" text={partial.stderr} tone="bad" />
+          )}
+        </>
+      )}
       {run.message &&
         (run.verdict === 'invalid_submission' ||
           run.verdict === 'internal_error' ||
@@ -520,7 +532,6 @@ export function RunResult({
           <div className="min-w-0" role="tabpanel">
             <TestDetail
               test={current}
-              run={run}
               custom={
                 run.mode === 'custom' ? (customInputs?.[visible.indexOf(current)] ?? null) : null
               }
@@ -541,16 +552,20 @@ export function RunResult({
   );
 }
 
+/** Longer than this in the queue is not the usual moment of waiting for a sandbox. */
+const BUSY_AFTER_MS = 10_000;
+
 export function RunProgressView({ run }: { run: Run }) {
-  const { state } = usePad();
+  const { state, stopRun, runStarts, readOnly } = usePad();
+  const [stopping, setStopping] = useState(false);
   const p = state.progress[run.id];
   const phase = p?.phase ?? (run.status === 'queued' ? 'queued' : 'started');
-  const [elapsed, setElapsed] = useState(0);
+  const start = runStarts.get(run.id) ?? Date.parse(run.createdAt);
+  const [elapsed, setElapsed] = useState(() => Math.max(0, Date.now() - start));
   useEffect(() => {
-    const start = Date.now();
-    const t = setInterval(() => setElapsed(Date.now() - start), 100);
+    const t = setInterval(() => setElapsed(Math.max(0, Date.now() - start)), 100);
     return () => clearInterval(t);
-  }, []);
+  }, [start]);
   const steps = [
     { id: 'queued', label: 'Queued' },
     ...(run.language === 'python' ? [] : [{ id: 'compiling', label: 'Compiling' }]),
@@ -568,8 +583,31 @@ export function RunProgressView({ run }: { run: Run }) {
           <span className="relative inline-flex size-2.5 rounded-full bg-accent" />
         </span>
         <h3 className="text-md font-semibold">{MODE_LABEL[run.mode]}…</h3>
-        <span className="text-xs text-fg-subtle tabular">{(elapsed / 1000).toFixed(1)} s</span>
+        <span className="text-xs text-fg-subtle tabular" aria-live="off">
+          {(elapsed / 1000).toFixed(1)} s
+        </span>
+        {!readOnly && (
+          <Button
+            size="xs"
+            variant="secondary"
+            className="ml-auto max-lg:h-9"
+            disabled={stopping}
+            onClick={async () => {
+              setStopping(true);
+              await stopRun(run.id);
+              setStopping(false);
+            }}
+            data-testid="stop-run"
+          >
+            {stopping ? <Spinner /> : <SquareIcon className="fill-current" />} Stop
+          </Button>
+        )}
       </div>
+      {phase === 'queued' && elapsed > BUSY_AFTER_MS && (
+        <p className="text-sm text-fg-muted">
+          The judge is busy. This run is in the queue and starts as soon as there is room.
+        </p>
+      )}
       <ol className="flex flex-wrap items-center gap-2 text-xs">
         {steps.map((s, i) => {
           const idx = order.indexOf(s.id);

@@ -20,6 +20,38 @@ const cssString = (s: string) =>
     .replace(/[\\"]/g, '\\$&')
     .replace(/[\n\r\f]/g, ' ')}"`;
 
+const undoManagers = new WeakMap<Y.Text, Y.UndoManager>();
+
+/**
+ * The undo history of this browser's own edits to a text. It belongs to the text, not to a
+ * binding: a binding comes and goes with every change of language or tab size.
+ */
+export function undoManagerOf(ytext: Y.Text): Y.UndoManager {
+  let m = undoManagers.get(ytext);
+  if (!m) {
+    // Tracks an origin by its class too, so the edits of every binding count.
+    m = new Y.UndoManager(ytext, {
+      trackedOrigins: new Set([MonacoBinding]),
+      captureTimeout: 400,
+    });
+    undoManagers.set(ytext, m);
+  }
+  return m;
+}
+
+/** Makes `edit` one step of its own, and returns what takes the text back to before it. */
+export function undoableStep(ytext: Y.Text, edit: () => void): () => void {
+  const m = undoManagerOf(ytext);
+  m.stopCapturing();
+  const before = m.undoStack.length;
+  edit();
+  m.stopCapturing();
+  const step = m.undoStack.length > before ? m.undoStack.at(-1) : undefined;
+  return () => {
+    while (step && m.undoStack.includes(step)) m.undo();
+  };
+}
+
 export class MonacoBinding {
   private mux = false;
   private savedSelections = new Map<
@@ -29,7 +61,6 @@ export class MonacoBinding {
   private decorations = new Map<Editor, MonacoNS.editor.IEditorDecorationsCollection>();
   private disposables: { dispose(): void }[] = [];
   private styleEl: HTMLStyleElement | null = null;
-  readonly undoManager: Y.UndoManager;
 
   constructor(
     private readonly monaco: Monaco,
@@ -41,10 +72,7 @@ export class MonacoBinding {
   ) {
     const doc = ytext.doc;
     if (!doc) throw new Error('Y.Text is not attached to a document');
-    this.undoManager = new Y.UndoManager(ytext, {
-      trackedOrigins: new Set([this]),
-      captureTimeout: 400,
-    });
+    undoManagerOf(ytext);
 
     if (model.getValue() !== ytext.toString()) {
       this.mux = true;
@@ -245,6 +273,5 @@ export class MonacoBinding {
     this.awareness?.off('change', this.renderRemote);
     for (const d of this.decorations.values()) d.clear();
     this.styleEl?.remove();
-    this.undoManager.destroy();
   }
 }

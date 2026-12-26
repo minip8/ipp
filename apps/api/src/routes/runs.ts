@@ -29,17 +29,31 @@ export function runRoutes(ctx: Ctx) {
     return c.json(run, 201);
   });
 
-  r.get('/runs/:id', async (c) => {
-    const user = requireUser(c);
-    const id = c.req.param('id');
+  async function runForMember(id: string, userId: string): Promise<typeof runs.$inferSelect> {
     if (!/^[0-9a-f-]{36}$/i.test(id)) throw notFound('Run');
     const [row] = await ctx.db
       .select({ run: runs })
       .from(runs)
-      .innerJoin(padMembers, and(eq(padMembers.padId, runs.padId), eq(padMembers.userId, user.id)))
+      .innerJoin(padMembers, and(eq(padMembers.padId, runs.padId), eq(padMembers.userId, userId)))
       .where(eq(runs.id, id));
     if (!row) throw notFound('Run');
-    return c.json(toPublicRun(storedRun(row.run)));
+    return row.run;
+  }
+
+  r.get('/runs/:id', async (c) => {
+    const user = requireUser(c);
+    return c.json(toPublicRun(storedRun(await runForMember(c.req.param('id'), user.id))));
+  });
+
+  // For whoever may start one: a run holds up everyone in the pad, not only who started it.
+  r.post('/runs/:id/cancel', async (c) => {
+    const user = requireUser(c);
+    const run = await runForMember(c.req.param('id'), user.id);
+    const { pad } = await padForMember(ctx, run.padId, user.id);
+    if (pad.status !== 'active') throw conflict('pad_ended', 'This pad has ended');
+    const now = await ctx.runs.cancel(run.id);
+    if (!now) throw notFound('Run');
+    return c.json(now);
   });
 
   return r;

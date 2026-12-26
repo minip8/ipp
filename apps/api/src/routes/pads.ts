@@ -7,11 +7,13 @@ import {
   createHostedRound,
   createQuantRound,
   type DeletePadResponse,
+  ExtendPadRequest,
   HostBankQuery,
   type HostNotes,
   type HostRoundView,
   type HostView,
   type InviteInfo,
+  isExtendable,
   JoinGuestRequest,
   type Language,
   type PadDetail,
@@ -442,7 +444,7 @@ export function padRoutes(ctx: Ctx) {
       : [];
     if (pad.problemSlug && !row) throw notFound('Problem');
     const roomCandidate = pad.kind === 'room' && role !== 'owner';
-    const [problem, members, msgs, runRows, key, round, interview, assessment] = await Promise.all([
+    const [problem, members, msgs, runRows, key, round, interview, assessment, paused] = await Promise.all([
       publicProblem(ctx, row ?? null),
       padMembersOf(ctx, pad.id),
       db.select().from(messages).where(eq(messages.padId, pad.id)).orderBy(asc(messages.createdAt)),
@@ -455,6 +457,7 @@ export function padRoutes(ctx: Ctx) {
         : null,
       padInterviewOf(ctx, pad, user.id),
       padAssessmentOf(ctx, pad, user.id),
+      pad.status === 'active' ? ctx.ai.pauseOf(pad) : null,
     ]);
     const detail: PadDetail = {
       pad: padView(pad, user.id),
@@ -467,6 +470,7 @@ export function padRoutes(ctx: Ctx) {
       interviewerAvailable: key.key === 'active',
       interviewerKey: key.key,
       interviewerModel: key.model,
+      interviewerPaused: paused,
       round,
       interview,
       feedback: pad.status === 'ended' ? pad.feedback : null,
@@ -656,6 +660,20 @@ export function padRoutes(ctx: Ctx) {
     const change = await parseBody(c, RoomClockRequest);
     await hostEventLimit(user.id);
     return c.json(padView(await changeClock(ctx, pad.id, change), user.id));
+  });
+
+  // A room has `/host/clock`. The timeline and the report say that time was added.
+  r.post('/pads/:id/clock', async (c) => {
+    const user = requireUser(c);
+    const { pad, role } = await padForMember(ctx, c.req.param('id'), user.id);
+    const { minutes } = await parseBody(c, ExtendPadRequest);
+    if (role !== 'owner') throw forbidden('Only the owner can add time');
+    if (pad.format === 'quant') throw wrongFormat('clock that can be extended');
+    if (pad.status !== 'active') throw conflict('pad_ended', 'This interview has ended');
+    if (!isExtendable(pad, pad.assessmentId !== null))
+      throw conflict('clock_limit', 'This clock cannot be made any longer here');
+    await hostEventLimit(user.id);
+    return c.json(padView(await changeClock(ctx, pad.id, { action: 'extend', minutes }), user.id));
   });
 
   // The one thing a host writes for the candidates to read, so it may be broadcast.
@@ -898,13 +916,15 @@ export function padRoutes(ctx: Ctx) {
         .orderBy(asc(timelineEvents.at)),
       db.select().from(messages).where(eq(messages.padId, pad.id)).orderBy(asc(messages.createdAt)),
     ]);
+    const added = (e: (typeof events)[number]) => e.event.type === 'extended';
     const playback: Playback = {
       updates: updates.map((u) => ({
         seq: u.seq,
         at: u.at.toISOString(),
         update: Buffer.from(u.update).toString('base64'),
       })),
-      events: events.map(eventView),
+      events: events.filter((e) => !added(e)).map(eventView),
+      extensions: events.filter(added).map(eventView),
       messages: msgs.map(messageView),
     };
     return c.json(playback);

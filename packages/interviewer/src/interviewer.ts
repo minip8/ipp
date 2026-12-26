@@ -138,7 +138,7 @@ const MESSAGES = {
     'Sorry, I lost my train of thought there for a second (connection hiccup). Could you say that again?',
   refused: "Let's keep our focus on the problem. Where are you with it right now?",
   budget: (reason: string) =>
-    `I've hit the AI usage limit for now (${reason}), so I'll stay quiet from here on. The editor, runs and tests all keep working.`,
+    `I've hit the AI usage limit (${reason}), so I'll stay quiet for now. The editor, runs and tests all keep working.`,
   keyRejected: (provider: AiProvider) =>
     `${AI_PROVIDERS[provider].label} rejected the API key this pad runs on (it may have been revoked, run out of credit or hit its spend limit), so I'll stay quiet for now. The pad owner can update it under **AI key** in the account menu, and I'll pick up again as soon as they do.`,
   rateLimited: (provider: AiProvider) =>
@@ -576,6 +576,12 @@ export function createInterviewer(
           text: `The candidate switched the editor language to ${trigger.language}.`,
         });
         break;
+      case 'clock_changed':
+        rt.events.push({
+          at: t,
+          text: `The candidate gave themselves more time: the session is now ${trigger.durationMin} min long.`,
+        });
+        break;
       case 'session_ended':
         rt.inflight?.abort();
         rt.replyQueue = [];
@@ -647,7 +653,10 @@ export function createInterviewer(
       deps.log.warn({ padId: rt.padId, err: String(err) }, 'checkBudget failed; staying silent');
       return false;
     }
-    if (res.ok) return true;
+    if (res.ok) {
+      rt.budgetNoticeSent = false;
+      return true;
+    }
     trace(rt.padId, { type: 'budget', reason: res.reason });
     if (!rt.budgetNoticeSent) {
       rt.budgetNoticeSent = true;
@@ -777,9 +786,9 @@ export function createInterviewer(
     const voice = queued[queued.length - 1]?.via === 'voice';
     const key = await padKey(rt);
     if (!key) return;
+    if (!(await budgetOk(rt, 'chat'))) return;
     deps.emit(rt.padId, { type: 'interviewer.thinking', active: true });
     try {
-      if (!(await budgetOk(rt, 'chat'))) return;
       const ctx = await load(rt);
       if (!ctx) return;
       const firstMessage = !ctx.transcript.some((m) => m.role === 'interviewer');

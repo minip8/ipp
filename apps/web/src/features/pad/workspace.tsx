@@ -1,5 +1,5 @@
 'use client';
-import { BLANK_SCAFFOLDS, LANGUAGES, type Language } from '@ipp/contracts';
+import { BLANK_SCAFFOLDS, LANGUAGES, type Language, YDOC } from '@ipp/contracts';
 import {
   CodeXmlIcon,
   FileCode2Icon,
@@ -36,8 +36,10 @@ import { InviteBanner } from '@/features/room/invite-banner';
 import { RoomSidePanel } from '@/features/room/side-panel';
 import { cn } from '@/lib/utils';
 import { type ChatHandle, ChatPanel } from './chat-panel';
+import { ClockNews } from './clock-news';
 import { ConsolePanel, compileAll, useConsoleState } from './console/console-panel';
 import { EndDialog, ResetDialog, SettingsDialog, ShareDialog, ShortcutsDialog } from './dialogs';
+import { undoManagerOf } from './editor/binding';
 import { CodeEditor, type EditorCommand, type EditorHandle } from './editor/code-editor';
 import { savedEditorSettingKeys, useEditorSettings } from './editor/settings';
 import {
@@ -58,12 +60,15 @@ import { PaneTabs } from './pane-tabs';
 import { ProblemPanel } from './problem-panel';
 import { usePad, useSaveState } from './session';
 import { SHORTCUTS, type ShortcutId, useShortcuts } from './shortcuts';
+import { useSidePanel } from './side-panels';
 import { TopBar } from './top-bar';
 import { useBlurTelemetry } from './use-blur-telemetry';
 import { PortalSlot, useIsDesktop, useKeyboardBox, usePortalNode } from './use-layout';
 import { Whiteboard } from './whiteboard';
 
 const storage = typeof window === 'undefined' ? undefined : window.localStorage;
+
+const RESET_TOAST = 'code-reset';
 
 function CompactRunButtons({
   onRun,
@@ -74,10 +79,10 @@ function CompactRunButtons({
   onTests: () => void;
   onSubmit: () => void;
 }) {
-  const { state, running, readOnly, synced } = usePad();
+  const { state, busyMode, readOnly, synced } = usePad();
   if (readOnly) return null;
-  const disabled = !synced || Boolean(running);
-  const spin = (mode: string) => running?.mode === mode;
+  const disabled = !synced || busyMode !== null;
+  const spin = (mode: string) => busyMode === mode;
   return (
     <div
       className="flex shrink-0 items-center gap-2 border-t border-border bg-surface px-2 py-2"
@@ -134,9 +139,9 @@ function RunButtons({
   onTests: () => void;
   onSubmit: () => void;
 }) {
-  const { state, running, readOnly, synced } = usePad();
-  const disabled = readOnly || !synced || Boolean(running);
-  const spin = (mode: string) => running?.mode === mode;
+  const { state, busyMode, readOnly, synced } = usePad();
+  const disabled = readOnly || !synced || busyMode !== null;
+  const spin = (mode: string) => busyMode === mode;
   if (!state.problem)
     return (
       <Tooltip label="Run the file as written" shortcut="Mod+Enter">
@@ -242,14 +247,14 @@ function StatusBar({ cursor }: { cursor: { line: number; col: number } }) {
 
 export function Workspace() {
   const pad = usePad();
-  const { state, readOnly, collab, startRun, setLanguage, telemetry, running } = pad;
+  const { state, readOnly, collab, startRun, setLanguage, telemetry, running, busyMode } = pad;
   const router = useRouter();
   const settings = useEditorSettings();
   const cs = useConsoleState(state.pad.id);
   const editorRef = useRef<EditorHandle>(null);
   const chatRef = useRef<ChatHandle>(null);
-  const problemPanel = useRef<PanelImperativeHandle>(null);
-  const chatPanel = useRef<PanelImperativeHandle>(null);
+  const problemPanel = useSidePanel();
+  const chatPanel = useSidePanel();
   const consolePanel = useRef<PanelImperativeHandle>(null);
   const [view, setView] = useState<'code' | 'board'>('code');
   const [dialog, setDialog] = useState<
@@ -290,9 +295,11 @@ export function Workspace() {
     seenMessages.current = state.messages.length;
     const finished = newlyFinished(finishedRuns.current, state.runs);
     for (const id of finished) finishedRuns.current.add(id);
-    if (!compact) return;
-    setUnread((u) => noteActivity(u, paneRef.current, { messages, finishedRuns: finished.length }));
-  }, [state.messages, state.runs, state.me, compact]);
+    const showing = compact ? paneRef.current : chatPanel.shown ? 'chat' : 'code';
+    setUnread((u) =>
+      noteActivity(u, showing, { messages, finishedRuns: compact ? finished.length : 0 }),
+    );
+  }, [state.messages, state.runs, state.me, compact, chatPanel.shown]);
 
   // Monaco measures its box; a pane that was display:none measured 0 x 0.
   useEffect(() => {
@@ -326,59 +333,43 @@ export function Workspace() {
   const showResults = () => {
     cs.setTab('result');
     if (compact) setPane('console');
-    else if (consolePanel.current?.isCollapsed()) consolePanel.current.expand();
+    else consolePanel.current?.expand();
   };
-  const run = () => {
-    showResults();
-    void startRun('file', { stdin: cs.stdin });
+  /** The place the run was started from stays in view when it is refused. */
+  const start = async (...args: Parameters<typeof startRun>) => {
+    const refusal = await startRun(...args);
+    if (!refusal) return showResults();
+    if (!compact) consolePanel.current?.expand();
+    else if (paneRef.current !== 'console')
+      toast.warning(refusal.title, { description: refusal.description });
   };
-  const runTests = () => {
-    if (!problem) return;
-    showResults();
-    void startRun('samples');
-  };
-  const submit = () => {
-    if (!problem) return;
-    showResults();
-    void startRun('submit');
-  };
+  const run = () => void start('file', { stdin: cs.stdin });
+  const runTests = () => void (problem && start('samples'));
+  const submit = () => void (problem && start('submit'));
   const runCustom = () => {
-    if (!problem) return;
-    const c = compileAll(problem.signature, cs.drafts);
-    if (!c.ok || c.tests.length === 0) {
-      cs.setTab('custom');
-      if (compact) setPane('console');
-      toast.error('Fix the custom tests first', {
-        description:
-          c.results.find((r) => r.errors.length)?.errors[0]?.message ?? 'Add at least one test.',
-      });
-      return;
-    }
-    showResults();
-    void startRun('custom', { customTests: c.tests });
+    const tests = problem && compileAll(problem.signature, cs.drafts).tests;
+    if (tests?.length) void start('custom', { customTests: tests });
   };
-  const toggle = (p: PanelImperativeHandle | null) => {
-    if (!p) return;
-    if (p.isCollapsed()) p.expand();
-    else p.collapse();
+  const toggleConsole = () => {
+    const p = consolePanel.current;
+    if (p?.isCollapsed()) p.expand();
+    else p?.collapse();
   };
 
   const handlers: Partial<Record<ShortcutId, () => void>> = {
-    run: () => !readOnly && !running && run(),
-    runTests: () => !readOnly && !running && runTests(),
-    submit: () => !readOnly && !running && submit(),
+    run: () => !readOnly && !busyMode && run(),
+    runTests: () => !readOnly && !busyMode && runTests(),
+    submit: () => !readOnly && !busyMode && submit(),
     save: () =>
       toast.message('Your code saves automatically', {
         description: 'Everyone in the pad sees every keystroke.',
       }),
-    toggleProblem: () =>
-      compact ? setPane(togglePane(pane, 'problem')) : toggle(problemPanel.current),
-    toggleConsole: () =>
-      compact ? setPane(togglePane(pane, 'console')) : toggle(consolePanel.current),
-    toggleChat: () => (compact ? setPane(togglePane(pane, 'chat')) : toggle(chatPanel.current)),
+    toggleProblem: () => (compact ? setPane(togglePane(pane, 'problem')) : problemPanel.toggle()),
+    toggleConsole: () => (compact ? setPane(togglePane(pane, 'console')) : toggleConsole()),
+    toggleChat: () => (compact ? setPane(togglePane(pane, 'chat')) : chatPanel.toggle()),
     focusChat: () => {
       if (compact) setPane('chat');
-      else if (chatPanel.current?.isCollapsed()) chatPanel.current.expand();
+      else chatPanel.show();
       requestAnimationFrame(() => chatRef.current?.focus());
     },
     focusEditor: () => {
@@ -405,6 +396,13 @@ export function Workspace() {
   );
 
   useBlurTelemetry();
+  const problemSlug = state.pad.problemSlug;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the history of one problem's code must not be undone into another's
+  useEffect(() => {
+    if (!collab) return;
+    for (const l of LANGUAGES) undoManagerOf(collab.doc.getText(YDOC.code(l))).clear();
+    return () => void toast.dismiss(RESET_TOAST);
+  }, [collab, problemSlug]);
 
   const viewTab = (v: 'code' | 'board') =>
     cn(
@@ -520,6 +518,7 @@ export function Workspace() {
   const consoleContent = (
     <ConsolePanel
       cs={cs}
+      onOpen={() => consolePanel.current?.expand()}
       onRunCustom={runCustom}
       onJump={(line, col) => {
         setView('code');
@@ -556,12 +555,23 @@ export function Workspace() {
         onShortcuts={() => setDialog('shortcuts')}
         onEnd={() => setDialog('end')}
         onShare={() => setDialog('share')}
+        panels={[
+          { name: 'Problem', Icon: FileTextIcon, panel: problemPanel, shortcut: 'Mod+B' },
+          {
+            name: 'Chat',
+            Icon: MessagesSquareIcon,
+            panel: chatPanel,
+            shortcut: 'Mod+Alt+B',
+            unread: unread.chat,
+          },
+        ]}
         compact={compact}
       />
 
       <EndedBanner />
       <InviteBanner />
       <RoomAnnouncements />
+      <ClockNews onEnd={() => setDialog('end')} />
 
       {desktop ? (
         <Group
@@ -571,14 +581,7 @@ export function Workspace() {
           defaultLayout={mainLayout.defaultLayout}
           onLayoutChanged={mainLayout.onLayoutChanged}
         >
-          <Panel
-            id="problem"
-            panelRef={problemPanel}
-            defaultSize="25%"
-            minSize="200px"
-            collapsible
-            collapsedSize={0}
-          >
+          <Panel id="problem" defaultSize="25%" minSize="200px" {...problemPanel.props}>
             <PortalSlot node={problemNode} className="h-full" />
           </Panel>
           <ResizeHandle />
@@ -607,14 +610,7 @@ export function Workspace() {
             </Group>
           </Panel>
           <ResizeHandle />
-          <Panel
-            id="chat"
-            panelRef={chatPanel}
-            defaultSize="25%"
-            minSize="260px"
-            collapsible
-            collapsedSize={0}
-          >
+          <Panel id="chat" defaultSize="25%" minSize="260px" {...chatPanel.props}>
             <PortalSlot node={chatNode} className="h-full" />
           </Panel>
         </Group>
@@ -687,8 +683,19 @@ export function Workspace() {
         onOpenChange={(o) => setDialog(o ? 'reset' : null)}
         onConfirm={() => {
           const starter = problem ? problem.scaffolds[lang] : BLANK_SCAFFOLDS[lang];
-          if (starter !== undefined) editorRef.current?.replaceAll(starter);
+          if (starter === undefined) return;
+          const undo = editorRef.current?.replaceAll(starter);
+          if (undo)
+            toast.message('Code reset', {
+              id: RESET_TOAST,
+              duration: 15_000,
+              // Below, it would lie over a phone's run buttons and tab bar.
+              position: compact ? 'top-center' : undefined,
+              action: { label: 'Undo', onClick: undo },
+            });
         }}
+        // Not on a phone, where the focus would bring up the keyboard over the code.
+        onReset={() => !compact && editorRef.current?.focus()}
       />
       {pad.isHost && (
         <ChangeProblemDialog
@@ -699,6 +706,7 @@ export function Workspace() {
       <EndDialog
         open={dialog === 'end'}
         onOpenChange={(o) => setDialog(o ? 'end' : null)}
+        onSubmit={submit}
         onEnded={() =>
           router.push(
             soloDetail(state)

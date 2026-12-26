@@ -27,7 +27,7 @@ import { defaultModel } from '../interviewer/wiring';
 export const utcDay = (d = new Date()) => d.toISOString().slice(0, 10);
 
 /** The next UTC midnight, when today's usage starts again from zero. */
-const nextUtcMidnight = (d = new Date()) =>
+export const nextUtcMidnight = (d = new Date()) =>
   new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1));
 
 type UsageRow = Pick<

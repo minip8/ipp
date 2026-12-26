@@ -118,6 +118,7 @@ export function storedRun(row: RunRow): StoredRun {
     testCount: row.testCount,
     createdAt: row.createdAt,
     finishedAt: row.finishedAt,
+    source: row.source,
   };
 }
 
