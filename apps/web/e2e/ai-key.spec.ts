@@ -1,3 +1,4 @@
+import { aiLimitReason } from '@ipp/contracts';
 import { expect, type Page, test } from '@playwright/test';
 import {
   ACTIVE_PAD_ID,
@@ -436,6 +437,24 @@ test.describe('report', () => {
     expect(
       backend.requests.some((r) => r.method === 'POST' && r.path.endsWith('/report/assessment')),
     ).toBe(true);
+  });
+
+  test('the daily limit is named as the reason, with the way to change it', async ({ page }) => {
+    const limit = { ...REPORT_READY, assessment: null, assessmentUnavailable: 'failed' as const };
+    const backend = await setup(page, (b) => {
+      b.report = { ...limit, assessmentLimit: aiLimitReason('messages') };
+    });
+    await page.goto(url);
+    const main = page.getByRole('main');
+    await expect(main).toContainText('message limit for this account has been reached');
+    await expect(main.getByRole('link', { name: 'Open the AI key settings' })).toHaveAttribute(
+      'href',
+      '/settings/ai-key',
+    );
+    await page.screenshot({ path: 'e2e/.screens/report-limit.png' });
+    await main.getByRole('button', { name: 'Try again' }).click();
+    await expect(page.getByText('Writing your assessment…')).toBeVisible();
+    expect(backend.requests.some((r) => r.path.endsWith('/report/assessment'))).toBe(true);
   });
 
   test('a collaborator sees why there is no assessment', async ({ page }) => {

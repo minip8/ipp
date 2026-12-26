@@ -40,7 +40,7 @@ import { hasNothingToShow, qk, useMe } from '@/lib/queries';
 import { interviewsHref, practiceHref, problemHref } from '@/lib/track';
 import { useTrack } from '@/lib/track-hooks';
 import { Player } from './player';
-import { Assessment, QuantStatsStrip, StatsStrip } from './scorecard';
+import { Assessment, ProblemsUsed, QuantStatsStrip, StatsStrip } from './scorecard';
 
 const QuantReview = dynamic(() => import('./quant-review').then((m) => m.QuantReview), {
   loading: () => <Skeleton className="h-96 w-full" />,
@@ -333,10 +333,15 @@ export function ReportPage({ id }: { id: string }) {
                 </Card>
               ) : (
                 <>
+                  <ProblemsUsed problems={report.data.problems} />
                   {report.data.quant ? (
                     <QuantStatsStrip stats={report.data.stats} quant={report.data.quant} />
                   ) : (
-                    <StatsStrip stats={report.data.stats} room={isRoomHost} />
+                    <StatsStrip
+                      stats={report.data.stats}
+                      room={isRoomHost}
+                      problems={report.data.problems}
+                    />
                   )}
                   {quant ? (
                     <Assessment

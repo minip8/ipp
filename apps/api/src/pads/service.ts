@@ -29,6 +29,7 @@ import { isForeignKeyViolation } from '../pg';
 import { finishRound } from '../quant/round';
 import { padView, problemDetail } from '../views';
 import { newShareToken } from './create';
+import { forProblemOfPad } from './problems-used';
 
 export type PadRow = typeof pads.$inferSelect;
 type ProblemRow = typeof problems.$inferSelect;
@@ -125,9 +126,10 @@ export async function computeStats(ctx: Ctx, pad: PadRow): Promise<Report['stats
     .select({
       runs: count(),
       submissions: sql<number>`count(*) filter (where ${runs.mode} = 'submit')`.mapWith(Number),
-      accepted: sql<boolean>`coalesce(bool_or(${runs.mode} = 'submit' and ${runs.verdict} = 'accepted'), false)`,
+      accepted: sql<boolean>`coalesce(bool_or(${runs.mode} = 'submit' and ${runs.verdict} = 'accepted' and ${forProblemOfPad}), false)`,
     })
     .from(runs)
+    .innerJoin(pads, eq(pads.id, runs.padId))
     .where(eq(runs.padId, pad.id));
   const [msgAgg] = await ctx.db
     .select({
@@ -147,7 +149,7 @@ export async function computeStats(ctx: Ctx, pad: PadRow): Promise<Report['stats
     durationSec: Math.max(0, Math.round((end.getTime() - pad.startedAt.getTime()) / 1000)),
     runs: quant ? null : (runAgg?.runs ?? 0),
     submissions: quant ? null : (runAgg?.submissions ?? 0),
-    accepted: quant ? null : Boolean(runAgg?.accepted),
+    accepted: quant || pad.problemSlug === null ? null : Boolean(runAgg?.accepted),
     candidateMessages: msgAgg?.candidate ?? 0,
     interviewerMessages: msgAgg?.interviewer ?? 0,
   };
@@ -238,7 +240,12 @@ export async function changeProblem(
   if (!row) return null;
   await ctx.db.insert(timelineEvents).values({
     padId: pad.id,
-    event: { type: 'problem', problemSlug: next?.slug ?? null, title: next?.title ?? 'Blank' },
+    event: {
+      type: 'problem',
+      problemSlug: next?.slug ?? null,
+      title: next?.title ?? 'Blank',
+      from: pad.problemSlug,
+    },
   });
   ctx.ai.invalidate(pad.id);
   const problem = await publicProblem(ctx, next);
