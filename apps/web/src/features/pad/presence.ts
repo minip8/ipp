@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { PresenceUser } from './editor/binding';
 import { usePad } from './session';
 import { presenceUser } from './yjs-guards';
@@ -12,7 +12,7 @@ const same = (a: PresenceUser[], b: PresenceUser[]) =>
  * keeps the last answer.
  */
 export function usePresence(): { here: PresenceUser[]; known: boolean } {
-  const { collab, collabStatus, synced, me } = usePad();
+  const { collab, collabStatus, synced, me, state } = usePad();
   const [here, setHere] = useState<PresenceUser[]>([]);
   const known = collabStatus === 'connected' && synced;
   useEffect(() => {
@@ -32,5 +32,15 @@ export function usePresence(): { here: PresenceUser[]; known: boolean } {
     aw.on('change', update);
     return () => aw.off('change', update);
   }, [collab, known, me.id]);
-  return { here, known };
+  // Only the user id in awareness is checked by the server, so the name comes from the member list.
+  const { members } = state;
+  const named = useMemo(
+    () =>
+      here.map((u) => {
+        const name = members.find((m) => m.userId === u.userId)?.name;
+        return name === undefined || name === u.name ? u : { ...u, name };
+      }),
+    [here, members],
+  );
+  return { here: named, known };
 }

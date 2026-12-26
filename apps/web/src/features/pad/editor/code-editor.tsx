@@ -130,6 +130,7 @@ export const CodeEditor = forwardRef<
     diagnosticsRun: Run | null;
     onPaste: (chars: number) => void;
     onCursor?: (line: number, col: number) => void;
+    nameOf: (userId: string | undefined) => string | undefined;
     /** The phone layout: a narrow touch screen, so less chrome around the code. */
     compact?: boolean;
     className?: string;
@@ -147,6 +148,7 @@ export const CodeEditor = forwardRef<
     diagnosticsRun,
     onPaste,
     onCursor,
+    nameOf,
     compact = false,
     className,
   },
@@ -167,6 +169,8 @@ export const CodeEditor = forwardRef<
   onPasteRef.current = onPaste;
   const onCursorRef = useRef(onCursor);
   onCursorRef.current = onCursor;
+  const nameOfRef = useRef(nameOf);
+  nameOfRef.current = nameOf;
   const readOnlyRef = useRef(readOnly);
   readOnlyRef.current = readOnly;
   const { resolvedTheme } = useTheme();
@@ -362,6 +366,7 @@ export const CodeEditor = forwardRef<
       editor,
       collab.awareness,
       YDOC.code(language),
+      (userId) => nameOfRef.current(userId),
     );
     bindingRef.current = binding;
     // Undo/redo go through Yjs so a collaborator's edits are never undone by us.

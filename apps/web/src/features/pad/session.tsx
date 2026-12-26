@@ -40,6 +40,7 @@ import {
   saveStateOf,
 } from './collab';
 import { loadRunInputs, saveRunInputs } from './console/kept';
+import type { PresenceUser } from './editor/binding';
 import { PadSocket, SocketRefused, type SocketStatus } from './socket';
 import { activeRun, initPadState, type PadState, padReducer } from './state';
 
@@ -226,7 +227,6 @@ export function PadSessionProvider({
     const c = createCollab({
       padId,
       getTicket,
-      user: { name: me.name, color: colorFor(me.id), userId: me.id },
       onStatus: setCollabStatus,
       onSynced: setSynced,
       isRefused: isFatalTicketError,
@@ -237,7 +237,18 @@ export function PadSessionProvider({
       setCollab(null);
       setSynced(false);
     };
-  }, [padId, getTicket, me.id, me.name]);
+  }, [padId, getTicket]);
+
+  // Apart from the connection: a guest may change their name in another tab, and a new document
+  // would drop what was typed here and not saved yet.
+  const myName = state.members.find((m) => m.userId === me.id)?.name ?? me.name;
+  useEffect(() => {
+    collab?.provider.setAwarenessField('user', {
+      name: myName,
+      color: colorFor(me.id),
+      userId: me.id,
+    } satisfies PresenceUser);
+  }, [collab, myName, me.id]);
 
   const echoTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>()).current;
   const awaitEcho = useCallback(

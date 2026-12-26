@@ -504,6 +504,7 @@ export function Workspace() {
           diagnosticsRun={latestFinished}
           onPaste={(chars) => chars > 0 && watched && telemetry('paste', chars)}
           onCursor={(line, col) => setCursor({ line, col })}
+          nameOf={(id) => state.members.find((m) => m.userId === id)?.name}
           compact={compact}
         />
         {view === 'board' && (

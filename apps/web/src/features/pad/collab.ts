@@ -2,7 +2,6 @@ import { HocuspocusProvider } from '@hocuspocus/provider';
 import { YDOC } from '@ipp/contracts';
 import * as Y from 'yjs';
 import { wsBaseUrl } from '@/lib/env';
-import type { PresenceUser } from './editor/binding';
 
 export type CollabStatus = 'connecting' | 'connected' | 'disconnected' | 'denied';
 
@@ -22,7 +21,6 @@ const backoffMs = (attempt: number) =>
 export function createCollab(opts: {
   padId: string;
   getTicket: () => Promise<string>;
-  user: PresenceUser;
   onStatus: (s: CollabStatus) => void;
   onSynced: (synced: boolean) => void;
   /** Whether a failed ticket request means no access, rather than a server out of reach. */
@@ -97,7 +95,6 @@ export function createCollab(opts: {
   doc.on('update', (_: Uint8Array, origin: unknown) => {
     if (origin !== provider) setDirty(true);
   });
-  provider.setAwarenessField('user', opts.user);
 
   function reopen() {
     clearTimeout(reopenTimer);
