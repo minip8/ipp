@@ -199,7 +199,11 @@ export const EMPTY_DRAFT: QuoteDraft = { bid: '', ask: '', size: '' };
 export const FIELD_LABEL: Record<QuoteField, string> = { bid: 'Bid', ask: 'Offer', size: 'Size' };
 
 function parseField(s: string): number | null {
-  const t = s.trim().replace(/^[−–]/, '-');
+  // The numeric keypad of many regions has a comma and no point. "1,000" could be meant either way.
+  const t = s
+    .trim()
+    .replace(/^[−–]/, '-')
+    .replace(/^(-?\d*),(\d{1,2})$/, '$1.$2');
   if (t === '') return null;
   if (!/^-?(\d+\.?\d*|\.\d+)$/.test(t)) return Number.NaN;
   return Number(t);
@@ -225,7 +229,7 @@ function sizeProblem(spec: Spec, n: number): QuantQuoteProblem | null {
 function problemText(spec: Spec, p: QuantQuoteProblem): string {
   switch (p) {
     case 'not_finite':
-      return 'Not a number';
+      return 'Use a number such as 9.5';
     case 'out_of_range':
       return `Keep within ±${QUANT_GAME_PRICE_MAX.toLocaleString('en')}`;
     case 'off_tick':

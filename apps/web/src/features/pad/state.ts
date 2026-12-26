@@ -7,6 +7,7 @@ import {
   type QuantRoundView,
   type Run,
   type ServerEvent,
+  sourceHash,
 } from '@ipp/contracts';
 
 export type RunProgress = {
@@ -35,6 +36,7 @@ export type PadState = {
   interviewerKey: PadDetail['interviewerKey'];
   interviewerAvailable: boolean;
   interviewerModel: PadDetail['interviewerModel'];
+  interviewerPaused: PadDetail['interviewerPaused'];
   messages: Message[];
   pending: PendingMessage[];
   streaming: Record<string, { text: string; startedAt: string }>;
@@ -109,6 +111,7 @@ export function initPadState(detail: PadDetail, me: string): PadState {
     interviewerKey: detail.interviewerKey,
     interviewerAvailable: detail.interviewerAvailable,
     interviewerModel: detail.interviewerModel ?? null,
+    interviewerPaused: detail.interviewerPaused,
     messages: sortMessages(detail.messages),
     order: sortMessages(detail.messages).map((m) => `m:${m.id}`),
     pending: [],
@@ -151,6 +154,7 @@ function catchUp(state: PadState, detail: PadDetail): PadState {
     interviewerKey: detail.interviewerKey,
     interviewerAvailable: detail.interviewerAvailable,
     interviewerModel: detail.interviewerModel ?? null,
+    interviewerPaused: detail.interviewerPaused,
     round: detail.round ? newerRound(state.round, detail.round) : state.round,
     feedback: detail.feedback,
     since: null,
@@ -252,6 +256,8 @@ export function padReducer(state: PadState, action: PadAction): PadState {
       const runs = upsertRun(state.runs, action.run);
       const merged = runs.find((r) => r.id === action.run.id) ?? action.run;
       const progress = { ...state.progress };
+      // What a stopped run had printed is all there will be of it.
+      if (merged.cancelled) return { ...state, runs };
       if (isFinal(merged)) delete progress[merged.id];
       else
         progress[merged.id] ??= {
@@ -398,7 +404,8 @@ function applyEvent(state: PadState, ev: ServerEvent): PadState {
         interviewerAvailable: ev.key === 'active',
         interviewerModel:
           ev.model !== undefined ? ev.model : ev.key === 'active' ? state.interviewerModel : null,
-        thinking: ev.key === 'active' ? state.thinking : false,
+        interviewerPaused: ev.paused !== undefined ? ev.paused : state.interviewerPaused,
+        thinking: ev.key === 'active' && !ev.paused ? state.thinking : false,
       };
     case 'error': {
       let pending = state.pending;
@@ -450,4 +457,19 @@ export function chatItems(
 
 export function activeRun(state: Pick<PadState, 'runs'>): Run | undefined {
   return [...state.runs].reverse().find((r) => !isFinal(r));
+}
+
+/**
+ * Whether ending now would leave the code unjudged: nothing was submitted, or something else was.
+ * Null for the starter code, and where the server is too old to say what a submission was given.
+ */
+export function unsubmitted(
+  runs: readonly Run[],
+  code: string,
+  starter: string | undefined,
+): 'never' | 'changed' | null {
+  if (code.trim() === '' || code === starter) return null;
+  const last = runs.findLast((r) => r.mode === 'submit' && !r.cancelled);
+  if (!last) return 'never';
+  return last.sourceHash && last.sourceHash !== sourceHash(code) ? 'changed' : null;
 }

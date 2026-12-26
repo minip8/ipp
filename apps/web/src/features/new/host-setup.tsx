@@ -63,7 +63,7 @@ export function HostSetup({ header }: { header?: ReactNode }) {
   const current = library.find((p) => p.slug === selected);
   const pool = useMemo(() => randomPool(filtered, prefs.language), [filtered, prefs.language]);
   const randomUnavailable = randomHint(
-    problems.data ? pool.length : null,
+    problems.data && !lib.loading ? pool.length : null,
     pool.length < filtered.length ? prefs.language : null,
   );
   const language = effectiveLanguage(prefs.language, current);

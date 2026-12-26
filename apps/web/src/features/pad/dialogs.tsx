@@ -34,6 +34,7 @@ import { soloDetail } from '@/features/problem/logic';
 import { isHosted, roundProgress } from '@/features/quant-pad/logic';
 import { hostedEndNote } from '@/features/quant-room/logic';
 import { formatDuration } from '@/lib/format';
+import { serverNow } from '@/lib/server-clock';
 import { cn } from '@/lib/utils';
 import {
   type EditorSettings,
@@ -45,6 +46,7 @@ import { touchEditorSettings } from './layout';
 import { usePad } from './session';
 import { SHORTCUTS } from './shortcuts';
 import { useStage } from './stage';
+import { unsubmitted } from './state';
 
 function SettingRow({
   label,
@@ -284,7 +286,11 @@ export function ShortcutsDialog({
   );
 }
 
-function shareText(isRoom: boolean) {
+function shareText(isRoom: boolean, quant: boolean) {
+  if (quant)
+    return isRoom
+      ? 'Anyone with this link can join as a candidate: they type their name, no account needed. They can use the scratchpad, whiteboard and chat. Your notes, the answers and the report stay with you.'
+      : 'Anyone signed in with this link can join and use the scratchpad, whiteboard and chat. Share it with a friend or a mentor.';
   return isRoom
     ? 'Anyone with this link can join as a candidate: they type their name, no account needed. They can edit the code, run it and chat. Your notes, the solution and the report stay with you.'
     : 'Anyone signed in with this link can join, edit the code and chat. Share it with a friend playing interviewer, or a mentor.';
@@ -436,7 +442,9 @@ export function SharePopover({ children }: { children: React.ReactNode }) {
           <LinkIcon className="size-4 text-fg-muted" />{' '}
           {isRoom ? 'Invite your candidate' : 'Invite a collaborator'}
         </p>
-        <p className="mt-1 text-xs text-fg-muted">{shareText(isRoom)}</p>
+        <p className="mt-1 text-xs text-fg-muted">
+          {shareText(isRoom, state.pad.format === 'quant')}
+        </p>
         <ShareLink />
       </PopoverContent>
     </Popover>
@@ -460,7 +468,7 @@ export function ShareDialog({
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>{isRoom ? 'Invite your candidate' : 'Invite a collaborator'}</DialogTitle>
-          <DialogDescription>{shareText(isRoom)}</DialogDescription>
+          <DialogDescription>{shareText(isRoom, state.pad.format === 'quant')}</DialogDescription>
         </DialogHeader>
         <DialogBody className="pb-5">
           <ShareLink copyFailed={copyFailed} />
@@ -474,21 +482,34 @@ export function ResetDialog({
   open,
   onOpenChange,
   onConfirm,
+  onReset,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
   onConfirm: () => void;
+  /** Once the dialog has closed after a reset: the place to move the focus. */
+  onReset: () => void;
 }) {
   const { state } = usePad();
+  const confirmed = useRef(false);
   const lang = LANG_LABEL[state.pad.language];
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-sm" role="alertdialog">
+      <DialogContent
+        className="max-w-sm"
+        role="alertdialog"
+        onCloseAutoFocus={(e) => {
+          if (!confirmed.current) return;
+          confirmed.current = false;
+          e.preventDefault();
+          onReset();
+        }}
+      >
         <DialogHeader>
           <DialogTitle>Reset {lang} to the starter code?</DialogTitle>
           <DialogDescription>
             Your {lang} code is replaced for everyone in this pad. Code in other languages is kept.
-            You can undo with <Kbd keys="Mod+Z" />.
+            You can undo this.
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
@@ -498,6 +519,7 @@ export function ResetDialog({
           <Button
             variant="danger"
             onClick={() => {
+              confirmed.current = true;
               onConfirm();
               onOpenChange(false);
             }}
@@ -514,27 +536,37 @@ export function EndDialog({
   open,
   onOpenChange,
   onEnded,
+  onSubmit,
   first = null,
   disabled = false,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
   onEnded: () => void;
+  onSubmit?: () => void;
   /** What to do before ending, and what to say about it. Ending is called off when it fails. */
   first?: { note: string; form: React.ReactNode; run: () => Promise<boolean> } | null;
   disabled?: boolean;
 }) {
-  const { state, endPad, isRoom } = usePad();
+  const { state, endPad, isRoom, assessment, source, synced, running } = usePad();
   const router = useRouter();
   const stage = useStage();
   const solo = soloDetail(state);
   const [busy, setBusy] = useState(false);
   const elapsed = state.pad.clockWaiting
     ? 0
-    : (Date.now() - Date.parse(state.pad.startedAt)) / 1000;
-  const submissions = state.runs.filter((r) => r.mode === 'submit' && r.status === 'finished');
+    : (serverNow() - Date.parse(state.pad.startedAt)) / 1000;
+  const submissions = state.runs.filter(
+    (r) => r.mode === 'submit' && r.status === 'finished' && !r.cancelled,
+  );
   const lastSubmit = submissions.at(-1);
   const accepted = submissions.some((r) => r.verdict === 'accepted');
+  const submitting = running?.mode === 'submit';
+  const { problem } = state;
+  const left =
+    open && synced && problem
+      ? unsubmitted(state.runs, source(), problem.scaffolds[state.pad.language])
+      : null;
   const round = state.round;
   const progress = round && roundProgress(round);
   const hosted = round !== null && isHosted(round);
@@ -561,7 +593,9 @@ export function EndDialog({
               : stage
                 ? 'End the last stage?'
                 : solo
-                  ? 'Finish this attempt?'
+                  ? assessment
+                    ? 'Finish this problem?'
+                    : 'Finish this attempt?'
                   : 'End the interview?'}
           </DialogTitle>
           <DialogDescription>
@@ -572,7 +606,9 @@ export function EndDialog({
                 : isRoom
                   ? 'The room becomes read-only for everyone. The report, with the playback and your notes, is for you alone.'
                   : solo
-                    ? 'The pad becomes read-only and is kept in your Practice history.'
+                    ? assessment
+                      ? 'You cannot change your answer to it after that. The other problems stay as they are, and the clock goes on.'
+                      : 'The pad becomes read-only and is kept in your Practice history.'
                     : 'The pad becomes read-only for everyone and your report is generated.'}
           </DialogDescription>
         </DialogHeader>
@@ -597,7 +633,9 @@ export function EndDialog({
             </p>
           ) : (
             <div className="mt-3 text-sm">
-              {lastSubmit?.verdict ? (
+              {submitting ? (
+                <p className="text-fg-muted">A submission is still running.</p>
+              ) : lastSubmit?.verdict ? (
                 <p className="flex items-center gap-2">
                   Last submission <RunVerdictBadge verdict={lastSubmit.verdict} />
                 </p>
@@ -612,6 +650,11 @@ export function EndDialog({
               {!accepted && submissions.length > 0 && (
                 <p className="mt-1 text-fg-muted">No submission has passed every test yet.</p>
               )}
+              {left === 'changed' && (
+                <p className="mt-1 font-medium text-warn-text" data-testid="code-changed">
+                  {isRoom ? 'The' : 'Your'} code has changed since that submission.
+                </p>
+              )}
             </div>
           )}
           {first?.form}
@@ -620,6 +663,17 @@ export function EndDialog({
           <Button variant="ghost" disabled={busy} onClick={() => onOpenChange(false)}>
             Keep going
           </Button>
+          {left && onSubmit && (
+            <Button
+              disabled={busy || Boolean(running)}
+              onClick={() => {
+                onOpenChange(false);
+                onSubmit();
+              }}
+            >
+              Submit first
+            </Button>
+          )}
           <Button
             variant="primary"
             disabled={busy || disabled}

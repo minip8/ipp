@@ -13,6 +13,7 @@ import {
   FileQuestionIcon,
   FlagIcon,
   PlayIcon,
+  RotateCwIcon,
   Trash2Icon,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -52,6 +53,7 @@ import {
   timeSpent,
   timeSpentLabel,
 } from './logic';
+import { SkipStage, StageRefused, targetStage, useAdvanceInterview } from './next-stage';
 import { StageResult } from './stage-result';
 import { useStageNames } from './use-names';
 
@@ -95,17 +97,20 @@ function Hub({ interview }: { interview: Interview }) {
   const moved = useMoved();
   const [confirmEnd, setConfirmEnd] = useState(false);
   const action = hubAction(interview);
-  const advance = useMutation({
-    mutationFn: (from: number) => api.advanceInterview(interview.id, { from }),
-    onSuccess: ({ interview: next, padId }) => {
-      moved(next);
-      if (padId) router.push(`/pads/${padId}`);
-    },
+  const advance = useAdvanceInterview(interview.id, ({ interview: next, padId }) => {
+    moved(next);
+    if (padId) router.push(`/pads/${padId}`);
   });
   if (interview.status !== 'active') return null;
   // Not `isOpening`: without a pad to open, this page stays and the button must work again.
   const opening = advance.isPending || Boolean(advance.data?.padId);
   const done = interview.stages.filter((s) => s.status === 'done').length;
+  const left = interview.stages.filter((s) => s.status === 'upcoming').length;
+  const target =
+    action.kind === 'start'
+      ? targetStage(advance, action.from, action.stage.index, interview.stages.length)
+      : null;
+  const upNext = target === null ? undefined : interview.stages[target];
   return (
     <Card className="mt-6 border-accent/40 bg-accent-soft/20" data-testid="interview-hub">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-4 sm:px-5">
@@ -123,7 +128,7 @@ function Hub({ interview }: { interview: Interview }) {
             <p className="font-medium">
               {done === 0
                 ? 'Ready for the first stage'
-                : `${plural(done, 'stage')} done, ${interview.stages.length - done} to go`}
+                : `${plural(done, 'stage')} done, ${left} to go`}
             </p>
           ) : (
             <p className="font-medium">Every stage is done.</p>
@@ -136,29 +141,35 @@ function Hub({ interview }: { interview: Interview }) {
                 <PlayIcon /> Continue
               </Link>
             </Button>
-          ) : action.kind === 'start' ? (
-            <Button
-              variant="primary"
-              className="max-w-full max-sm:h-10 max-sm:flex-1"
-              disabled={opening}
-              onClick={() => advance.mutate(action.from)}
-              data-testid="start-next-stage"
-            >
-              {opening ? <Spinner /> : <ArrowRightIcon />}
-              <span className="truncate">
-                Start stage {action.stage.index + 1}: {stageSummary(action.stage.stage, names)}
-              </span>
-            </Button>
+          ) : action.kind === 'start' && upNext ? (
+            <>
+              <Button
+                variant="primary"
+                className="max-w-full max-sm:h-10 max-sm:flex-1"
+                disabled={opening}
+                onClick={() => advance.mutate({ from: action.from, to: upNext.index })}
+                data-testid="start-next-stage"
+              >
+                {opening ? <Spinner /> : <ArrowRightIcon />}
+                <span className="truncate">
+                  Start stage {upNext.index + 1}: {stageSummary(upNext.stage, names)}
+                </span>
+              </Button>
+              <SkipStage
+                advance={advance}
+                from={action.from}
+                stage={upNext.index}
+                total={interview.stages.length}
+                busy={opening}
+                className="h-8 max-sm:h-10"
+              />
+            </>
           ) : null}
           <Button variant="ghost" className="max-sm:h-10" onClick={() => setConfirmEnd(true)}>
             <FlagIcon /> End interview
           </Button>
         </div>
-        {advance.isError && (
-          <p role="alert" className="w-full text-sm text-bad-text" data-testid="advance-error">
-            {startError(advance.error)}
-          </p>
-        )}
+        <StageRefused advance={advance} className="w-full" testId="advance-error" />
       </div>
       <EndDialog interview={interview} open={confirmEnd} onOpenChange={setConfirmEnd} />
     </Card>
@@ -365,9 +376,18 @@ export function InterviewPage({ id }: { id: string }) {
                 )}
               </p>
             </div>
-            <Button variant="danger-ghost" size="sm" onClick={() => setConfirming(true)}>
-              <Trash2Icon /> Delete interview
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="danger-ghost" size="sm" onClick={() => setConfirming(true)}>
+                <Trash2Icon /> Delete interview
+              </Button>
+              {q.data.status === 'ended' && (
+                <Button asChild size="sm">
+                  <Link href={interviewsHref(q.data.track, { again: q.data.id })}>
+                    <RotateCwIcon /> Use this plan again
+                  </Link>
+                </Button>
+              )}
+            </div>
           </header>
 
           <Hub interview={q.data} />

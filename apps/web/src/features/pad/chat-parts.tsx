@@ -84,6 +84,8 @@ export function ChatComposer({
     el.style.overflowY = 'hidden';
     el.style.height = 'auto';
     const full = el.scrollHeight;
+    // In a phone's pane that is not in view there is nothing to measure.
+    if (full === 0) return;
     el.style.height = `${Math.min(full, COMPOSER_MAX_PX)}px`;
     if (full > COMPOSER_MAX_PX) el.style.overflowY = 'auto';
   }, [draft]);

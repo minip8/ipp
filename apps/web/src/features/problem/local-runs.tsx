@@ -3,6 +3,7 @@ import type { LocalRun } from '@ipp/contracts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { CodeBlock } from '@/components/code-block';
+import { CopyButton } from '@/components/copy-button';
 import { LANG_LABEL } from '@/components/domain';
 import { ErrorState } from '@/components/states';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
@@ -52,7 +53,15 @@ function RunCode({ run }: { run: LocalRun }) {
     );
   if (hasNothingToShow(detail))
     return <ErrorState error={detail.error} onRetry={() => detail.refetch()} compact />;
-  return <CodeBlock code={detail.data.source} language={run.language} lineNumbers />;
+  const { source } = detail.data;
+  return (
+    <div className="space-y-2">
+      <div className="flex justify-end">
+        <CopyButton size="xs" label="Copy the code" text={() => source} />
+      </div>
+      <CodeBlock code={source} language={run.language} lineNumbers />
+    </div>
+  );
 }
 
 /** Runs the VS Code extension sent. Nothing at all for the many who do not use it. */

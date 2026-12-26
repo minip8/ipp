@@ -67,7 +67,13 @@ export function QuestionMeta({
   );
 }
 
-export function AnswerBox({ m, className }: { m: HostQuestionMaterial; className?: string }) {
+export function AnswerBox({
+  m,
+  className,
+}: {
+  m: Pick<HostQuestionMaterial, 'solution' | 'tolerance'>;
+  className?: string;
+}) {
   return (
     <div
       className={cn('rounded-md border border-ok/35 bg-ok-soft/40 px-3 py-2.5', className)}

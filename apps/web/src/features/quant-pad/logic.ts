@@ -3,7 +3,7 @@
  * with, and the phone layout's panes. The view (`QuantRoundView`) is all the browser knows about
  * the round: how each question closed, but never a verdict.
  */
-import type { QuantQuestionView, QuantRoundView } from '@ipp/contracts';
+import { isPaused, type QuantQuestionView, type QuantRoundView } from '@ipp/contracts';
 import { formatClock, plural } from '@/lib/format';
 
 export function currentQuestion(round: QuantRoundView): QuantQuestionView | null {
@@ -69,6 +69,20 @@ export function questionClock(q: QuantQuestionView, now: number): QuestionClock 
     fraction: budgetSec > 0 ? Math.min(1, elapsedSec / budgetSec) : 1,
     label: over ? `${formatClock(-leftSec)} over` : `${formatClock(leftSec)} left`,
   };
+}
+
+/** What the round does, and what becomes of messages, while the interviewer has no working key. */
+export function keyNote(round: Pick<QuantRoundView, 'phase' | 'pause'>, now: number): string {
+  if (round.phase === 'pending')
+    return 'The round starts once the interviewer has one, with all its time.';
+  if (round.phase === 'finished')
+    return 'The questions are done, but the report needs a working key to score your answers.';
+  const until = round.pause?.until;
+  if (isPaused(round.pause, now) && until) {
+    const left = Math.max(1, Math.ceil((Date.parse(until) - now) / 60_000));
+    return `The clock has stopped. It goes on by itself in ${plural(left, 'minute')}, or once a working key is saved. What you write now is answered then.`;
+  }
+  return 'The clock keeps running, and questions still close on time. What you write about this question is answered once a working key is saved.';
 }
 
 export function roundProgress(round: QuantRoundView): {

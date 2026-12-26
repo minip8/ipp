@@ -7,7 +7,7 @@ import {
   tradeQuote,
 } from '@ipp/contracts';
 import { describe, expect, it } from 'vitest';
-import { REVEAL_TONE, revealRows } from './quant-logic';
+import { REVEAL_TONE, revealRows, saidDuring } from './quant-logic';
 
 describe('a market-making game’s review', () => {
   const DIE = [1, 2, 3, 4, 5, 6];
@@ -74,4 +74,15 @@ describe('a market-making game’s review', () => {
     expect(verdict(12, 11, null)).toMatchObject({ verdictLabel: 'No market before it' });
     expect(REVEAL_TONE.followed).toBe('ok');
   });
+});
+
+it('gives each question only what was said while it was open', () => {
+  const at = (sec: number) => new Date(Date.UTC(2026, 0, 1, 12, 0, sec)).toISOString();
+  const said = [5, 10, 20, 21, 40].map((s) => ({ createdAt: at(s) }));
+  const during = (posedAt: string | null, closedAt: string | null) =>
+    saidDuring({ posedAt, closedAt }, said).map((m) => new Date(m.createdAt).getUTCSeconds());
+  expect(during(at(10), at(20))).toEqual([10, 20]);
+  expect(during(at(21), null)).toEqual([21, 40]);
+  // Never asked, or a report stored before these times were in it.
+  expect(during(null, null)).toEqual([]);
 });

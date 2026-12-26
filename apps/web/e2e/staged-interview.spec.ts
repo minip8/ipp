@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { aiKeyStatus } from './fixtures';
 import { expectLockedWhileOpening, setup } from './helpers';
 import type { MockBackend } from './mock-api';
 
@@ -184,6 +185,51 @@ test('a next stage the server refuses is said, and tried again', async ({ page }
   b.interviews.unavailable.clear();
   await page.getByTestId('next-stage').click();
   await expect(chip(page)).toHaveText('Stage 2 of 3', { timeout: 20_000 });
+});
+
+test('a missing key is asked for, and the next stage starts once it is saved', async ({ page }) => {
+  const b = await setup(page);
+  await startPreset(page, 'quant', 'trader');
+  await quantPad(page);
+  await endFromTopBar(page, 'End stage', 'End stage');
+  b.setKey(aiKeyStatus('missing'));
+  await page.goto(`/interviews/${b.interviews.list[0]?.id}`);
+  await page.getByTestId('start-next-stage').click();
+  const prompt = page.getByTestId('stage-key-prompt');
+  await expect(prompt).toBeVisible();
+  expect(b.interviews.list[0]?.current).toBe(0);
+  await prompt.getByRole('button', { name: 'Add API key' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('textbox', { name: /API key/ }).fill(`sk-ant-${'a'.repeat(40)}`);
+  await dialog.getByRole('button', { name: /^Save/ }).click();
+  await expect(chip(page)).toHaveText('Stage 2 of 3', { timeout: 20_000 });
+});
+
+test('stages that cannot start are skipped, from the pad and from the interview’s page', async ({
+  page,
+}) => {
+  const b = await setup(page);
+  await startPreset(page, 'quant', 'trader');
+  await quantPad(page);
+  b.interviews.unavailable.add(1).add(2);
+  await endFromTopBar(page, 'End stage', 'End stage');
+  await expect(page.getByTestId('skip-stage')).toHaveCount(0);
+  await page.getByTestId('next-stage').click();
+  await page.getByTestId('skip-stage').click();
+  await page.getByRole('button', { name: 'Skip to stage 3' }).click();
+  await expect(page.getByTestId('next-stage-error')).toContainText('Stage 3 cannot start');
+  await expect(page.getByTestId('next-stage')).toHaveText('Try again: stage 3');
+
+  await page.goto(`/interviews/${b.interviews.list[0]?.id}`);
+  const hub = page.getByTestId('interview-hub');
+  await hub.getByTestId('skip-stage').click();
+  await page.getByRole('button', { name: 'Skip to stage 3' }).click();
+  await expect(hub.getByTestId('advance-error')).toContainText('Stage 3 cannot start');
+  await expect(hub.getByTestId('start-next-stage')).toContainText('Start stage 3');
+  await hub.getByTestId('skip-stage').click();
+  await page.getByRole('button', { name: 'Skip and end the interview' }).click();
+  await expect(page.getByTestId('stage-status')).toHaveText(['Done', 'Skipped', 'Skipped']);
+  await expect(hub).toHaveCount(0);
 });
 
 function seedHistory(b: MockBackend) {

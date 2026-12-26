@@ -23,6 +23,7 @@ import {
   PlayIcon,
   RotateCwIcon,
   SendIcon,
+  Undo2Icon,
   XIcon,
 } from 'lucide-react';
 import { useState } from 'react';
@@ -50,6 +51,7 @@ import { cn } from '@/lib/utils';
 import { HostBankSheet } from './bank-sheet';
 import { useHostRoom } from './host-room';
 import {
+  answerOf,
   canRecordHint,
   closingNote,
   EMPTY_VERDICT,
@@ -59,6 +61,7 @@ import {
   isUnscoredNote,
   moveInQueue,
   nextInQueue,
+  OWN_QUESTION,
   openQuestion,
   openSeconds,
   ownGiven,
@@ -109,6 +112,23 @@ function OpenTimer({ q }: { q: HostRoundQuestion }) {
   );
 }
 
+function Undo({ label, onUndo }: { label: string; onUndo: () => void }) {
+  const room = useHostRoom();
+  if (room.ended) return null;
+  return (
+    <Button
+      size="xs"
+      variant="ghost"
+      className="-my-1 max-lg:h-9"
+      disabled={room.busy !== null}
+      onClick={onUndo}
+      aria-label={label}
+    >
+      <Undo2Icon /> Undo
+    </Button>
+  );
+}
+
 function HintLadder({ q }: { q: HostRoundQuestion }) {
   const room = useHostRoom();
   const ladder = q.material?.hints ?? [];
@@ -121,8 +141,16 @@ function HintLadder({ q }: { q: HostRoundQuestion }) {
         <SectionTitle>
           <span id="desk-hints">Hints</span>
         </SectionTitle>
-        <span className="text-2xs text-fg-subtle tabular" data-testid="hints-recorded">
-          {plural(q.hintRungs.length, 'hint')} given
+        <span className="flex items-center gap-1 text-2xs text-fg-subtle">
+          <span className="tabular" data-testid="hints-recorded">
+            {plural(q.hintRungs.length, 'hint')} given
+          </span>
+          {q.hintRungs.length > 0 && (
+            <Undo
+              label="Undo the last hint"
+              onUndo={() => void room.undoHint(q.index, q.hintRungs.length)}
+            />
+          )}
         </span>
       </div>
       {rungs.length > 0 ? (
@@ -217,6 +245,7 @@ function FollowUps({ q }: { q: HostRoundQuestion }) {
           data-testid="follow-up-asked"
         >
           <CircleCheckIcon className="size-3.5" aria-hidden /> Follow-up asked
+          <Undo label="Undo the follow-up" onUndo={() => void room.followUp(q.index, false)} />
         </p>
       ) : (
         <Button
@@ -224,7 +253,7 @@ function FollowUps({ q }: { q: HostRoundQuestion }) {
           variant="ghost"
           className="mt-1 -ml-2 max-lg:h-9"
           disabled={room.ended || room.busy !== null}
-          onClick={() => void room.followUp(q.index)}
+          onClick={() => void room.followUp(q.index, true)}
           data-testid="record-follow-up"
         >
           <MessageCircleQuestionIcon /> I asked {list.length ? 'a follow-up' : 'one of my own'}
@@ -237,6 +266,7 @@ function FollowUps({ q }: { q: HostRoundQuestion }) {
 function OpenQuestion({ q, compact }: { q: HostRoundQuestion; compact: boolean }) {
   const room = useHostRoom();
   const m = q.material;
+  const answer = answerOf(q);
   const scored = room.draft.score !== null;
   const [confirming, setConfirming] = useState(false);
   return (
@@ -247,12 +277,16 @@ function OpenQuestion({ q, compact }: { q: HostRoundQuestion; compact: boolean }
           <Badge tone="accent">Open</Badge>
           <OpenTimer q={q} />
         </div>
-        <QuestionMeta
-          topicTitle={q.topicTitle}
-          subtopic={m?.subtopic}
-          difficulty={q.difficulty}
-          type={q.type}
-        />
+        {q.own ? (
+          <p className="text-xs text-fg-muted">{OWN_QUESTION}</p>
+        ) : (
+          <QuestionMeta
+            topicTitle={q.topicTitle}
+            subtopic={m?.subtopic}
+            difficulty={q.difficulty}
+            type={q.type}
+          />
+        )}
         <details className="group rounded-md border border-border bg-surface-2/50">
           <summary className="flex cursor-pointer list-none items-start gap-1.5 px-3 py-2 select-none [&::-webkit-details-marker]:hidden">
             <ChevronRightIcon
@@ -272,13 +306,17 @@ function OpenQuestion({ q, compact }: { q: HostRoundQuestion; compact: boolean }
             {q.prompt}
           </MathMarkdown>
         </details>
-        {m ? (
+        {m || q.own ? (
           <>
-            <AnswerBox m={m} />
+            {answer ? (
+              <AnswerBox m={answer} />
+            ) : (
+              <p className="text-xs text-fg-muted">You wrote no answer to this one.</p>
+            )}
             <HintLadder q={q} />
             <FollowUps q={q} />
-            <KeyPoints points={m.keyPoints} />
-            <Explanation text={m.explanation} />
+            <KeyPoints points={m?.keyPoints ?? []} />
+            <Explanation text={m?.explanation ?? ''} />
           </>
         ) : (
           <p className="text-sm text-fg-muted">
@@ -526,6 +564,7 @@ function AskedRow({ q }: { q: HostRoundQuestion }) {
   const draft = room.askedDraft(q.index) ?? saved;
   const open = q.closedAt === null;
   const editable = verdictEditable(q, room.ended);
+  const answer = answerOf(q);
   const changed = draft.score !== saved.score || draft.summary !== saved.summary;
   return (
     <li className="px-3 py-2" data-testid="asked-item" data-index={q.index}>
@@ -538,7 +577,9 @@ function AskedRow({ q }: { q: HostRoundQuestion }) {
           <span className="min-w-0 flex-1">
             <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
               <span className="font-medium">Question {q.index + 1}</span>
-              <span className="truncate text-xs text-fg-muted">{q.topicTitle}</span>
+              <span className="truncate text-xs text-fg-muted">
+                {q.own ? OWN_QUESTION : q.topicTitle}
+              </span>
               <span className="ml-auto flex items-center gap-2 text-xs text-fg-muted tabular">
                 {!open && q.timeSec !== null && <span>{formatClock(q.timeSec)}</span>}
                 {q.hintRungs.length > 0 && (
@@ -575,7 +616,7 @@ function AskedRow({ q }: { q: HostRoundQuestion }) {
             {q.followUpAsked ? ' · follow-up asked' : ''}
             {q.closedBy === 'ended' ? ' · open when the interview ended' : ''}
           </p>
-          {q.material && <AnswerBox m={q.material} />}
+          {answer && <AnswerBox m={answer} />}
           {q.verdict?.summary && !editable && (
             <p className="text-[13px] leading-snug">{q.verdict.summary}</p>
           )}

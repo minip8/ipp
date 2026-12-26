@@ -11,6 +11,7 @@ import type { Ctx } from '../context';
 import { accountRoutes } from '../routes/account';
 import { aiKeyRoutes } from '../routes/ai-key';
 import { aiUsageRoutes } from '../routes/ai-usage';
+import { assessmentRoutes } from '../routes/assessments';
 import { authRoutes } from '../routes/auth';
 import { drillRoutes } from '../routes/drill';
 import { editorRoutes } from '../routes/editors';
@@ -220,6 +221,7 @@ export function createHttpApp(ctx: Ctx): Hono<Env> {
   app.route('/api', editorRoutes(ctx));
   app.route('/api', minigameRoutes(ctx));
   app.route('/api', interviewRoutes(ctx));
+  app.route('/api', assessmentRoutes(ctx));
   app.route('/api', interviewTemplateRoutes(ctx));
 
   app.notFound((c) => c.json(new HttpError(404, 'not_found', 'Not found').toBody(), 404));

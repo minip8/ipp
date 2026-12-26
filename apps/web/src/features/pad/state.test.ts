@@ -4,9 +4,10 @@ import {
   type PadDetail,
   type QuantRoundView,
   type Run,
+  sourceHash,
 } from '@ipp/contracts';
 import { describe, expect, it } from 'vitest';
-import { activeRun, chatItems, initPadState, padReducer } from './state';
+import { activeRun, chatItems, initPadState, padReducer, unsubmitted } from './state';
 
 const PAD = '00000000-0000-4000-8000-000000000001';
 const sig = {
@@ -55,6 +56,8 @@ const detail: PadDetail = {
   interviewerAvailable: true,
   interviewerKey: 'active',
   interviewerModel: null,
+  assessment: null,
+  interviewerPaused: null,
   round: null,
   interview: null,
   feedback: null,
@@ -251,6 +254,8 @@ describe('quant rounds', () => {
     total: 3,
     phase: questions === 0 ? 'pending' : 'asking',
     version,
+    pause: null,
+    pausedMs: 0,
     questions: Array.from({ length: questions }, (_, index) => ({
       index,
       topic: 'probability',
@@ -264,6 +269,7 @@ describe('quant rounds', () => {
       closedBy: null,
       hintsGiven: 0,
       posedMessageId: null,
+      own: false,
       game: null,
       bankId: null,
     })),
@@ -377,5 +383,20 @@ describe('catching up after the socket was down', () => {
     ]);
     expect(s.runs).toEqual([r]);
     expect(texts(s)).toEqual([]);
+  });
+});
+
+describe('code that was not submitted', () => {
+  const submitted = (code: string, over: Partial<Run> = {}) =>
+    run({ mode: 'submit', status: 'finished', sourceHash: sourceHash(code), ...over });
+  it('is measured against the last submission that was judged', () => {
+    const runs = [submitted('a'), submitted('b'), submitted('c', { cancelled: true })];
+    expect(unsubmitted(runs, 'b', 'start')).toBeNull();
+    expect(unsubmitted(runs, 'a', 'start')).toBe('changed');
+    expect(unsubmitted([run({ mode: 'samples' })], 'a', 'start')).toBe('never');
+  });
+  it('is never claimed of the starter code, or without knowing what was submitted', () => {
+    expect(unsubmitted([], 'start', 'start')).toBeNull();
+    expect(unsubmitted([submitted('a', { sourceHash: undefined })], 'b', 'start')).toBeNull();
   });
 });

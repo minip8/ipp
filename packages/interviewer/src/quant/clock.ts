@@ -4,25 +4,27 @@
  * context load and every step result, and checks it on each pass of the pad's pump (ticks arrive
  * every ~5 s, so no timers are needed).
  */
-import { QUANT_BUDGET_MIN_SEC, type QuantClock } from '@ipp/contracts';
+import { isPaused, QUANT_BUDGET_MIN_SEC, type QuantClock, roundNow } from '@ipp/contracts';
 
 export type QuantDue = 'nudge' | 'timeout' | 'round_time';
 
 export function quantDue(clock: QuantClock | null, now: number): QuantDue | null {
-  if (!clock) return null;
-  if (now >= clock.roundEndsAt) return 'round_time';
+  if (!clock || isPaused(clock.pause, now)) return null;
+  const at = roundNow(clock.pause, now);
+  if (at >= clock.roundEndsAt) return 'round_time';
   const up = clock.posedAt + clock.budgetMs;
-  if (now >= up + clock.graceMs) return 'timeout';
-  if (now >= up && !clock.nudged) return 'nudge';
+  if (at >= up + clock.graceMs) return 'timeout';
+  if (at >= up && !clock.nudged) return 'nudge';
   return null;
 }
 
 export const budgetUp = (clock: QuantClock | null, now: number): boolean =>
-  clock !== null && now >= clock.posedAt + clock.budgetMs;
+  clock !== null && roundNow(clock.pause, now) >= clock.posedAt + clock.budgetMs;
 
 export function closingEndsRound(clock: QuantClock | null, total: number, now: number): boolean {
   if (!clock) return true;
-  return clock.index + 1 >= total || clock.roundEndsAt - now < QUANT_BUDGET_MIN_SEC * 1000;
+  const left = clock.roundEndsAt - roundNow(clock.pause, now);
+  return clock.index + 1 >= total || left < QUANT_BUDGET_MIN_SEC * 1000;
 }
 
 export const QUANT_RETRY_MS = 30_000;

@@ -62,6 +62,11 @@ export function pathSteps(slugs: readonly string[], topics: readonly QuizTopicSt
   }));
 }
 
+/** Every topic of the path is complete; one with no questions yet cannot hold it up. */
+export const pathComplete = (steps: readonly PathStep[]): boolean =>
+  steps.some((s) => s.state === 'complete') &&
+  steps.every((s) => s.state === 'complete' || s.topic.questionCount === 0);
+
 export function interviewPool(steps: readonly PathStep[]): { topics: string[]; titles: string[] } {
   const topics = interviewTopics(steps.map((s) => s.topic));
   const titles = topics.map(

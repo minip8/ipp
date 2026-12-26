@@ -1,4 +1,9 @@
-import type { QuantQuestionReview, QuantQuestionStatus, QuantReport } from '@ipp/contracts';
+import type {
+  Message,
+  QuantQuestionReview,
+  QuantQuestionStatus,
+  QuantReport,
+} from '@ipp/contracts';
 import { formatClock, plural } from '@/lib/format';
 import type { Tone } from '@/lib/verdict';
 
@@ -219,3 +224,17 @@ export function pnlParts(g: Pick<GameReview, 'expectedEdge' | 'pnl'>): {
 }
 
 export const signTone = (x: number): Tone => (x > EPS ? 'ok' : x < -EPS ? 'bad' : 'neutral');
+
+/** The messages of `messages` written while the question was open. */
+export function saidDuring<M extends Pick<Message, 'createdAt'>>(
+  q: Pick<QuantQuestionReview, 'posedAt' | 'closedAt'>,
+  messages: readonly M[],
+): M[] {
+  if (q.posedAt === null) return [];
+  const from = Date.parse(q.posedAt);
+  const to = q.closedAt === null ? Number.POSITIVE_INFINITY : Date.parse(q.closedAt);
+  return messages.filter((m) => {
+    const at = Date.parse(m.createdAt);
+    return at >= from && at <= to;
+  });
+}

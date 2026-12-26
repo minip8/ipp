@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { AiKeyState, AiModelChoice, InterviewerModel } from './ai';
+import { AiKeyState, AiModelChoice, InterviewerModel, InterviewerPause } from './ai';
+import { PadAssessment } from './assessment';
 import { Id, IsoDate, Language, Slug } from './common';
 import { InterviewStage } from './interview-stage';
 import { Difficulty, ProblemDetail } from './problem';
@@ -31,8 +32,10 @@ export const HOST_NOTES_MAX = 20_000;
 export const GUEST_NAME_MAX = 60;
 export const PAD_MEMBERS_MAX = 12;
 export const FEEDBACK_MAX = 5000;
-/** How far a host may stretch a room's clock. */
-export const ROOM_CLOCK_MAX_MIN = 600;
+/** How far the clock of a room or a practice pad may be stretched. */
+export const CLOCK_MAX_MIN = 600;
+/** What the owner of a practice pad may add to its clock at a time. */
+export const PRACTICE_EXTEND_MIN = 10;
 
 export const Pad = z.object({
   id: Id,
@@ -125,6 +128,25 @@ export const RoomClockRequest = z.discriminatedUnion('action', [
   z.object({ action: z.literal('extend'), minutes: z.union([z.literal(5), z.literal(15)]) }),
 ]);
 export type RoomClockRequest = z.infer<typeof RoomClockRequest>;
+
+export const ExtendPadRequest = z.object({ minutes: z.literal(PRACTICE_EXTEND_MIN) });
+export type ExtendPadRequest = z.infer<typeof ExtendPadRequest>;
+
+/**
+ * Whether a practice pad's owner may give themselves more time. A room has its host's clock, and a
+ * quant round deals its time out to its questions. The pads of a mock assessment have one deadline
+ * between them, which no single pad may move.
+ */
+export const isExtendable = (
+  pad: Pick<Pad, 'kind' | 'format' | 'status' | 'durationMin'>,
+  inAssessment: boolean,
+): boolean =>
+  !inAssessment &&
+  pad.kind === 'practice' &&
+  pad.format === 'coding' &&
+  pad.status === 'active' &&
+  pad.durationMin !== null &&
+  pad.durationMin + PRACTICE_EXTEND_MIN <= CLOCK_MAX_MIN;
 
 /**
  * What the host chose to tell the candidates once the interview was over. Unlike the notes and the
@@ -268,13 +290,21 @@ export const TimelineEvent = z.object({
     z.object({ type: z.literal('paste'), chars: z.int() }),
     z.object({ type: z.literal('blur'), ms: z.int() }),
     z.object({ type: z.literal('joined'), userId: z.string() }),
-    z.object({ type: z.literal('problem'), problemSlug: Slug.nullable(), title: z.string() }),
+    z.object({
+      type: z.literal('problem'),
+      problemSlug: Slug.nullable(),
+      title: z.string(),
+      /** The problem left behind; absent on events from before it was recorded. */
+      from: Slug.nullable().optional(),
+    }),
     z.object({
       type: z.literal('question'),
       index: z.int().min(0),
       total: z.int().min(1).nullable(),
     }),
     z.object({ type: z.literal('game'), index: z.int().min(0), entry: QuantGameEntry }),
+    /** Time added to the clock, which was then `durationMin` long. Sent as `Playback.extensions`. */
+    z.object({ type: z.literal('extended'), minutes: z.int(), durationMin: z.int() }),
     z.object({ type: z.literal('ended') }),
   ]),
 });
@@ -331,12 +361,26 @@ export const Report = z.object({
     accepted: z.boolean().nullable(),
     candidateMessages: z.int(),
     interviewerMessages: z.int(),
+    /** The length first set, and what was added to it on the way. Absent in older reports. */
+    plannedMin: z.int().nullable().optional(),
+    addedMin: z.int().optional(),
   }),
   assessment: ReportAssessment.nullable(),
   assessmentUnavailable: z
     .enum(['interviewer_off', 'no_key', 'key_rejected', 'failed', 'not_requested'])
     .nullable(),
+  /**
+   * `aiLimitReason` while a daily cap of the owner's keeps a missing assessment from being
+   * written; for the owner only. Not a value of `assessmentUnavailable`: a tab of an earlier
+   * build refuses a report with a value it does not know.
+   */
+  assessmentLimit: z.string().nullable().default(null),
   hostNotes: z.string().nullable().default(null),
+  /**
+   * Every problem of a hosted room that used more than one, in the order they came up; otherwise
+   * empty. `stats.accepted` is about the pad's last problem alone, the run counts about all.
+   */
+  problems: z.array(z.object({ slug: Slug, title: z.string(), solved: z.boolean() })).default([]),
   quant: QuantReport.nullable().default(null),
 });
 export type Report = z.infer<typeof Report>;
@@ -348,13 +392,17 @@ export const PadDetail = z.object({
   members: z.array(PadMember).default([]),
   messages: z.array(Message),
   runs: z.array(Run),
+  assessment: PadAssessment.nullable().default(null),
   interviewerAvailable: z.boolean(),
   /** The pad owner's key state; collaborators see this, never anything about the key itself. */
   interviewerKey: AiKeyState,
   interviewerModel: InterviewerModel.nullable().default(null),
+  interviewerPaused: InterviewerPause.nullable().default(null),
   round: QuantRoundView.nullable().default(null),
   interview: PadInterview.nullable().default(null),
   feedback: PadFeedback.nullable().default(null),
+  /** The server's time as it answered, to judge the clocks above by. */
+  now: IsoDate.optional(),
 });
 export type PadDetail = z.infer<typeof PadDetail>;
 
@@ -407,6 +455,8 @@ export const Playback = z.object({
     z.object({ seq: z.int(), at: IsoDate, update: z.string().describe('base64 Yjs update') }),
   ),
   events: z.array(TimelineEvent),
+  /** Apart from `events`: a tab from before would refuse the whole playback over a type it lacks. */
+  extensions: z.array(TimelineEvent).default([]),
   messages: z.array(Message),
 });
 export type Playback = z.infer<typeof Playback>;

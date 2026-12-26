@@ -7,8 +7,11 @@ import {
   AiUsageStatus,
   AnswerFeedback,
   ApiError,
+  Assessment,
+  AssessmentSummary,
   ClearQuizHistoryResponse,
   ConnectedEditor,
+  type CreateAssessmentRequest,
   type CreateAttemptRequest,
   type CreateInterviewRequest,
   type CreatePadRequest,
@@ -23,6 +26,7 @@ import {
   DiscussionReplyResponse,
   DrillHistory,
   EditorConnectInfo,
+  type ExtendPadRequest,
   HostBankPage,
   type HostBankQuery,
   HostNotes,
@@ -47,7 +51,9 @@ import {
   PadProblem,
   PadSummary,
   Playback,
+  type PoseOwnQuestionRequest,
   type PostQuantQuoteRequest,
+  PRACTICE_EXTEND_MIN,
   ProblemDetail,
   ProblemProgress,
   ProblemSummary,
@@ -93,6 +99,7 @@ import {
   RecordedResponse,
   TimedQuizAttempt,
 } from './schemas';
+import { noteServerTime } from './server-clock';
 import { sessionEnded } from './session';
 
 export class ApiRequestError extends Error {
@@ -264,7 +271,12 @@ export const api = {
   pads: () => request('/pads', z.array(PadSummary)),
   /** All of them, however old. */
   padsOnProblem: (slug: string) => request(`/pads${qs({ problem: slug })}`, z.array(PadSummary)),
-  pad: (id: string) => request(`/pads/${id}`, PadDetail),
+  pad: async (id: string) => {
+    const sentAt = Date.now();
+    const detail = await request(`/pads/${id}`, PadDetail);
+    noteServerTime(detail.now, sentAt, Date.now());
+    return detail;
+  },
   updatePad: (id: string, body: UpdatePadRequest) =>
     request(`/pads/${id}`, Pad, { method: 'PATCH', body }),
   endPad: (id: string) => request(`/pads/${id}/end`, Pad, { method: 'POST' }),
@@ -290,6 +302,11 @@ export const api = {
     }),
   changeClock: (id: string, body: RoomClockRequest) =>
     request(`/pads/${id}/host/clock`, Pad, { method: 'POST', body }),
+  extendPad: (id: string) =>
+    request(`/pads/${id}/clock`, Pad, {
+      method: 'POST',
+      body: { minutes: PRACTICE_EXTEND_MIN } satisfies ExtendPadRequest,
+    }),
   sendFeedback: (id: string, text: string) =>
     request(`/pads/${id}/host/feedback`, PadFeedback, {
       method: 'PUT',
@@ -310,25 +327,32 @@ export const api = {
       )}`,
       HostBankPage,
     ),
-  setQueue: (id: string, questionIds: string[]) =>
+  setQueue: (id: string, questionIds: string[], was?: string[]) =>
     request(`/pads/${id}/host/round/queue`, HostRoundView, {
       method: 'PUT',
-      body: { questionIds },
+      body: { questionIds, was },
     }),
   poseQuestion: (id: string, questionId: string) =>
     request(`/pads/${id}/host/round/pose`, HostRoundView, {
       method: 'POST',
       body: { questionId },
     }),
+  poseOwnQuestion: (id: string, own: PoseOwnQuestionRequest) =>
+    request(`/pads/${id}/host/round/pose-own`, HostRoundView, { method: 'POST', body: own }),
   recordHint: (id: string, index: number, rung: number) =>
     request(`/pads/${id}/host/round/hint`, HostRoundView, {
       method: 'POST',
       body: { index, rung },
     }),
-  recordFollowUp: (id: string, index: number) =>
+  undoHint: (id: string, index: number, given: number) =>
+    request(`/pads/${id}/host/round/hint/undo`, HostRoundView, {
+      method: 'POST',
+      body: { index, given },
+    }),
+  recordFollowUp: (id: string, index: number, asked: boolean) =>
     request(`/pads/${id}/host/round/follow-up`, HostRoundView, {
       method: 'POST',
-      body: { index },
+      body: { index, asked },
     }),
   closeQuestion: (id: string, index: number, verdict: HostVerdictInput | null) =>
     request(`/pads/${id}/host/round/close`, HostRoundView, {
@@ -356,6 +380,12 @@ export const api = {
   endInterview: (id: string) => request(`/interviews/${id}/end`, Interview, { method: 'POST' }),
   deleteInterview: (id: string) =>
     request(`/interviews/${id}`, DeleteInterviewResponse, { method: 'DELETE' }),
+  assessments: () => request('/assessments', z.array(AssessmentSummary)),
+  assessment: (id: string) => request(`/assessments/${encodeURIComponent(id)}`, Assessment),
+  createAssessment: (body: CreateAssessmentRequest) =>
+    request('/assessments', Assessment, { method: 'POST', body }),
+  endAssessment: (id: string) =>
+    request(`/assessments/${encodeURIComponent(id)}/end`, Assessment, { method: 'POST' }),
   interviewTemplates: () => request('/interview-templates', z.array(InterviewTemplate)),
   saveInterviewTemplate: (body: SaveInterviewTemplateRequest) =>
     request('/interview-templates', InterviewTemplate, { method: 'POST', body }),
@@ -375,6 +405,7 @@ export const api = {
   createRun: (padId: string, body: CreateRunRequest) =>
     request(`/pads/${padId}/runs`, Run, { method: 'POST', body }),
   run: (id: string) => request(`/runs/${id}`, Run),
+  cancelRun: (id: string) => request(`/runs/${id}/cancel`, Run, { method: 'POST' }),
   wsTicket: (padId: string) =>
     request('/ws-ticket', WsTicketResponse, { method: 'POST', body: { padId } }),
   quizTopics: () => request('/quiz/topics', z.array(QuizTopicStats)),

@@ -14,6 +14,7 @@
  * - The last stage's pad ending, by whatever route, ends the interview (`endPad`).
  */
 import {
+  type AdvanceInterviewRequest,
   type CodingStage,
   type CreateInterviewRequest,
   createQuantRound,
@@ -30,7 +31,7 @@ import { interviews, pads, problems, quantGames, quizTopics, reports } from '@ip
 import { and, arrayContains, desc, eq, exists, inArray, type SQL, sql } from '@ipp/db/orm';
 import type { SessionUser } from '../auth';
 import type { Ctx } from '../context';
-import { conflict, HttpError, notFound } from '../http/errors';
+import { badRequest, conflict, HttpError, notFound } from '../http/errors';
 import { insertPad, insertQuantPad, padCreateLimit, type Tx } from '../pads/create';
 import { assertLanguageOffered, deletePad, endPad, type PadRow } from '../pads/service';
 import { isUniqueViolation } from '../pg';
@@ -161,6 +162,7 @@ export async function padInterviewOf(
       title: interviews.title,
       stages: interviews.stages,
       status: interviews.status,
+      current: interviews.current,
     })
     .from(interviews)
     .where(and(eq(interviews.id, pad.interviewId), eq(interviews.ownerId, viewerId)));
@@ -170,7 +172,9 @@ export async function padInterviewOf(
     title: row.title,
     index: pad.stageIndex,
     total: row.stages.length,
-    next: row.stages[pad.stageIndex + 1] ?? null,
+    // From a stage already left, `next` opens the one under way, which is not the one after it
+    // when a stage was skipped.
+    next: row.stages[Math.max(pad.stageIndex + 1, row.current)] ?? null,
     active: row.status === 'active',
   };
 }
@@ -342,14 +346,18 @@ function insertStagePad(
     : insertQuantPad(tx, common, draw.state);
 }
 
+async function assertKey(ctx: Ctx, userId: string): Promise<void> {
+  if ((await ctx.ai.keyState(userId)) !== 'active')
+    throw conflict('ai_key_missing', 'Add your AI API key first: the interviewer runs every stage');
+}
+
 export async function createInterview(
   ctx: Ctx,
   user: SessionUser,
   body: CreateInterviewRequest,
 ): Promise<InterviewStart> {
   await padCreateLimit(ctx, user.id);
-  if ((await ctx.ai.keyState(user.id)) !== 'active')
-    throw conflict('ai_key_missing', 'Add your AI API key first: the interviewer runs every stage');
+  await assertKey(ctx, user.id);
   await assertPlanStartable(ctx, body.stages);
   const first = body.stages[0];
   if (!first) throw new Error('an interview has at least one stage');
@@ -380,18 +388,20 @@ export async function advanceInterview(
   ctx: Ctx,
   userId: string,
   id: string,
-  from: number,
+  { from, to: index = from + 1 }: AdvanceInterviewRequest,
 ): Promise<InterviewStart> {
   const row = await ownInterview(ctx, userId, id);
   if (row.status !== 'active' || row.current !== from) return startView(ctx, id);
+  if (index > row.stages.length) throw badRequest('The interview has no such stage');
+  const stage = row.stages[index];
+  // Before the stage being left is ended, so that a refusal changes nothing.
+  if (stage) await assertKey(ctx, userId);
   const [leaving] = await ctx.db
     .select({ id: pads.id, status: pads.status })
     .from(pads)
     .where(and(eq(pads.interviewId, id), eq(pads.stageIndex, from)));
   if (leaving?.status === 'active') await endPad(ctx, leaving.id);
 
-  const index = from + 1;
-  const stage = row.stages[index];
   if (!stage) {
     await ctx.db
       .update(interviews)

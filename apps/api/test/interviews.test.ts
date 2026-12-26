@@ -499,6 +499,52 @@ describe('moving on', () => {
     expect(await stagePads(interview.id)).toHaveLength(2);
   });
 
+  it('changes nothing without a usable key while a stage is still to start', async () => {
+    const c = await account('KeyGone');
+    const { interview, padId } = await create(c, [coding(), coding()]);
+    expect((await c.del('/api/ai-key')).status).toBe(200);
+    const res = await c.post(`/api/interviews/${interview.id}/next`, { from: 0 });
+    expect(res.status).toBe(409);
+    expect(res.json.error.code).toBe('ai_key_missing');
+    expect((await stagePads(interview.id)).map((p) => [p.id, p.status])).toEqual([
+      [padId, 'active'],
+    ]);
+    const ended = await c.post(`/api/interviews/${interview.id}/next`, { from: 0, to: 2 });
+    expect(InterviewStart.parse(ended.json)).toMatchObject({
+      padId: null,
+      interview: { status: 'ended' },
+    });
+  });
+
+  it('skips to a later stage once, whatever races it, and never back or past the end', async () => {
+    const c = await account('Skipper');
+    const { interview, padId } = await create(c, [coding(), coding(), coding(), coding()]);
+    const step = (body: object) => c.post(`/api/interviews/${interview.id}/next`, body);
+    expect((await step({ from: 0, to: 0 })).status).toBe(400);
+    expect((await step({ from: 0, to: 5 })).status).toBe(400);
+    expect((await stagePads(interview.id)).map((p) => p.status)).toEqual(['active']);
+
+    const raced = await Promise.all([
+      step({ from: 0, to: 2 }),
+      step({ from: 0 }),
+      step({ from: 0, to: 2 }),
+    ]);
+    const opened = new Set(raced.map((r) => InterviewStart.parse(r.json).padId));
+    expect(opened.size).toBe(1);
+    const rows = await stagePads(interview.id);
+    expect(rows).toHaveLength(2);
+    const { current } = await getInterview(c, interview.id);
+    expect(rows[1]).toMatchObject({ stageIndex: current, status: 'active' });
+
+    const skipped = InterviewStart.parse((await step({ from: current, to: 3 })).json);
+    const statuses = skipped.interview.stages.map((s) => s.status);
+    expect(statuses.filter((s) => s === 'skipped')).toHaveLength(1);
+    expect(statuses[3]).toBe('active');
+    // The first stage's own page now leads to the stage under way, not to one passed over.
+    const next = await db().select().from(interviews).where(eq(interviews.id, interview.id));
+    expect((await padDetail(c, mustPad(padId))).interview?.next).toEqual(next[0]?.stages[3]);
+  });
+
   it('ends the interview when its last pad ends by the pad’s own End, not an earlier one', async () => {
     const c = await account('PadEnd');
     const { interview, padId } = await create(c, [coding(), coding()]);

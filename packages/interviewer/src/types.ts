@@ -18,6 +18,7 @@ import type {
   QuantGameBooks,
   QuantGameMechanics,
   QuantGameState,
+  QuantOwnQuestion,
   QuantPath,
   QuantPhase,
   QuantQuestionType,
@@ -45,6 +46,9 @@ export type Trigger =
   | { type: 'run_finished'; run: Run; hiddenFailures: number }
   | { type: 'telemetry'; kind: 'paste' | 'blur'; chars?: number; ms?: number }
   | { type: 'language_changed'; language: Language }
+  | { type: 'clock_changed'; durationMin: number | null }
+  /** The owner's key was saved, removed or rejected (a quant round's clock may depend on it). */
+  | { type: 'key_changed' }
   | { type: 'tick' }
   | { type: 'session_ended' };
 
@@ -57,6 +61,8 @@ export interface StagePosition {
 export interface InterviewContext {
   pad: Pad;
   stage?: StagePosition | null;
+  /** How much of `pad.durationMin` the candidate added on the way. */
+  addedMin?: number;
   /** Includes interviewerNotes and reference solutions (server-only fields). Tests are omitted. */
   problem: Omit<ProblemContent, 'tests'>;
   language: Language;
@@ -175,6 +181,8 @@ export type { QuantClock, QuantStep, QuantStepResult };
 export interface QuantRoomQuestion {
   index: number;
   question: QuizQuestion | null;
+  /** The host wrote it: no bank question, topic or difficulty, at most their private answer. */
+  own?: QuantOwnQuestion | null;
   prompt: string;
   topic: string;
   topicTitle: string;

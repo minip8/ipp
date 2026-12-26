@@ -51,7 +51,7 @@ function PadLoader({ id }: { id: string }) {
               <h1 className="text-lg font-semibold">This pad is not available</h1>
               <p className="mt-1 text-sm text-fg-muted">
                 It was deleted, it does not exist, or you are not a member. If someone invited you,
-                open their invite link again.
+                open their invite link again, or ask them for a new one.
               </p>
               {!me.data.guest && (
                 <Button asChild className="mt-5" variant="primary">

@@ -1,5 +1,5 @@
 import { isSolo, type PadDetail, type PadSummary } from '@ipp/contracts';
-import { libraryHref, problemHref } from '@/lib/track';
+import { assessmentHref, libraryHref, problemHref } from '@/lib/track';
 
 export const soloDetail = (d: Pick<PadDetail, 'pad' | 'messages'>) =>
   isSolo(
@@ -8,8 +8,19 @@ export const soloDetail = (d: Pick<PadDetail, 'pad' | 'messages'>) =>
   );
 
 /** Where a solo pad leads back to. */
-export const soloHome = (pad: Pick<PadDetail['pad'], 'problemSlug'>) =>
-  pad.problemSlug ? problemHref(pad.problemSlug) : libraryHref();
+export function soloHome({
+  pad,
+  assessment,
+}: {
+  pad: Pick<PadDetail['pad'], 'problemSlug'>;
+  assessment: PadDetail['assessment'];
+}): { href: string; label: string } {
+  if (assessment) return { href: assessmentHref(assessment.id), label: 'Back to the assessment' };
+  return {
+    href: pad.problemSlug ? problemHref(pad.problemSlug) : libraryHref(),
+    label: 'Back to the problem',
+  };
+}
 
 /** The caller's pads on a problem, in the order given (the API's: newest first). */
 export const attemptsOn = (pads: readonly PadSummary[], slug: string) =>

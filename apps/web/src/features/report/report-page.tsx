@@ -14,6 +14,7 @@ import {
   LockIcon,
   PencilIcon,
   PlayIcon,
+  RotateCcwIcon,
   Trash2Icon,
 } from 'lucide-react';
 import dynamic from 'next/dynamic';
@@ -39,8 +40,10 @@ import { ApiRequestError, api, errorMessage } from '@/lib/api';
 import { hasNothingToShow, qk, useMe } from '@/lib/queries';
 import { interviewsHref, practiceHref, problemHref } from '@/lib/track';
 import { useTrack } from '@/lib/track-hooks';
+import { CopyReport } from './copy-report';
 import { Player } from './player';
-import { Assessment, QuantStatsStrip, StatsStrip } from './scorecard';
+import { PractiseNext } from './practise-next';
+import { Assessment, ProblemsUsed, QuantStatsStrip, StatsStrip } from './scorecard';
 
 const QuantReview = dynamic(() => import('./quant-review').then((m) => m.QuantReview), {
   loading: () => <Skeleton className="h-96 w-full" />,
@@ -71,7 +74,7 @@ function BackLink({
   return (
     <Link
       href={staged ? `/interviews/${interview.id}` : solo ? SOLO_HISTORY : interviewsHref(track)}
-      className="inline-flex max-w-full items-center gap-1 text-sm text-fg-muted hover:text-fg"
+      className="inline-flex max-w-full items-center gap-1 text-sm text-fg-muted hover:text-fg print:hidden"
     >
       <ArrowLeftIcon className="size-3.5 shrink-0" aria-hidden />{' '}
       <span className="truncate">
@@ -165,12 +168,20 @@ export function ReportPage({ id }: { id: string }) {
     enabled: ended,
     refetchInterval: (q) => (q.state.data?.status === 'pending' ? 3000 : false),
   });
+  const [jump, setJump] = useState<{ at: number } | null>(null);
   const playback = useQuery({
     queryKey: qk.playback(id),
-    queryFn: () => api.playback(id),
+    queryFn: async () => {
+      const p = await api.playback(id);
+      return { ...p, events: [...p.events, ...p.extensions] };
+    },
     enabled: ended,
     staleTime: Number.POSITIVE_INFINITY,
   });
+
+  const next = pad.data && report.data && (
+    <PractiseNext pad={pad.data} report={report.data} track={track} />
+  );
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
@@ -273,12 +284,20 @@ export function ReportPage({ id }: { id: string }) {
                 <time dateTime={pad.data.pad.startedAt}>{formatDate(pad.data.pad.startedAt)}</time>
               </p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 print:hidden">
               {target && (
                 <Button variant="danger-ghost" size="sm" onClick={() => setConfirming(true)}>
                   <Trash2Icon /> {deleteCopy(target).action}
                 </Button>
               )}
+              {quantRoom && isRoomHost && Boolean(pad.data.round?.questions.length) && (
+                <Button asChild size="sm">
+                  <Link href={interviewsHref('quant', { room: id })}>
+                    <RotateCcwIcon /> Interview again with these questions
+                  </Link>
+                </Button>
+              )}
+              {ended && report.data && <CopyReport pad={pad.data} report={report.data} />}
               {ended ? (
                 <Button asChild size="sm">
                   <Link href={`/pads/${id}`}>
@@ -333,10 +352,15 @@ export function ReportPage({ id }: { id: string }) {
                 </Card>
               ) : (
                 <>
+                  <ProblemsUsed problems={report.data.problems} />
                   {report.data.quant ? (
                     <QuantStatsStrip stats={report.data.stats} quant={report.data.quant} />
                   ) : (
-                    <StatsStrip stats={report.data.stats} room={isRoomHost} />
+                    <StatsStrip
+                      stats={report.data.stats}
+                      room={isRoomHost}
+                      problems={report.data.problems}
+                    />
                   )}
                   {quant ? (
                     <Assessment
@@ -344,13 +368,24 @@ export function ReportPage({ id }: { id: string }) {
                       pad={pad.data}
                       dimensions={QUANT_REPORT_DIMENSIONS}
                       Text={LazyMathMarkdown}
+                      next={next}
                     />
                   ) : (
-                    <Assessment report={report.data} pad={pad.data} />
+                    <Assessment report={report.data} pad={pad.data} next={next} />
                   )}
                   {report.data.quant && (
                     <QuantReview
                       quant={report.data.quant}
+                      record={{
+                        said: pad.data.messages.filter(
+                          (m) =>
+                            m.role === 'candidate' &&
+                            // As in the quiz's record: a practice round's answers are its owner's.
+                            (quantRoom || m.userId === pad.data.pad.ownerId),
+                        ),
+                        mine: !quantRoom && pad.data.role === 'owner',
+                        onPlay: playback.data ? (at) => setJump({ at }) : undefined,
+                      }}
                       padId={id}
                       canGiveVerdicts={isRoomHost}
                     />
@@ -358,7 +393,7 @@ export function ReportPage({ id }: { id: string }) {
                 </>
               )}
               {isRoomHost && (
-                <Card aria-labelledby="host-notes-heading">
+                <Card aria-labelledby="host-notes-heading" className="print:hidden">
                   <CardHeader>
                     <CardTitle id="host-notes-heading">Your notes</CardTitle>
                   </CardHeader>
@@ -367,7 +402,11 @@ export function ReportPage({ id }: { id: string }) {
                   </div>
                 </Card>
               )}
-              {isRoomHost && <FeedbackCard detail={pad.data} />}
+              {isRoomHost && (
+                <div className="print:hidden">
+                  <FeedbackCard detail={pad.data} />
+                </div>
+              )}
 
               {playback.isPending ? (
                 <SectionSkeleton className="h-[600px] w-full" />
@@ -386,6 +425,7 @@ export function ReportPage({ id }: { id: string }) {
                   playback={playback.data}
                   selfId={me.data?.id}
                   Text={quant ? LazyMathMarkdown : undefined}
+                  jump={jump}
                 />
               )}
             </div>

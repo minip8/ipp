@@ -169,10 +169,7 @@ export class MockQuantRounds {
     const at = (sec: number) => new Date(Date.parse(o.startedAt) + sec * 1000);
     for (const line of o.script) {
       if ('step' in line) {
-        const step =
-          line.step.type === 'end' || line.step.type === 'quote'
-            ? line.step
-            : { ...line.step, version: round.version };
+        const step = 'version' in line.step ? { ...line.step, version: round.version } : line.step;
         const r = this.apply(round, step as QuantRoundStep, at(line.at), false);
         if (!r) throw new Error(`seeded step refused: ${JSON.stringify(line.step)}`);
         if (line.step.type === 'start') round.greeted = true;
@@ -732,6 +729,11 @@ export class MockQuantRounds {
     return this.speak(padId, () => ({ type: 'start', version: r.version, say }));
   }
 
+  /** What the API's interviewer does when the key stops and starts working. */
+  clock(padId: string, type: 'pause' | 'resume') {
+    return this.apply(this.round(padId), { type });
+  }
+
   hint(padId: string, say?: string, messageId?: string) {
     const r = this.round(padId);
     return this.speak(
@@ -874,6 +876,8 @@ export class MockQuantRounds {
           verdict: q.verdict,
           hintsGiven: q.hintRungs.length,
           hintsAvailable: q.hintsAvailable,
+          posedAt: q.posedAt,
+          closedAt: q.closedAt,
           timeSec: quantTimeSec(q),
           budgetSec: q.budgetSec,
           game: quantGameReview(q),
@@ -896,6 +900,8 @@ export class MockQuantRounds {
         verdict: q.verdict,
         hintsGiven: q.hintRungs.length,
         hintsAvailable: q.hintsAvailable,
+        posedAt: q.posedAt,
+        closedAt: q.closedAt,
         timeSec: quantTimeSec(q),
         budgetSec: q.budgetSec,
       });

@@ -168,7 +168,7 @@ export class MockInterviews {
       title: s.title,
       index,
       total: s.stages.length,
-      next: s.stages[index + 1] ?? null,
+      next: s.stages[Math.max(index + 1, s.current)] ?? null,
       active: !s.ended,
     };
   }
@@ -542,14 +542,15 @@ export class MockInterviews {
       const parsed = AdvanceInterviewRequest.safeParse(body);
       if (!parsed.success)
         return response(400, 'validation_error', parsed.error.issues[0]?.message ?? 'Invalid');
-      const { from } = parsed.data;
+      const { from, to: nextIndex = from + 1 } = parsed.data;
       if (s.ended || from < s.current) return { interview: this.view(s), padId: activePad() };
       if (from > s.current) return response(409, 'wrong_stage', 'That stage has not started yet');
+      const next = s.stages[nextIndex];
+      if (next && this.host.aiKey.state !== 'active')
+        return response(409, 'ai_key_missing', 'Add your AI API key first.');
       const now = new Date();
       const id = s.padIds[from];
       if (id && this.padStatus(s, from) === 'active') this.host.endPadNow(id, now);
-      const nextIndex = from + 1;
-      const next = s.stages[nextIndex];
       if (!next) {
         s.ended = true;
         s.endedAt = now.toISOString();

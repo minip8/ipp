@@ -1,7 +1,9 @@
 'use client';
-import type { QuizTopicStats, Track } from '@ipp/contracts';
+import { QUANT_PATH_INFO, type QuantPath, type QuizTopicStats, type Track } from '@ipp/contracts';
+import { useQuery } from '@tanstack/react-query';
 import {
   CheckIcon,
+  CircleCheckIcon,
   LibraryIcon,
   MapIcon,
   MessagesSquareIcon,
@@ -9,8 +11,7 @@ import {
   RouteIcon,
 } from 'lucide-react';
 import Link from 'next/link';
-import type { ReactNode } from 'react';
-import { usePageView } from '@/components/page-tabs';
+import { type ReactNode, useMemo } from 'react';
 import { EmptyState, InlineError, useRetryCountdown } from '@/components/states';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -18,19 +19,24 @@ import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { DrillCard } from '@/features/drill/drill-card';
-import { PATH_PARAM, PATHS } from '@/features/quant/logic';
+import { progressMap } from '@/features/new/logic';
+import { PATHS } from '@/features/quant/logic';
 import { QuantPathPicker } from '@/features/quant/path-picker';
 import { interviewLabel, PRACTICE_ROUND, quizQuestionCount } from '@/features/quiz/logic';
 import { COMPLETE_ACCURACY, counted, openCounts } from '@/features/quiz/roadmap-logic';
 import { useStartAttempt } from '@/features/quiz/start';
 import { TopicProgress } from '@/features/quiz/topic-progress';
+import { api } from '@/lib/api';
 import { formatPercent, plural } from '@/lib/format';
-import { isOpening } from '@/lib/queries';
-import { interviewsHref } from '@/lib/track';
+import { isOpening, qk, useProblemProgress } from '@/lib/queries';
+import { interviewsHref, libraryHref } from '@/lib/track';
 import { cn } from '@/lib/utils';
+import { codingSteps } from './coding';
+import { CodingPath } from './coding-path';
 import {
   interviewPool,
   type PathStep,
+  pathComplete,
   pathSteps,
   pathTopicSlugs,
   pickPath,
@@ -38,6 +44,7 @@ import {
   topicBankHref,
   topicRoadmapHref,
 } from './logic';
+import type { useQuantPath } from './use-quant-path';
 
 type Start = ReturnType<typeof useStartAttempt>;
 
@@ -191,19 +198,17 @@ function InterviewCard({ track, steps }: { track: Track; steps: PathStep[] }) {
 function PathView({
   track,
   path,
-  topics,
-  picker,
+  steps,
+  intro,
 }: {
   track: Track;
   path: StudyPath;
-  topics: QuizTopicStats[];
-  picker: ReactNode;
+  steps: PathStep[];
+  intro: ReactNode;
 }) {
-  const steps = pathSteps(pathTopicSlugs(path, topics, track), topics);
   const start = useStartAttempt();
   const wait = useRetryCountdown(start.error);
   const blocked = isOpening(start) || wait > 0;
-  const intro = picker ? <div className="mb-4">{picker}</div> : null;
   if (steps.length === 0)
     return (
       <>
@@ -264,19 +269,109 @@ export function PathSkeleton() {
   );
 }
 
-function QuantStudyPath({ topics }: { topics: QuizTopicStats[] }) {
-  const [path, setPath] = usePageView(PATHS, PATH_PARAM);
+/** What to do once a path is finished; `then` leads on from it. */
+function PathDone({ track, steps, then }: { track: Track; steps: PathStep[]; then: ReactNode }) {
+  return (
+    <Card aria-labelledby="path-done-heading" className="mb-4 p-4" data-testid="path-done">
+      <h2 id="path-done-heading" className="flex items-center gap-2 font-medium">
+        <CircleCheckIcon className="size-4 text-ok" aria-hidden /> Path complete
+      </h2>
+      <p className="mt-1 text-sm text-fg-muted">
+        You have done every step of it. Next, use it in an interview.
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button asChild variant="primary" className="max-sm:h-10 max-sm:w-full">
+          <Link href={interviewsHref(track, { topics: interviewPool(steps).topics })}>
+            <MessagesSquareIcon /> Interview on these topics
+          </Link>
+        </Button>
+        {then}
+      </div>
+    </Card>
+  );
+}
+
+export function QuantStudyPath({
+  topics,
+  path,
+  setPath,
+}: { topics: QuizTopicStats[] } & ReturnType<typeof useQuantPath>) {
+  const stepsOf = (p: QuantPath) =>
+    pathSteps(pathTopicSlugs(pickPath('quant', p), topics, 'quant'), topics);
+  const steps = stepsOf(path);
+  const other = PATHS.find((p) => p !== path && !pathComplete(stepsOf(p)));
   return (
     <PathView
       track="quant"
       path={pickPath('quant', path)}
-      topics={topics}
-      picker={<QuantPathPicker value={path} onValueChange={setPath} />}
+      steps={steps}
+      intro={
+        <>
+          <div className="mb-4">
+            <QuantPathPicker value={path} onValueChange={setPath} />
+          </div>
+          {pathComplete(steps) && (
+            <PathDone
+              track="quant"
+              steps={steps}
+              then={
+                other && (
+                  <Button className="max-sm:h-10 max-sm:w-full" onClick={() => setPath(other)}>
+                    <RouteIcon /> Go on to the {QUANT_PATH_INFO[other].label} path
+                  </Button>
+                )
+              }
+            />
+          )}
+        </>
+      }
     />
   );
 }
 
-export function StudyPathView({ track, topics }: { track: Track; topics: QuizTopicStats[] }) {
-  if (track === 'quant') return <QuantStudyPath topics={topics} />;
-  return <PathView track={track} path={pickPath(track, null)} topics={topics} picker={null} />;
+export function SoftwareStudyPath({ topics }: { topics: QuizTopicStats[] }) {
+  const problems = useQuery({ queryKey: qk.problems({}), queryFn: () => api.problems() });
+  const progress = useProblemProgress();
+  const known = progress.data !== undefined;
+  const coding = useMemo(
+    () => codingSteps(problems.data ?? [], progressMap(progress.data)),
+    [problems.data, progress.data],
+  );
+  const path = pickPath('software', null);
+  const steps = pathSteps(pathTopicSlugs(path, topics, 'software'), topics);
+  const codingDone = known && coding.length > 0 && coding.every((s) => s.done);
+  return (
+    <PathView
+      track="software"
+      path={path}
+      steps={steps}
+      intro={
+        <>
+          {codingDone && pathComplete(steps) && (
+            <PathDone
+              track="software"
+              steps={steps}
+              then={
+                <Button asChild className="max-sm:h-10 max-sm:w-full">
+                  <Link href={libraryHref()}>
+                    <LibraryIcon /> More problems
+                  </Link>
+                </Button>
+              }
+            />
+          )}
+          {(problems.isPending || coding.length > 0) && (
+            <div className="mb-6">
+              {problems.isPending ? (
+                <Skeleton className="h-64 w-full rounded-lg" />
+              ) : (
+                <CodingPath steps={coding} known={known} />
+              )}
+            </div>
+          )}
+          {coding.length > 0 && <h2 className="mb-2 text-sm font-semibold">Topics</h2>}
+        </>
+      }
+    />
+  );
 }

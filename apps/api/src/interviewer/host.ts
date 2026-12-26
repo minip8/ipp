@@ -10,10 +10,12 @@ import {
   effectiveModel,
   gameBooks,
   type InterviewerModel,
+  type InterviewerPause,
   type InterviewerSettings,
   type Language,
   type Message,
   type PadFormat,
+  type PadKind,
   type ProblemContent,
   quantClock,
   quantMode,
@@ -34,10 +36,11 @@ import {
   timelineEvents,
 } from '@ipp/db';
 import { and, asc, count, desc, eq, gte, inArray, sql } from '@ipp/db/orm';
-import { addCall, overDailyLimit, utcDay } from '../ai/limits';
+import { addCall, nextUtcMidnight, overDailyLimit, utcDay } from '../ai/limits';
 import type { Limits } from '../config';
 import type { Ctx } from '../context';
 import { stagePosition } from '../interviews/logic';
+import { addedMinutes } from '../pads/clock';
 import { bankEntries } from '../quant/room';
 import { applyStep, bankQuestions, gameContent, loadRound } from '../quant/round';
 import { toInterviewerRun } from '../runs/redact';
@@ -108,6 +111,8 @@ export class InterviewerHost {
   readonly interviewer: Interviewer;
   private readonly gates = new Map<string, PadGate>();
   private readonly owners = new Map<string, string>();
+  /** The pads told that their interviewer is over a limit, and until when. */
+  private readonly paused = new Map<string, string | null>();
 
   constructor(
     private readonly ctx: Ctx,
@@ -169,20 +174,43 @@ export class InterviewerHost {
         id: pads.id,
         status: pads.status,
         kind: pads.kind,
+        format: pads.format,
         interviewer: pads.interviewer,
       })
       .from(pads)
       .where(and(eq(pads.ownerId, userId), inArray(pads.id, live)));
     for (const p of owned) {
       const { key: state, model } = await this.padModel(userId, p.interviewer);
-      this.ctx.rooms.broadcast(
-        p.id,
-        { type: 'interviewer.status', key: state, model },
-        p.kind === 'room' ? userId : undefined,
-      );
-      if (state === 'active' && p.status === 'active' && p.interviewer.enabled)
-        this.interviewer.handle(p.id, { type: 'session_started' });
+      if (p.kind === 'room')
+        this.ctx.rooms.broadcast(p.id, { type: 'interviewer.status', key: state, model }, userId);
+      else {
+        const paused = pauseOf(await this.overLimit(p.id));
+        this.notePause(p.id, paused);
+        this.ctx.rooms.broadcast(p.id, { type: 'interviewer.status', key: state, model, paused });
+      }
+      if (p.status !== 'active' || !p.interviewer.enabled) continue;
+      // A quant round's clock and unanswered messages depend on losing the key as well.
+      if (p.format === 'quant') this.interviewer.handle(p.id, { type: 'key_changed' });
+      else if (state === 'active') this.interviewer.handle(p.id, { type: 'session_started' });
     }
+  }
+
+  /** Raising a limit lets a silent interviewer go on at once; lowering one can stop it. */
+  limitsChanged(userId: string): Promise<void> {
+    return this.keyChanged(userId);
+  }
+
+  /** Whether a pad's interviewer is over a limit. A room has no interviewer to be silent. */
+  async pauseOf(pad: { id: string; kind: PadKind }): Promise<InterviewerPause | null> {
+    return pad.kind === 'room' ? null : pauseOf(await this.overLimit(pad.id));
+  }
+
+  private notePause(padId: string, paused: InterviewerPause | null): boolean {
+    const known = this.paused.has(padId) ? { resetsAt: this.paused.get(padId) ?? null } : null;
+    if (known?.resetsAt === paused?.resetsAt && !known === !paused) return false;
+    if (paused) this.paused.set(padId, paused.resetsAt);
+    else this.paused.delete(padId);
+    return true;
   }
 
   /**
@@ -250,6 +278,7 @@ export class InterviewerHost {
   forget(padId: string): void {
     this.gates.delete(padId);
     this.owners.delete(padId);
+    this.paused.delete(padId);
     this.release(padId);
   }
 
@@ -332,6 +361,7 @@ export class InterviewerHost {
     return {
       pad: padView(pad, null),
       stage: await this.stageOf(pad),
+      addedMin: await addedMinutes(this.ctx, padId),
       problem: problemContent(problem),
       language,
       code: texts.code[language],
@@ -562,6 +592,7 @@ export class InterviewerHost {
         return {
           index,
           question: b,
+          own: q.own ?? null,
           prompt: q.prompt,
           topic: q.topic,
           topicTitle: q.topicTitle ?? q.topic,
@@ -686,15 +717,36 @@ export class InterviewerHost {
     return step;
   }
 
+  /** Asked before every model call of a pad, so this is also where a pause begins and ends. */
   async checkBudget(padId: string): Promise<{ ok: true } | { ok: false; reason: string }> {
+    const over = await this.overLimit(padId);
+    if ((!over || over.kind === 'practice') && this.notePause(padId, pauseOf(over))) {
+      const ownerId = await this.ownerOf(padId);
+      if (ownerId)
+        this.ctx.rooms.broadcast(padId, {
+          type: 'interviewer.status',
+          key: await this.keyState(ownerId),
+          paused: pauseOf(over),
+        });
+    }
+    return over ? { ok: false, reason: over.reason } : { ok: true };
+  }
+
+  private async overLimit(padId: string): Promise<OverLimit | null> {
     const { db, config } = this.ctx;
     const [pad] = await db
-      .select({ ownerId: pads.ownerId, format: pads.format, durationMin: pads.durationMin })
+      .select({
+        ownerId: pads.ownerId,
+        kind: pads.kind,
+        format: pads.format,
+        durationMin: pads.durationMin,
+      })
       .from(pads)
       .where(eq(pads.id, padId));
-    if (!pad) return { ok: false, reason: 'Pad not found.' };
+    if (!pad) return { kind: null, reason: 'Pad not found.', resetsAt: null };
+    const { kind } = pad;
     const over = await this.overDailyLimit(pad.ownerId);
-    if (over) return { ok: false, reason: over };
+    if (over) return { kind, reason: over, resetsAt: nextUtcMidnight().toISOString() };
     // A quant round's questions are posted by the server, not the model: they do not count.
     const [perPad] = await db
       .select({ n: count() })
@@ -707,11 +759,22 @@ export class InterviewerHost {
         ),
       );
     if ((perPad?.n ?? 0) >= interviewerMessageCap(pad, config.limits)) {
-      return { ok: false, reason: 'The interviewer message limit for this pad has been reached.' };
+      const reason = 'The interviewer message limit for this pad has been reached.';
+      return { kind, reason, resetsAt: null };
     }
-    return { ok: true };
+    return null;
   }
 }
+
+interface OverLimit {
+  /** Null: the pad is gone. */
+  kind: PadKind | null;
+  reason: string;
+  resetsAt: string | null;
+}
+
+const pauseOf = (over: OverLimit | null): InterviewerPause | null =>
+  over && { resetsAt: over.resetsAt };
 
 function interviewerMessageCap(
   pad: { format: PadFormat; durationMin: number | null },
@@ -729,6 +792,7 @@ function quantTrigger(trigger: Trigger): Trigger | null {
     case 'run_finished':
     case 'telemetry':
     case 'language_changed':
+    case 'clock_changed':
       return null;
     default:
       return trigger;

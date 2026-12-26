@@ -3,6 +3,7 @@ import { isSolo, PADS_LIST_MAX, type PadSummary, type QuantPath } from '@ipp/con
 import { messages, padMembers, pads, problems, quantRounds, runs, user } from '@ipp/db';
 import { and, asc, desc, eq, exists, inArray, ne, not, type SQL, sql } from '@ipp/db/orm';
 import type { Ctx } from '../context';
+import { forProblemOfPad } from './problems-used';
 
 export async function padSummaries(
   ctx: Ctx,
@@ -14,7 +15,14 @@ export async function padSummaries(
     db
       .select({ one: sql`1` })
       .from(runs)
-      .where(and(eq(runs.padId, pads.id), eq(runs.mode, 'submit'), eq(runs.verdict, 'accepted'))),
+      .where(
+        and(
+          eq(runs.padId, pads.id),
+          eq(runs.mode, 'submit'),
+          eq(runs.verdict, 'accepted'),
+          forProblemOfPad,
+        ),
+      ),
   );
   const query = db
     .select({

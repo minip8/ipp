@@ -12,6 +12,7 @@ import {
   BotOffIcon,
   CircleAlertIcon,
   FileBarChartIcon,
+  GaugeIcon,
   PlayIcon,
   RotateCwIcon,
 } from 'lucide-react';
@@ -26,6 +27,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { questionHref } from '@/features/quiz/bank-logic';
 import {
+  LIMIT_RESETS,
   PendingHint,
   RecommendationBadge,
   ScoreBars,
@@ -77,6 +79,20 @@ function Brief({ report }: { report: Report }) {
     return (
       <Note icon={<Spinner className="text-accent-text" />} title="Writing the assessment…">
         The interviewer is reviewing this stage. <PendingHint />
+      </Note>
+    );
+  if (report.assessmentLimit)
+    return (
+      <Note
+        icon={<GaugeIcon className="size-4" />}
+        title="No assessment yet: your daily AI limit is reached"
+        action={
+          <Button size="sm" onClick={() => ask.mutate()} disabled={ask.isPending}>
+            {ask.isPending ? <Spinner /> : <RotateCwIcon />} Try again
+          </Button>
+        }
+      >
+        {report.assessmentLimit} {LIMIT_RESETS}
       </Note>
     );
   if (report.status === 'failed' && report.assessmentUnavailable === 'failed')
@@ -243,7 +259,7 @@ export function StageResult({ view, names }: { view: InterviewStageView; names: 
               </Button>
             </div>
           ) : (
-            <p className="text-sm text-fg-muted">Not taken: the interview ended before it.</p>
+            <p className="text-sm text-fg-muted">Not taken.</p>
           )}
         </div>
       )}

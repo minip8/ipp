@@ -74,6 +74,39 @@ function Field({
   );
 }
 
+function ChooseProblem({
+  stage,
+  number,
+  open,
+  onOpenChange,
+  onChange,
+}: {
+  stage: Coding;
+  number: number;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onChange: (s: Coding) => void;
+}) {
+  const problems = useQuery({ queryKey: qk.problems({}), queryFn: () => api.problems() });
+  return (
+    <ProblemDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      selected={stage.problemSlug ?? null}
+      onChoose={(slug) => {
+        const p = problems.data?.find((x) => x.slug === slug);
+        onChange({
+          kind: 'coding',
+          problemSlug: slug,
+          language: effectiveLanguage(stage.language, p),
+          durationMin: stage.durationMin,
+        });
+      }}
+      stageNumber={number}
+    />
+  );
+}
+
 function CodingEditor({
   stage,
   number,
@@ -92,15 +125,6 @@ function CodingEditor({
     ? problems.data?.find((p) => p.slug === stage.problemSlug)
     : undefined;
   const offered = problem?.languages ?? LANGUAGES;
-  const choose = (slug: string) => {
-    const p = problems.data?.find((x) => x.slug === slug);
-    onChange({
-      kind: 'coding',
-      problemSlug: slug,
-      language: effectiveLanguage(stage.language, p),
-      durationMin: stage.durationMin,
-    });
-  };
   return (
     <div className="space-y-4">
       <Field label="Problem" id={ids.problem}>
@@ -220,12 +244,12 @@ function CodingEditor({
           options={CODING_STAGE_DURATIONS.map((d) => ({ value: String(d), label: `${d} min` }))}
         />
       </Field>
-      <ProblemDialog
+      <ChooseProblem
+        stage={stage}
+        number={number}
         open={choosing}
         onOpenChange={setChoosing}
-        selected={stage.problemSlug ?? null}
-        onChoose={choose}
-        stageNumber={number}
+        onChange={onChange}
       />
     </div>
   );
@@ -306,6 +330,7 @@ export function StageCard({
   count,
   track,
   names,
+  withdrawn,
   expanded,
   onExpandedChange,
   onChange,
@@ -319,14 +344,18 @@ export function StageCard({
   count: number;
   track: Track;
   names: Names;
+  /** Its problem is no longer offered. */
+  withdrawn: boolean;
   expanded: boolean;
   onExpandedChange: (open: boolean) => void;
-  onChange: (s: InterviewStage) => void;
+  /** `refocus`: the control used goes with the change, so the focus needs another place. */
+  onChange: (s: InterviewStage, refocus?: boolean) => void;
   onLanguage: (l: Language) => void;
   onMove: (by: -1 | 1) => void;
   onRemove: () => void;
   canRemove: boolean;
 }) {
+  const [choosing, setChoosing] = useState(false);
   const number = index + 1;
   const Icon = STAGE_ICON[stage.kind];
   const editorId = useId();
@@ -336,7 +365,7 @@ export function StageCard({
     <li
       className={cn(
         'rounded-lg border bg-surface transition-colors',
-        expanded ? 'border-border-strong' : 'border-border',
+        withdrawn ? 'border-warn/60' : expanded ? 'border-border-strong' : 'border-border',
       )}
       data-testid="plan-stage"
       aria-label={`Stage ${number}: ${kind}`}
@@ -424,6 +453,24 @@ export function StageCard({
           </Tooltip>
         </div>
       </div>
+      {withdrawn && stage.kind === 'coding' && (
+        <div
+          className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-border bg-warn-soft/60 px-4 py-2 text-sm max-sm:px-3"
+          data-testid="stage-withdrawn"
+        >
+          <p className="min-w-0 flex-1 text-warn-text">This problem is no longer available.</p>
+          <Button size="sm" className="max-sm:h-10" onClick={() => setChoosing(true)}>
+            <RefreshCwIcon /> Choose another
+          </Button>
+          <ChooseProblem
+            stage={stage}
+            number={number}
+            open={choosing}
+            onOpenChange={setChoosing}
+            onChange={(s) => onChange(s, true)}
+          />
+        </div>
+      )}
       <div
         id={editorId}
         hidden={!expanded}
@@ -435,7 +482,7 @@ export function StageCard({
             <CodingEditor
               stage={stage}
               number={number}
-              onChange={onChange}
+              onChange={(s) => onChange(s)}
               onLanguage={onLanguage}
             />
           ) : stage.kind === 'questions' ? (

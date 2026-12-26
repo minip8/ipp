@@ -20,7 +20,7 @@
  * difficulty, time, hints and score, never their text, answer or the verdict's wording.
  */
 import type Anthropic from '@anthropic-ai/sdk';
-import { type Message, QUANT_PATH_INFO, QuantSubject } from '@ipp/contracts';
+import { type Message, QUANT_PATH_INFO, QuantSubject, roundNow } from '@ipp/contracts';
 import {
   clock,
   duration,
@@ -531,7 +531,7 @@ function roundClock(ctx: QuantContext, now: number): string {
     ctx.round.clock?.roundEndsAt ??
     (ctx.pad.durationMin ? startedAt + ctx.pad.durationMin * 60_000 : null);
   if (endsAt === null) return `Round clock: ${clock(elapsed)} elapsed.`;
-  const left = endsAt - now;
+  const left = endsAt - roundNow(ctx.round.clock?.pause, now);
   return `Round clock: ${clock(elapsed)} elapsed; ${left > 0 ? `${duration(left)} left in the round` : "the round's time is up"}.`;
 }
 
@@ -545,9 +545,10 @@ function booksText(ctx: QuantContext, now: number): string[] {
   const hints = entryHints(entry);
   const authored = entry.hintRungs.filter((r) => r > 0).length;
   const own = entry.hintRungs.length - authored;
-  const left = c.posedAt + c.budgetMs - now;
+  const posedAt = c.posedAt - (c.pausedMs ?? 0);
+  const left = c.posedAt + c.budgetMs - roundNow(c.pause, now);
   const lines = [
-    `Question ${entry.index + 1} of ${ctx.round.total}: posed at [${clock(c.posedAt - startedAt)}], ${duration(now - c.posedAt)} ago. Its time budget is ${duration(c.budgetMs)}: ${left > 0 ? `${duration(left)} left` : `over by ${duration(-left)}`}.${c.nudged ? ' You have already told them its time is up.' : ''}`,
+    `Question ${entry.index + 1} of ${ctx.round.total}: posed at [${clock(posedAt - startedAt)}], ${duration(now - posedAt)} ago. Its time budget is ${duration(c.budgetMs)}: ${left > 0 ? `${duration(left)} left` : `over by ${duration(-left)}`}.${c.nudged ? ' You have already told them its time is up.' : ''}`,
   ];
   const next = authored + 1;
   lines.push(
@@ -672,6 +673,9 @@ export function replyTask(o: {
           ? "This game's time budget is up and you haven't said so yet: unless you are closing it, your message must also tell them briefly and ask for one last market."
           : "This question's time budget is up and you haven't said so yet: unless you are closing the question, your message must also tell them briefly and ask for their best answer.",
       );
+    lines.push(
+      'If they ask to move on or give up on it, don\'t hold them back: close it (action "close") with your verdict on what they have shown so far.',
+    );
     lines.push(
       o.via === 'voice'
         ? 'They are speaking, and speech arrives in pieces. If this is plainly the middle of a thought (an unfinished sentence, "hmm, so if I condition on the first roll..."), choose "silent" and let them carry on; otherwise reply.'

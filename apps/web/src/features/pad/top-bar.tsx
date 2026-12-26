@@ -1,5 +1,5 @@
 'use client';
-import { type Pad, padTrack } from '@ipp/contracts';
+import { isExtendable, type Pad, PRACTICE_EXTEND_MIN, padTrack } from '@ipp/contracts';
 import {
   ClockIcon,
   EyeIcon,
@@ -18,8 +18,7 @@ import {
   WifiOffIcon,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
-import { toast } from 'sonner';
+import { useEffect, useState } from 'react';
 import { DifficultyBadge, RoundBadge } from '@/components/domain';
 import { LogoMark } from '@/components/logo';
 import { Button } from '@/components/ui/button';
@@ -29,47 +28,44 @@ import { soloDetail, soloHome } from '@/features/problem/logic';
 import { hostOf } from '@/features/room/logic';
 import { RenameRoomDialog } from '@/features/room/rename-dialog';
 import { formatTimeOfDay } from '@/lib/format';
+import { serverNow } from '@/lib/server-clock';
 import { useSessionEnded } from '@/lib/session';
 import { storage } from '@/lib/storage';
 import { interviewsHref } from '@/lib/track';
 import { useTrack } from '@/lib/track-hooks';
 import { cn } from '@/lib/utils';
+import { AssessmentChip } from './assessment-chip';
 import { SharePopover } from './dialogs';
 import { People } from './people';
 import { usePad, useSaveState } from './session';
+import { type SidePanelToggle, SidePanelToggles } from './side-panels';
 import { StageChip, useStage } from './stage';
-import { clockNews, timerView } from './timer';
+import { padNow, timerView } from './timer';
 
-function endLabel(state: Parameters<typeof soloDetail>[0], hasNext: boolean | undefined) {
+export function endLabel(state: Parameters<typeof soloDetail>[0], hasNext: boolean | undefined) {
   if (hasNext) return 'End stage';
   return soloDetail(state) ? 'Finish' : 'End interview';
 }
 
 export function useNow(intervalMs = 1000) {
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(serverNow);
   useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), intervalMs);
+    const t = setInterval(() => setNow(serverNow()), intervalMs);
     return () => clearInterval(t);
   }, [intervalMs]);
   return now;
 }
 
 function Timer() {
-  const { state, isHost, changeClock } = usePad();
+  const { state, isHost, changeClock, extendPad, assessment } = usePad();
   const now = useNow();
   const [hidden, setHidden] = useState(false);
   useEffect(() => setHidden(storage.get('ipp:timer-hidden', false)), []);
   const { pad } = state;
   const ended = pad.status === 'ended';
-  const clock = timerView(pad, now);
-  const { over, warn, left } = clock;
+  const clock = timerView(pad, state.round ? padNow(state.round, now) : now);
+  const { over, warn } = clock;
   const waiting = !ended && Boolean(pad.clockWaiting);
-  const before = useRef<number | null>(null);
-  useEffect(() => {
-    const news = clockNews(before.current, left);
-    before.current = left;
-    if (news) toast.message(news, { position: 'top-center', duration: 10_000 });
-  }, [left]);
   const label = ended ? 'Ended' : clock.label;
   const toggle = () => {
     setHidden((h) => {
@@ -77,8 +73,10 @@ function Timer() {
       return !h;
     });
   };
-  const controls = isHost && !ended;
-  const about = `${pad.durationMin === null ? 'No time limit' : `${pad.durationMin} min interview`}, ${
+  const extendable = state.role === 'owner' && isExtendable(pad, assessment !== null);
+  const controls = (isHost && !ended) || extendable;
+  const length = `${pad.durationMin} min${soloDetail(state) ? '' : ' interview'}`;
+  const about = `${pad.durationMin === null ? 'No time limit' : length}, ${
     waiting ? 'starts when your candidate joins' : `started ${formatTimeOfDay(pad.startedAt)}`
   }.`;
   const spoken = waiting
@@ -114,7 +112,13 @@ function Timer() {
         <MenuTrigger asChild>{button}</MenuTrigger>
       </Tooltip>
       <MenuContent align="end" className="w-56">
-        {pad.durationMin !== null &&
+        {extendable && (
+          <MenuItem onSelect={() => void extendPad()}>
+            <PlusIcon /> {PRACTICE_EXTEND_MIN} more minutes
+          </MenuItem>
+        )}
+        {isHost &&
+          pad.durationMin !== null &&
           ([5, 15] as const).map((minutes) => (
             <MenuItem
               key={minutes}
@@ -123,10 +127,12 @@ function Timer() {
               <PlusIcon /> {minutes} more minutes
             </MenuItem>
           ))}
-        <MenuItem onSelect={() => void changeClock({ action: 'restart' })}>
-          {waiting ? <PlayIcon /> : <RotateCcwIcon />}{' '}
-          {waiting ? 'Start the clock now' : 'Restart the clock'}
-        </MenuItem>
+        {isHost && (
+          <MenuItem onSelect={() => void changeClock({ action: 'restart' })}>
+            {waiting ? <PlayIcon /> : <RotateCcwIcon />}{' '}
+            {waiting ? 'Start the clock now' : 'Restart the clock'}
+          </MenuItem>
+        )}
         <MenuSeparator />
         <MenuItem onSelect={toggle}>
           {hidden ? <EyeIcon /> : <EyeOffIcon />} {hidden ? 'Show the time' : 'Hide the time'}
@@ -137,14 +143,15 @@ function Timer() {
 }
 
 function Connection() {
-  const { socketStatus, collabStatus, socketRetryInMs, reconnect } = usePad();
+  const { state, socketStatus, collabStatus, socketRetryInMs, reconnect } = usePad();
+  const quant = state.pad.format === 'quant';
   const unsaved = useSaveState() === 'unsaved';
   const signedOut = useSessionEnded();
   const editorDown = collabStatus === 'disconnected';
   const denied = socketStatus === 'offline' || collabStatus === 'denied';
   if (socketStatus === 'open' && collabStatus === 'connected') {
     return (
-      <Tooltip label="Connected. Code and chat are live.">
+      <Tooltip label={`Connected. ${quant ? 'Scratchpad' : 'Code'} and chat are live.`}>
         <span
           className="flex size-7 items-center justify-center"
           role="status"
@@ -168,9 +175,11 @@ function Connection() {
       : denied
         ? `You no longer have access to this pad.${unsaved ? ' Your last edits are not saved: copy them before you leave.' : ''}`
         : editorDown && socketStatus === 'open'
-          ? 'The editor is reconnecting. Keep typing; your changes sync when it is back.'
+          ? `The ${quant ? 'scratchpad' : 'editor'} is reconnecting. Keep typing; your changes sync when it is back.`
           : socketStatus !== 'open' && !editorDown
-            ? 'Chat and run results are reconnecting.'
+            ? quant
+              ? 'The chat and the questions are reconnecting.'
+              : 'Chat and run results are reconnecting.'
             : 'Reconnecting. Keep typing; your changes sync when the connection is back.';
   return (
     <Tooltip
@@ -208,6 +217,7 @@ type TopBarProps = {
   onShortcuts?: () => void;
   onEnd: () => void;
   onShare?: () => void;
+  panels?: SidePanelToggle[];
   /** The phone layout: what does not fit in 360 px goes into a menu. */
   compact?: boolean;
 };
@@ -219,20 +229,16 @@ type TopBarProps = {
  * back to its problem.
  */
 function Home({ className }: { className?: string }) {
-  const { me, state, interview } = usePad();
+  const { me, state, interview, assessment } = usePad();
   const remembered = useTrack();
   const staged = interview && interview.total > 1;
-  const solo = soloDetail(state);
+  const solo = soloDetail(state) ? soloHome({ pad: state.pad, assessment }) : null;
   const href = staged
     ? `/interviews/${interview.id}`
     : solo
-      ? soloHome(state.pad)
+      ? solo.href
       : interviewsHref(state.pad.interviewId ? remembered : padTrack(state.pad));
-  const label = staged
-    ? 'Back to the interview'
-    : solo
-      ? 'Back to the problem'
-      : 'Back to interviews';
+  const label = staged ? 'Back to the interview' : solo ? solo.label : 'Back to interviews';
   return me.guest ? (
     <span className={cn('p-1', className)}>
       <LogoMark />
@@ -265,6 +271,7 @@ function CompactTopBar({ onSettings, onShortcuts, onEnd, onShare }: TopBarProps)
       <Home className="flex size-9 shrink-0 items-center justify-center" />
       <h1 className="min-w-0 flex-1 truncate text-sm font-semibold">{heading(state)}</h1>
       <StageChip compact />
+      <AssessmentChip compact />
       <div className="flex shrink-0 items-center gap-0.5">
         <Connection />
         <People max={2} />
@@ -327,7 +334,7 @@ function CompactTopBar({ onSettings, onShortcuts, onEnd, onShare }: TopBarProps)
 }
 
 export function TopBar(props: TopBarProps) {
-  const { onSettings, onShortcuts, onEnd, compact } = props;
+  const { onSettings, onShortcuts, onEnd, panels = [], compact } = props;
   const { state, readOnly, isRoom, isHost, rename } = usePad();
   const [renaming, setRenaming] = useState(false);
   const stage = useStage();
@@ -360,6 +367,7 @@ export function TopBar(props: TopBarProps) {
           </>
         )}
         <StageChip />
+        <AssessmentChip />
         {state.problem && <DifficultyBadge difficulty={state.problem.difficulty} />}
         {state.round && <RoundBadge round={state.round} />}
         {isRoom ? (
@@ -384,6 +392,7 @@ export function TopBar(props: TopBarProps) {
             </Button>
           </SharePopover>
         )}
+        <SidePanelToggles toggles={panels} />
         {onShortcuts && (
           <Tooltip label="Keyboard shortcuts" shortcut="Mod+/">
             <Button

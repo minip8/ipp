@@ -4,7 +4,7 @@
  * The collaborative editor uses a separate Hocuspocus socket at <WS_URL>/collab.
  */
 import { z } from 'zod';
-import { AiKeyState, InterviewerModel } from './ai';
+import { AiKeyState, InterviewerModel, InterviewerPause } from './ai';
 import { Id, Language } from './common';
 import { JudgeProgress } from './judge';
 import { Message, Pad, PadFeedback, PadMember } from './pad';
@@ -28,6 +28,8 @@ export const ServerEvent = z.discriminatedUnion('type', [
     type: z.literal('interviewer.status'),
     key: AiKeyState,
     model: InterviewerModel.nullable().optional(),
+    /** Absent: unchanged. */
+    paused: InterviewerPause.nullable().optional(),
   }),
   z.object({ type: z.literal('pad.updated'), pad: Pad }),
   z.object({ type: z.literal('pad.problem'), pad: Pad, problem: ProblemDetail.nullable() }),

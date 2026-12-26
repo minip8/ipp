@@ -128,6 +128,7 @@ export function BankBrowser({
   onRetry,
   actions,
   noMaterial,
+  header,
   className,
   autoFocus,
   trackFilter = true,
@@ -140,6 +141,8 @@ export function BankBrowser({
   onRetry: () => void;
   actions: (item: BankItem) => ReactNode;
   noMaterial?: ReactNode;
+  /** Last in the row of filters. */
+  header?: ReactNode;
   className?: string;
   autoFocus?: boolean;
   trackFilter?: boolean;
@@ -153,6 +156,12 @@ export function BankBrowser({
     const t = setTimeout(() => onQuery(withFilter(latest.current, { q: text.trim() })), 250);
     return () => clearTimeout(t);
   }, [text, onQuery]);
+
+  const list = useRef<HTMLDivElement>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: another page or filter starts at the top
+  useEffect(() => {
+    list.current?.scrollTo(0, 0);
+  }, [query]);
 
   const topics = view?.topics ?? [];
   const shownTopics = topicsForTrack(topics, query.track);
@@ -287,11 +296,14 @@ export function BankBrowser({
               <XIcon /> Clear
             </Button>
           )}
+          {header && <span className="ml-auto">{header}</span>}
         </div>
       </div>
 
       <div
+        ref={list}
         className="stable-gutter min-h-0 flex-1 overflow-y-auto"
+        data-testid="bank-list"
         aria-busy={loading || undefined}
       >
         {error ? (

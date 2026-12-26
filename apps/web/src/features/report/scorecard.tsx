@@ -14,14 +14,17 @@ import {
   CircleAlertIcon,
   CircleCheckIcon,
   CircleDashedIcon,
+  GaugeIcon,
   MinusIcon,
   PlusIcon,
   RotateCwIcon,
   SparklesIcon,
 } from 'lucide-react';
+import Link from 'next/link';
 import { type ComponentType, type ReactNode, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Markdown } from '@/components/markdown';
+import { SourceLink } from '@/components/source-link';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
 import { Spinner } from '@/components/ui/spinner';
@@ -29,6 +32,7 @@ import { AiKeyPrompt } from '@/features/ai-key/ai-key-prompt';
 import { ApiRequestError, api, errorMessage } from '@/lib/api';
 import { formatDuration, plural } from '@/lib/format';
 import { qk, useAiKey } from '@/lib/queries';
+import { problemHref } from '@/lib/track';
 import { cn } from '@/lib/utils';
 import { answeredDetail, hostedAskedDetail, roundFigures, scoreView } from './quant-logic';
 
@@ -186,8 +190,7 @@ function DimensionMeter({
   dimension: Dimension;
   score: number;
   evidence: string;
-  /** Renders the evidence (a quant report typesets its math); plain text otherwise. */
-  Text?: ItemText;
+  Text: ItemText;
 }) {
   const tone = score >= 3 ? 'ok' : score === 2 ? 'warn' : 'bad';
   return (
@@ -215,11 +218,7 @@ function DimensionMeter({
           ))}
         </div>
       </div>
-      {Text ? (
-        <Text className="text-sm leading-relaxed text-fg-muted">{evidence}</Text>
-      ) : (
-        <p className="text-sm leading-relaxed text-fg-muted">{evidence}</p>
-      )}
+      <Text className="text-sm leading-relaxed text-fg-muted">{evidence}</Text>
     </li>
   );
 }
@@ -233,8 +232,7 @@ function ListBlock({
   title: string;
   items: string[];
   kind: 'plus' | 'minus';
-  /** Renders each item (a quant report typesets its math); plain text otherwise. */
-  Text?: ItemText;
+  Text: ItemText;
 }) {
   const Icon = kind === 'plus' ? PlusIcon : MinusIcon;
   return (
@@ -257,7 +255,7 @@ function ListBlock({
               >
                 <Icon className="size-3" strokeWidth={2.5} />
               </span>
-              {Text ? <Text className="min-w-0 [&>p]:inline">{s}</Text> : <span>{s}</span>}
+              <Text className="min-w-0 [&>p]:inline">{s}</Text>
             </li>
           ))}
         </ul>
@@ -266,16 +264,31 @@ function ListBlock({
   );
 }
 
+function plannedTime({ plannedMin, addedMin }: Report['stats']): string | undefined {
+  if (!plannedMin) return undefined;
+  return addedMin
+    ? `${plannedMin} min planned, ${addedMin} min added`
+    : `${plannedMin} min planned`;
+}
+
 /**
  * Stats strip; works for any report status because stats are always present. `room`: read by
  * the host, so the interviewer's messages are the reader's own. The run figures are null for a
  * quant pad (whose report normally gets `QuantStatsStrip`); their tiles are left out then.
  */
-export function StatsStrip({ stats, room }: { stats: Report['stats']; room?: boolean }) {
+export function StatsStrip({
+  stats,
+  room,
+  problems = [],
+}: {
+  stats: Report['stats'];
+  room?: boolean;
+  problems?: Report['problems'];
+}) {
   const runTiles = stats.runs !== null;
   const tiles: { label: string; value: ReactNode; sub?: string }[] = [
-    { label: 'Duration', value: formatDuration(stats.durationSec) },
-    ...(runTiles ? codingTiles(stats) : []),
+    { label: 'Duration', value: formatDuration(stats.durationSec), sub: plannedTime(stats) },
+    ...(runTiles ? codingTiles(stats, problems) : []),
     {
       label: 'Messages',
       value: stats.candidateMessages + stats.interviewerMessages,
@@ -312,22 +325,57 @@ export function StatsStrip({ stats, room }: { stats: Report['stats']; room?: boo
   );
 }
 
-function codingTiles(stats: Report['stats']): { label: string; value: ReactNode }[] {
+/** The problems of a room that used several, each with its own result. */
+export function ProblemsUsed({ problems }: { problems: Report['problems'] }) {
+  if (problems.length === 0) return null;
+  return (
+    <section aria-labelledby="problems-used-heading" data-testid="problems-used">
+      <h2 id="problems-used-heading" className="text-sm font-semibold">
+        Problems in this interview
+      </h2>
+      <ol className="mt-2 flex flex-wrap gap-x-5 gap-y-1.5 text-sm">
+        {problems.map((p) => (
+          <li key={p.slug} className="flex min-w-0 items-center gap-1.5">
+            {p.solved ? (
+              <CircleCheckIcon className="size-4 shrink-0 text-ok" aria-hidden />
+            ) : (
+              <CircleDashedIcon className="size-4 shrink-0 text-fg-subtle" aria-hidden />
+            )}
+            <SourceLink href={problemHref(p.slug)}>{p.title}</SourceLink>
+            <span className={cn('text-xs', p.solved ? 'text-ok-text' : 'text-fg-muted')}>
+              {p.solved ? 'Solved' : 'Not solved'}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+function codingTiles(
+  stats: Report['stats'],
+  problems: Report['problems'],
+): { label: string; value: ReactNode; sub?: string }[] {
+  const over = problems.length > 1 ? `over ${problems.length} problems` : undefined;
   return [
     {
       label: 'Result',
-      value: stats.accepted ? (
-        <span className="inline-flex items-center gap-1.5 text-ok-text">
-          <CircleCheckIcon className="size-4.5 text-ok" aria-hidden /> Solved
-        </span>
-      ) : (
-        <span className="inline-flex items-center gap-1.5 text-fg-muted">
-          <CircleDashedIcon className="size-4.5 text-fg-subtle" aria-hidden /> Not solved
-        </span>
-      ),
+      sub: over && stats.accepted !== null ? 'of the last problem' : undefined,
+      value:
+        stats.accepted === null ? (
+          '—'
+        ) : stats.accepted ? (
+          <span className="inline-flex items-center gap-1.5 text-ok-text">
+            <CircleCheckIcon className="size-4.5 text-ok" aria-hidden /> Solved
+          </span>
+        ) : (
+          <span className="inline-flex items-center gap-1.5 text-fg-muted">
+            <CircleDashedIcon className="size-4.5 text-fg-subtle" aria-hidden /> Not solved
+          </span>
+        ),
     },
-    { label: 'Runs', value: stats.runs },
-    { label: 'Submissions', value: stats.submissions },
+    { label: 'Runs', value: stats.runs, sub: over },
+    { label: 'Submissions', value: stats.submissions, sub: over },
   ];
 }
 
@@ -418,6 +466,8 @@ function Notice({
   );
 }
 
+export const LIMIT_RESETS = 'It resets at midnight UTC.';
+
 const isNothingToAssess = (e: unknown) =>
   e instanceof ApiRequestError && e.code === 'nothing_to_assess';
 
@@ -432,6 +482,8 @@ export function useRequestAssessment(padId: string) {
     },
     onError: (e) => {
       if (isNothingToAssess(e)) return;
+      if (e instanceof ApiRequestError && e.code === 'ai_limit_reached')
+        void qc.invalidateQueries({ queryKey: qk.report(padId) });
       toast.error('Could not start the assessment', { description: errorMessage(e) });
     },
   });
@@ -492,6 +544,25 @@ function NoAssessment({ report, pad }: { report: Report; pad: PadDetail }) {
   const why =
     report.assessmentUnavailable ?? (pad.pad.interviewer.enabled ? 'failed' : 'interviewer_off');
   const below = 'Stats, transcript and playback are below.';
+  if (report.assessmentLimit)
+    return (
+      <Notice
+        icon={<GaugeIcon className="size-4" />}
+        title="Your daily AI limit is reached, so there is no assessment yet"
+        action={
+          <div className="flex flex-wrap gap-2">
+            <Button asChild size="sm" variant="primary">
+              <Link href="/settings/ai-key">Open the AI key settings</Link>
+            </Button>
+            <Button size="sm" onClick={() => ask.mutate()} disabled={ask.isPending}>
+              {ask.isPending ? <Spinner /> : <RotateCwIcon />} Try again
+            </Button>
+          </div>
+        }
+      >
+        {report.assessmentLimit} {LIMIT_RESETS} {below}
+      </Notice>
+    );
   if (why === 'not_requested') return <RoomAssessmentOffer pad={pad} />;
   if (why === 'interviewer_off')
     return (
@@ -580,10 +651,13 @@ export function Assessment({
   report,
   pad,
   dimensions = REPORT_DIMENSIONS,
-  Text,
+  Text = Markdown,
+  next,
 }: {
   report: Report;
   pad: PadDetail;
+  /** What to do next, under "To work on" or, with no assessment, in its place. */
+  next?: ReactNode;
   dimensions?: readonly ReportDimension[];
   Text?: ItemText;
 }) {
@@ -596,8 +670,15 @@ export function Assessment({
     );
   }
   const a = report.assessment;
-  if (!a) return <NoAssessment report={report} pad={pad} />;
-  const Summary = Text ?? Markdown;
+  if (!a)
+    return (
+      <>
+        <div className="print:hidden">
+          <NoAssessment report={report} pad={pad} />
+        </div>
+        {next}
+      </>
+    );
   const scores = dimensions.flatMap((d) => {
     const s = a.scores.find((x) => x.dimension === d);
     return s ? [{ ...s, dimension: d }] : [];
@@ -610,7 +691,7 @@ export function Assessment({
         </CardHeader>
         <div className="px-4 pt-4 pb-5 sm:px-5">
           <RecommendationScale value={a.recommendation} />
-          <Summary className="mt-5 text-base leading-relaxed">{a.summary}</Summary>
+          <Text className="mt-5 text-base leading-relaxed">{a.summary}</Text>
         </div>
         <div className="border-t border-border px-4 sm:px-5">
           <ul className="divide-y divide-border">
@@ -629,6 +710,7 @@ export function Assessment({
       <div className="space-y-4">
         <ListBlock title="Strengths" items={a.strengths} kind="plus" Text={Text} />
         <ListBlock title="To work on" items={a.improvements} kind="minus" Text={Text} />
+        {next}
       </div>
     </div>
   );

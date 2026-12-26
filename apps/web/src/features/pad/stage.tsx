@@ -18,6 +18,12 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Spinner } from '@/components/ui/spinner';
 import { stageSummary } from '@/features/interview/logic';
+import {
+  SkipStage,
+  StageRefused,
+  targetStage,
+  useAdvanceInterview,
+} from '@/features/interview/next-stage';
 import { useStageNames } from '@/features/interview/use-names';
 import { startError } from '@/features/interview-builder/logic';
 import { api } from '@/lib/api';
@@ -64,13 +70,10 @@ function useAdvance(interview: PadInterview) {
   const router = useRouter();
   const qc = useQueryClient();
   const refresh = useRefresh();
-  return useMutation({
-    mutationFn: () => api.advanceInterview(interview.id, { from: interview.index }),
-    onSuccess: ({ interview: next, padId }) => {
-      qc.setQueryData(qk.interview(next.id), next);
-      refresh(next.id);
-      router.push(padId ? `/pads/${padId}` : `/interviews/${next.id}`);
-    },
+  return useAdvanceInterview(interview.id, ({ interview: next, padId }) => {
+    qc.setQueryData(qk.interview(next.id), next);
+    refresh(next.id);
+    router.push(padId ? `/pads/${padId}` : `/interviews/${next.id}`);
   });
 }
 
@@ -151,6 +154,8 @@ function NextStage({
   className?: string;
 }) {
   const advance = useAdvance(stage.interview);
+  const { index: from, total } = stage.interview;
+  const target = targetStage(advance, from, from + 1, total);
   return (
     <div className={cn('min-w-0', className)}>
       <Button
@@ -158,20 +163,26 @@ function NextStage({
         size={size}
         className="max-w-full max-lg:h-10"
         disabled={isOpening(advance)}
-        onClick={() => advance.mutate()}
+        onClick={() => advance.mutate({ from, to: target })}
         data-testid="next-stage"
       >
         {isOpening(advance) ? <Spinner /> : advance.isError ? <RotateCwIcon /> : <ArrowRightIcon />}
         <span className="truncate">
           {advance.isError ? 'Try again: ' : 'Next: '}
-          {stage.nextSummary}
+          {target === from + 1 ? stage.nextSummary : `stage ${target + 1}`}
         </span>
       </Button>
       {advance.isError && (
-        <p role="alert" className="mt-1.5 text-sm text-bad-text" data-testid="next-stage-error">
-          {startError(advance.error)}
-        </p>
+        <SkipStage
+          advance={advance}
+          from={from}
+          stage={target}
+          total={total}
+          busy={isOpening(advance)}
+          className="ml-2 max-lg:h-10"
+        />
       )}
+      <StageRefused advance={advance} className="mt-1.5" testId="next-stage-error" />
     </div>
   );
 }

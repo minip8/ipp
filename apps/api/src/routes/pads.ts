@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   ChangeProblemRequest,
   CloseQuantQuestionRequest,
@@ -7,16 +8,21 @@ import {
   createHostedRound,
   createQuantRound,
   type DeletePadResponse,
+  ExtendPadRequest,
   HostBankQuery,
   type HostNotes,
   type HostRoundView,
   type HostView,
   type InviteInfo,
+  isExtendable,
   JoinGuestRequest,
   type Language,
+  ownPick,
   type PadDetail,
   type PadFeedback,
+  type PadRole,
   type Playback,
+  PoseOwnQuestionRequest,
   PoseQuantQuestionRequest,
   PostQuantQuoteRequest,
   QUANT_HOSTED_HINTS_MAX,
@@ -35,6 +41,7 @@ import {
   RoomClockRequest,
   SendFeedbackRequest,
   SetQuantVerdictRequest,
+  UndoQuantHintRequest,
   UpdateHostNotesRequest,
   UpdatePadRequest,
   UpdateQuantQueueRequest,
@@ -53,6 +60,8 @@ import {
 import { and, arrayContains, asc, eq, type SQL, sql } from '@ipp/db/orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
+import { overDailyLimit } from '../ai/limits';
+import { padAssessmentOf } from '../assessments/service';
 import type { SessionUser } from '../auth';
 import type { Ctx } from '../context';
 import { type C, type Env, parseBody, requireAccount, requireUser } from '../http/app';
@@ -60,6 +69,7 @@ import { badRequest, conflict, forbidden, HttpError, notFound, rateLimited } fro
 import { padInterviewOf } from '../interviews/service';
 import { insertPad, insertQuantPad, padCreateLimit } from '../pads/create';
 import { padSummaries, recentPads } from '../pads/list';
+import { problemsUsed } from '../pads/problems-used';
 import type { PadRow } from '../pads/service';
 import {
   announceName,
@@ -163,6 +173,16 @@ export function padRoutes(ctx: Ctx) {
     const out = await applyHostStep(ctx, pad.id, userId, step);
     if (!out.ok) throw hostRefused(out.reason);
     return hostRound(pad.id);
+  }
+
+  /** A question posed is a message in the chat. */
+  async function poseLimit(userId: string): Promise<void> {
+    const l = ctx.config.limits.chat;
+    const wait = await ctx.limiter.hit([
+      { key: `chat:u:${userId}:burst`, ...l.userBurst },
+      { key: `chat:u:${userId}:day`, ...l.userDaily },
+    ]);
+    if (wait > 0) throw rateLimited(wait);
   }
 
   async function hostEventLimit(userId: string): Promise<void> {
@@ -441,32 +461,42 @@ export function padRoutes(ctx: Ctx) {
       : [];
     if (pad.problemSlug && !row) throw notFound('Problem');
     const roomCandidate = pad.kind === 'room' && role !== 'owner';
-    const [problem, members, msgs, runRows, key, round, interview] = await Promise.all([
-      publicProblem(ctx, row ?? null),
-      padMembersOf(ctx, pad.id),
-      db.select().from(messages).where(eq(messages.padId, pad.id)).orderBy(asc(messages.createdAt)),
-      db.select().from(runs).where(eq(runs.padId, pad.id)).orderBy(asc(runs.createdAt)),
-      roomCandidate
-        ? ({ key: 'missing', model: null } as const)
-        : ctx.ai.padModel(pad.ownerId, pad.interviewer),
-      pad.format === 'quant'
-        ? roundView(ctx, pad.id, { bankIds: pad.status === 'ended' && !roomCandidate })
-        : null,
-      padInterviewOf(ctx, pad, user.id),
-    ]);
+    const [problem, members, msgs, runRows, key, round, interview, assessment, paused] =
+      await Promise.all([
+        publicProblem(ctx, row ?? null),
+        padMembersOf(ctx, pad.id),
+        db
+          .select()
+          .from(messages)
+          .where(eq(messages.padId, pad.id))
+          .orderBy(asc(messages.createdAt)),
+        db.select().from(runs).where(eq(runs.padId, pad.id)).orderBy(asc(runs.createdAt)),
+        roomCandidate
+          ? ({ key: 'missing', model: null } as const)
+          : ctx.ai.padModel(pad.ownerId, pad.interviewer),
+        pad.format === 'quant'
+          ? roundView(ctx, pad.id, { bankIds: pad.status === 'ended' && !roomCandidate })
+          : null,
+        padInterviewOf(ctx, pad, user.id),
+        padAssessmentOf(ctx, pad, user.id),
+        pad.status === 'active' ? ctx.ai.pauseOf(pad) : null,
+      ]);
     const detail: PadDetail = {
       pad: padView(pad, user.id),
       role,
       problem,
       members,
+      assessment,
       messages: msgs.map(messageView),
       runs: runRows.map((r) => toPublicRun(storedRun(r))),
       interviewerAvailable: key.key === 'active',
       interviewerKey: key.key,
       interviewerModel: key.model,
+      interviewerPaused: paused,
       round,
       interview,
       feedback: pad.status === 'ended' ? pad.feedback : null,
+      now: new Date().toISOString(),
     };
     return c.json(detail);
   });
@@ -534,25 +564,28 @@ export function padRoutes(ctx: Ctx) {
 
   r.put('/pads/:id/host/round/queue', async (c) => {
     const { pad, user } = await quantRoomForHost(c);
-    const { questionIds } = await parseBody(c, UpdateQuantQueueRequest);
+    const { questionIds, was } = await parseBody(c, UpdateQuantQueueRequest);
     if (pad.status !== 'active') throw hostRefused('ended');
     await hostEventLimit(user.id);
     await assertQueueable(ctx, questionIds);
-    return c.json(await hostStep(pad, user.id, { type: 'queue', questionIds }));
+    return c.json(await hostStep(pad, user.id, { type: 'queue', questionIds, was }));
   });
 
   r.post('/pads/:id/host/round/pose', async (c) => {
     const { pad, user } = await quantRoomForHost(c);
     const { questionId } = await parseBody(c, PoseQuantQuestionRequest);
     if (pad.status !== 'active') throw hostRefused('ended');
-    const l = ctx.config.limits.chat;
-    const wait = await ctx.limiter.hit([
-      { key: `chat:u:${user.id}:burst`, ...l.userBurst },
-      { key: `chat:u:${user.id}:day`, ...l.userDaily },
-    ]);
-    if (wait > 0) throw rateLimited(wait);
+    await poseLimit(user.id);
     const entry = await activeBankQuestion(ctx, questionId);
     return c.json(await hostStep(pad, user.id, { type: 'pose', pick: poseOf(entry) }));
+  });
+
+  r.post('/pads/:id/host/round/pose-own', async (c) => {
+    const { pad, user } = await quantRoomForHost(c);
+    const own = await parseBody(c, PoseOwnQuestionRequest);
+    if (pad.status !== 'active') throw hostRefused('ended');
+    await poseLimit(user.id);
+    return c.json(await hostStep(pad, user.id, { type: 'pose', pick: ownPick(randomUUID(), own) }));
   });
 
   r.post('/pads/:id/host/round/hint', async (c) => {
@@ -563,12 +596,20 @@ export function padRoutes(ctx: Ctx) {
     return c.json(await hostStep(pad, user.id, { type: 'host_hint', index, rung }));
   });
 
-  r.post('/pads/:id/host/round/follow-up', async (c) => {
+  r.post('/pads/:id/host/round/hint/undo', async (c) => {
     const { pad, user } = await quantRoomForHost(c);
-    const { index } = await parseBody(c, RecordQuantFollowUpRequest);
+    const { index, given } = await parseBody(c, UndoQuantHintRequest);
     if (pad.status !== 'active') throw hostRefused('ended');
     await hostEventLimit(user.id);
-    return c.json(await hostStep(pad, user.id, { type: 'host_follow_up', index }));
+    return c.json(await hostStep(pad, user.id, { type: 'host_undo_hint', index, given }));
+  });
+
+  r.post('/pads/:id/host/round/follow-up', async (c) => {
+    const { pad, user } = await quantRoomForHost(c);
+    const { index, asked } = await parseBody(c, RecordQuantFollowUpRequest);
+    if (pad.status !== 'active') throw hostRefused('ended');
+    await hostEventLimit(user.id);
+    return c.json(await hostStep(pad, user.id, { type: 'host_follow_up', index, asked }));
   });
 
   r.post('/pads/:id/host/round/close', async (c) => {
@@ -655,6 +696,20 @@ export function padRoutes(ctx: Ctx) {
     return c.json(padView(await changeClock(ctx, pad.id, change), user.id));
   });
 
+  // A room has `/host/clock`. The timeline and the report say that time was added.
+  r.post('/pads/:id/clock', async (c) => {
+    const user = requireUser(c);
+    const { pad, role } = await padForMember(ctx, c.req.param('id'), user.id);
+    const { minutes } = await parseBody(c, ExtendPadRequest);
+    if (role !== 'owner') throw forbidden('Only the owner can add time');
+    if (pad.format === 'quant') throw wrongFormat('clock that can be extended');
+    if (pad.status !== 'active') throw conflict('pad_ended', 'This interview has ended');
+    if (!isExtendable(pad, pad.assessmentId !== null))
+      throw conflict('clock_limit', 'This clock cannot be made any longer here');
+    await hostEventLimit(user.id);
+    return c.json(padView(await changeClock(ctx, pad.id, { action: 'extend', minutes }), user.id));
+  });
+
   // The one thing a host writes for the candidates to read, so it may be broadcast.
   r.put('/pads/:id/host/feedback', async (c) => {
     const { pad, user } = await roomForHost(c);
@@ -709,6 +764,8 @@ export function padRoutes(ctx: Ctx) {
       body.title !== undefined && body.language === undefined && body.interviewer === undefined;
     if (pad.status !== 'active' && !onlyTitle) throw conflict('pad_ended', 'This pad has ended');
     if (body.language !== undefined && pad.format === 'quant') throw wrongFormat('language');
+    if (body.interviewer?.enabled && pad.assessmentId !== null)
+      throw conflict('in_assessment', 'A mock assessment has no interviewer');
     if (body.language !== undefined && body.language !== pad.language) {
       const [problem] = pad.problemSlug
         ? await db
@@ -809,10 +866,10 @@ export function padRoutes(ctx: Ctx) {
       if (!row) [row] = await db.select().from(reports).where(eq(reports.padId, pad.id));
     }
     if (!row) throw notFound('Report');
-    return c.json(await reportView(pad, row));
+    return c.json(await reportView(pad, row, role));
   });
 
-  async function reportView(pad: PadRow, row: ReportRow): Promise<Report> {
+  async function reportView(pad: PadRow, row: ReportRow, role: PadRole): Promise<Report> {
     let unavailable: Report['assessmentUnavailable'] = null;
     if (!row.assessment && row.status !== 'pending') {
       if (pad.kind === 'room' && row.status !== 'failed') unavailable = 'not_requested';
@@ -822,6 +879,10 @@ export function padRoutes(ctx: Ctx) {
         unavailable = key === 'active' ? 'failed' : key === 'missing' ? 'no_key' : 'key_rejected';
       }
     }
+    // Worked out afresh: a report stored before the problems were told apart counted them as one.
+    const used =
+      pad.kind === 'room' && pad.format === 'coding' ? await problemsUsed(ctx, pad) : null;
+    const couldBeWritten = unavailable === 'failed' || unavailable === 'not_requested';
     return {
       padId: pad.id,
       status: row.status,
@@ -829,10 +890,15 @@ export function padRoutes(ctx: Ctx) {
       stats:
         pad.format === 'quant'
           ? { ...row.stats, runs: null, submissions: null, accepted: null }
-          : row.stats,
+          : used
+            ? { ...row.stats, accepted: used.accepted }
+            : row.stats,
       assessment: row.assessment ?? null,
       assessmentUnavailable: unavailable,
+      assessmentLimit:
+        couldBeWritten && role === 'owner' ? await overDailyLimit(ctx, pad.ownerId) : null,
       hostNotes: pad.kind === 'room' ? pad.hostNotes : null,
+      problems: used?.problems ?? [],
       quant:
         pad.format === 'quant' && pad.status === 'ended' ? await quantReport(ctx, pad.id) : null,
     };
@@ -854,7 +920,7 @@ export function padRoutes(ctx: Ctx) {
       throw conflict('interviewer_off', 'The interviewer was off for this interview');
     const [row] = await db.select().from(reports).where(eq(reports.padId, pad.id));
     if (!row) throw notFound('Report');
-    if (row.assessment || row.status === 'pending') return c.json(await reportView(pad, row));
+    if (row.assessment || row.status === 'pending') return c.json(await reportView(pad, row, role));
     if (pad.kind === 'room' && pad.format === 'quant' && !(await quantRoomHasRecord(ctx, pad.id)))
       throw conflict(
         'nothing_to_assess',
@@ -862,6 +928,8 @@ export function padRoutes(ctx: Ctx) {
       );
     if ((await ctx.ai.keyState(user.id)) !== 'active')
       throw conflict('ai_key_missing', 'Add your AI API key first');
+    const over = await overDailyLimit(ctx, user.id);
+    if (over) throw conflict('ai_limit_reached', over);
     const wait = await ctx.limiter.hit([
       { key: `assess:u:${user.id}`, ...ctx.config.limits.assessmentRetry.userBurst },
     ]);
@@ -876,7 +944,7 @@ export function padRoutes(ctx: Ctx) {
         ctx.log.error({ err, padId: pad.id }, 'report generation failed'),
       );
     }
-    return c.json(await reportView(pad, pending ?? row));
+    return c.json(await reportView(pad, pending ?? row, role));
   });
 
   r.get('/pads/:id/playback', async (c) => {
@@ -893,13 +961,15 @@ export function padRoutes(ctx: Ctx) {
         .orderBy(asc(timelineEvents.at)),
       db.select().from(messages).where(eq(messages.padId, pad.id)).orderBy(asc(messages.createdAt)),
     ]);
+    const added = (e: (typeof events)[number]) => e.event.type === 'extended';
     const playback: Playback = {
       updates: updates.map((u) => ({
         seq: u.seq,
         at: u.at.toISOString(),
         update: Buffer.from(u.update).toString('base64'),
       })),
-      events: events.map(eventView),
+      events: events.filter((e) => !added(e)).map(eventView),
+      extensions: events.filter(added).map(eventView),
       messages: msgs.map(messageView),
     };
     return c.json(playback);

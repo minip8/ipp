@@ -23,8 +23,8 @@ import {
   UsersIcon,
   XIcon,
 } from 'lucide-react';
-import { useRouter } from 'next/navigation';
-import { type ReactNode, useCallback, useId, useMemo, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { type ReactNode, useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { InlineError } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { FieldHint, Input, Label } from '@/components/ui/input';
@@ -34,17 +34,21 @@ import { ROOM_NAME_MAX } from '@/features/room/logic';
 import { api } from '@/lib/api';
 import { plural } from '@/lib/format';
 import { isOpening, qk } from '@/lib/queries';
+import { ROOM_AGAIN_PARAM } from '@/lib/track';
 import { BankBrowser } from './bank-browser';
 import {
+  addToQueue,
   type BankItem,
   type BankQuery,
   moveInQueue,
   NO_BANK_FILTERS,
   promptLine,
   type QueuedPick,
+  removeFromQueue,
   searchPublicBank,
 } from './logic';
 import { InlineMd, QuestionMeta } from './material';
+import { forgetSetup, loadSetup, questionsOf, storeSetup } from './setup-draft';
 
 const DURATIONS = [30, 45, 60, 90] as const;
 const NO_LIMIT = 'none';
@@ -77,6 +81,28 @@ function usePublicBank() {
       for (const b of banks) if (b.isError) void b.refetch();
     },
   };
+}
+
+/** The questions of an earlier interview, named in the address (`interviewsHref`), once. */
+function useAgain(onQuestions: (ids: string[]) => void) {
+  const padId = useSearchParams().get(ROOM_AGAIN_PARAM);
+  const host = useQuery({
+    queryKey: [...qk.hostView(padId ?? ''), 'again'],
+    queryFn: () => api.hostView(padId ?? ''),
+    enabled: padId !== null,
+    staleTime: 0,
+    gcTime: 0,
+  });
+  const round = host.data?.round;
+  useEffect(() => {
+    if (!round) return;
+    onQuestions(questionsOf(round));
+    // Gone from the address, or a refresh would undo what the host changes from here.
+    const q = new URLSearchParams(window.location.search);
+    q.delete(ROOM_AGAIN_PARAM);
+    window.history.replaceState(null, '', `${window.location.pathname}?${q}`);
+  }, [round, onQuestions]);
+  return { loading: host.isLoading, error: padId === null ? null : host.error };
 }
 
 function QueueList({
@@ -160,31 +186,40 @@ export function QuantRoomSetup({
   const [query, setQuery] = useState<BankQuery>(() =>
     track ? { ...NO_BANK_FILTERS, track } : NO_BANK_FILTERS,
   );
-  const [picks, setPicks] = useState<QueuedPick[]>([]);
-  const [durationMin, setDurationMin] = useState<number | null>(45);
-  const queued = useMemo(() => picks.map((p) => p.id), [picks]);
+  const [kept] = useState(loadSetup);
+  const [queued, setQueued] = useState<string[]>(kept?.ids ?? []);
+  const [gone, setGone] = useState(0);
+  const [durationMin, setDurationMin] = useState<number | null>(kept ? kept.durationMin : 45);
+  const line = useCallback((ids: string[]) => {
+    setQueued(ids);
+    setGone(0);
+  }, []);
+  const again = useAgain(line);
+  const known = useMemo(
+    () =>
+      new Map<string, QueuedPick>(
+        bank.banks.flatMap((b) =>
+          b.items.map(({ question }) => [question.id, { ...question, topicTitle: b.topic.title }]),
+        ),
+      ),
+    [bank.banks],
+  );
+  const picks = useMemo(() => queued.flatMap((id) => known.get(id) ?? []), [queued, known]);
+  const complete = bank.ready && !bank.pending && !bank.error;
+  useEffect(() => {
+    if (!complete || picks.length === queued.length) return;
+    setGone((n) => n + queued.length - picks.length);
+    setQueued(picks.map((p) => p.id));
+  }, [complete, picks, queued]);
   const view = useMemo(
     () => (bank.ready ? searchPublicBank(bank.banks, query, queued) : undefined),
     [bank.ready, bank.banks, query, queued],
   );
   const onQuery = useCallback((q: BankQuery) => setQuery(q), []);
 
-  const add = (item: BankItem) =>
-    setPicks((ps) =>
-      ps.some((p) => p.id === item.question.id) || ps.length >= QUANT_QUEUE_MAX
-        ? ps
-        : [...ps, item.question],
-    );
-  const remove = (id: string) => setPicks((ps) => ps.filter((p) => p.id !== id));
-  const move = (id: string, delta: number) =>
-    setPicks((ps) => {
-      const order = moveInQueue(
-        ps.map((p) => p.id),
-        id,
-        delta,
-      );
-      return order.flatMap((x) => ps.filter((p) => p.id === x));
-    });
+  const add = (item: BankItem) => setQueued((ids) => addToQueue(ids, item.question.id));
+  const remove = (id: string) => setQueued((ids) => removeFromQueue(ids, id));
+  const move = (id: string, delta: number) => setQueued((ids) => moveInQueue(ids, id, delta));
 
   const create = useMutation({
     mutationFn: () =>
@@ -196,13 +231,20 @@ export function QuantRoomSetup({
         ...(name.trim() ? { title: name.trim() } : {}),
       }),
     onSuccess: (pad) => {
+      forgetSetup();
       void qc.invalidateQueries({ queryKey: qk.pads });
       void qc.invalidateQueries({ queryKey: qk.interviews });
       if (onCreated) onCreated(pad);
       else router.push(`/pads/${pad.id}`);
     },
   });
-  const full = picks.length >= QUANT_QUEUE_MAX;
+  const { isSuccess: created } = create;
+  useEffect(() => {
+    if (!created) storeSetup({ ids: queued, durationMin });
+  }, [created, queued, durationMin]);
+  const full = queued.length >= QUANT_QUEUE_MAX;
+  const missing = queued.length - picks.length;
+  const waiting = again.loading || (missing > 0 && !bank.error);
 
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
@@ -270,17 +312,26 @@ export function QuantRoomSetup({
             >
               Questions lined up
             </h2>
-            {picks.length > 0 && (
+            {queued.length > 0 && (
               <button
                 type="button"
                 className="text-xs text-fg-muted hover:text-fg hover:underline"
-                onClick={() => setPicks([])}
+                onClick={() => line([])}
               >
                 Remove all
               </button>
             )}
           </div>
-          {picks.length === 0 ? (
+          <InlineError error={again.error} />
+          {waiting ? (
+            <p
+              className="mt-2 flex items-center gap-2 text-sm text-fg-muted"
+              role="status"
+              data-testid="setup-queue-loading"
+            >
+              <Spinner /> Finding your questions
+            </p>
+          ) : queued.length === 0 ? (
             <div className="mt-2 flex items-start gap-3" data-testid="setup-queue-empty">
               <span className="flex size-8 shrink-0 items-center justify-center rounded-md border border-border bg-surface-2 text-fg-subtle">
                 <InboxIcon className="size-4" aria-hidden />
@@ -297,6 +348,17 @@ export function QuantRoomSetup({
                 room.
               </p>
             </>
+          )}
+          {!waiting && missing > 0 && (
+            <p className="mt-2 text-xs text-warn-text" role="status">
+              {plural(missing, 'question')} could not be loaded to show here, but{' '}
+              {missing === 1 ? 'is' : 'are'} still lined up.
+            </p>
+          )}
+          {gone > 0 && (
+            <p className="mt-2 text-xs text-warn-text" role="status" data-testid="setup-queue-gone">
+              {plural(gone, 'question')} left out: not in the bank any more.
+            </p>
           )}
         </div>
         <div className="space-y-5 p-4">
@@ -347,15 +409,15 @@ export function QuantRoomSetup({
             size="lg"
             className="w-full"
             onClick={() => create.mutate()}
-            disabled={isOpening(create)}
+            disabled={isOpening(create) || again.loading}
             data-testid="create-quant-room"
           >
             {isOpening(create) ? <Spinner /> : <UsersIcon />}
-            {picks.length ? 'Create room' : 'Create an empty room'}
+            {queued.length ? 'Create room' : 'Create an empty room'}
           </Button>
-          {picks.length > 0 && (
+          {queued.length > 0 && (
             <p className="text-center text-xs text-fg-muted" data-testid="create-quant-room-note">
-              {plural(picks.length, 'question')} lined up. Nobody sees them until you ask.
+              {plural(queued.length, 'question')} lined up. Nobody sees them until you ask.
             </p>
           )}
         </div>

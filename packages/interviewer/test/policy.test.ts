@@ -93,4 +93,18 @@ describe('policy: clock', () => {
     }
     expect(kinds).toEqual(['time_check@15', 'time_check@20', 'time_check@25', 'time_up@30']);
   });
+
+  it('after more time was given the new end is announced like the first', () => {
+    const s = state({ durationMs: 30 * 60_000, lastInterviewerMsgAt: null });
+    const kinds: string[] = [];
+    for (let t = 24 * 60; t <= 42 * 60; t += 5) {
+      if (t === 31 * 60) P.observe(s, { type: 'clock_changed', durationMin: 40 }, sec(t));
+      const m = next(s, sec(t));
+      if (m?.kind !== 'time_check' && m?.kind !== 'time_up') continue;
+      kinds.push(`${m.kind}@${Math.round(t / 60)}`);
+      P.take(s, m);
+      P.markConsidered(s, m, sec(t));
+    }
+    expect(kinds).toEqual(['time_check@25', 'time_up@30', 'time_check@35', 'time_up@40']);
+  });
 });

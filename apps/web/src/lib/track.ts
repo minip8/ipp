@@ -60,9 +60,10 @@ export function practiceHref(
 
 export const PROBLEM_PARAM = 'problem';
 
-/** The problem library, with a problem's card open if one is given. */
-export function libraryHref(slug?: string): string {
+/** The problem library, with a problem's card open and the given filters set (`libraryParams`). */
+export function libraryHref(slug?: string, filters?: URLSearchParams): string {
   const q = new URLSearchParams({ view: 'problems' });
+  for (const [key, value] of filters ?? []) q.set(key, value);
   if (slug) q.set(PROBLEM_PARAM, slug);
   return withQuery(tabHref('software', 'practice'), q);
 }
@@ -70,16 +71,33 @@ export function libraryHref(slug?: string): string {
 export const problemHref = (slug: string) =>
   `${tabHref('software', 'practice')}/problems/${encodeURIComponent(slug)}`;
 
+export const ASSESSMENT_HREF = `${tabHref('software', 'practice')}/assessment`;
+export const assessmentHref = (id: string) => `${ASSESSMENT_HREF}/${id}`;
+
 export const TOPICS_PARAM = 'topics';
+/** The quant room whose questions to line up again. */
+export const ROOM_AGAIN_PARAM = 'room';
+/** An interview's id: the builder opens with its plan. */
+export const AGAIN_PARAM = 'again';
 
 export function interviewsHref(
   track: Track,
-  opts: { problem?: string; topics?: readonly string[]; host?: boolean; view?: 'history' } = {},
+  opts: {
+    problem?: string;
+    topics?: readonly string[];
+    again?: string;
+    host?: boolean;
+    /** Hosts another quant room with the questions of this one. */
+    room?: string;
+    view?: 'history';
+  } = {},
 ): string {
   const q = new URLSearchParams();
-  if (opts.host) q.set('mode', 'host');
+  if (opts.host || opts.room) q.set('mode', 'host');
+  if (opts.room) q.set(ROOM_AGAIN_PARAM, opts.room);
   if (opts.problem) q.set('problem', opts.problem);
   if (opts.topics?.length) q.set(TOPICS_PARAM, opts.topics.join(','));
+  if (opts.again) q.set(AGAIN_PARAM, opts.again);
   if (opts.view) q.set('view', opts.view);
   return withQuery(tabHref(track, 'interviews'), q);
 }

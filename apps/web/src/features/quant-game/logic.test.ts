@@ -54,6 +54,13 @@ describe('the quote form', () => {
           );
         }
   });
+
+  it('reads a decimal comma as a point, and nothing that could be thousands', () => {
+    expect(check('9,5', '11,5', '1').quote).toEqual({ bid: 9.5, ask: 11.5, size: 1 });
+    expect(check('-0,5', ',5', '1').quote).toEqual({ bid: -0.5, ask: 0.5, size: 1 });
+    for (const bad of ['1,000', '1,2,5', '1.5,5', ',', '5,'])
+      expect(check(bad, '2000', '1').quote).toBeNull();
+  });
 });
 
 const _typed: QuantGameView = play([]);

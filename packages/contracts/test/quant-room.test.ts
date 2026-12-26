@@ -6,6 +6,7 @@ import {
   hostedPick,
   hostedPrompt,
   isHostStep,
+  ownPick,
   publicRound,
   type QuantAdvance,
   type QuantEffects,
@@ -118,6 +119,8 @@ describe('a hosted round', () => {
       },
       { type: 'verdict', version: r.version, index: 0, verdict: { score: 1, summary: '' } },
       { type: 'quote', index: 0, bid: 1, ask: 2, size: 1 },
+      { type: 'pause' },
+      { type: 'resume' },
     ];
     for (const step of aiSteps) expect(r.refuse(step, 1)).toBe('wrong_mode');
 
@@ -148,6 +151,8 @@ describe('a hosted round', () => {
       total: null,
       phase: 'pending',
       questions: [],
+      pause: null,
+      pausedMs: 0,
       version: 0,
     });
     r.apply(pose(1), 0);
@@ -168,6 +173,54 @@ describe('a hosted round', () => {
     expect(QuantRoundView.parse(view)).toEqual(view);
   });
 
+  it('keeps the answer to the host’s own question, and its made-up id, out of every member’s view', () => {
+    const r = hosted();
+    const own = ownPick('00000000-0000-4000-8000-0000000000aa', {
+      prompt: 'How many piano tuners?',
+      answer: 'OWN-ANSWER about 200',
+    });
+    r.apply({ type: 'pose', pick: own }, 0);
+    r.apply(closeQ(0), 5);
+    r.apply(end, 9);
+    expect(QuantRoundStateSchema.parse(r.state).questions[0]?.own?.answer).toContain('OWN-ANSWER');
+    for (const bankIds of [false, true]) {
+      const view = publicRound(r.state, r.version, { bankIds });
+      expect(view.questions[0]).toMatchObject({ own: true, bankId: null });
+      expect(JSON.stringify(view)).not.toMatch(/OWN-ANSWER|own-0000/);
+    }
+  });
+
+  it('takes back one hint or the follow-up, only of the open question, and only what the desk showed', () => {
+    const r = hosted();
+    const undo = (index: number, given: number) =>
+      ({ type: 'host_undo_hint', index, given }) as const;
+    r.apply(pose(1), 0);
+    expect(r.refuse(undo(0, 1), 1)).toBe('stale');
+    r.apply(hint(0, 1), 1);
+    r.apply(hint(0, 0), 2);
+    r.apply(undo(0, 2), 3);
+    // The same tap again, or another desk's.
+    expect(r.refuse(undo(0, 2), 3)).toBe('stale');
+    expect(r.state.questions[0]?.hintRungs).toEqual([1]);
+    r.apply(followUp(0), 4);
+    r.apply({ ...followUp(0), asked: false }, 5);
+    expect(r.refuse({ ...followUp(0), asked: false }, 5)).toBe('stale');
+    r.apply(followUp(0), 6);
+    r.apply(closeQ(0), 7);
+    expect(r.refuse(undo(0, 1), 8)).toBe('not_open');
+    r.apply(pose(2), 9);
+    expect(r.refuse(undo(0, 1), 10)).toBe('wrong_index');
+  });
+
+  it('a queue edited on a stale desk is refused, not written over the other desk’s', () => {
+    const r = hosted(['x-1']);
+    const edited = (was: string[], ...ids: string[]) => ({ ...queue(...ids), was });
+    r.apply(edited(['x-1'], 'x-1', 'x-2'), 1);
+    expect(r.refuse(edited(['x-1'], 'x-1', 'x-3'), 2)).toBe('stale');
+    r.apply(edited(['x-1', 'x-2'], 'x-2'), 3);
+    expect(r.state.queue).toEqual(['x-2']);
+  });
+
   it('never throws, and keeps its invariants, for any sequence of host steps', () => {
     const accepted = new Set<string>();
     const refusals = new Set<string>();
@@ -186,7 +239,9 @@ describe('a hosted round', () => {
           roll < 0.25
             ? pose(k)
             : roll < 0.45
-              ? hint(idx, Math.floor(rand() * 4) - 1)
+              ? rand() < 0.7
+                ? hint(idx, Math.floor(rand() * 4) - 1)
+                : { type: 'host_undo_hint', index: idx, given: Math.floor(rand() * 3) }
               : roll < 0.55
                 ? followUp(idx)
                 : roll < 0.7
