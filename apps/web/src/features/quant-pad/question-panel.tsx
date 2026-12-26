@@ -5,7 +5,7 @@
  * chat message never leaves it behind. In a quant room (a hosted round) there is no clock, no
  * total and no AI: a calm waiting state until the host asks, and between questions.
  */
-import type { QuantQuestionView, QuantRoundView } from '@ipp/contracts';
+import { type QuantQuestionView, type QuantRoundView, roundNow } from '@ipp/contracts';
 import {
   ChevronRightIcon,
   ClockIcon,
@@ -35,6 +35,7 @@ import { hostedWaiting } from '@/features/quant-room/logic';
 import { questionHref } from '@/features/quiz/bank-logic';
 import { formatClock, plural } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { KeyLine } from './key-note';
 import {
   closedLabel,
   currentQuestion,
@@ -46,8 +47,14 @@ import {
   roundHeading,
 } from './logic';
 
+/** The round's clock, which stands still during a pause. */
+function useRoundNow() {
+  const { state } = usePad();
+  return roundNow(state.round?.pause, useNow());
+}
+
 function QuestionTimer({ q, className }: { q: QuantQuestionView; className?: string }) {
-  const now = useNow();
+  const now = useRoundNow();
   const c = questionClock(q, now);
   return (
     <span
@@ -79,7 +86,7 @@ function QuestionTimer({ q, className }: { q: QuantQuestionView; className?: str
 }
 
 function ClockBar({ q }: { q: QuantQuestionView }) {
-  const now = useNow();
+  const now = useRoundNow();
   const c = questionClock(q, now);
   return (
     <div className="space-y-1.5">
@@ -152,7 +159,11 @@ function Pending({ round }: { round: QuantRoundView }) {
       <span className="mb-3 flex size-10 items-center justify-center rounded-lg border border-border bg-surface-2 text-fg-subtle">
         <SparklesIcon className="size-5" aria-hidden />
       </span>
-      <p className="font-medium">The interviewer is about to start</p>
+      <p className="font-medium">
+        {state.interviewerAvailable
+          ? 'The interviewer is about to start'
+          : 'The interviewer cannot start yet'}
+      </p>
       <p className="mt-1 max-w-72 text-sm text-fg-muted">
         It says hello first. Then the first of {plural(round.total ?? 0, 'question')} appears here
         {each ? `, with about ${plural(each, 'minute')} for each` : ''}.
@@ -338,6 +349,7 @@ export function QuestionPanel({
         {current && !hosted && <QuestionTimer q={current} className="ml-auto" />}
       </header>
       <div className="stable-gutter min-h-0 flex-1 overflow-y-auto">
+        {!hosted && <KeyLine />}
         {hosted
           ? !current && <HostedWaiting round={round} />
           : round.phase === 'pending' && <Pending round={round} />}

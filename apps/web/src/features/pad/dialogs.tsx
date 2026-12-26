@@ -34,6 +34,7 @@ import { soloDetail } from '@/features/problem/logic';
 import { isHosted, roundProgress } from '@/features/quant-pad/logic';
 import { hostedEndNote } from '@/features/quant-room/logic';
 import { formatDuration } from '@/lib/format';
+import { serverNow } from '@/lib/server-clock';
 import { cn } from '@/lib/utils';
 import {
   type EditorSettings,
@@ -531,7 +532,7 @@ export function EndDialog({
   const [busy, setBusy] = useState(false);
   const elapsed = state.pad.clockWaiting
     ? 0
-    : (Date.now() - Date.parse(state.pad.startedAt)) / 1000;
+    : (serverNow() - Date.parse(state.pad.startedAt)) / 1000;
   const submissions = state.runs.filter((r) => r.mode === 'submit' && r.status === 'finished');
   const lastSubmit = submissions.at(-1);
   const accepted = submissions.some((r) => r.verdict === 'accepted');

@@ -29,6 +29,7 @@ import { soloDetail, soloHome } from '@/features/problem/logic';
 import { hostOf } from '@/features/room/logic';
 import { RenameRoomDialog } from '@/features/room/rename-dialog';
 import { formatTimeOfDay } from '@/lib/format';
+import { serverNow } from '@/lib/server-clock';
 import { useSessionEnded } from '@/lib/session';
 import { storage } from '@/lib/storage';
 import { interviewsHref } from '@/lib/track';
@@ -38,7 +39,7 @@ import { SharePopover } from './dialogs';
 import { People } from './people';
 import { usePad, useSaveState } from './session';
 import { StageChip, useStage } from './stage';
-import { clockNews, timerView } from './timer';
+import { clockNews, padNow, timerView } from './timer';
 
 function endLabel(state: Parameters<typeof soloDetail>[0], hasNext: boolean | undefined) {
   if (hasNext) return 'End stage';
@@ -46,9 +47,9 @@ function endLabel(state: Parameters<typeof soloDetail>[0], hasNext: boolean | un
 }
 
 export function useNow(intervalMs = 1000) {
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(serverNow);
   useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), intervalMs);
+    const t = setInterval(() => setNow(serverNow()), intervalMs);
     return () => clearInterval(t);
   }, [intervalMs]);
   return now;
@@ -61,7 +62,7 @@ function Timer() {
   useEffect(() => setHidden(storage.get('ipp:timer-hidden', false)), []);
   const { pad } = state;
   const ended = pad.status === 'ended';
-  const clock = timerView(pad, now);
+  const clock = timerView(pad, state.round ? padNow(state.round, now) : now);
   const { over, warn, left } = clock;
   const waiting = !ended && Boolean(pad.clockWaiting);
   const before = useRef<number | null>(null);

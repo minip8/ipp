@@ -51,6 +51,7 @@ import { AiKeyPrompt } from '@/features/ai-key/ai-key-prompt';
 import { providerLabel, rejectedTitle } from '@/features/ai-key/logic';
 import { ModelPicker } from '@/features/ai-key/model-picker';
 import { ManageKeyDialog } from '@/features/ai-key/saved-key-line';
+import { KeyNote } from '@/features/quant-pad/key-note';
 import { formatTimeOfDay, humanize } from '@/lib/format';
 import { useAiKey } from '@/lib/queries';
 import { cn } from '@/lib/utils';
@@ -412,9 +413,7 @@ function KeyNeeded() {
           {rejected
             ? 'The interviewer is paused: the AI provider rejected the pad owner’s API key.'
             : 'The interviewer joins once the pad owner adds their AI API key.'}{' '}
-          {quant
-            ? 'The round waits for it. You can still use the scratchpad and chat.'
-            : 'You can still code, run tests and chat.'}
+          {quant ? <KeyNote /> : 'You can still code, run tests and chat.'}
         </span>
       </p>
     );
@@ -429,11 +428,13 @@ function KeyNeeded() {
       dialogTitle={rejected ? 'Update your API key' : undefined}
       onSaved={() => setInterviewerKey('active')}
     >
-      {rejected
-        ? 'The interviewer is paused. Save a working key and it picks up from here.'
-        : quant
-          ? 'Add one and the round picks up from here. Your scratchpad and chat stay as they are.'
-          : 'Add one and it joins right away. Your code and chat stay as they are.'}
+      {quant ? (
+        <KeyNote />
+      ) : rejected ? (
+        'The interviewer is paused. Save a working key and it picks up from here.'
+      ) : (
+        'Add one and it joins right away. Your code and chat stay as they are.'
+      )}
     </AiKeyPrompt>
   );
 }

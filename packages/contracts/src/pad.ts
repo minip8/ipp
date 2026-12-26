@@ -355,6 +355,8 @@ export const PadDetail = z.object({
   round: QuantRoundView.nullable().default(null),
   interview: PadInterview.nullable().default(null),
   feedback: PadFeedback.nullable().default(null),
+  /** The server's time as it answered, to judge the clocks above by. */
+  now: IsoDate.optional(),
 });
 export type PadDetail = z.infer<typeof PadDetail>;
 

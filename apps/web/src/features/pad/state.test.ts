@@ -251,6 +251,8 @@ describe('quant rounds', () => {
     total: 3,
     phase: questions === 0 ? 'pending' : 'asking',
     version,
+    pause: null,
+    pausedMs: 0,
     questions: Array.from({ length: questions }, (_, index) => ({
       index,
       topic: 'probability',

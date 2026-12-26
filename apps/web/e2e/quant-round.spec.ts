@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { ACTIVE_PAD_ID, ENDED_PAD_ID, uuid } from './fixtures';
+import { ACTIVE_PAD_ID, aiKeyStatus, ENDED_PAD_ID, uuid } from './fixtures';
 import { LINES, QUANT_ENDED_PAD_ID, QUANT_PAD_ID, ROUND_BANK } from './fixtures-quant-round';
 import { setup } from './helpers';
 import type { MockBackend } from './mock-api';
@@ -583,5 +583,73 @@ test.describe('formats kept apart', () => {
     await page.goto('/software/interviews?view=history');
     await expect(table.getByRole('row').filter({ hasText: 'LRU Cache' })).toContainText('Python');
     await expect(table.getByRole('row').filter({ hasText: 'Trader quant round' })).toHaveCount(0);
+  });
+});
+
+const QUANT_WAITING_ID = '7c1f3a52-0000-4000-8000-00000000a001';
+
+test.describe('the clock', () => {
+  test('is the server’s, whatever the device says', async ({ page }) => {
+    await page.addInitScript(() => {
+      const real = Date.now.bind(Date);
+      Date.now = () => real() + 8 * 60_000;
+    });
+    await openQuantPad(page);
+    const timer = page.getByTestId('question-timer').first();
+    await expect(timer).toHaveText(/^[3-7]:\d\d$/);
+    await expect(page.getByTestId('timer')).toHaveText(/^2\d:\d\d$/);
+  });
+
+  for (const [name, width] of [
+    ['a desktop', 1440],
+    ['a phone', 390],
+  ] as const)
+    test(`stands still while the key is rejected, and says so, on ${name}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      const b = await openQuantPad(page);
+      const timer = page.getByTestId('question-timer').first();
+      b.quant.clock(QUANT_PAD_ID, 'pause');
+      b.setKey(aiKeyStatus('rejected'));
+      await expect(page.getByTestId('ai-key-prompt')).toContainText('The clock has stopped');
+      const [question, round] = [
+        await timer.textContent(),
+        await page.getByTestId('timer').textContent(),
+      ];
+      await page.waitForTimeout(2_500);
+      await expect(timer).toHaveText(question ?? '');
+      await expect(page.getByTestId('timer')).toHaveText(round ?? '');
+      if (width < 1024) await page.getByTestId('question-strip').click();
+      const line = page.getByTestId('question-key-needed');
+      await expect(line).toContainText('goes on by itself in 10 minutes');
+      await expect(line.getByRole('button', { name: 'Update key' })).toBeVisible();
+      await page.screenshot({ path: `e2e/.screens/quant-key-${width}.png` });
+
+      b.quant.clock(QUANT_PAD_ID, 'resume');
+      b.setKey(aiKeyStatus('missing'));
+      await expect(line).toContainText('The clock keeps running');
+      await expect(page.getByTestId('question-timer').first()).not.toHaveText(question ?? '');
+    });
+
+  test('a round that waits for a key says so, not that it is about to start', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const b = await setup(page, (x) => {
+      x.quant.autoStart = false;
+      x.setKey(aiKeyStatus('rejected'));
+      x.quant.seed({
+        id: QUANT_WAITING_ID,
+        path: 'trader',
+        durationMin: 30,
+        startedAt: new Date(Date.now() - 100_000).toISOString(),
+        script: [{ at: 2, step: { type: 'pause' } }],
+      });
+    });
+    await page.goto(`/pads/${QUANT_WAITING_ID}`);
+    await expect(page.getByTestId('timer')).toHaveText('29:58');
+    await page.getByRole('tab', { name: 'Question' }).click();
+    await expect(page.getByTestId('round-pending')).toContainText('cannot start yet');
+    await expect(page.getByTestId('question-key-needed')).toContainText('with all its time');
+    await page.screenshot({ path: 'e2e/.screens/quant-key-pending.png' });
+    b.setKey(aiKeyStatus('active'));
+    await expect(page.getByTestId('question-key-needed')).toHaveCount(0);
   });
 });

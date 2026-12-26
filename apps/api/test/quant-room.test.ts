@@ -296,6 +296,8 @@ describe('creating a quant room', () => {
     const detail = PadDetail.parse((await host.get(`/api/pads/${id}`)).json);
     expect(detail.round).toEqual({
       mode: 'hosted',
+      pause: null,
+      pausedMs: 0,
       path: null,
       subject: 'quant',
       total: null,

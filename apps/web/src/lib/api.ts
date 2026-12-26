@@ -93,6 +93,7 @@ import {
   RecordedResponse,
   TimedQuizAttempt,
 } from './schemas';
+import { noteServerTime } from './server-clock';
 import { sessionEnded } from './session';
 
 export class ApiRequestError extends Error {
@@ -264,7 +265,12 @@ export const api = {
   pads: () => request('/pads', z.array(PadSummary)),
   /** All of them, however old. */
   padsOnProblem: (slug: string) => request(`/pads${qs({ problem: slug })}`, z.array(PadSummary)),
-  pad: (id: string) => request(`/pads/${id}`, PadDetail),
+  pad: async (id: string) => {
+    const sentAt = Date.now();
+    const detail = await request(`/pads/${id}`, PadDetail);
+    noteServerTime(detail.now, sentAt, Date.now());
+    return detail;
+  },
   updatePad: (id: string, body: UpdatePadRequest) =>
     request(`/pads/${id}`, Pad, { method: 'PATCH', body }),
   endPad: (id: string) => request(`/pads/${id}/end`, Pad, { method: 'POST' }),

@@ -467,6 +467,7 @@ export function padRoutes(ctx: Ctx) {
       round,
       interview,
       feedback: pad.status === 'ended' ? pad.feedback : null,
+      now: new Date().toISOString(),
     };
     return c.json(detail);
   });
