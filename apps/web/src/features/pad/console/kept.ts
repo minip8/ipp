@@ -3,11 +3,12 @@ import { CAPS, type CustomTest } from '@ipp/contracts';
 import { storage } from '@/lib/storage';
 import type { DraftTest } from './custom-tests';
 
-const draftsKey = (padId: string) => `ipp:custom-tests:${padId}`;
-export const loadDrafts = (padId: string): DraftTest[] =>
-  storage.get<DraftTest[]>(draftsKey(padId), []).slice(0, CAPS.customTests);
-export const saveDrafts = (padId: string, drafts: DraftTest[]) =>
-  storage.set(draftsKey(padId), drafts.slice(0, CAPS.customTests));
+const draftsKey = (padId: string, problem: string | null = null) =>
+  `ipp:custom-tests:${padId}${problem ? `:${problem}` : ''}`;
+export const loadDrafts = (padId: string, problem: string | null): DraftTest[] =>
+  storage.get<DraftTest[]>(draftsKey(padId, problem), []).slice(0, CAPS.customTests);
+export const saveDrafts = (padId: string, problem: string | null, drafts: DraftTest[]) =>
+  storage.set(draftsKey(padId, problem), drafts.slice(0, CAPS.customTests));
 
 const stdinKey = (padId: string) => `ipp:stdin:${padId}`;
 export const loadStdin = (padId: string) => storage.get(stdinKey(padId), '');

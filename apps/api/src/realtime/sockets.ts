@@ -1,15 +1,15 @@
 import type { Duplex } from 'node:stream';
-import { padMembers } from '@ipp/db';
+import { type PadRole, padMembers } from '@ipp/db';
 import { and, eq } from '@ipp/db/orm';
 import type { WebSocket, WebSocketServer } from 'ws';
 import type { Ctx } from '../context';
 
-async function isMember(ctx: Ctx, padId: string, userId: string): Promise<boolean> {
+export async function memberRole(ctx: Ctx, padId: string, userId: string): Promise<PadRole | null> {
   const [member] = await ctx.db
     .select({ role: padMembers.role })
     .from(padMembers)
     .where(and(eq(padMembers.padId, padId), eq(padMembers.userId, userId)));
-  return member !== undefined;
+  return member?.role ?? null;
 }
 
 /**
@@ -23,7 +23,7 @@ export async function closeIfRemoved(
   close: (code: number, reason: string) => void,
 ): Promise<void> {
   try {
-    if (!(await isMember(ctx, padId, userId))) close(4404, 'pad-deleted');
+    if (!(await memberRole(ctx, padId, userId))) close(4404, 'pad-deleted');
   } catch (err) {
     // Unknown: let the browser connect again.
     ctx.log.error({ err, padId }, 'checking a new socket failed');
@@ -45,7 +45,7 @@ export async function admitMember(
   };
   const claims = await ctx.tickets.redeem(ticket);
   if (!claims || claims.padId !== padId) return reject(401, 'Unauthorized');
-  return (await isMember(ctx, padId, claims.userId)) ? claims.userId : reject(403, 'Forbidden');
+  return (await memberRole(ctx, padId, claims.userId)) ? claims.userId : reject(403, 'Forbidden');
 }
 
 /** Drops sockets whose peer went away without closing. */

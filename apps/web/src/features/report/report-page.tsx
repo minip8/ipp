@@ -109,6 +109,7 @@ function reportDeleteTarget(d: PadDetail): DeleteTarget | null {
     status: d.pad.status,
     role: d.role,
     solo: soloDetail(d),
+    ...(d.pad.kind === 'room' ? { room: d.pad.format } : {}),
   };
 }
 
@@ -209,7 +210,7 @@ export function ReportPage({ id }: { id: string }) {
                   </Button>
                 }
               >
-                Reports are visible to the people who took part in the interview.
+                It may have been deleted, or it belongs to someone else.
               </EmptyState>
             ) : (
               <ErrorState error={pad.error} onRetry={() => pad.refetch()} />
@@ -313,8 +314,17 @@ export function ReportPage({ id }: { id: string }) {
 
           {hostOnly ? (
             <Card className="mt-6">
-              <EmptyState icon={LockIcon} title="This report is for the interviewer">
-                Only the person who hosted this interview can open its report.
+              <EmptyState
+                icon={LockIcon}
+                title="This report is for the interviewer"
+                action={
+                  <Button asChild size="sm">
+                    <Link href={`/pads/${id}`}>Open the pad</Link>
+                  </Button>
+                }
+              >
+                Only the person who hosted this interview can open its report. You can still read
+                the pad.
               </EmptyState>
             </Card>
           ) : !ended ? (

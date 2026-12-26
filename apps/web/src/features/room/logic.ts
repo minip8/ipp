@@ -2,18 +2,26 @@ import {
   cleanName,
   GUEST_NAME_MAX,
   type Message,
+  type Pad,
   type PadMember,
   type Run,
+  type ServerEvent,
   type SolutionReview,
 } from '@ipp/contracts';
+import { LANG_LABEL } from '@/components/domain';
 
 export const cleanGuestName = (raw: string) => cleanName(raw).slice(0, GUEST_NAME_MAX);
 
-export const candidatesOf = (members: PadMember[]) => members.filter((m) => m.role !== 'owner');
+export const candidatesOf = (members: PadMember[]) =>
+  members.filter((m) => m.role !== 'owner' && !m.observer);
 export const hostOf = (members: PadMember[]) => members.find((m) => m.role === 'owner');
 
-export function authorName(m: Pick<Message, 'role' | 'userId'>, members: PadMember[]): string {
+export function authorName(
+  m: Pick<Message, 'role' | 'userId' | 'observer'>,
+  members: PadMember[],
+): string {
   const known = m.userId ? members.find((x) => x.userId === m.userId) : undefined;
+  if (m.observer) return known ? `${known.name} (observer)` : 'Observer';
   if (known) return known.name;
   return m.role === 'interviewer' ? 'Interviewer' : 'Candidate';
 }
@@ -40,6 +48,7 @@ export type Person = {
   userId: string;
   name: string;
   owner: boolean;
+  observer?: boolean;
   here: boolean;
   color?: string;
 };
@@ -56,6 +65,7 @@ export function peopleOf(members: PadMember[], here: Present[], me: string): Per
     userId: m.userId,
     name: m.name,
     owner: m.role === 'owner',
+    observer: m.observer,
     here: m.userId === me || open.has(m.userId),
     color: open.get(m.userId)?.color,
   }));
@@ -154,6 +164,30 @@ export const REVIEW_VERDICT: Record<SolutionReview['verdict'], { label: string; 
   incomplete: { label: 'Not finished', tone: 'warn' },
   unclear: { label: 'Cannot tell', tone: 'neutral' },
 };
+
+/** A review as a paragraph of the host's notes, which is where one outlives the page. */
+export function reviewNote(title: string, r: SolutionReview, question: string | null): string {
+  return [
+    `AI review of ${title} (${LANG_LABEL[r.language]}): ${REVIEW_VERDICT[r.verdict].label}. ${r.summary}`,
+    question && r.answer ? `${question} ${r.answer}` : '',
+    ...r.issues.map((x) => `- ${x}`),
+    r.complexity ? `Complexity: ${r.complexity}` : '',
+    ...r.followUps.map((x) => `To ask: ${x}`),
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
+/** Someone else switched the language, which swaps the file for everyone. */
+export function languageNews(
+  pad: { me: string; members: PadMember[]; pad: Pick<Pad, 'language'> },
+  event: ServerEvent,
+): string | null {
+  if (event.type !== 'pad.updated' || !event.by || event.by === pad.me) return null;
+  if (event.pad.language === pad.pad.language) return null;
+  const who = pad.members.find((m) => m.userId === event.by)?.name ?? 'Someone';
+  return `${who} switched to ${LANG_LABEL[event.pad.language]}`;
+}
 
 /**
  * The runs made on the pad's current problem. A room's host can change the problem; results of

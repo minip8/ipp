@@ -17,6 +17,10 @@ A **single instance** is assumed: pad rooms, collab documents and interviewer st
 - Host-only data (notes, solutions, `host_notes`, the AI review, the report, a quant room's
   verdicts, hint ladders and queue) never goes in `PadDetail`, the shared Yjs document or a
   broadcast event. It leaves only through `GET …/host` and `…/host/round/*`, behind `roomForHost`.
+- Three kinds of people: the host (`owner`), candidates (`collaborator`) and observers, who watch and
+  chat. A route that changes the pad takes `padForParticipant`; what is about the candidate (telemetry,
+  the clock, feedback, message counts, the AI's transcript) must leave observers out. The browser is
+  sent an observer as a `collaborator` marked `observer` (`roleView`).
 - While a quant room is active, quiz routes that reveal answers refuse its candidate
   (`refuseDuringQuantInterview`). A new route that reveals answers must too.
 

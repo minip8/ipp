@@ -318,7 +318,7 @@ export const CodeEditor = forwardRef<
     editor?.updateOptions({
       readOnly,
       domReadOnly: readOnly,
-      readOnlyMessage: { value: 'This interview has ended. The code is read-only.' },
+      readOnlyMessage: { value: 'You can read this code, not change it.' },
     });
   }, [editor, readOnly]);
 

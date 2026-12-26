@@ -57,6 +57,7 @@ export type PadState = {
    */
   round: QuantRoundView | null;
   feedback: PadDetail['feedback'];
+  next: PadDetail['next'];
   /**
    * While the pad is being fetched again: the changes made meanwhile that replace a value instead
    * of adding to a list. The answer may be older than they are, so they are applied again over it.
@@ -76,6 +77,7 @@ type SettingEvent = Extract<
       | 'pad.updated'
       | 'pad.problem'
       | 'pad.feedback'
+      | 'pad.next'
       | 'member.joined'
       | 'member.left'
       | 'interviewer.status';
@@ -123,6 +125,7 @@ export function initPadState(detail: PadDetail, me: string): PadState {
     serverError: null,
     round: detail.round ?? null,
     feedback: detail.feedback,
+    next: detail.next,
     since: null,
   };
 }
@@ -131,6 +134,7 @@ const SETTING_EVENTS = new Set<ServerEvent['type']>([
   'pad.updated',
   'pad.problem',
   'pad.feedback',
+  'pad.next',
   'member.joined',
   'member.left',
   'interviewer.status',
@@ -158,6 +162,7 @@ function catchUp(state: PadState, detail: PadDetail): PadState {
     interviewerPaused: detail.interviewerPaused,
     round: detail.round ? newerRound(state.round, detail.round) : state.round,
     feedback: detail.feedback,
+    next: detail.next,
     since: null,
   };
   for (const a of state.since ?? []) next = padReducer(next, a);
@@ -300,6 +305,12 @@ export function padReducer(state: PadState, action: PadAction): PadState {
   }
 }
 
+const keepLinks = (pad: Pad, had: Pad): Pad => ({
+  ...pad,
+  shareToken: pad.shareToken ?? had.shareToken,
+  observerToken: pad.observerToken ?? had.observerToken,
+});
+
 function applyEvent(state: PadState, ev: ServerEvent): PadState {
   switch (ev.type) {
     case 'run.created':
@@ -377,14 +388,14 @@ function applyEvent(state: PadState, ev: ServerEvent): PadState {
     case 'pad.updated':
       return {
         ...state,
-        // Sent only to the host, and only when it changed.
-        pad: { ...ev.pad, shareToken: ev.pad.shareToken ?? state.pad.shareToken },
+        // Sent only to the host, and only when they changed.
+        pad: keepLinks(ev.pad, state.pad),
         interviewerModel: modelFor(ev.pad, state.interviewerModel),
       };
     case 'pad.problem':
       return {
         ...state,
-        pad: { ...ev.pad, shareToken: state.pad.shareToken },
+        pad: keepLinks(ev.pad, state.pad),
         problem: ev.problem,
       };
     case 'member.joined':
@@ -394,6 +405,8 @@ function applyEvent(state: PadState, ev: ServerEvent): PadState {
           ? state.members.map((m) => (m.userId === ev.member.userId ? ev.member : m))
           : [...state.members, ev.member],
       };
+    case 'pad.next':
+      return { ...state, next: ev.next };
     case 'pad.feedback':
       return { ...state, feedback: ev.feedback };
     case 'member.left':

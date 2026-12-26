@@ -715,6 +715,7 @@ describe('host only', () => {
       problem: null,
       notes: 'Strong start. Missed duplicates.',
       notesVersion: 1,
+      used: ['two-sum'],
       round: null,
     });
   });

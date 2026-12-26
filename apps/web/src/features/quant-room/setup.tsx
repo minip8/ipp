@@ -31,6 +31,7 @@ import { FieldHint, Input, Label } from '@/components/ui/input';
 import { Segmented } from '@/components/ui/segmented';
 import { Spinner } from '@/components/ui/spinner';
 import { ROOM_NAME_MAX } from '@/features/room/logic';
+import { FollowNote, useFollowedRoom } from '@/features/room/next-room';
 import { api } from '@/lib/api';
 import { plural } from '@/lib/format';
 import { isOpening, qk } from '@/lib/queries';
@@ -182,6 +183,7 @@ export function QuantRoomSetup({
   const qc = useQueryClient();
   const ids = { dur: useId(), name: useId() };
   const [name, setName] = useState('');
+  const followed = useFollowedRoom();
   const bank = usePublicBank();
   const [query, setQuery] = useState<BankQuery>(() =>
     track ? { ...NO_BANK_FILTERS, track } : NO_BANK_FILTERS,
@@ -229,6 +231,7 @@ export function QuantRoomSetup({
         durationMin,
         ...(queued.length ? { queue: queued } : {}),
         ...(name.trim() ? { title: name.trim() } : {}),
+        ...(followed ? { follows: followed.id } : {}),
       }),
     onSuccess: (pad) => {
       forgetSetup();
@@ -362,6 +365,7 @@ export function QuantRoomSetup({
           )}
         </div>
         <div className="space-y-5 p-4">
+          <FollowNote room={followed} />
           <div className="space-y-1.5">
             <Label id={ids.dur}>Clock</Label>
             <Segmented

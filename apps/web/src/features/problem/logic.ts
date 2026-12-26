@@ -30,8 +30,9 @@ export const attemptsOn = (pads: readonly PadSummary[], slug: string) =>
 export const resumable = (attempts: readonly PadSummary[]): PadSummary | null =>
   attempts.find((p) => p.solo && p.status === 'active' && p.role === 'owner') ?? null;
 
-export function attemptLabel(p: Pick<PadSummary, 'solo' | 'kind' | 'role'>): string {
+export function attemptLabel(p: Pick<PadSummary, 'solo' | 'kind' | 'role' | 'observer'>): string {
   if (p.solo) return 'On your own';
+  if (p.kind === 'room' && p.observer) return 'Watched interview';
   if (p.kind === 'room') return p.role === 'owner' ? 'Hosted interview' : 'Interview as candidate';
   return 'Interview';
 }

@@ -5,7 +5,7 @@ import { Hono } from 'hono';
 import type { Ctx } from '../context';
 import { type Env, parseBody, requireUser } from '../http/app';
 import { conflict, notFound } from '../http/errors';
-import { padForMember, wrongFormat } from '../pads/service';
+import { padForParticipant, wrongFormat } from '../pads/service';
 import { toPublicRun } from '../runs/redact';
 import { storedRun } from '../views';
 
@@ -14,7 +14,7 @@ export function runRoutes(ctx: Ctx) {
 
   r.post('/pads/:id/runs', async (c) => {
     const user = requireUser(c);
-    const { pad } = await padForMember(ctx, c.req.param('id'), user.id);
+    const { pad } = await padForParticipant(ctx, c.req.param('id'), user.id);
     if (pad.format === 'quant') throw wrongFormat('code to run');
     if (pad.status !== 'active') throw conflict('pad_ended', 'This pad has ended');
     const body = await parseBody(c, CreateRunRequest);
@@ -49,7 +49,7 @@ export function runRoutes(ctx: Ctx) {
   r.post('/runs/:id/cancel', async (c) => {
     const user = requireUser(c);
     const run = await runForMember(c.req.param('id'), user.id);
-    const { pad } = await padForMember(ctx, run.padId, user.id);
+    const { pad } = await padForParticipant(ctx, run.padId, user.id);
     if (pad.status !== 'active') throw conflict('pad_ended', 'This pad has ended');
     const now = await ctx.runs.cancel(run.id);
     if (!now) throw notFound('Run');

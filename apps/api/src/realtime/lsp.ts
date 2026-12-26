@@ -5,7 +5,7 @@ import { pads } from '@ipp/db';
 import { eq } from '@ipp/db/orm';
 import { WebSocket, WebSocketServer } from 'ws';
 import type { Ctx } from '../context';
-import { admitMember, closeIfRemoved, startHeartbeat } from './sockets';
+import { admitMember, closeIfRemoved, memberRole, startHeartbeat } from './sockets';
 
 const MAX_REQUEST_BYTES = 512 * 1024;
 const MAX_ANSWER_BYTES = 4 * 1024 * 1024;
@@ -38,9 +38,11 @@ export class LspGateway {
       .select({ status: pads.status, format: pads.format })
       .from(pads)
       .where(eq(pads.id, padId));
+    // It is for writing code, which an observer does not.
+    const writes = (await memberRole(this.ctx, padId, userId)) !== 'observer';
     const path = this.ctx.config.lspSocket;
     this.wss.handleUpgrade(req, socket, head, (ws) => {
-      if (!path || pad?.status !== 'active' || pad.format !== 'coding')
+      if (!path || !writes || pad?.status !== 'active' || pad.format !== 'coding')
         return ws.close(LSP_CLOSE.unavailable);
       this.padOf.set(ws, padId);
       this.claimSlot(ws, userId);

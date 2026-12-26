@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { AiKeyState, InterviewerModel, InterviewerPause } from './ai';
 import { Id, Language } from './common';
 import { JudgeProgress } from './judge';
-import { Message, Pad, PadFeedback, PadMember } from './pad';
+import { Message, NextRoom, Pad, PadFeedback, PadMember } from './pad';
 import { ProblemDetail } from './problem';
 import { QuantRoundView } from './quant-round';
 import { Run } from './run';
@@ -31,12 +31,18 @@ export const ServerEvent = z.discriminatedUnion('type', [
     /** Absent: unchanged. */
     paused: InterviewerPause.nullable().optional(),
   }),
-  z.object({ type: z.literal('pad.updated'), pad: Pad }),
+  z.object({
+    type: z.literal('pad.updated'),
+    pad: Pad,
+    /** Who changed the language, when that is what changed. */
+    by: z.string().optional(),
+  }),
   z.object({ type: z.literal('pad.problem'), pad: Pad, problem: ProblemDetail.nullable() }),
   /** Someone new, or a member whose name changed. */
   z.object({ type: z.literal('member.joined'), member: PadMember }),
   z.object({ type: z.literal('member.left'), userId: z.string() }),
   z.object({ type: z.literal('pad.feedback'), feedback: PadFeedback }),
+  z.object({ type: z.literal('pad.next'), next: NextRoom }),
   z.object({ type: z.literal('round.updated'), round: QuantRoundView }),
   z.object({ type: z.literal('error'), code: z.string(), message: z.string() }),
   z.object({ type: z.literal('pong') }),

@@ -149,9 +149,20 @@ function JoinRoom({ token, invite, me }: { token: string; invite: InviteInfo; me
     );
   const valid = Boolean(account) || cleanGuestName(name).length > 0;
   return (
-    <Shell title={`${invite.hostName} invited you to an interview`}>
+    <Shell
+      title={
+        invite.observer
+          ? `${invite.hostName} invited you to watch an interview`
+          : `${invite.hostName} invited you to an interview`
+      }
+    >
       <p className="mt-2 text-sm text-fg-muted">
-        {invite.format === 'quant' ? (
+        {invite.observer ? (
+          <>
+            You&apos;ll join as an observer: you see everything as it happens and can chat, but not
+            type or run code. The others see that you are there.
+          </>
+        ) : invite.format === 'quant' ? (
           <>
             You&apos;ll share a scratchpad, a whiteboard and a chat with {invite.hostName}. They see
             what you write as you go, and the report notes when you leave the tab.
@@ -186,7 +197,11 @@ function JoinRoom({ token, invite, me }: { token: string; invite: InviteInfo; me
               autoCapitalize="words"
               enterKeyHint="go"
               autoFocus
-              placeholder="As your interviewer should see it"
+              placeholder={
+                invite.observer
+                  ? 'As the others should see it'
+                  : 'As your interviewer should see it'
+              }
             />
           </div>
         )}
@@ -199,7 +214,11 @@ function JoinRoom({ token, invite, me }: { token: string; invite: InviteInfo; me
           disabled={!valid || join.isPending || wait > 0}
         >
           {join.isPending ? <Spinner /> : null}
-          {wait > 0 ? `Try again in ${wait}s` : 'Join the interview'}
+          {wait > 0
+            ? `Try again in ${wait}s`
+            : invite.observer
+              ? 'Join as an observer'
+              : 'Join the interview'}
           {!join.isPending && wait === 0 && <ArrowRightIcon />}
         </Button>
         {!account && (

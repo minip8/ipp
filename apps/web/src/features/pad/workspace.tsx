@@ -35,6 +35,7 @@ import { soloDetail, soloHome } from '@/features/problem/logic';
 import { RoomAnnouncements } from '@/features/room/announcements';
 import { ChangeProblemDialog } from '@/features/room/change-problem-dialog';
 import { InviteBanner } from '@/features/room/invite-banner';
+import { useProblemNews } from '@/features/room/problem-news';
 import { RoomSidePanel } from '@/features/room/side-panel';
 import { cn } from '@/lib/utils';
 import { type ChatHandle, ChatPanel } from './chat-panel';
@@ -292,7 +293,7 @@ export function Workspace() {
   const { state, readOnly, collab, startRun, setLanguage, telemetry, running, busyMode } = pad;
   const router = useRouter();
   const settings = useEditorSettings();
-  const cs = useConsoleState(state.pad.id);
+  const cs = useConsoleState(state.pad.id, pad.isRoom ? state.pad.problemSlug : null);
   const editorRef = useRef<EditorHandle>(null);
   const chatRef = useRef<ChatHandle>(null);
   const problemPanel = useSidePanel();
@@ -440,6 +441,7 @@ export function Workspace() {
   );
 
   useBlurTelemetry();
+  useProblemNews(() => (compact ? setPane('problem') : problemPanel.show()));
   const problemSlug = state.pad.problemSlug;
   // biome-ignore lint/correctness/useExhaustiveDependencies: the history of one problem's code must not be undone into another's
   useEffect(() => {
