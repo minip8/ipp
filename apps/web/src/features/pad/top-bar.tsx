@@ -138,14 +138,15 @@ function Timer() {
 }
 
 function Connection() {
-  const { socketStatus, collabStatus, socketRetryInMs, reconnect } = usePad();
+  const { state, socketStatus, collabStatus, socketRetryInMs, reconnect } = usePad();
+  const quant = state.pad.format === 'quant';
   const unsaved = useSaveState() === 'unsaved';
   const signedOut = useSessionEnded();
   const editorDown = collabStatus === 'disconnected';
   const denied = socketStatus === 'offline' || collabStatus === 'denied';
   if (socketStatus === 'open' && collabStatus === 'connected') {
     return (
-      <Tooltip label="Connected. Code and chat are live.">
+      <Tooltip label={`Connected. ${quant ? 'Scratchpad' : 'Code'} and chat are live.`}>
         <span
           className="flex size-7 items-center justify-center"
           role="status"
@@ -169,9 +170,11 @@ function Connection() {
       : denied
         ? `You no longer have access to this pad.${unsaved ? ' Your last edits are not saved: copy them before you leave.' : ''}`
         : editorDown && socketStatus === 'open'
-          ? 'The editor is reconnecting. Keep typing; your changes sync when it is back.'
+          ? `The ${quant ? 'scratchpad' : 'editor'} is reconnecting. Keep typing; your changes sync when it is back.`
           : socketStatus !== 'open' && !editorDown
-            ? 'Chat and run results are reconnecting.'
+            ? quant
+              ? 'The chat and the questions are reconnecting.'
+              : 'Chat and run results are reconnecting.'
             : 'Reconnecting. Keep typing; your changes sync when the connection is back.';
   return (
     <Tooltip

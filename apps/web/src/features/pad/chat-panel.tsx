@@ -19,6 +19,7 @@ import {
   type ComponentType,
   createContext,
   forwardRef,
+  type ReactNode,
   useContext,
   useImperativeHandle,
   useMemo,
@@ -51,7 +52,6 @@ import { AiKeyPrompt } from '@/features/ai-key/ai-key-prompt';
 import { providerLabel, rejectedTitle } from '@/features/ai-key/logic';
 import { ModelPicker } from '@/features/ai-key/model-picker';
 import { ManageKeyDialog } from '@/features/ai-key/saved-key-line';
-import { KeyNote } from '@/features/quant-pad/key-note';
 import { formatTimeOfDay, humanize } from '@/lib/format';
 import { useAiKey } from '@/lib/queries';
 import { cn } from '@/lib/utils';
@@ -395,10 +395,9 @@ function ModelDialog({
 }
 
 /** Shown instead of the interviewer while the pad owner has no usable API key. */
-function KeyNeeded() {
+function KeyNeeded({ note }: { note?: ReactNode }) {
   const { state, setInterviewerKey } = usePad();
   const rejected = state.interviewerKey === 'rejected';
-  const quant = state.pad.format === 'quant';
   const own = useAiKey(state.role === 'owner');
   if (state.role !== 'owner')
     return (
@@ -413,7 +412,7 @@ function KeyNeeded() {
           {rejected
             ? 'The interviewer is paused: the AI provider rejected the pad owner’s API key.'
             : 'The interviewer joins once the pad owner adds their AI API key.'}{' '}
-          {quant ? <KeyNote /> : 'You can still code, run tests and chat.'}
+          {note ?? 'You can still code, run tests and chat.'}
         </span>
       </p>
     );
@@ -428,13 +427,10 @@ function KeyNeeded() {
       dialogTitle={rejected ? 'Update your API key' : undefined}
       onSaved={() => setInterviewerKey('active')}
     >
-      {quant ? (
-        <KeyNote />
-      ) : rejected ? (
-        'The interviewer is paused. Save a working key and it picks up from here.'
-      ) : (
-        'Add one and it joins right away. Your code and chat stay as they are.'
-      )}
+      {note ??
+        (rejected
+          ? 'The interviewer is paused. Save a working key and it picks up from here.'
+          : 'Add one and it joins right away. Your code and chat stay as they are.')}
     </AiKeyPrompt>
   );
 }
@@ -449,6 +445,10 @@ type ChatPanelProps = {
   lockInterviewer?: boolean;
   placeholder?: string;
   emptyState?: { title: string; body: string };
+  /** What the pad does without the interviewer, and once it is back. */
+  keyNote?: ReactNode;
+  /** Messages to send with one tap. */
+  quickReplies?: readonly { label: string; text: string }[];
 };
 
 export const ChatPanel = forwardRef<ChatHandle, ChatPanelProps>(function ChatPanel(
@@ -462,6 +462,8 @@ export const ChatPanel = forwardRef<ChatHandle, ChatPanelProps>(function ChatPan
       title: 'Your interviewer will join shortly',
       body: 'Ask clarifying questions here, and think out loud as you work. The interviewer reads your code as you type.',
     },
+    keyNote,
+    quickReplies = [],
   },
   ref,
 ) {
@@ -629,7 +631,7 @@ export const ChatPanel = forwardRef<ChatHandle, ChatPanelProps>(function ChatPan
           )}
         </div>
       ) : !state.interviewerAvailable && !readOnly ? (
-        <KeyNeeded />
+        <KeyNeeded note={keyNote} />
       ) : null}
 
       <div className="relative min-h-0 flex-1">
@@ -676,6 +678,26 @@ export const ChatPanel = forwardRef<ChatHandle, ChatPanelProps>(function ChatPan
       </div>
 
       {voiceOn && <VoiceBar voice={voice} />}
+
+      {!readOnly && available && quickReplies.length > 0 && (
+        <div className="-mb-1 flex shrink-0 gap-2 px-2.5 pt-1" data-testid="quick-replies">
+          {quickReplies.map((q) => (
+            <Button
+              key={q.label}
+              size="xs"
+              className="max-lg:h-9 max-lg:px-3"
+              title={q.text}
+              disabled={state.thinking || state.pending.length > 0}
+              onClick={() => {
+                sendChat(q.text);
+                toBottom();
+              }}
+            >
+              {q.label}
+            </Button>
+          ))}
+        </div>
+      )}
 
       {!readOnly && (
         <ChatComposer

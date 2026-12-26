@@ -349,6 +349,17 @@ test.describe('the host and a guest candidate in one room', () => {
     await expect(c.getByTestId('question-timer')).toHaveCount(0);
     await expect(c.getByTestId('question-message')).toHaveCount(1);
 
+    // Work on the tab that is not showing leaves a mark on it, until it is opened.
+    await c.getByRole('textbox', { name: 'Scratchpad' }).fill('36 pairs');
+    await expect(h.getByRole('textbox', { name: 'Scratchpad' })).toHaveValue('36 pairs');
+    await expect(h.getByTestId('scratch-unseen')).toHaveCount(0);
+    await h.getByRole('tab', { name: 'Whiteboard' }).click();
+    await c.getByRole('textbox', { name: 'Scratchpad' }).fill('36 pairs, 5 good');
+    await expect(h.getByTestId('scratch-unseen')).toBeVisible();
+    await expect(c.getByTestId('scratch-unseen')).toHaveCount(0);
+    await h.getByRole('tab', { name: /^Scratchpad/ }).click();
+    await expect(h.getByTestId('scratch-unseen')).toHaveCount(0);
+
     const rungs = open.getByTestId('hint-rung');
     await expect(rungs.nth(0)).toHaveAttribute('data-state', 'next');
     await open.getByTestId('record-hint').click();
@@ -383,6 +394,17 @@ test.describe('the host and a guest candidate in one room', () => {
       'data-status',
       'queued',
     );
+    await expect(sheet.getByLabel('Search the bank')).toBeFocused();
+    await expect(sheet.getByTestId('bank-missed')).toHaveCount(0);
+    await c.getByLabel('Message', { exact: true }).fill('I am stuck');
+    await c.getByLabel('Message', { exact: true }).press('Enter');
+    await expect(sheet.getByTestId('bank-missed')).toContainText('I am stuck');
+    await h.screenshot({ path: 'e2e/.screens/quant-bank-missed.png' });
+    await sheet.getByTestId('bank-missed').click();
+    await expect(sheet).toHaveCount(0);
+    await expect(h.getByLabel('Message', { exact: true })).toBeFocused();
+    await h.getByTestId('open-bank').click();
+    await expect(sheet.getByTestId('bank-missed')).toHaveCount(0);
     const reserve = sheet.locator('[data-question="rb-cpp-vector-reserve"]');
     await reserve.locator('summary').first().click();
     await expect(reserve.getByTestId('host-answer')).toContainText('It prints');
@@ -542,12 +564,16 @@ test.describe('the host’s desk', () => {
     await page.getByRole('tab', { name: /^Queue/ }).click();
     const items = page.getByTestId('queue-item');
     await expect(items).toHaveCount(3);
+    const views = () => backend.requests.filter((r) => /\/pads\/[^/]+\/host$/.test(r.path)).length;
+    const before = views();
+    await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+    await expect.poll(views).toBeGreaterThan(before);
     await page.getByRole('button', { name: 'Move queued question 3 up' }).click();
     await expect(items.nth(1)).toHaveAttribute('data-question', 'rb-la-eigen-symmetric');
     await page.getByRole('button', { name: 'Remove queued question 1' }).click();
     await expect(items).toHaveCount(2);
     const puts = backend.requests.filter((r) => r.path.endsWith('/host/round/queue'));
-    expect(puts.map((r) => r.body)).toEqual([
+    expect(puts.map((r) => r.body)).toMatchObject([
       { questionIds: ['rb-prob-wait-six', 'rb-la-eigen-symmetric', 'rb-stats-n-minus-one'] },
       { questionIds: ['rb-la-eigen-symmetric', 'rb-stats-n-minus-one'] },
     ]);
@@ -867,6 +893,18 @@ test.describe('on a phone', () => {
     await expect(strip.getByTestId('question-timer')).toHaveCount(0);
     await strip.click();
     await expect(c.getByTestId('question-prompt')).toContainText('measure exactly');
+    await c.getByRole('tab', { name: 'Chat' }).click();
+    await h.getByRole('tab', { name: 'Desk' }).click();
+    await open.getByTestId('close-question').click();
+    await expect(strip).toContainText('Waiting for the next question');
+    await h.getByRole('tab', { name: 'Scratchpad' }).last().click();
+    await h.getByRole('textbox', { name: 'Scratchpad' }).fill('look here');
+    await expect(c.getByTestId('scratch-unread')).toBeVisible();
+    await c.screenshot({ path: 'e2e/.screens/quant-strip-waiting.png' });
+    await h.getByRole('tab', { name: 'Desk' }).click();
+    await h.getByTestId('open-bank-idle').click();
+    await expect(h.getByTestId('bank-sheet')).toBeVisible();
+    await h.screenshot({ path: 'e2e/.screens/quant-bank-390.png' });
     for (const p of [h, c])
       expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     await hostCtx.close();

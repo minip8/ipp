@@ -12,7 +12,7 @@
  */
 import { HelpCircleIcon, MessagesSquareIcon, NotebookPenIcon } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Group, Panel, useDefaultLayout } from 'react-resizable-panels';
 import { settledMath } from '@/components/math-guard';
@@ -38,8 +38,10 @@ import { InviteBanner } from '@/features/room/invite-banner';
 import { RoomChat } from '@/features/room/room-chat';
 import { RoomSidePanel } from '@/features/room/side-panel';
 import { cn } from '@/lib/utils';
+import { KeyNote } from './key-note';
 import {
   clearQuantUnread,
+  currentQuestion,
   gameMoves,
   NO_QUANT_UNREAD,
   noteQuantActivity,
@@ -51,6 +53,11 @@ import { QuestionPanel, QuestionStrip } from './question-panel';
 import { Scratchpad } from './scratchpad';
 
 const storage = typeof window === 'undefined' ? undefined : window.localStorage;
+
+const QUICK_REPLIES = [
+  { label: 'Hint', text: 'Could I have a hint?' },
+  { label: 'Move on', text: 'I’d like to move on to the next question.' },
+];
 
 const ROOM_CHAT_EMPTY = {
   host: 'Everyone in the room sees what is written here, and the questions you ask. Your desk, notes and the AI second opinion stay with you.',
@@ -74,6 +81,7 @@ export function QuantWorkspace() {
   const paneRef = useRef(pane);
   paneRef.current = pane;
   const [unread, setUnread] = useState<QuantUnread>(NO_QUANT_UNREAD);
+  const [scratchUnseen, setScratchUnseen] = useState(false);
   const setPane = (p: QuantPane) => {
     setPaneState(p);
     setUnread((u) => clearQuantUnread(u, p));
@@ -105,11 +113,13 @@ export function QuantWorkspace() {
     panelIds: ['question', 'chat', 'scratch'],
   });
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: setPane only calls state setters
+  const focusChat = useCallback(() => {
+    if (compact) setPane('chat');
+    requestAnimationFrame(() => chatRef.current?.focus());
+  }, [compact]);
   useShortcuts({
-    focusChat: () => {
-      if (compact) setPane('chat');
-      requestAnimationFrame(() => chatRef.current?.focus());
-    },
+    focusChat,
     toggleMic: () => chatRef.current?.toggleMic(),
   });
 
@@ -130,7 +140,13 @@ export function QuantWorkspace() {
   ) : (
     <QuestionPanel onEnd={() => void endNow()} ending={ending} />
   );
-  const scratchContent = <Scratchpad />;
+  const scratchContent = (
+    <Scratchpad shown={!compact || pane === 'scratch'} onUnseen={setScratchUnseen} />
+  );
+  const strip = (
+    <QuestionStrip onOpen={() => setPane('question')} onEnd={() => void endNow()} ending={ending} />
+  );
+  const asking = state.round !== null && currentQuestion(state.round) !== null;
   const chatContent = isRoom ? (
     isHost ? (
       <RoomSidePanel
@@ -142,7 +158,7 @@ export function QuantWorkspace() {
       />
     ) : (
       <div className="flex h-full flex-col">
-        {compact && <QuestionStrip onOpen={() => setPane('question')} />}
+        {compact && strip}
         <div className="min-h-0 flex-1">
           <RoomChat ref={chatRef} Text={MathMarkdown} empty={ROOM_CHAT_EMPTY} />
         </div>
@@ -150,13 +166,15 @@ export function QuantWorkspace() {
     )
   ) : (
     <div className="flex h-full flex-col">
-      {compact && <QuestionStrip onOpen={() => setPane('question')} />}
+      {compact && strip}
       <div className="min-h-0 flex-1">
         <ChatPanel
           ref={chatRef}
           Text={MathMarkdown}
           streamingText={settledMath}
           lockInterviewer
+          keyNote={<KeyNote />}
+          quickReplies={asking ? QUICK_REPLIES : undefined}
           placeholder="Think out loud, or give your answer…"
           emptyState={{
             title: 'The interviewer is about to start',
@@ -244,7 +262,12 @@ export function QuantWorkspace() {
               Icon: HelpCircleIcon,
               mark: unread.question && { testId: 'question-unread', spoken: 'new question' },
             },
-            { id: 'scratch', label: 'Scratchpad', Icon: NotebookPenIcon },
+            {
+              id: 'scratch',
+              label: 'Scratchpad',
+              Icon: NotebookPenIcon,
+              mark: scratchUnseen && { testId: 'scratch-unread', spoken: 'new work' },
+            },
             {
               id: 'chat',
               label: isHost ? 'Chat & notes' : 'Chat',
@@ -268,5 +291,11 @@ export function QuantWorkspace() {
       {isHost ? <HostEndDialog {...end} compact={compact} /> : <EndDialog {...end} />}
     </div>
   );
-  return isHost ? <HostRoomProvider notes={notesRef}>{workspace}</HostRoomProvider> : workspace;
+  return isHost ? (
+    <HostRoomProvider notes={notesRef} focusChat={focusChat}>
+      {workspace}
+    </HostRoomProvider>
+  ) : (
+    workspace
+  );
 }
