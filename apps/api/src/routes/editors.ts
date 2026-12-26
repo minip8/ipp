@@ -12,15 +12,18 @@ import {
   type EditorLibrary,
   EditorProblem,
   type EditorProblemResponse,
+  LOCAL_RUN_DAYS_SHOWN,
   LOCAL_RUNS_SHOWN,
   type LocalRun,
+  type LocalRunDay,
+  LocalRunDaysQuery,
   type LocalRunDetail,
   RecordLocalRunRequest,
   Slug,
   StartEditorConnectRequest,
 } from '@ipp/contracts';
 import { editorTokens, localRuns, padMembers, pads, problems, problemTests } from '@ipp/db';
-import { and, asc, desc, eq, getTableColumns, gt, ne } from '@ipp/db/orm';
+import { and, asc, desc, eq, getTableColumns, gt, ne, sql } from '@ipp/db/orm';
 import { Hono } from 'hono';
 import type { Ctx } from '../context';
 import {
@@ -31,9 +34,20 @@ import {
   startConnect,
 } from '../editors/connect';
 import { type C, type Env, parseBody, requireAccount } from '../http/app';
-import { conflict, HttpError, notFound, rateLimited, tooLarge, unauthorized } from '../http/errors';
+import {
+  badRequest,
+  conflict,
+  HttpError,
+  notFound,
+  rateLimited,
+  tooLarge,
+  unauthorized,
+} from '../http/errors';
+import { insertPad, padCreateLimit } from '../pads/create';
+import { assertLanguageOffered } from '../pads/service';
 import { problemProgress } from '../problems/progress';
-import { problemSummary } from '../views';
+import { seedWithCode } from '../realtime/collab';
+import { padView, problemSummary } from '../views';
 
 const UUID = /^[0-9a-f-]{36}$/i;
 const INTERVIEW_GUARD_HOURS = 8;
@@ -260,6 +274,91 @@ export function editorRoutes(ctx: Ctx) {
     return c.json(await runsOn(user.id, c.req.param('slug')));
   });
 
+  r.get('/local-runs/days', async (c) => {
+    const user = requireAccount(c);
+    const query = LocalRunDaysQuery.safeParse(c.req.query());
+    if (!query.success) throw badRequest('That is not a UTC offset', 'validation_error');
+    const dated = db.$with('dated').as(
+      db
+        .select({
+          problemSlug: localRuns.problemSlug,
+          mode: localRuns.mode,
+          language: localRuns.language,
+          verdict: localRuns.verdict,
+          passed: localRuns.passed,
+          total: localRuns.total,
+          ranAt: localRuns.ranAt,
+          day: sql<string>`(${localRuns.ranAt} at time zone 'UTC' + make_interval(mins => ${query.data.offsetMin}::int))::date`.as(
+            'day',
+          ),
+          solved:
+            sql<boolean>`(${localRuns.mode} = 'submit' and ${localRuns.verdict} = 'accepted')`.as(
+              'solved',
+            ),
+        })
+        .from(localRuns)
+        .where(eq(localRuns.userId, user.id)),
+    );
+    const best = db.$with('best').as(
+      db
+        .selectDistinctOn([dated.problemSlug, dated.day], {
+          problemSlug: dated.problemSlug,
+          day: dated.day,
+          mode: dated.mode,
+          language: dated.language,
+          verdict: dated.verdict,
+          passed: dated.passed,
+          total: dated.total,
+          lastRanAt: sql`max(${dated.ranAt}) over (partition by ${dated.problemSlug}, ${dated.day})`
+            .mapWith(localRuns.ranAt)
+            .as('last_ran_at'),
+        })
+        .from(dated)
+        .orderBy(
+          dated.problemSlug,
+          dated.day,
+          desc(dated.solved),
+          // Passing the samples says less than passing most of the tests.
+          sql`${dated.mode} = 'submit' desc`,
+          sql`${dated.passed}::float / nullif(${dated.total}, 0) desc nulls last`,
+          desc(dated.ranAt),
+        ),
+    );
+    const rows = await db
+      .with(dated, best)
+      .select({
+        problemSlug: best.problemSlug,
+        day: best.day,
+        mode: best.mode,
+        language: best.language,
+        verdict: best.verdict,
+        passed: best.passed,
+        total: best.total,
+        lastRanAt: best.lastRanAt,
+        title: problems.title,
+        difficulty: problems.difficulty,
+      })
+      .from(best)
+      .leftJoin(problems, eq(problems.slug, best.problemSlug))
+      .orderBy(desc(best.lastRanAt))
+      .limit(LOCAL_RUN_DAYS_SHOWN);
+    const out: LocalRunDay[] = rows.map((b) => ({
+      problemSlug: b.problemSlug,
+      problemTitle: b.title ?? b.problemSlug,
+      difficulty: b.difficulty,
+      day: b.day,
+      lastRanAt: b.lastRanAt.toISOString(),
+      best: {
+        mode: b.mode,
+        language: b.language,
+        verdict: b.verdict,
+        passed: b.passed,
+        total: b.total,
+      },
+    }));
+    return c.json(out);
+  });
+
   const ownRun = (c: C, userId: string) => {
     const id = c.req.param('id') ?? '';
     if (!UUID.test(id)) throw notFound('Run');
@@ -272,6 +371,35 @@ export function editorRoutes(ctx: Ctx) {
     if (!row) throw notFound('Run');
     const out: LocalRunDetail = { ...runView(row), source: row.source };
     return c.json(out);
+  });
+
+  r.post('/local-runs/:id/continue', async (c) => {
+    const user = requireAccount(c);
+    const [run] = await db.select().from(localRuns).where(ownRun(c, user.id));
+    if (!run) throw notFound('Run');
+    const [problem] = await db
+      .select()
+      .from(problems)
+      .where(and(eq(problems.slug, run.problemSlug), eq(problems.active, true)));
+    if (!problem) throw notFound('Problem');
+    assertLanguageOffered(problem, run.language);
+    await padCreateLimit(ctx, user.id);
+    // As the extension runs it. The website's editor counts a line end as one character.
+    const source = run.source.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+    const pad = await db.transaction(async (tx) => {
+      const row = await insertPad(tx, {
+        ownerId: user.id,
+        title: problem.title,
+        kind: 'practice',
+        problemSlug: problem.slug,
+        language: run.language,
+        durationMin: null,
+        interviewer: { enabled: false, style: 'neutral', proactivity: 'normal', voice: false },
+      });
+      await seedWithCode(tx, row.id, problem, { language: run.language, source });
+      return row;
+    });
+    return c.json(padView(pad, user.id));
   });
 
   r.delete('/local-runs/:id', async (c) => {
