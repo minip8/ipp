@@ -619,7 +619,8 @@ export type QuantQuoteStep = {
  *  host_verdict  sets or replaces the host's verdict on closed question `index`; once the pad has
  *                ended only on a question that has none yet (`has_verdict`).
  *  queue         replaces the host's queue: question ids in order, none posed, none twice, at most
- *                `QUANT_QUEUE_MAX` (the caller checks each is an active bank question).
+ *                `QUANT_QUEUE_MAX` (the caller checks each is an active bank question). `was` is
+ *                the queue it was made from: any other now, and it is refused as `stale`.
  */
 export type QuantHostStep =
   | { type: 'pose'; pick: QuantPick }
@@ -628,7 +629,7 @@ export type QuantHostStep =
   | { type: 'host_follow_up'; index: number; asked?: boolean }
   | { type: 'host_close'; index: number; verdict: QuantVerdict | null }
   | { type: 'host_verdict'; index: number; verdict: QuantVerdict }
-  | { type: 'queue'; questionIds: readonly string[] };
+  | { type: 'queue'; questionIds: readonly string[]; was?: readonly string[] };
 
 const HOST_STEPS: ReadonlySet<string> = new Set([
   'pose',
@@ -1115,6 +1116,7 @@ function advanceHosted(
 
     case 'queue': {
       const ids = [...step.questionIds];
+      if (step.was && step.was.join() !== (state.queue ?? []).join()) return refuse('stale');
       if (!ids.every((id) => Slug.safeParse(id).success)) return refuse('invalid');
       if (new Set(ids).size !== ids.length) return refuse('invalid');
       if (ids.length > QUANT_QUEUE_MAX) return refuse('queue_limit');

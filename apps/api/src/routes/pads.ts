@@ -536,11 +536,11 @@ export function padRoutes(ctx: Ctx) {
 
   r.put('/pads/:id/host/round/queue', async (c) => {
     const { pad, user } = await quantRoomForHost(c);
-    const { questionIds } = await parseBody(c, UpdateQuantQueueRequest);
+    const { questionIds, was } = await parseBody(c, UpdateQuantQueueRequest);
     if (pad.status !== 'active') throw hostRefused('ended');
     await hostEventLimit(user.id);
     await assertQueueable(ctx, questionIds);
-    return c.json(await hostStep(pad, user.id, { type: 'queue', questionIds }));
+    return c.json(await hostStep(pad, user.id, { type: 'queue', questionIds, was }));
   });
 
   r.post('/pads/:id/host/round/pose', async (c) => {

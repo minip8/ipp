@@ -316,10 +316,10 @@ export const api = {
       )}`,
       HostBankPage,
     ),
-  setQueue: (id: string, questionIds: string[]) =>
+  setQueue: (id: string, questionIds: string[], was?: string[]) =>
     request(`/pads/${id}/host/round/queue`, HostRoundView, {
       method: 'PUT',
-      body: { questionIds },
+      body: { questionIds, was },
     }),
   poseQuestion: (id: string, questionId: string) =>
     request(`/pads/${id}/host/round/pose`, HostRoundView, {

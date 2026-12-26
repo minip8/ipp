@@ -158,6 +158,8 @@ export type HostRoundView = z.infer<typeof HostRoundView>;
 
 export const UpdateQuantQueueRequest = z.object({
   questionIds: z.array(Slug).max(QUANT_QUEUE_MAX),
+  /** The queue the desk showed, so that a stale desk cannot drop what another one added. */
+  was: z.array(Slug).max(QUANT_QUEUE_MAX).optional(),
 });
 export type UpdateQuantQueueRequest = z.infer<typeof UpdateQuantQueueRequest>;
 

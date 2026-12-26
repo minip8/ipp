@@ -194,6 +194,15 @@ describe('a hosted round', () => {
     expect(r.refuse(undo(0, 1), 10)).toBe('wrong_index');
   });
 
+  it('a queue edited on a stale desk is refused, not written over the other desk’s', () => {
+    const r = hosted(['x-1']);
+    const edited = (was: string[], ...ids: string[]) => ({ ...queue(...ids), was });
+    r.apply(edited(['x-1'], 'x-1', 'x-2'), 1);
+    expect(r.refuse(edited(['x-1'], 'x-1', 'x-3'), 2)).toBe('stale');
+    r.apply(edited(['x-1', 'x-2'], 'x-2'), 3);
+    expect(r.state.queue).toEqual(['x-2']);
+  });
+
   it('never throws, and keeps its invariants, for any sequence of host steps', () => {
     const accepted = new Set<string>();
     const refusals = new Set<string>();

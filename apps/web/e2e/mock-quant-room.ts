@@ -747,7 +747,7 @@ export class MockQuantRooms {
       if (!active) return refused('ended');
       const bad = this.queueRefusal(req.questionIds);
       if (bad) return bad;
-      return this.step(r, { type: 'queue', questionIds: req.questionIds });
+      return this.step(r, { type: 'queue', questionIds: req.questionIds, was: req.was });
     }
     if (rest === '/host/round/pose' && method === 'POST') {
       const req = parse<PoseQuantQuestionRequest>(PoseQuantQuestionRequest);
