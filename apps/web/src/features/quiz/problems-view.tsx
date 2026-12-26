@@ -24,6 +24,9 @@ import {
 import { SolveProblem, StatusLine } from '@/features/problem/solve';
 import { useOnScreen } from '@/lib/layout-hooks';
 import { ASSESSMENT_HREF, PROBLEM_PARAM, problemHref } from '@/lib/track';
+import { MARKETPLACE, OPEN_VSX } from '@/lib/links';
+
+const LINK = 'text-accent-text underline-offset-2 hover:underline';
 
 export function ProblemsView() {
   const params = useSearchParams();
@@ -154,6 +157,17 @@ export function ProblemsView() {
               >
                 <ShuffleIcon /> Pick for me
               </Button>
+              <p className="mt-3 text-fg-muted max-md:hidden" data-testid="get-extension">
+                To solve them in your own editor, get the interview++ extension for{' '}
+                <a href={MARKETPLACE} target="_blank" rel="noreferrer" className={LINK}>
+                  VS Code
+                </a>{' '}
+                or{' '}
+                <a href={OPEN_VSX} target="_blank" rel="noreferrer" className={LINK}>
+                  other editors
+                </a>
+                .
+              </p>
             </div>
           </div>
         )}

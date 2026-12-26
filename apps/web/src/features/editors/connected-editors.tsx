@@ -1,20 +1,28 @@
 'use client';
+import type { ConnectedEditor } from '@ipp/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CodeXmlIcon } from 'lucide-react';
+import { toast } from 'sonner';
 import { EmptyState, ErrorState, InlineError } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { api } from '@/lib/api';
 import { formatRelative } from '@/lib/format';
+import { MARKETPLACE, OPEN_VSX } from '@/lib/links';
 import { hasNothingToShow, qk } from '@/lib/queries';
 
 export function ConnectedEditors() {
   const qc = useQueryClient();
   const editors = useQuery({ queryKey: qk.editors, queryFn: api.editors });
   const disconnect = useMutation({
-    mutationFn: api.disconnectEditor,
-    onSuccess: (left) => qc.setQueryData(qk.editors, left),
+    mutationFn: (e: ConnectedEditor) => api.disconnectEditor(e.id),
+    onSuccess: (left, e) => {
+      qc.setQueryData(qk.editors, left);
+      toast.success(`${e.label} is disconnected`, {
+        description: 'To use it with this account again, sign in from the editor.',
+      });
+    },
   });
   return (
     <div>
@@ -32,8 +40,26 @@ export function ConnectedEditors() {
         ) : hasNothingToShow(editors) ? (
           <ErrorState error={editors.error} onRetry={() => editors.refetch()} compact />
         ) : editors.data.length === 0 ? (
-          <EmptyState icon={CodeXmlIcon} title="No editor is connected">
-            In your editor, run “interview++: Sign in to the website”.
+          <EmptyState
+            icon={CodeXmlIcon}
+            title="No editor is connected"
+            action={
+              <div className="flex flex-wrap justify-center gap-2">
+                <Button asChild variant="primary" size="sm" className="max-sm:h-10">
+                  <a href={MARKETPLACE} target="_blank" rel="noreferrer">
+                    Get it for VS Code
+                  </a>
+                </Button>
+                <Button asChild size="sm" className="max-sm:h-10">
+                  <a href={OPEN_VSX} target="_blank" rel="noreferrer">
+                    For other editors
+                  </a>
+                </Button>
+              </div>
+            }
+          >
+            The interview++ extension opens this site’s problems in your editor and runs the tests
+            on your machine. With it installed, run “interview++: Sign in to the website”.
           </EmptyState>
         ) : (
           <ul className="divide-y divide-border">
@@ -50,7 +76,7 @@ export function ConnectedEditors() {
                   size="sm"
                   aria-label={`Disconnect ${e.label}`}
                   disabled={disconnect.isPending}
-                  onClick={() => disconnect.mutate(e.id)}
+                  onClick={() => disconnect.mutate(e)}
                 >
                   Disconnect
                 </Button>

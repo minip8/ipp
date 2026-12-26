@@ -1,8 +1,7 @@
 import type { PublicQuizQuestion } from '@ipp/contracts';
 import { ExternalLinkIcon } from 'lucide-react';
+import { ISSUES } from '@/lib/links';
 import { cn } from '@/lib/utils';
-
-const NEW_ISSUE = 'https://github.com/minip8/ipp/issues/new';
 
 /** Issues are public, so this names the question and nothing about who answered it, or how. */
 export function reportHref(q: Pick<PublicQuizQuestion, 'id' | 'topic'>): string {
@@ -10,7 +9,7 @@ export function reportHref(q: Pick<PublicQuizQuestion, 'id' | 'topic'>): string 
     title: `Question ${q.id}: `,
     body: `Question: ${q.id}\nTopic: ${q.topic}\n\nWhat is wrong or unclear:\n`,
   });
-  return `${NEW_ISSUE}?${params}`;
+  return `${ISSUES}/new?${params}`;
 }
 
 export function ReportLink({ q, className }: { q: PublicQuizQuestion; className?: string }) {
