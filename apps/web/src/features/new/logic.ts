@@ -39,6 +39,8 @@ export interface LibraryFilters {
   company?: CompanyFilter;
   includeSimilar?: boolean;
   showCompanies?: boolean;
+  /** Only these, such as the starred ones. */
+  only?: ReadonlySet<string>;
 }
 
 export const SORTS = ['title', 'difficulty', 'recent'] as const;
@@ -46,7 +48,8 @@ export type ProblemSort = (typeof SORTS)[number];
 
 /** What the library's address holds. `sort` null: the order remembered on this device. */
 export interface LibraryAddress
-  extends Required<Omit<LibraryFilters, 'showTopics' | 'showCompanies'>> {
+  extends Required<Omit<LibraryFilters, 'showTopics' | 'showCompanies' | 'only'>> {
+  starred: boolean;
   sort: ProblemSort | null;
 }
 
@@ -59,6 +62,7 @@ export const NO_FILTERS: Omit<LibraryAddress, 'sort'> = {
   status: ALL,
   company: ALL,
   includeSimilar: false,
+  starred: false,
 };
 
 type ProgressMap = ReadonlyMap<string, ProblemStatus>;
@@ -117,6 +121,7 @@ const LIBRARY_PARAMS = [
   'status',
   'company',
   'similar',
+  'starred',
   'sort',
 ] as const;
 
@@ -132,6 +137,7 @@ export function parseLibrary(params: Pick<URLSearchParams, 'get'>): LibraryAddre
     status: parseStatus(params.get('status')),
     company: parseCompany(params.get('company')),
     includeSimilar: params.get('similar') === '1',
+    starred: params.get('starred') === '1',
     sort: parseSort(params.get('sort')),
   };
 }
@@ -151,6 +157,7 @@ export function libraryParams(a: Partial<LibraryAddress>): URLSearchParams {
   put('status', a.status);
   put('company', a.company);
   put('similar', a.includeSimilar ? '1' : null);
+  put('starred', a.starred ? '1' : null);
   put('sort', a.sort);
   return q;
 }
@@ -264,6 +271,7 @@ export function filterProblems(
     (p) =>
       (f.category === ALL || p.category === f.category) &&
       (f.difficulty === ALL || p.difficulty === f.difficulty) &&
+      (!f.only || f.only.has(p.slug)) &&
       (status === ALL || statusOf(progress, p.slug) === status) &&
       matchesCompany(p, f.company ?? ALL, f.includeSimilar ?? false) &&
       matchesTopic(p, f.group, f.subtopic) &&
@@ -339,7 +347,7 @@ export function pickToPractise(
 
 /**
  * The unsolved problem after `slug` in the list the user came from, going round at its end.
- * Working on a problem can take it out of a list filtered by status, so its own place is kept.
+ * Working on a problem can take it out of a list filtered by status or star, so its own place is kept.
  * Without a list, or from a problem that is not in it, the list is the problem's category.
  */
 export function nextProblem(
@@ -355,7 +363,8 @@ export function nextProblem(
   const current = library.find((p) => p.slug === slug);
   if (!current) return null;
   const inList =
-    list !== null && filterProblems([current], { ...list.filters, status: ALL }).length > 0;
+    list !== null &&
+    filterProblems([current], { ...list.filters, status: ALL, only: undefined }).length > 0;
   let problems: ProblemSummary[];
   if (inList) {
     const listed = new Set(filterProblems(library, list.filters, progress));

@@ -13,6 +13,7 @@ export * from './interview-stage';
 export * from './judge';
 export * from './limits';
 export * from './lsp';
+export * from './mark';
 export * from './math';
 export * from './minigame';
 export * from './numeric';

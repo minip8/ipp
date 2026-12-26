@@ -43,6 +43,9 @@ import {
   LocalRun,
   LocalRunDay,
   LocalRunDetail,
+  Mark,
+  type MarkKind,
+  Marks,
   type Minigame,
   MinigameHistory,
   MinigameOverview,
@@ -88,6 +91,7 @@ import {
   type Track,
   type UpdateHostNotesRequest,
   type UpdateInterviewTemplateRequest,
+  type UpdateMarkRequest,
   type UpdatePadRequest,
   WsTicketResponse,
 } from '@ipp/contracts';
@@ -266,6 +270,13 @@ export const api = {
     request(`/problems${qs(f)}`, z.array(ProblemSummary)),
   problem: (slug: string) => request(`/problems/${encodeURIComponent(slug)}`, ProblemDetail),
   problemProgress: () => request('/progress/problems', ProblemProgress),
+  marks: (kind: MarkKind) => request(`/marks${qs({ kind })}`, Marks),
+  updateMark: (kind: MarkKind, id: string, body: UpdateMarkRequest) =>
+    request(`/marks/${kind}/${encodeURIComponent(id)}`, Mark, {
+      method: 'PUT',
+      body,
+      keepalive: true,
+    }),
   localRuns: (slug: string) =>
     request(`/problems/${encodeURIComponent(slug)}/local-runs`, z.array(LocalRun)),
   localRun: (id: string) => request(`/local-runs/${id}`, LocalRunDetail),

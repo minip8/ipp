@@ -28,6 +28,8 @@ import {
   type LocalRunDay,
   type LocalRunDetail,
   LSP_CLOSE,
+  MarkKind,
+  type Marks,
   type Message,
   type Pad,
   type PadDetail,
@@ -54,6 +56,7 @@ import {
   type Track,
   topicInTrack,
   UpdateHostNotesRequest,
+  UpdateMarkRequest,
   UpdatePadRequest,
 } from '@ipp/contracts';
 import type { Page, WebSocketRoute } from '@playwright/test';
@@ -158,6 +161,10 @@ export class MockBackend {
   editorCode: string | null = null;
   editorDecisions: boolean[] = [];
   problemProgress: ProblemProgress = structuredClone(PROBLEM_PROGRESS);
+  marks: Record<MarkKind, Marks> = {
+    problem: { marks: [], notesHidden: [] },
+    question: { marks: [], notesHidden: false },
+  };
   quizMode: 'practice' | 'exam' = 'practice';
   quizBank = new MockQuizBank();
   quizRoadmap: QuizRoadmapTopic[] = QUIZ_ROADMAP;
@@ -631,6 +638,7 @@ export class MockBackend {
       (path === '/api/pads' ||
         path.startsWith('/api/ai-key') ||
         path.startsWith('/api/progress') ||
+        path.startsWith('/api/marks') ||
         path.startsWith('/api/quiz') ||
         path.startsWith('/api/drill'))
     )
@@ -697,7 +705,20 @@ export class MockBackend {
       );
     }
     if (path === '/api/progress/problems' && method === 'GET') return this.problemProgress;
-    let r = m(/^\/api\/problems\/([a-z0-9-]+)\/local-runs$/);
+    if (path === '/api/marks') return this.marks[MarkKind.parse(q.get('kind'))];
+    let r = m(/^\/api\/marks\/(problem|question)\/([a-z0-9-]+)$/);
+    if (r && method === 'PUT') {
+      const all = this.marks[MarkKind.parse(r[1])];
+      const id = String(r[2]);
+      const was = all.marks.find((x) => x.id === id) ?? { id, starred: false, note: '' };
+      const mark = { ...was, ...UpdateMarkRequest.parse(body) };
+      all.marks = [
+        ...all.marks.filter((x) => x.id !== id),
+        ...(mark.starred || mark.note ? [mark] : []),
+      ];
+      return mark;
+    }
+    r = m(/^\/api\/problems\/([a-z0-9-]+)\/local-runs$/);
     if (r) return this.localRuns.filter((x) => x.problemSlug === r?.[1]);
     if (path === '/api/local-runs/days') return this.localRunDays();
     r = m(/^\/api\/local-runs\/([0-9a-f-]+)\/continue$/);

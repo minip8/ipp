@@ -1,5 +1,5 @@
 'use client';
-import type { HistoryFilters, Track } from '@ipp/contracts';
+import type { HistoryFilters, MarkKind, Track } from '@ipp/contracts';
 import {
   queryOptions,
   type UseMutationResult,
@@ -20,6 +20,7 @@ export const qk = {
   aiUsage: ['ai-usage'] as const,
   problems: (f: object) => ['problems', f] as const,
   problem: (slug: string) => ['problem', slug] as const,
+  marks: (kind: MarkKind) => ['marks', kind] as const,
   problemProgress: ['progress', 'problems'] as const,
   localRuns: (slug: string) => ['local-runs', slug] as const,
   localRunDays: ['local-run-days'] as const,

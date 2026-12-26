@@ -95,7 +95,7 @@ const interviewerSpoke = (ctx: Ctx) =>
   );
 
 /** `isSolo` in SQL, for a limit that has to come after it. */
-const soloPad = (ctx: Ctx) =>
+export const soloPad = (ctx: Ctx) =>
   sql`(${pads.kind} = 'practice' and ${pads.format} = 'coding' and ${pads.interviewId} is null
     and coalesce(${pads.interviewer}->>'enabled', 'false') = 'false'
     and not ${interviewerSpoke(ctx)})`;

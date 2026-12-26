@@ -46,6 +46,8 @@ import {
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { StarredFilter, StarredIcon } from '@/features/marks/star-button';
+import { useMarks } from '@/features/marks/use-marks';
 import { api } from '@/lib/api';
 import { humanize } from '@/lib/format';
 import { hasNothingToShow, qk, useProblemProgress } from '@/lib/queries';
@@ -135,6 +137,8 @@ export function useProblemLibrary({ inAddress = false }: { inAddress?: boolean }
   }, [inAddress, address]);
 
   const { query, category, difficulty, group, subtopic, company, includeSimilar } = address;
+  const marks = useMarks('problem', inAddress);
+  const only = address.starred ? marks.starred : undefined;
   const deferredQuery = useDeferredValue(query);
   const problems = useQuery({ queryKey: qk.problems({}), queryFn: () => api.problems() });
   const library = useMemo(() => problems.data ?? [], [problems.data]);
@@ -148,7 +152,9 @@ export function useProblemLibrary({ inAddress = false }: { inAddress?: boolean }
   const sort: ProblemSort =
     wanted === 'recent' && !known && !progressQuery.isLoading ? 'title' : wanted;
   const loading =
-    problems.isPending || (progressQuery.isLoading && (status !== ALL || sort === 'recent'));
+    problems.isPending ||
+    (address.starred && marks.query.isLoading) ||
+    (progressQuery.isLoading && (status !== ALL || sort === 'recent'));
 
   const filters = useMemo<LibraryFilters>(
     () => ({
@@ -162,6 +168,7 @@ export function useProblemLibrary({ inAddress = false }: { inAddress?: boolean }
       company,
       includeSimilar,
       showCompanies,
+      only,
     }),
     [
       deferredQuery,
@@ -174,6 +181,7 @@ export function useProblemLibrary({ inAddress = false }: { inAddress?: boolean }
       company,
       includeSimilar,
       showCompanies,
+      only,
     ],
   );
   const sorted = useMemo(() => sortProblems(library, sort, activity), [library, sort, activity]);
@@ -190,6 +198,10 @@ export function useProblemLibrary({ inAddress = false }: { inAddress?: boolean }
     () => statusCounts(library, filters, progress),
     [library, filters, progress],
   );
+  const starredCount = useMemo(
+    () => filterProblems(library, { ...filters, only: marks.starred }, progress).length,
+    [library, filters, marks.starred, progress],
+  );
   const groups = useMemo(() => groupOptions(library), [library]);
   const subtopics = useMemo(() => subtopicOptions(library, group), [library, group]);
   const companies = useMemo(() => companyOptions(library), [library]);
@@ -201,6 +213,7 @@ export function useProblemLibrary({ inAddress = false }: { inAddress?: boolean }
     group !== ALL ||
     subtopic !== ALL ||
     status !== ALL ||
+    only !== undefined ||
     company !== ALL;
   const toggleTopics = (on: boolean) => {
     setShowTopics(on);
@@ -223,6 +236,11 @@ export function useProblemLibrary({ inAddress = false }: { inAddress?: boolean }
     sections,
     counts,
     byStatus,
+    /** Undefined where they are not asked for or could not be loaded. */
+    starred: marks.starred,
+    starredCount,
+    onlyStarred: only !== undefined,
+    setOnlyStarred: (starred: boolean) => change({ starred }),
     groups,
     subtopics,
     companies,
@@ -266,6 +284,7 @@ type ProblemLibraryState = ReturnType<typeof useProblemLibrary>;
 function ProblemRow({
   p,
   status,
+  starred,
   selected,
   onSelect,
   link,
@@ -275,6 +294,7 @@ function ProblemRow({
 }: {
   p: ProblemSummary;
   status: ProblemStatus | null;
+  starred: boolean;
   selected: boolean;
   onSelect: () => void;
   link: LibraryLinks | undefined;
@@ -301,6 +321,7 @@ function ProblemRow({
           <span className="mt-0.5 block truncate text-xs text-fg-muted">{details.join(' · ')}</span>
         )}
       </span>
+      {starred && <StarredIcon />}
       <RestrictionBadge p={p} />
       <DifficultyBadge difficulty={p.difficulty} />
     </>
@@ -480,6 +501,7 @@ export function ProblemLibrary({
       key={p.slug}
       p={p}
       status={lib.statusFor(p.slug)}
+      starred={lib.starred?.has(p.slug) ?? false}
       selected={selected === p.slug}
       onSelect={() => onSelect(p.slug)}
       link={link}
@@ -629,6 +651,13 @@ export function ProblemLibrary({
                     hint: 'You had a submission accepted, here or in your editor',
                   },
                 ]}
+              />
+            )}
+            {lib.starred && (
+              <StarredFilter
+                count={lib.starredCount}
+                value={lib.onlyStarred}
+                onChange={lib.setOnlyStarred}
               />
             )}
           </div>

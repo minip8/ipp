@@ -27,6 +27,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Tooltip } from '@/components/ui/tooltip';
+import { StarredFilter } from '@/features/marks/star-button';
 import { cn } from '@/lib/utils';
 import { isTyping } from './attempt';
 import {
@@ -68,6 +69,7 @@ export function BankToolbar({
   filters,
   query,
   counts,
+  starredCount,
   onChange,
   onQuery,
   onSubmit,
@@ -77,6 +79,8 @@ export function BankToolbar({
   filters: BankFilters;
   query: string;
   counts: StatusCounts;
+  /** Undefined when the stars could not be loaded. */
+  starredCount: number | undefined;
   onChange: (patch: Partial<BankFilters>) => void;
   onQuery: (text: string) => void;
   onSubmit?: () => void;
@@ -163,6 +167,13 @@ export function BankToolbar({
           { value: 'correct', label: `Right ${counts.correct}`, hint: 'Latest answer correct' },
         ]}
       />
+      {starredCount !== undefined && (
+        <StarredFilter
+          count={starredCount}
+          value={filters.starred}
+          onChange={(starred) => onChange({ starred })}
+        />
+      )}
       <div className="flex gap-2 max-sm:w-full">
         <Select
           value={filters.difficulty}

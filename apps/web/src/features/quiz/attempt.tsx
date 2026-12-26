@@ -32,6 +32,8 @@ import { Spinner } from '@/components/ui/spinner';
 import { AiKeyPrompt } from '@/features/ai-key/ai-key-prompt';
 import { rejectedTitle } from '@/features/ai-key/logic';
 import { DeleteAttemptButton } from '@/features/delete-history/delete-attempt-button';
+import { Note } from '@/features/marks/note';
+import { StarButton } from '@/features/marks/star-button';
 import { ApiRequestError, api, errorMessage } from '@/lib/api';
 import { plural } from '@/lib/format';
 import { usePageTitle } from '@/lib/page-title';
@@ -561,18 +563,21 @@ function QuizFlow({ attempt, userId }: { attempt: TimedQuizAttempt; userId: stri
       <article className="mt-6 max-sm:mt-5" aria-labelledby={`q-${q.id}`}>
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
           <QuestionHeader q={q} />
-          {exam && (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="-mr-2 max-sm:h-10"
-              aria-pressed={marked.has(q.id)}
-              onClick={() => toggleMark(q.id)}
-            >
-              <FlagIcon className={cn(marked.has(q.id) && 'fill-warn text-warn-text')} />
-              {marked.has(q.id) ? 'Marked for review' : 'Mark for review'}
-            </Button>
-          )}
+          <div className="ml-auto flex items-center">
+            <StarButton kind="question" id={q.id} className={exam ? undefined : '-mr-2'} />
+            {exam && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="-mr-2 max-sm:h-10"
+                aria-pressed={marked.has(q.id)}
+                onClick={() => toggleMark(q.id)}
+              >
+                <FlagIcon className={cn(marked.has(q.id) && 'fill-warn text-warn-text')} />
+                {marked.has(q.id) ? 'Marked for review' : 'Mark for review'}
+              </Button>
+            )}
+          </div>
         </div>
         <h1 ref={mainRef} tabIndex={-1} className="sr-only">
           Question {index + 1} of {qs.length}
@@ -626,6 +631,9 @@ function QuizFlow({ attempt, userId }: { attempt: TimedQuizAttempt; userId: stri
                 submit.mutate({ question: q, response: { ...r, selfGrade: g } });
               }}
             />
+            <div className="mt-3">
+              <Note kind="question" id={q.id} />
+            </div>
           </div>
         )}
 
