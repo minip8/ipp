@@ -67,6 +67,7 @@ async function choose<T>(
 class App implements Host {
   practice: Practice | null = null;
   readonly output = vscode.window.createOutputChannel('interview++', { log: true });
+  readonly problems = vscode.languages.createDiagnosticCollection('interview++');
   readonly extensionUri: vscode.Uri;
   readonly storage: string;
   readonly sessions: SavedSessions;
@@ -121,6 +122,7 @@ class App implements Host {
     const timer = setInterval(() => void this.send(), SEND_EVERY_MS);
     this.context.subscriptions.push(
       this.output,
+      this.problems,
       command('interviewpp.start', () => this.start()),
       command('interviewpp.chooseProblem', () => this.oneAtATime(() => this.chooseProblem())),
       command('interviewpp.startOver', () => this.oneAtATime(() => this.startOver())),

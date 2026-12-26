@@ -1,6 +1,8 @@
-import { CPP_HARNESS_FILE, type Run } from '@ipp/contracts';
+/** What compilers and tracebacks say about lines of the candidate's file. */
+import { CPP_HARNESS_FILE } from './harness';
+import type { Run } from './run';
 
-type Diagnostic = {
+export type Diagnostic = {
   line: number;
   column: number | null;
   severity: 'error' | 'warning';
@@ -72,19 +74,21 @@ export function parseDiagnostics(run: Run): Diagnostic[] {
   return [];
 }
 
-export function linkifyLocations(
-  text: string,
-): ({ text: string } | { text: string; line: number; column: number | null })[] {
+export type Located =
+  | { text: string }
+  | { text: string; file: string; line: number; column: number | null };
+
+export function linkifyLocations(text: string): Located[] {
   const re =
     /(?<![\w./-])([\w./-]+\.(?:cpp|cc|h|hpp|java|py)):(\d+)(?::(\d+))?|File "([^"\n]+)", line (\d+)/g;
-  const parts: ({ text: string } | { text: string; line: number; column: number | null })[] = [];
+  const parts: Located[] = [];
   let last = 0;
   for (let m = re.exec(text); m; m = re.exec(text)) {
     if (m[1] !== undefined && isHarnessFile(m[1])) continue;
     if (m.index > last) parts.push({ text: text.slice(last, m.index) });
     const line = Number(m[2] ?? m[5]);
     const column = m[3] ? Number(m[3]) : null;
-    parts.push({ text: m[0], line, column });
+    parts.push({ text: m[0], file: m[1] ?? m[4] ?? '', line, column });
     last = m.index + m[0].length;
   }
   if (last < text.length) parts.push({ text: text.slice(last) });

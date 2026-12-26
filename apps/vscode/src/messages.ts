@@ -47,6 +47,8 @@ export type FromPanel =
   | { type: 'stop' }
   | { type: 'fix'; with: 'install' | 'settings' }
   | { type: 'reveal'; nth: number }
+  /** To a place in the solution. */
+  | { type: 'goto'; line: number; column: number | null }
   | { type: 'signIn' }
   | { type: 'signInSite' }
   | { type: 'retry' }

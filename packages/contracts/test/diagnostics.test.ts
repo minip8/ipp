@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { linkifyLocations, mentionsTestHarness, parseCompilerOutput } from './diagnostics';
+import { linkifyLocations, mentionsTestHarness, parseCompilerOutput } from '../src/diagnostics';
 
 describe('parseCompilerOutput', () => {
   it("keeps the candidate's own lines and leaves test-harness lines out of the editor", () => {
@@ -22,7 +22,7 @@ tests.cpp:41:22: error: 'class UniquePtr<int>' has no member named 'release'`;
     );
     expect(linkifyLocations('tests.cpp:41:22: error: x; solution.cpp:17:35')).toEqual([
       { text: 'tests.cpp:41:22: error: x; ' },
-      { text: 'solution.cpp:17:35', line: 17, column: 35 },
+      { text: 'solution.cpp:17:35', file: 'solution.cpp', line: 17, column: 35 },
     ]);
   });
   it('reads the innermost frame of a Python traceback', () => {

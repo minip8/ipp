@@ -3,14 +3,15 @@
  * their contents wait until the user asks for one. No `vscode` here: tests run it.
  */
 import { resultsEqual } from '@ipp/content/compare';
-import type {
-  Json,
-  JudgeTestResult,
-  ProblemSignature,
-  Run,
-  RunVerdict,
-  TestCase,
-  TestVerdict,
+import {
+  type Json,
+  type JudgeTestResult,
+  linkifyLocations,
+  type ProblemSignature,
+  type Run,
+  type RunVerdict,
+  type TestCase,
+  type TestVerdict,
 } from '@ipp/contracts';
 import type { BundledProblem } from './problem';
 
@@ -18,9 +19,12 @@ const MAX_CHARS = 20_000;
 const FIRST_CALLS = 10;
 const LAST_CALLS = 30;
 
+/** With the places in the solution that it names, for the panel to link. */
+export type Text = string | (string | { text: string; line: number; column: number | null })[];
+
 export interface TestView {
   title: string;
-  rows: [label: string, text: string][];
+  rows: [label: string, text: Text][];
 }
 
 export interface RunView {
@@ -28,7 +32,7 @@ export interface RunView {
   submitted: boolean;
   title: string;
   /** Compiler output, or why nothing ran. */
-  output: string[];
+  output: Text[];
   /** Samples that did not pass. */
   tests: TestView[];
   hidden: { nth: number; verdict: string }[];
@@ -76,6 +80,19 @@ function shorten(lines: string[]): string[] {
   return [...lines.slice(0, FIRST_CALLS), `… ${left} more calls …`, ...lines.slice(-LAST_CALLS)];
 }
 
+/** What the runner calls the solution. */
+const RUNNER_NAMES = ['solution.cpp', 'solution.py', 'Main.java'];
+
+/** `name`: what the user's file is called. */
+function located(text: string, name: string): Text {
+  const named = (s: string) => RUNNER_NAMES.reduce((t, n) => t.replaceAll(n, name), s);
+  return linkifyLocations(clip(text)).map((p) =>
+    'line' in p && RUNNER_NAMES.includes(p.file)
+      ? { text: named(p.text), line: p.line, column: p.column }
+      : named(p.text),
+  );
+}
+
 type Result = Pick<JudgeTestResult, 'verdict' | 'actual' | 'stdout' | 'stderr' | 'message'>;
 
 /** `result`: null when the test has not run since the panel was opened. */
@@ -84,6 +101,7 @@ export function testView(
   signature: ProblemSignature,
   test: TestCase,
   result: Result | null,
+  file: string,
 ): TestView {
   const method = (called: string) => signature.methods.find((m) => m.name === called);
   const wrong =
@@ -97,7 +115,8 @@ export function testView(
             ),
         )
       : -1;
-  const rows: TestView['rows'] = [];
+  const rows: [string, string][] = [];
+  const errors: TestView['rows'] = [];
   if (signature.kind === 'function') {
     const params = method(test.calls[0]?.method ?? '')?.params ?? [];
     rows.push([
@@ -125,19 +144,23 @@ export function testView(
   }
   if (result) {
     // For a wrong answer it says what the rows above do.
-    if (result.message && wrong < 0) rows.push(['Error', result.message]);
+    if (result.message && wrong < 0) errors.push(['Error', located(result.message, file)]);
     if (result.stdout) rows.push(['Printed', result.stdout]);
-    if (result.stderr) rows.push(['Error output', result.stderr]);
+    if (result.stderr) errors.push(['Error output', located(result.stderr, file)]);
   }
   return {
     title: result ? `${name}: ${TEST_VERDICT[result.verdict]}` : name,
-    rows: rows.map(([label, text]) => [label, clip(text)]),
+    rows: [...rows.map(([label, text]): [string, Text] => [label, clip(text)]), ...errors],
   };
 }
 
 const failed = (t: { verdict: TestVerdict }) => t.verdict !== 'pass' && t.verdict !== 'skipped';
 
-export function runView(run: Run, problem: Pick<BundledProblem, 'signature' | 'tests'>): RunView {
+export function runView(
+  run: Run,
+  problem: Pick<BundledProblem, 'signature' | 'tests'>,
+  file: string,
+): RunView {
   const ok = run.verdict === 'accepted';
   const submitted = run.mode === 'submit';
   const samples = problem.tests.filter((t) => !t.hidden);
@@ -155,12 +178,12 @@ export function runView(run: Run, problem: Pick<BundledProblem, 'signature' | 't
     output: [
       ...(run.compile && !run.compile.ok ? [run.compile.output] : []),
       ...(run.message ? [run.message] : []),
-    ],
+    ].map((text) => located(text, file)),
     tests: run.tests.flatMap((t) => {
       const at = samples.findIndex((s) => s.id === t.id);
       const test = samples[at];
       if (t.hidden || !test || !failed(t)) return [];
-      return [testView(`Sample ${at + 1}`, problem.signature, test, t)];
+      return [testView(`Sample ${at + 1}`, problem.signature, test, t, file)];
     }),
     hidden: run.tests.flatMap((t) =>
       t.hidden && failed(t)
@@ -176,9 +199,10 @@ export function hiddenTest(
   nth: number,
   problem: Pick<BundledProblem, 'signature' | 'tests'>,
   results: JudgeTestResult[],
+  file: string,
 ): TestView | null {
   const test = problem.tests.filter((t) => t.hidden)[nth - 1];
   if (!test) return null;
   const result = results.find((r) => r.id === test.id) ?? null;
-  return testView(`Hidden test ${nth}`, problem.signature, test, result);
+  return testView(`Hidden test ${nth}`, problem.signature, test, result, file);
 }

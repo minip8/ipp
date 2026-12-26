@@ -3,6 +3,8 @@ import {
   CPP_HARNESS_FILE,
   type CustomTest,
   type Json,
+  linkifyLocations,
+  mentionsTestHarness,
   type PublicTestResult,
   type Run,
 } from '@ipp/contracts';
@@ -20,7 +22,6 @@ import { Tooltip } from '@/components/ui/tooltip';
 import { formatMs, plural } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { MODE_LABEL, runHeadline, TEST_VERDICT } from '@/lib/verdict';
-import { linkifyLocations, mentionsTestHarness } from '../editor/diagnostics';
 import { usePad } from '../session';
 import { describeTest } from '../tests-format';
 

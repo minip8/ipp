@@ -22,6 +22,11 @@ export const Ty: z.ZodType<Ty> = z.lazy(() =>
   z.union([z.enum(PRIMITIVES), z.strictObject({ array: Ty }), z.strictObject({ list: Ty })]),
 );
 
+export function tyName(t: Ty): string {
+  if (typeof t === 'string') return t;
+  return 'array' in t ? `${tyName(t.array)}[]` : `list<${tyName(t.list)}>`;
+}
+
 export const Param = z.object({ name: Identifier, type: Ty });
 export type Param = z.infer<typeof Param>;
 

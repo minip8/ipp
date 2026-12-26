@@ -1,5 +1,5 @@
 import type { FromPanel, ToPanel } from '../messages';
-import type { RunView, TestView } from '../results';
+import type { RunView, TestView, Text } from '../results';
 
 declare function acquireVsCodeApi(): {
   postMessage(m: FromPanel): void;
@@ -14,6 +14,22 @@ function el(tag: string, text = '', className = ''): HTMLElement {
   const e = document.createElement(tag);
   e.textContent = text;
   e.className = className;
+  return e;
+}
+/** As `el`, with the places it names as links into the solution. */
+function linked(tag: string, text: Text): HTMLElement {
+  const e = el(tag);
+  for (const part of typeof text === 'string' ? [text] : text) {
+    if (typeof part === 'string') {
+      e.append(part);
+      continue;
+    }
+    const { line, column } = part;
+    const link = button(part.text, () => send({ type: 'goto', line, column }));
+    link.className = 'link';
+    link.title = `Go to line ${line}`;
+    e.append(link);
+  }
   return e;
 }
 function button(text: string, onClick: () => void): HTMLButtonElement {
@@ -89,14 +105,14 @@ function showTest(t: TestView): HTMLElement {
   const box = el('div', '', 'test');
   box.append(el('b', t.title));
   const rows = el('dl');
-  for (const [label, text] of t.rows) rows.append(el('dt', label), el('dd', text));
+  for (const [label, text] of t.rows) rows.append(el('dt', label), linked('dd', text));
   box.append(rows);
   return box;
 }
 
 function showRun(run: RunView): void {
   results.replaceChildren(verdict(run.ok, run.title));
-  for (const text of run.output) results.append(el('pre', text));
+  for (const text of run.output) results.append(linked('pre', text));
   results.append(...run.tests.map(showTest));
   if (run.hidden.length) {
     const failed =

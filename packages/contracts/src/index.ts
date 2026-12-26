@@ -2,6 +2,7 @@ export * from './account';
 export * from './ai';
 export * from './common';
 export * from './company';
+export * from './diagnostics';
 export * from './drill';
 export * from './editor';
 export * from './harness';

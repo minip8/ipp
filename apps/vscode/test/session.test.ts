@@ -138,7 +138,7 @@ const result = (verdict: 'pass' | 'fail'): JudgeResult => ({
 describe('what the panel gets of a run', () => {
   it('has nothing of a hidden test but its number, until the user asks', () => {
     const { session } = start(null);
-    const view = runView(toRun(result('fail'), 'submit', session.pad, problem), problem);
+    const view = runView(toRun(result('fail'), 'submit', session.pad, problem), problem, 'a.py');
     const hidden = problem.tests.filter((t) => t.hidden);
     expect(view.hidden.map((h) => h.nth)).toEqual(hidden.map((_, i) => i + 1));
     const sent = JSON.stringify(view);
@@ -146,7 +146,7 @@ describe('what the panel gets of a run', () => {
       expect(sent).not.toContain(t.id);
       expect(sent).not.toContain(JSON.stringify(JSON.stringify(t.calls[0]?.args[0])).slice(1, -1));
     }
-    const asked = JSON.stringify(hiddenTest(2, problem, result('fail').tests));
+    const asked = JSON.stringify(hiddenTest(2, problem, result('fail').tests, 'a.py'));
     expect(asked).toContain(JSON.stringify(hidden[1]?.expected[0]));
     expect(asked).toContain('[7,7]');
   });
@@ -159,10 +159,34 @@ describe('what the panel gets of a run', () => {
     const at = expected.findIndex((e) => e !== null);
     const actual = expected.map((e, i) => (i === at ? -99 : e));
     const got = { ...result('fail').tests[0], id, verdict: 'fail' as const, actual };
-    const rows = new Map(hiddenTest(nth, lru, [got as JudgeResult['tests'][number]])?.rows);
+    const shown = hiddenTest(nth, lru, [got as JudgeResult['tests'][number]], 'a.py');
+    const rows = new Map(shown?.rows);
     expect(rows.get('Got')).toBe('-99');
-    expect(rows.get('Calls')?.split('\n').at(-1)).toContain(calls[at]?.method);
+    expect(String(rows.get('Calls')).split('\n').at(-1)).toContain(calls[at]?.method);
   });
+});
+
+it("links only places in the solution, under the name of the user's file", () => {
+  const { session } = start(null);
+  const output = [
+    'In file included from /usr/include/c++/14/vector:66,',
+    '                 from solution.cpp:1:',
+    '/usr/include/c++/14/bits/stl_vector.h:93:9: error: static assertion failed',
+    'solution.cpp:12:5: note: here',
+  ].join('\n');
+  const failed = { ...result('fail'), verdict: 'compile_error' as const, tests: [] };
+  const run = toRun(
+    { ...failed, compile: { ok: false, output, timeMs: 1 } },
+    'samples',
+    session.pad,
+    problem,
+  );
+  const [text] = runView(run, problem, 'two-sum.cpp').output;
+  const links = Array.isArray(text) ? text.filter((p) => typeof p !== 'string') : [];
+  expect(links).toEqual([
+    { text: 'two-sum.cpp:1', line: 1, column: null },
+    { text: 'two-sum.cpp:12:5', line: 12, column: 5 },
+  ]);
 });
 
 it('without an interviewer keeps the runs and says nothing', async () => {

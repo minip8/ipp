@@ -1,8 +1,8 @@
 /** The panel of one interview: the problem, the tests and the conversation. One per window. */
 import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import type { JudgeTestResult, Language, Run } from '@ipp/contracts';
+import { basename, join } from 'node:path';
+import { type JudgeTestResult, type Language, parseDiagnostics, type Run } from '@ipp/contracts';
 import MarkdownIt from 'markdown-it';
 import * as vscode from 'vscode';
 import { feedbackMarkdown } from './feedback';
@@ -29,6 +29,8 @@ export type Interviewer = SessionState['agent'];
 export interface Host {
   extensionUri: vscode.Uri;
   output: vscode.LogOutputChannel;
+  /** Compile errors, on the lines they are about. */
+  problems: vscode.DiagnosticCollection;
   sessions: SavedSessions;
   /** The user's own tools, as set. Empty: look for one. */
   tools(): { python: string; cpp: string; javaHome: string };
@@ -105,7 +107,7 @@ export class Practice {
     this.panel.webview.options = options;
     this.model = this.connect(agent);
     this.session = this.open(restore);
-    if (this.session.runs[0]) this.shown = runView(this.session.runs[0], problem);
+    if (this.session.runs[0]) this.shown = runView(this.session.runs[0], problem, basename(file));
     if (!restore) host.sessions.create(problem, this.state());
     this.subscriptions.push(
       this.panel.onDidDispose(() => {
@@ -168,6 +170,7 @@ export class Practice {
   moved(from: string, to: string): void {
     const file = movedPath(this.file, from, to);
     if (!file) return;
+    this.host.problems.clear();
     this.file = file;
     this.save();
     this.host.changed();
@@ -245,6 +248,9 @@ export class Practice {
       case 'reveal':
         this.revealTest(m.nth);
         break;
+      case 'goto':
+        await this.goTo(m.line, m.column);
+        break;
       case 'signIn':
         if (this.agent !== 'none') this.host.signInAgent(this.agent);
         break;
@@ -295,6 +301,48 @@ export class Practice {
     if (this.trouble) this.post({ type: 'trouble', trouble: this.trouble });
     if (this.finishing) this.post({ type: 'finishing' });
     else if (session.assessment) this.post({ type: 'feedback', assessment: session.assessment });
+  }
+
+  private async goTo(line: number, column: number | null): Promise<void> {
+    const uri = vscode.Uri.file(this.file);
+    const shown = vscode.window.visibleTextEditors.find(
+      (e) => e.document.uri.toString() === uri.toString(),
+    );
+    const at = new vscode.Position(Math.max(0, line - 1), Math.max(0, (column ?? 1) - 1));
+    await vscode.window.showTextDocument(uri, {
+      viewColumn: shown?.viewColumn ?? vscode.ViewColumn.One,
+      selection: new vscode.Range(at, at),
+    });
+  }
+
+  private mark(run: Run, source: string): void {
+    const document = this.document();
+    // Edited meanwhile, the lines may be others.
+    if (!document || document.getText() !== source) return;
+    this.host.problems.set(
+      document.uri,
+      parseDiagnostics(run).map((d) => {
+        const line = document.lineAt(Math.min(Math.max(d.line, 1), document.lineCount) - 1);
+        const start = line.firstNonWhitespaceCharacterIndex;
+        // Compilers disagree on how wide a tab is.
+        const exact =
+          d.column !== null && !line.text.includes('\t') && d.column <= line.text.length
+            ? new vscode.Position(line.lineNumber, d.column - 1)
+            : null;
+        const range = exact
+          ? (document.getWordRangeAtPosition(exact) ?? new vscode.Range(exact, line.range.end))
+          : new vscode.Range(line.range.start.with(undefined, start), line.range.end);
+        const found = new vscode.Diagnostic(
+          range,
+          d.message,
+          d.severity === 'warning'
+            ? vscode.DiagnosticSeverity.Warning
+            : vscode.DiagnosticSeverity.Error,
+        );
+        found.source = 'interview++';
+        return found;
+      }),
+    );
   }
 
   private async confirmEnd(): Promise<boolean> {
@@ -472,7 +520,9 @@ export class Practice {
   }
 
   private edited(e: vscode.TextDocumentChangeEvent): void {
-    if (e.document !== this.document() || e.contentChanges.length === 0 || this.ended) return;
+    if (e.document !== this.document() || e.contentChanges.length === 0) return;
+    this.host.problems.clear();
+    if (this.ended) return;
     this.session.codeChanged();
     if (e.reason !== undefined) return; // undo and redo bring back text, they do not paste it
     const added = Math.max(...e.contentChanges.map((c) => c.text.length - c.rangeLength));
@@ -494,6 +544,7 @@ export class Practice {
       this.post({ type: 'running', ...this.progress });
     };
     onProgress(0, tests.length);
+    this.host.problems.clear();
     this.host.changed();
     let run: Run;
     let source: string;
@@ -514,7 +565,8 @@ export class Practice {
       });
       this.results = result.tests;
       run = this.session.runFinished(result, mode);
-      this.shown = runView(run, this.problem);
+      this.shown = runView(run, this.problem, basename(this.file));
+      this.mark(run, source);
       this.post({ type: 'run', run: this.shown });
     } catch (err) {
       if (!(err instanceof RunCancelled)) this.host.output.error(err as Error);
@@ -543,7 +595,7 @@ export class Practice {
   }
 
   private revealTest(nth: number): void {
-    const test = hiddenTest(nth, this.problem, this.results);
+    const test = hiddenTest(nth, this.problem, this.results, basename(this.file));
     if (test) this.post({ type: 'revealed', nth, test });
   }
 
@@ -552,6 +604,7 @@ export class Practice {
     if (this.disposed) return;
     if (!this.ended) this.save();
     this.disposed = true;
+    this.host.problems.clear();
     this.running?.abort();
     this.endStream();
     this.session.dispose();
