@@ -6,10 +6,12 @@
  * while browsing); on a phone it takes the screen. HOST-ONLY.
  */
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { CheckIcon, ListPlusIcon, SendIcon, XIcon } from 'lucide-react';
+import { CheckIcon, ListPlusIcon, MessagesSquareIcon, SendIcon, XIcon } from 'lucide-react';
 import { Dialog as D } from 'radix-ui';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { usePad } from '@/features/pad/session';
+import { authorName } from '@/features/room/logic';
 import { api } from '@/lib/api';
 import { hasNothingToShow, qk } from '@/lib/queries';
 import { cn } from '@/lib/utils';
@@ -21,10 +23,39 @@ import {
   type BankQuery,
   fromHostPage,
   hostBankParams,
+  missedLine,
   NO_BANK_FILTERS,
   openQuestion,
   queueIds,
 } from './logic';
+
+/** The chat is under the bank: what comes in meanwhile shows here. */
+function MissedMessages({ onOpen }: { onOpen: () => void }) {
+  const { state, me } = usePad();
+  const [from] = useState(state.messages.length);
+  const line = missedLine(
+    state.messages
+      .slice(from)
+      .filter((m) => m.userId !== me.id)
+      .map((m) => ({ name: authorName(m, state.members), text: m.text })),
+  );
+  return (
+    <span role="status" className="min-w-0 max-sm:ml-auto">
+      {line && (
+        <button
+          type="button"
+          onClick={onOpen}
+          className="flex h-7 max-w-full items-center gap-1.5 rounded-md bg-accent-soft px-2 text-xs font-medium text-accent-text hover:underline max-lg:h-9"
+          data-testid="bank-missed"
+        >
+          <MessagesSquareIcon className="size-3.5 shrink-0" aria-hidden />
+          <span className="truncate">{line}</span>
+          <span className="sr-only">. Open the chat</span>
+        </button>
+      )}
+    </span>
+  );
+}
 
 export function HostBankSheet({ compact }: { compact: boolean }) {
   const room = useHostRoom();
@@ -42,6 +73,7 @@ export function HostBankSheet({ compact }: { compact: boolean }) {
   const open = openQuestion(room.round);
   const view = page.data ? fromHostPage(page.data) : undefined;
   const queued = new Set(ids);
+  const toChat = useRef(false);
   const asked = new Set(room.round?.questions.map((q) => q.questionId) ?? []);
 
   return (
@@ -56,6 +88,12 @@ export function HostBankSheet({ compact }: { compact: boolean }) {
           onInteractOutside={(e) => {
             if (!compact) e.preventDefault();
           }}
+          onCloseAutoFocus={(e) => {
+            if (!toChat.current) return;
+            toChat.current = false;
+            e.preventDefault();
+            room.focusChat();
+          }}
           className={cn(
             'fixed z-50 flex flex-col overflow-hidden border-border bg-surface shadow-overlay outline-none data-[state=open]:animate-fade-in',
             compact
@@ -67,7 +105,13 @@ export function HostBankSheet({ compact }: { compact: boolean }) {
           <div className="flex h-11 shrink-0 items-center gap-2 border-b border-border px-4">
             <D.Title className="text-sm font-semibold">Question bank</D.Title>
             <OnlyYouBadge />
-            <span className="ml-auto text-xs text-fg-muted max-sm:hidden">
+            <MissedMessages
+              onOpen={() => {
+                toChat.current = true;
+                room.setBankOpen(false);
+              }}
+            />
+            <span className="ml-auto shrink-0 text-xs text-fg-muted max-sm:hidden">
               {open
                 ? `Asking now closes question ${open.index + 1} first`
                 : 'Queue questions, or ask one now'}
@@ -77,7 +121,7 @@ export function HostBankSheet({ compact }: { compact: boolean }) {
                 size="icon-sm"
                 variant="ghost"
                 aria-label="Close the bank"
-                className="max-lg:size-10"
+                className="shrink-0 max-lg:size-10 max-sm:ml-auto"
               >
                 <XIcon />
               </Button>
@@ -85,6 +129,7 @@ export function HostBankSheet({ compact }: { compact: boolean }) {
           </div>
           <BankBrowser
             className="min-h-0 flex-1"
+            autoFocus={!compact}
             trackFilter={false}
             query={query}
             onQuery={onQuery}

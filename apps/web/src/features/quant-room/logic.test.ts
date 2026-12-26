@@ -2,8 +2,10 @@ import { hostedPrompt, type QuizBank, QuizQuestion } from '@ipp/contracts';
 import { describe, expect, it } from 'vitest';
 import {
   composedPrompt,
+  missedLine,
   NO_BANK_FILTERS,
   pageLabel,
+  promptLine,
   searchPublicBank,
   topicsForTrack,
 } from './logic';
@@ -139,4 +141,27 @@ describe('the bank browser', () => {
     expect(pageLabel(paged)).toBe('3–3 of 4');
     expect(pageLabel({ total: 0, offset: 0, items: [] })).toBe('No questions');
   });
+});
+
+describe('one-line previews', () => {
+  it('never cut a formula, at any length', () => {
+    const line =
+      'Derive the normal equations $X^\\top X\\beta = X^\\top y$ and say when `np.linalg.solve(a, b)` fails for $5 or $n < p$.';
+    const formulas = ['$X^\\top X\\beta = X^\\top y$', '`np.linalg.solve(a, b)`', '$n < p$'];
+    for (let max = 10; max <= line.length + 1; max++) {
+      let rest = promptLine(line, max);
+      expect(rest.length).toBeLessThanOrEqual(max);
+      for (const f of formulas) rest = rest.replace(f, '');
+      expect(rest.replace('$5', '')).not.toMatch(/[`^\\]/);
+    }
+    expect(promptLine(formulas[0] ?? '', 10)).toBe(`${formulas[0]}…`);
+  });
+});
+
+it('messages missed behind the bank: the one, or how many from whom', () => {
+  const m = (name: string) => ({ name, text: 'I am stuck' });
+  expect(missedLine([])).toBeNull();
+  expect(missedLine([m('Casey')])).toBe('Casey: I am stuck');
+  expect(missedLine([m('Casey'), m('Casey')])).toBe('Casey: 2 new messages');
+  expect(missedLine([m('Casey'), m('Robin')])).toBe('Chat: 2 new messages');
 });

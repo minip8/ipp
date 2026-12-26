@@ -29,6 +29,7 @@ import {
   isUnscoredNote,
   newerHostRound,
   openQuestion,
+  queueIds,
   type VerdictDraft,
   verdictOf,
 } from './logic';
@@ -67,6 +68,7 @@ type HostRoom = {
   cancelPose: () => void;
   bankOpen: boolean;
   setBankOpen: (open: boolean) => void;
+  focusChat: () => void;
 };
 
 const Ctx = createContext<HostRoom | null>(null);
@@ -90,10 +92,12 @@ const STALE = new Set(['not_open', 'wrong_index', 'already_posed', 'not_closed',
 
 export function HostRoomProvider({
   notes,
+  focusChat,
   children,
 }: {
   /** "My notes", which own their text: a note is added through them, never beside them. */
   notes: RefObject<NotesHandle | null>;
+  focusChat: () => void;
   children: ReactNode;
 }) {
   const { state, readOnly } = usePad();
@@ -103,7 +107,8 @@ export function HostRoomProvider({
     queryKey: qk.hostView(padId),
     queryFn: () => api.hostView(padId),
     staleTime: Number.POSITIVE_INFINITY,
-    refetchOnWindowFocus: false,
+    // The host's other device changes what no event tells of: the queue, a verdict, a follow-up.
+    refetchOnWindowFocus: 'always',
   });
   const round = view.data?.round ?? null;
   const [busy, setBusy] = useState<Action | null>(null);
@@ -176,7 +181,12 @@ export function HostRoomProvider({
       refetch: () => void view.refetch(),
       ended: readOnly || round?.ended === true,
       busy,
-      setQueue: (ids) => run('queue', () => api.setQueue(padId, ids), 'Could not change the queue'),
+      setQueue: (ids) =>
+        run(
+          'queue',
+          () => api.setQueue(padId, ids, round ? queueIds(round) : undefined),
+          'Could not change the queue',
+        ),
       requestPose: (questionId) => {
         if (openQuestion(round)) setConfirmPose(questionId);
         else
@@ -224,8 +234,9 @@ export function HostRoomProvider({
       cancelPose: () => setConfirmPose(null),
       bankOpen,
       setBankOpen,
+      focusChat,
     };
-  }, [padId, view, round, readOnly, busy, run, drafts, notes, confirmPose, bankOpen]);
+  }, [padId, view, round, readOnly, busy, run, drafts, notes, confirmPose, bankOpen, focusChat]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

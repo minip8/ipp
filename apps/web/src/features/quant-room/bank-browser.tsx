@@ -154,6 +154,12 @@ export function BankBrowser({
     return () => clearTimeout(t);
   }, [text, onQuery]);
 
+  const list = useRef<HTMLDivElement>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: another page or filter starts at the top
+  useEffect(() => {
+    list.current?.scrollTo(0, 0);
+  }, [query]);
+
   const topics = view?.topics ?? [];
   const shownTopics = topicsForTrack(topics, query.track);
   const tracks = TRACK_ORDER.filter((t) => topics.some((x) => topicInTrack(x, t)));
@@ -291,7 +297,9 @@ export function BankBrowser({
       </div>
 
       <div
+        ref={list}
         className="stable-gutter min-h-0 flex-1 overflow-y-auto"
+        data-testid="bank-list"
         aria-busy={loading || undefined}
       >
         {error ? (
