@@ -1,6 +1,7 @@
 import 'katex/dist/katex.min.css';
 import {
   BrainCircuitIcon,
+  CodeXmlIcon,
   FlaskConicalIcon,
   ListChecksIcon,
   MessagesSquareIcon,
@@ -8,7 +9,9 @@ import {
   SigmaIcon,
 } from 'lucide-react';
 import { LandingActions, LandingHeader } from '@/components/landing-nav';
+import { SiteFooter } from '@/components/site-footer';
 import { PadPreview, QuantPreview } from '@/features/landing/previews';
+import { MARKETPLACE, OPEN_VSX } from '@/lib/links';
 
 const FEATURES = [
   {
@@ -42,6 +45,8 @@ const FEATURES = [
     body: 'C++ and Python semantics, what a program actually prints, operating systems, networking, concurrency and architecture.',
   },
 ];
+
+const LINK = 'font-medium text-accent-text underline-offset-2 hover:underline';
 
 export default function LandingPage() {
   return (
@@ -88,8 +93,29 @@ export default function LandingPage() {
               </div>
             ))}
           </div>
+          <div className="mx-auto max-w-6xl px-4 pb-16 sm:px-6">
+            <div className="rounded-lg border border-border bg-surface p-5">
+              <h2 className="flex items-center gap-2 text-base font-semibold">
+                <CodeXmlIcon className="size-5 text-accent-text" aria-hidden /> In your own editor
+              </h2>
+              <p className="mt-1.5 max-w-3xl text-sm leading-relaxed text-fg-muted">
+                The interview++ extension opens the same coding problems in your editor, runs the
+                tests on your machine and interviews you on your Claude or ChatGPT subscription. Get
+                it for{' '}
+                <a href={MARKETPLACE} target="_blank" rel="noreferrer" className={LINK}>
+                  VS Code
+                </a>{' '}
+                or{' '}
+                <a href={OPEN_VSX} target="_blank" rel="noreferrer" className={LINK}>
+                  other editors
+                </a>
+                .
+              </p>
+            </div>
+          </div>
         </section>
       </main>
+      <SiteFooter />
     </div>
   );
 }
