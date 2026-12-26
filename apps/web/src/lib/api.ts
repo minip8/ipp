@@ -41,6 +41,7 @@ import {
   InterviewTemplate,
   InviteInfo,
   LocalRun,
+  LocalRunDay,
   LocalRunDetail,
   type Minigame,
   MinigameHistory,
@@ -91,6 +92,7 @@ import {
   WsTicketResponse,
 } from '@ipp/contracts';
 import { z } from 'zod';
+import { localRunDaysPath, takeEarly } from './early';
 import {
   ConfigResponse,
   JoinResponse,
@@ -147,6 +149,24 @@ type Options = {
 /** Browsers refuse a keepalive request whose body is over 64 KiB. */
 const KEEPALIVE_MAX_BYTES = 60_000;
 
+export const sendRequest = (
+  path: string,
+  method: string,
+  body?: string,
+  { signal, keepalive }: Pick<Options, 'signal' | 'keepalive'> = {},
+) =>
+  fetch(`/api${path}`, {
+    method,
+    signal,
+    credentials: 'same-origin',
+    headers:
+      body === undefined
+        ? { accept: 'application/json' }
+        : { 'content-type': 'application/json', accept: 'application/json' },
+    body,
+    ...(keepalive && new Blob([body ?? '']).size <= KEEPALIVE_MAX_BYTES ? { keepalive: true } : {}),
+  });
+
 async function request<S extends z.ZodType>(
   path: string,
   schema: S,
@@ -155,19 +175,8 @@ async function request<S extends z.ZodType>(
   let res: Response;
   const sent = body === undefined ? undefined : JSON.stringify(body);
   try {
-    res = await fetch(`/api${path}`, {
-      method,
-      signal,
-      credentials: 'same-origin',
-      headers:
-        body === undefined
-          ? { accept: 'application/json' }
-          : { 'content-type': 'application/json', accept: 'application/json' },
-      body: sent,
-      ...(keepalive && new Blob([sent ?? '']).size <= KEEPALIVE_MAX_BYTES
-        ? { keepalive: true }
-        : {}),
-    });
+    res = await (takeEarly(method, path, sent) ??
+      sendRequest(path, method, sent, { signal, keepalive }));
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') throw err;
     throw new ApiRequestError(0, 'network', 'Could not reach the server. Check your connection.');
@@ -251,6 +260,9 @@ export const api = {
   localRuns: (slug: string) =>
     request(`/problems/${encodeURIComponent(slug)}/local-runs`, z.array(LocalRun)),
   localRun: (id: string) => request(`/local-runs/${id}`, LocalRunDetail),
+  localRunDays: () => request(localRunDaysPath(), z.array(LocalRunDay)),
+  /** A solo pad with the run's code in it. */
+  continueLocalRun: (id: string) => request(`/local-runs/${id}/continue`, Pad, { method: 'POST' }),
   deleteLocalRun: (id: string) =>
     request(`/local-runs/${id}`, z.array(LocalRun), { method: 'DELETE' }),
   editors: () => request('/editors', z.array(ConnectedEditor)),

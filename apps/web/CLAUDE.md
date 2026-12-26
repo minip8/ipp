@@ -15,6 +15,8 @@ the contracts' schemas.
   remount the editor. `features/quant-pad` is loaded only for a quant pad, Monaco only for a coding one.
 - Show a query's error in place of its content only when `hasNothingToShow(query)` (`src/lib/queries.ts`),
   never on `isError`: a failed background refetch would unmount what the user is typing in.
+- `src/lib/early.ts` lists what each page asks for as it opens, sent while the session check runs. Change a
+  page's first requests and change it too, or they are sent twice; `e2e/early-data.spec.ts` compares them.
 - In the interview builder only the user's own edit may replace the custom draft, after a confirmation
   when it would lose work.
 
