@@ -35,6 +35,7 @@ const PAGES = [
   '/quant/practice',
   '/quant/practice?view=games',
   '/quant/roadmap',
+  '/software/roadmap',
   '/quant/roadmap?view=maps',
   '/software/practice?view=history',
   '/quiz/topics/operating-systems',

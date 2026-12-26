@@ -23,8 +23,8 @@ import {
 } from '@/features/new/problem-library';
 import { SolveProblem, StatusLine } from '@/features/problem/solve';
 import { useOnScreen } from '@/lib/layout-hooks';
-import { ASSESSMENT_HREF, PROBLEM_PARAM, problemHref } from '@/lib/track';
 import { MARKETPLACE, OPEN_VSX } from '@/lib/links';
+import { ASSESSMENT_HREF, PROBLEM_PARAM, problemHref } from '@/lib/track';
 
 const LINK = 'text-accent-text underline-offset-2 hover:underline';
 

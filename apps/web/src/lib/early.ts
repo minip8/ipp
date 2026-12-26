@@ -108,7 +108,14 @@ export function earlyRequests(
     case 'software':
     case 'quant':
       if (second === 'roadmap' && !third)
-        return page('/quiz/topics', ...(view === 'maps' ? ['/quiz/roadmap'] : []));
+        return page(
+          '/quiz/topics',
+          ...(view === 'maps'
+            ? ['/quiz/roadmap']
+            : first === 'software'
+              ? ['/problems', '/progress/problems']
+              : []),
+        );
       if (second === 'interviews' && !third)
         return page(
           `/interviews/overview?track=${first}`,
@@ -120,6 +127,7 @@ export function earlyRequests(
       if (third === 'problems' && fourth && first === 'software')
         return page(
           `/problems/${fourth}`,
+          '/problems',
           `/problems/${fourth}/local-runs`,
           '/progress/problems',
           '/pads',
