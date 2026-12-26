@@ -339,11 +339,12 @@ class App implements Host {
   private async openPage(url: string): Promise<void> {
     if (await vscode.env.openExternal(vscode.Uri.parse(url, true))) return;
     const copy = 'Copy link';
-    const picked = await vscode.window.showInformationMessage(
-      'interview++: open this link in your browser.',
-      copy,
-    );
-    if (picked === copy) await vscode.env.clipboard.writeText(url);
+    // Not waited for: whoever refused to open it may never answer, and the start would hang with it.
+    void vscode.window
+      .showInformationMessage('interview++: open this link in your browser.', copy)
+      .then((picked) => {
+        if (picked === copy) void vscode.env.clipboard.writeText(url);
+      });
   }
 
   private async signOutSite(): Promise<void> {
