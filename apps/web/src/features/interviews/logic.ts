@@ -24,6 +24,10 @@ export const padName = (p: Pick<PadSummary, 'problemTitle' | 'title'>) => p.prob
 export const canOpenReport = (p: Pick<PadSummary, 'kind' | 'role'>) =>
   p.kind !== 'room' || p.role === 'owner';
 
+/** Where a finished pad's row leads. */
+export const padHref = (p: Pick<PadSummary, 'id' | 'kind' | 'role' | 'solo'>) =>
+  canOpenReport(p) && !p.solo ? `/pads/${p.id}/report` : `/pads/${p.id}`;
+
 export const rowStartedAt = (r: HistoryRow) =>
   r.kind === 'pad' ? r.pad.startedAt : r.interview.startedAt;
 

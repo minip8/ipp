@@ -61,6 +61,7 @@ import {
   ProblemDetail,
   ProblemProgress,
   ProblemSummary,
+  Progress,
   QuantRoundView,
   QuantSecondOpinion,
   type QuantSecondOpinionRequest,
@@ -96,7 +97,7 @@ import {
   WsTicketResponse,
 } from '@ipp/contracts';
 import { z } from 'zod';
-import { localRunDaysPath, takeEarly } from './early';
+import { localRunDaysPath, progressPath, takeEarly } from './early';
 import {
   ConfigResponse,
   JoinResponse,
@@ -269,6 +270,7 @@ export const api = {
   problems: (f: { difficulty?: string; tag?: string; q?: string } = {}) =>
     request(`/problems${qs(f)}`, z.array(ProblemSummary)),
   problem: (slug: string) => request(`/problems/${encodeURIComponent(slug)}`, ProblemDetail),
+  progress: () => request(progressPath(), Progress),
   problemProgress: () => request('/progress/problems', ProblemProgress),
   marks: (kind: MarkKind) => request(`/marks${qs({ kind })}`, Marks),
   updateMark: (kind: MarkKind, id: string, body: UpdateMarkRequest) =>

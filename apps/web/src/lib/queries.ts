@@ -21,6 +21,7 @@ export const qk = {
   problems: (f: object) => ['problems', f] as const,
   problem: (slug: string) => ['problem', slug] as const,
   marks: (kind: MarkKind) => ['marks', kind] as const,
+  progress: ['progress', 'all'] as const,
   problemProgress: ['progress', 'problems'] as const,
   localRuns: (slug: string) => ['local-runs', slug] as const,
   localRunDays: ['local-run-days'] as const,

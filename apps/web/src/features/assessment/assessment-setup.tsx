@@ -1,6 +1,7 @@
 'use client';
 import {
   ASSESSMENT_PROBLEMS_MAX,
+  ASSESSMENTS_SHOWN,
   type AssessmentSummary,
   type Difficulty,
   LANGUAGES,
@@ -169,6 +170,9 @@ function PastAssessments() {
     <Card aria-labelledby="past-assessments">
       <CardHeader>
         <CardTitle id="past-assessments">Your mock assessments</CardTitle>
+        {(past.data?.length ?? 0) >= ASSESSMENTS_SHOWN && (
+          <span className="text-xs text-fg-subtle tabular">Latest {ASSESSMENTS_SHOWN}</span>
+        )}
       </CardHeader>
       {hasNothingToShow(past) ? (
         <ErrorState error={past.error} onRetry={() => past.refetch()} compact />

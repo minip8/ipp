@@ -98,7 +98,10 @@ export function DrillHistoryPanel({
         <CardTitle id="drill-history-heading">Your runs</CardTitle>
         {data && data.totalRuns > 0 && (
           <span className="ml-auto flex items-center gap-2">
-            <span className="text-xs text-fg-subtle tabular">{plural(data.totalRuns, 'run')}</span>
+            <span className="text-xs text-fg-subtle tabular">
+              {data.runs.length < data.totalRuns && `Latest ${data.runs.length} of `}
+              {plural(data.totalRuns, 'run')}
+            </span>
             <Button
               variant="ghost"
               size="xs"

@@ -48,7 +48,7 @@ import { interviewsHref, problemHref } from '@/lib/track';
 import { cn } from '@/lib/utils';
 import { MODE_LABEL, RUN_VERDICT } from '@/lib/verdict';
 import { canEnd, EndRowDialog, isSoloRow } from './end-row-dialog';
-import { canOpenReport, type EditorRow, padName, rowLength, rowPending } from './logic';
+import { canOpenReport, type EditorRow, padHref, padName, rowLength, rowPending } from './logic';
 
 type OnDelete = (t: DeleteTarget) => void;
 
@@ -59,9 +59,6 @@ const deleteTarget = (p: PadSummary): DeleteTarget => ({
   role: p.role,
   solo: p.solo,
 });
-
-const padHref = (p: PadSummary) =>
-  canOpenReport(p) && !p.solo ? `/pads/${p.id}/report` : `/pads/${p.id}`;
 
 function RoomBadge({ p }: { p: PadSummary }) {
   if (p.kind !== 'room') return null;

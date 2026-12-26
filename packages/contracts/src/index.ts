@@ -19,6 +19,7 @@ export * from './minigame';
 export * from './numeric';
 export * from './pad';
 export * from './problem';
+export * from './progress';
 export * from './quant-game';
 export * from './quant-room';
 export * from './quant-round';

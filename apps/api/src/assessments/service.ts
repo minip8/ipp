@@ -5,6 +5,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import {
+  ASSESSMENTS_SHOWN,
   type Assessment,
   type AssessmentProblem,
   type AssessmentSummary,
@@ -22,8 +23,6 @@ import { insertPad, padCreateLimit } from '../pads/create';
 import { endPad, type PadRow } from '../pads/service';
 import { problemProgress } from '../problems/progress';
 import { type Activity, assessmentTimes, drawProblems } from './logic';
-
-const LIST_LIMIT = 20;
 
 const DIFFICULTY_ORDER = { easy: 0, medium: 1, hard: 2 };
 
@@ -133,7 +132,7 @@ export async function assessmentsOf(ctx: Ctx, userId: string): Promise<Assessmen
     .where(and(eq(pads.ownerId, userId), isNotNull(pads.assessmentId)))
     .groupBy(pads.assessmentId)
     .orderBy(desc(min(pads.startedAt)))
-    .limit(LIST_LIMIT);
+    .limit(ASSESSMENTS_SHOWN);
   const ids = recent.flatMap((r) => (r.id ? [r.id] : []));
   const rows = await padsOf(ctx, userId, ids);
   return Promise.all(

@@ -1,5 +1,11 @@
 'use client';
-import { CodeXmlIcon, KeyRoundIcon, LogOutIcon, UserIcon } from 'lucide-react';
+import {
+  ChartNoAxesColumnIcon,
+  CodeXmlIcon,
+  KeyRoundIcon,
+  LogOutIcon,
+  UserIcon,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useSyncExternalStore } from 'react';
 import { toast } from 'sonner';
@@ -86,6 +92,12 @@ export function UserMenu() {
             <MenuSeparator />
           </>
         )}
+        <MenuItem asChild>
+          <Link href="/progress">
+            <ChartNoAxesColumnIcon /> Progress
+          </Link>
+        </MenuItem>
+        <MenuSeparator />
         <MenuLabel>Settings</MenuLabel>
         <MenuItem asChild>
           <Link href="/settings/account">

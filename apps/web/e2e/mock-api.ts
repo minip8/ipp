@@ -35,6 +35,7 @@ import {
   type PadDetail,
   type PadSummary,
   type ProblemProgress,
+  type Progress,
   QuizAttempt,
   type QuizAttemptSummary,
   QuizHistoryPage,
@@ -80,6 +81,7 @@ import {
   PROBLEM_DETAILS,
   PROBLEM_PROGRESS,
   PROBLEMS,
+  PROGRESS,
   QUIZ_FEEDBACK,
   QUIZ_HISTORY,
   QUIZ_QUESTIONS,
@@ -161,6 +163,7 @@ export class MockBackend {
   editorCode: string | null = null;
   editorDecisions: boolean[] = [];
   problemProgress: ProblemProgress = structuredClone(PROBLEM_PROGRESS);
+  progress: Progress = structuredClone(PROGRESS);
   marks: Record<MarkKind, Marks> = {
     problem: { marks: [], notesHidden: [] },
     question: { marks: [], notesHidden: false },
@@ -705,6 +708,7 @@ export class MockBackend {
       );
     }
     if (path === '/api/progress/problems' && method === 'GET') return this.problemProgress;
+    if (path === '/api/progress') return this.progress;
     if (path === '/api/marks') return this.marks[MarkKind.parse(q.get('kind'))];
     let r = m(/^\/api\/marks\/(problem|question)\/([a-z0-9-]+)$/);
     if (r && method === 'PUT') {

@@ -73,6 +73,7 @@ const get = (...paths: string[]): EarlyRequest[] => paths.map((path) => ({ path 
 /** By this browser's days. */
 const byDays = (path: string) => `${path}?offsetMin=${-new Date().getTimezoneOffset()}`;
 export const localRunDaysPath = () => byDays('/local-runs/days');
+export const progressPath = () => byDays('/progress');
 
 /** What a page asks for as soon as it shows, so only what it is sure to need. */
 export function earlyRequests(
@@ -98,6 +99,8 @@ export function earlyRequests(
     case 'settings':
       if (third) return [];
       return page(...(second === 'account' || second === 'editors' ? [`/${second}`] : []));
+    case 'progress':
+      return second ? [] : page(progressPath());
     case 'interviews':
       return second && !third ? page(`/interviews/${second}`) : [];
     case 'quiz':

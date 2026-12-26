@@ -15,6 +15,7 @@ import {
   ProblemDetail,
   ProblemProgress,
   ProblemSummary,
+  Progress,
   problemScaffolds,
   QuizAttempt,
   QuizAttemptSummary,
@@ -1427,3 +1428,49 @@ export function aiModelList(provider: AiProvider = 'anthropic') {
     source: 'live',
   });
 }
+
+const DAY_MS = 86_400_000;
+const thisMonday = (() => {
+  const today = Math.floor(Date.now() / DAY_MS) * DAY_MS;
+  return today - ((new Date(today).getUTCDay() + 6) % 7) * DAY_MS;
+})();
+const dayOf = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+const before = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
+
+export const PROGRESS = Progress.parse({
+  from: dayOf(thisMonday - 77 * DAY_MS),
+  today: dayOf(Date.now()),
+  days: Array.from({ length: 78 }, (_, i) => ({
+    day: dayOf(thisMonday + (i - 77) * DAY_MS),
+    problems: (i * 7) % 3,
+    questions: i % 4 === 0 ? 0 : (i * 5) % 11,
+    interviews: i % 9 === 0 ? 1 : 0,
+    games: i % 6 === 0 ? 2 : 0,
+  })).filter((d) => d.problems + d.questions + d.interviews + d.games > 0),
+  week: { solved: 3, questions: 24, interviews: 1, games: 2 },
+  lastWeek: { solved: 5, questions: 31, interviews: 2, games: 0 },
+  recent: [
+    ...PAD_SUMMARIES.slice(0, 4).map((pad, i) => ({ type: 'pad', at: before(i + 1), pad })),
+    {
+      type: 'quiz',
+      at: before(20),
+      id: QUIZ_ATTEMPT_ID,
+      mode: 'practice',
+      topics: ['Operating systems', 'Networking'],
+      questions: 8,
+      active: false,
+      score: 0.75,
+    },
+    {
+      type: 'bank',
+      at: before(26),
+      topic: 'operating-systems',
+      title: 'Operating systems',
+      answered: 5,
+    },
+    { type: 'editor', at: before(30), slug: 'two-sum', title: 'Two Sum', solved: true },
+    { type: 'game', at: before(50), game: 'arithmetic-sprint', score: 31 },
+    { type: 'drill', at: before(51), score: 18 },
+    { type: 'assessment', at: before(80), id: QUIZ_ATTEMPT_ID, problems: 3 },
+  ],
+});
