@@ -199,7 +199,7 @@ export function SaveNote({ saver }: { saver: RunSaver }) {
       <span className="min-w-0 flex-1">This run was not saved: {errorMessage(state.error)}</span>
       <Button size="sm" variant="secondary" onClick={saver.retry}>
         <RotateCwIcon />
-        Retry
+        Try again
       </Button>
     </div>
   );
@@ -224,7 +224,7 @@ export function UnsavedRuns({ saver, className }: { saver: RunSaver; className?:
           {runs} not saved
           <Button size="sm" variant="secondary" onClick={saver.retry}>
             <RotateCwIcon />
-            Retry
+            Try again
           </Button>
         </>
       )}

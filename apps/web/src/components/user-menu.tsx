@@ -7,28 +7,16 @@ import {
   UserIcon,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useSyncExternalStore } from 'react';
+import { useState } from 'react';
 import { toast } from 'sonner';
 import { useExpiredKey } from '@/features/ai-key/use-ai-key';
 import { errorMessage } from '@/lib/api';
+import { usePhone } from '@/lib/layout-hooks';
 import { useAiKey, useMe } from '@/lib/queries';
 import { useSignOut } from '@/lib/use-sign-out';
 import { cn } from '@/lib/utils';
 import { ThemeItems } from './theme-toggle';
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } from './ui/menu';
-
-const PHONE = '(max-width: 639.98px)';
-function subscribePhone(cb: () => void) {
-  const m = window.matchMedia(PHONE);
-  m.addEventListener('change', cb);
-  return () => m.removeEventListener('change', cb);
-}
-const usePhone = () =>
-  useSyncExternalStore(
-    subscribePhone,
-    () => window.matchMedia(PHONE).matches,
-    () => false,
-  );
 
 export function Avatar({
   name,
@@ -39,18 +27,21 @@ export function Avatar({
   image?: string | null;
   className?: string;
 }) {
+  const [broken, setBroken] = useState<string | null>(null);
   const initials = name
     .split(/\s+/)
     .filter(Boolean)
     .slice(0, 2)
     .map((s) => s[0]?.toUpperCase())
     .join('');
-  if (image) {
+  if (image && image !== broken) {
     return (
       // biome-ignore lint/performance/noImgElement: tiny remote avatar, no optimisation needed
       <img
         src={image}
         alt=""
+        referrerPolicy="no-referrer"
+        onError={() => setBroken(image)}
         className={cn('size-7 rounded-full border border-border object-cover', className)}
       />
     );

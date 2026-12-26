@@ -311,7 +311,7 @@ export function PadSessionProvider({
         dispatch({ type: 'catchup.done', detail: fresh });
         if (again) void qc.invalidateQueries({ queryKey: qk.hostView(padId), exact: true });
         if (endedMeanwhile)
-          toast.message('This session ended while you were disconnected', {
+          toast.message('This interview ended while you were disconnected', {
             description: collabRef.current?.isDirty()
               ? 'What you typed since was not saved.'
               : undefined,
@@ -587,7 +587,7 @@ export function PadSessionProvider({
       void qc.invalidateQueries({ queryKey: ['pads'] });
       return true;
     } catch (e) {
-      toast.error('Could not end the session', { description: errorMessage(e) });
+      toast.error('Could not end the interview', { description: errorMessage(e) });
       return false;
     }
   }, [padId, qc]);

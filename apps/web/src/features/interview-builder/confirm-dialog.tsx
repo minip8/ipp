@@ -9,7 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { useReturnFocus } from './return-focus';
+import { chosenCard } from './return-focus';
 
 export function ConfirmDialog({
   open,
@@ -36,7 +36,6 @@ export function ConfirmDialog({
   focusOnClose?: () => boolean;
   testId?: string;
 }) {
-  const returnFocus = useReturnFocus(open);
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onCancel()}>
       <DialogContent
@@ -44,8 +43,8 @@ export function ConfirmDialog({
         data-testid={testId}
         onCloseAutoFocus={(e) => {
           if (focusOnClose?.()) e.preventDefault();
-          else returnFocus(e);
         }}
+        returnFocusTo={chosenCard}
       >
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>

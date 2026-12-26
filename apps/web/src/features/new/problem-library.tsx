@@ -637,7 +637,7 @@ export function ProblemLibrary({
                   onCheckedChange={(v) => lib.setIncludeSimilar(v === true)}
                 />
                 <label htmlFor="include-similar" className="text-sm text-fg-muted select-none">
-                  Include similar
+                  Include similar public problems
                 </label>
               </div>
             )}

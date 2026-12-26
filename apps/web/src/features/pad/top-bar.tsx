@@ -204,7 +204,7 @@ function Connection() {
             : 'Reconnecting…'}
         {!denied && (
           <span className="font-normal underline-offset-2 hover:underline max-lg:sr-only">
-            Retry now
+            Try again now
           </span>
         )}
       </button>
@@ -260,7 +260,7 @@ export const heading = ({ pad, problem }: { pad: Pad; problem: { title: string }
   pad.kind === 'room' && pad.titled ? pad.title : (problem?.title ?? pad.title);
 
 function CompactTopBar({ onSettings, onShortcuts, onEnd, onShare }: TopBarProps) {
-  const { state, ended, isRoom, isHost, rename } = usePad();
+  const { state, ended, isRoom, isHost, isObserver, rename } = usePad();
   const [renaming, setRenaming] = useState(false);
   const stage = useStage();
   const canShare = !ended && Boolean(state.pad.shareToken) && Boolean(onShare);
@@ -269,7 +269,14 @@ function CompactTopBar({ onSettings, onShortcuts, onEnd, onShare }: TopBarProps)
   return (
     <header className="flex h-12 shrink-0 items-center gap-1.5 border-b border-border bg-surface pr-1 pl-2">
       <Home className="flex size-9 shrink-0 items-center justify-center" />
-      <h1 className="min-w-0 flex-1 truncate text-sm font-semibold">{heading(state)}</h1>
+      <div className="min-w-0 flex-1">
+        <h1 className="truncate text-sm font-semibold">{heading(state)}</h1>
+        {isObserver && (
+          <p className="truncate text-2xs text-fg-subtle" data-testid="room-role">
+            You are watching
+          </p>
+        )}
+      </div>
       <StageChip compact />
       <AssessmentChip compact />
       <div className="flex shrink-0 items-center gap-0.5">

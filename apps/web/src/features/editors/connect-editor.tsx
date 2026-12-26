@@ -7,7 +7,6 @@ import { EmptyState, ErrorState, InlineError } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Spinner } from '@/components/ui/spinner';
 import { ApiRequestError, api } from '@/lib/api';
 import { withNext } from '@/lib/auth';
 import { hasNothingToShow, qk, useMe } from '@/lib/queries';
@@ -93,10 +92,19 @@ export function ConnectEditor({ code }: { code: string }) {
         </p>
         <InlineError error={decide.error ?? switching.error} />
         <div className="flex flex-wrap gap-2">
-          <Button variant="primary" disabled={decide.isPending} onClick={() => decide.mutate(true)}>
-            {decide.isPending && decide.variables && <Spinner />} The code matches, connect
+          <Button
+            variant="primary"
+            pending={decide.isPending && decide.variables}
+            aria-disabled={decide.isPending}
+            onClick={() => decide.mutate(true)}
+          >
+            The code matches, connect
           </Button>
-          <Button variant="ghost" disabled={decide.isPending} onClick={() => decide.mutate(false)}>
+          <Button
+            variant="ghost"
+            aria-disabled={decide.isPending}
+            onClick={() => decide.mutate(false)}
+          >
             Refuse
           </Button>
         </div>

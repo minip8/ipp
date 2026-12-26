@@ -26,6 +26,7 @@ import { Segmented } from '@/components/ui/segmented';
 import { Switch } from '@/components/ui/switch';
 import { Tooltip } from '@/components/ui/tooltip';
 import { formatClock, formatTimeOfDay, humanize } from '@/lib/format';
+import { scrollBehavior } from '@/lib/layout-hooks';
 import { cn } from '@/lib/utils';
 import {
   activityHistogram,
@@ -427,7 +428,9 @@ export function Player({
   const rowRefs = useRef(new Map<number, HTMLLIElement>());
   useEffect(() => {
     if (!playing || currentIndex < 0) return;
-    rowRefs.current.get(currentIndex)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    rowRefs.current
+      .get(currentIndex)
+      ?.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() });
   }, [playing, currentIndex]);
 
   const elapsed = (t - span.start) / 1000;

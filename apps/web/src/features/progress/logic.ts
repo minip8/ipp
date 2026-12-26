@@ -9,7 +9,7 @@ import { padHref, padName } from '@/features/interviews/logic';
 import { attemptLabel } from '@/features/problem/logic';
 import { bankHref } from '@/features/quiz/bank-logic';
 import { MODE_LABEL } from '@/features/quiz/logic';
-import { formatPercent, plural } from '@/lib/format';
+import { formatPercent, LOCALE, plural } from '@/lib/format';
 import { assessmentHref, DRILL_HREF, gameHref, problemHref } from '@/lib/track';
 
 const DAY_MS = 86_400_000;
@@ -46,7 +46,7 @@ export const totalOf = (d: Omit<ProgressDay, 'day'>) =>
 
 /** A calendar day, which has no time zone. */
 export const formatDay = (day: string, options: Intl.DateTimeFormatOptions) =>
-  new Date(day).toLocaleDateString(undefined, { ...options, timeZone: 'UTC' });
+  new Date(day).toLocaleDateString(LOCALE, { ...options, timeZone: 'UTC' });
 
 export function dayText(d: Omit<ProgressDay, 'day'>): string {
   const parts = [

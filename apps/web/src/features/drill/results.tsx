@@ -261,7 +261,7 @@ export function DrillResults({
               <Stat label="Accuracy" value={formatPercent(s.accuracy)} testId="drill-accuracy" />
               <Stat
                 label="Per min"
-                value={s.perMinute === null ? '—' : formatPace(s.perMinute)}
+                value={s.perMinute === null ? '–' : formatPace(s.perMinute)}
                 testId="drill-pace"
               />
             </dl>

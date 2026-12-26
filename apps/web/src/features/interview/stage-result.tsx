@@ -87,8 +87,8 @@ function Brief({ report }: { report: Report }) {
         icon={<GaugeIcon className="size-4" />}
         title="No assessment yet: your daily AI limit is reached"
         action={
-          <Button size="sm" onClick={() => ask.mutate()} disabled={ask.isPending}>
-            {ask.isPending ? <Spinner /> : <RotateCwIcon />} Try again
+          <Button size="sm" onClick={() => ask.mutate()} pending={ask.isPending}>
+            <RotateCwIcon /> Try again
           </Button>
         }
       >
@@ -101,8 +101,8 @@ function Brief({ report }: { report: Report }) {
         icon={<CircleAlertIcon className="size-4 text-bad" />}
         title="The assessment could not be generated"
         action={
-          <Button size="sm" onClick={() => ask.mutate()} disabled={ask.isPending}>
-            {ask.isPending ? <Spinner /> : <RotateCwIcon />} Try again
+          <Button size="sm" onClick={() => ask.mutate()} pending={ask.isPending}>
+            <RotateCwIcon /> Try again
           </Button>
         }
       >

@@ -12,7 +12,6 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input, Label } from '@/components/ui/input';
-import { Spinner } from '@/components/ui/spinner';
 import { ROOM_NAME_MAX } from './logic';
 
 export function RenameRoomDialog({
@@ -67,13 +66,13 @@ export function RenameRoomDialog({
             <Button
               type="button"
               variant="ghost"
-              disabled={busy}
+              aria-disabled={busy}
               onClick={() => onOpenChange(false)}
             >
               Cancel
             </Button>
-            <Button type="submit" variant="primary" disabled={busy}>
-              {busy && <Spinner />} Save
+            <Button type="submit" variant="primary" pending={busy}>
+              Save
             </Button>
           </DialogFooter>
         </form>

@@ -199,7 +199,7 @@ export function CandidateBubble({
               onClick={onRetry}
               className="ml-1 inline-flex items-center gap-0.5 font-medium text-accent-text hover:underline"
             >
-              <RotateCwIcon className="size-3" /> Retry
+              <RotateCwIcon className="size-3" /> Try again
             </button>
           </>
         ) : status === 'queued' ? (
@@ -811,7 +811,7 @@ export const ChatPanel = forwardRef<ChatHandle, ChatPanelProps>(function ChatPan
               size="xs"
               className="max-lg:h-9 max-lg:px-3"
               title={q.text}
-              disabled={state.thinking || state.pending.length > 0}
+              aria-disabled={state.thinking || state.pending.length > 0}
               onClick={() => {
                 sendChat(q.text);
                 toBottom();

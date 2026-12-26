@@ -19,7 +19,7 @@ import {
 } from '@ipp/contracts';
 import { type Names, problemLabel, topicsLabel } from '@/features/interview/logic';
 import { effectiveLanguage } from '@/features/new/logic';
-import { ApiRequestError, errorMessage, formatRetry } from '@/lib/api';
+import { ApiRequestError, errorMessage } from '@/lib/api';
 import { plural } from '@/lib/format';
 import { topicsOf } from '@/lib/track';
 
@@ -191,14 +191,13 @@ export function createRequest(
   return { track, preset: plan.preset, title, stages: plan.stages, interviewer };
 }
 
+/** For a rate limit with a known end, `StartError` adds the time that is left. */
 export function startError(e: unknown): string {
   if (!(e instanceof ApiRequestError)) return errorMessage(e);
   if (e.code === 'ai_key_missing')
     return 'Every stage runs on your own AI API key. Add a working key, then start again.';
   if (e.isRateLimited)
-    return e.retryAfter
-      ? `You have started a lot of interviews in a short time. You can start another in ${formatRetry(e.retryAfter)}.`
-      : 'You have started a lot of interviews in a short time. Try again in a few minutes.';
+    return `You have started a lot of interviews in a short time.${e.retryAfter ? '' : ' Try again in a few minutes.'}`;
   if (e.code === 'account_required') return 'Sign in with an account to start an interview.';
   return e.message;
 }

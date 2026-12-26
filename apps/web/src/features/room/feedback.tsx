@@ -3,6 +3,7 @@ import { FEEDBACK_MAX, type PadDetail, type PadFeedback } from '@ipp/contracts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { MessageSquareTextIcon } from 'lucide-react';
 import { useId, useState } from 'react';
+import { RelativeTime } from '@/components/relative-time';
 import { InlineError } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
@@ -15,7 +16,6 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/input';
-import { Spinner } from '@/components/ui/spinner';
 import { api } from '@/lib/api';
 import { formatRelative } from '@/lib/format';
 import { qk } from '@/lib/queries';
@@ -73,8 +73,14 @@ export function FeedbackCard({ detail }: { detail: PadDetail }) {
               ? `Sent ${formatRelative(sent.sentAt)}. They read it in the pad, which your invite link opens for them. Sending again replaces it.`
               : 'They see only this text, in the pad, once you send it. Your notes and this report stay with you.'}
           </p>
-          <Button type="submit" variant="primary" size="sm" disabled={!changed || send.isPending}>
-            {send.isPending && <Spinner />} {sent ? 'Send again' : 'Send'}
+          <Button
+            type="submit"
+            variant="primary"
+            size="sm"
+            pending={send.isPending}
+            aria-disabled={!changed}
+          >
+            {sent ? 'Send again' : 'Send'}
           </Button>
         </div>
       </form>
@@ -94,7 +100,9 @@ export function ReadFeedback({ feedback, from }: { feedback: PadFeedback; from: 
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Feedback from {from}</DialogTitle>
-            <DialogDescription>Sent {formatRelative(feedback.sentAt)}</DialogDescription>
+            <DialogDescription>
+              Sent <RelativeTime iso={feedback.sentAt} />
+            </DialogDescription>
           </DialogHeader>
           <DialogBody className="pb-5">
             <p className="text-sm leading-relaxed break-words whitespace-pre-wrap">

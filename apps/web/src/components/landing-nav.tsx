@@ -3,6 +3,7 @@ import { ArrowRightIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useMe } from '@/lib/queries';
 import { tabHref } from '@/lib/track';
+import { cn } from '@/lib/utils';
 import { AppHeader } from './app-header';
 import { Logo } from './logo';
 import { ThemeToggle } from './theme-toggle';
@@ -17,10 +18,13 @@ function useAccount() {
   return { loading: me.isPending, account: me.data && !me.data.guest ? me.data : null };
 }
 
+/** `returning`: the request had a session cookie, so the signed-in page is the likelier one. */
+type Returning = { returning?: boolean };
+
 /** Signed in, the home page carries the app's own header, so the links do not move about. */
-export function LandingHeader() {
+export function LandingHeader({ returning }: Returning) {
   const { loading, account } = useAccount();
-  if (account) return <AppHeader />;
+  if (account || (loading && returning)) return <AppHeader />;
   return (
     <header className="mx-auto flex h-14 max-w-6xl items-center px-4 short-run:hidden sm:px-6">
       <Logo />
@@ -41,11 +45,13 @@ export function LandingHeader() {
   );
 }
 
-export function LandingActions() {
+export function LandingActions({ returning }: Returning) {
   const { loading, account } = useAccount();
+  // Kept in place but hidden: no button changes under a pointer that is about to press it.
+  const unknown = loading && returning;
   return (
     <>
-      <div className="mt-7 flex flex-wrap items-center gap-3">
+      <div className={cn('mt-7 flex flex-wrap items-center gap-3', unknown && 'invisible')}>
         {account ? (
           <>
             <Button asChild variant="primary" size="lg">
@@ -77,7 +83,7 @@ export function LandingActions() {
           </Button>
         )}
       </div>
-      {!account && (
+      {!account && !unknown && (
         <p className="mt-3 text-sm text-fg-muted">
           Free. The AI interviewer runs on your own API key; everything else works without one.
         </p>

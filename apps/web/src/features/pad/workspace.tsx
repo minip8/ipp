@@ -623,153 +623,155 @@ export function Workspace() {
         compact={compact}
       />
 
-      <EndedBanner />
-      <InviteBanner />
-      <RoomAnnouncements />
-      <ClockNews onEnd={() => setDialog('end')} />
+      <main className="flex min-h-0 flex-1 flex-col">
+        <EndedBanner />
+        <InviteBanner />
+        <RoomAnnouncements />
+        <ClockNews onEnd={() => setDialog('end')} />
 
-      {desktop ? (
-        <Group
-          orientation="horizontal"
-          id="ipp-pad-main"
-          className="min-h-0 flex-1"
-          defaultLayout={mainLayout.defaultLayout}
-          onLayoutChanged={mainLayout.onLayoutChanged}
-        >
-          <Panel id="problem" defaultSize="25%" minSize="200px" {...problemPanel.props}>
-            <PortalSlot node={problemNode} className="h-full" />
-          </Panel>
-          <ResizeHandle />
-          {/* The least the toolbar fits in without its labels: Submit must never be clipped. */}
-          <Panel id="center" minSize="490px" defaultSize="50%">
-            <Group
-              orientation="vertical"
-              id="ipp-pad-center"
-              defaultLayout={centerLayout.defaultLayout}
-              onLayoutChanged={centerLayout.onLayoutChanged}
-            >
-              <Panel id="editor" minSize="120px" defaultSize="64%">
-                <PortalSlot node={editorNode} className="h-full" />
-              </Panel>
-              <ResizeHandle vertical />
-              <Panel
-                id="console"
-                panelRef={consolePanel}
-                defaultSize="36%"
-                minSize="120px"
-                collapsible
-                collapsedSize={36}
+        {desktop ? (
+          <Group
+            orientation="horizontal"
+            id="ipp-pad-main"
+            className="min-h-0 flex-1"
+            defaultLayout={mainLayout.defaultLayout}
+            onLayoutChanged={mainLayout.onLayoutChanged}
+          >
+            <Panel id="problem" defaultSize="25%" minSize="200px" {...problemPanel.props}>
+              <PortalSlot node={problemNode} className="h-full" />
+            </Panel>
+            <ResizeHandle />
+            {/* The least the toolbar fits in without its labels: Submit must never be clipped. */}
+            <Panel id="center" minSize="490px" defaultSize="50%">
+              <Group
+                orientation="vertical"
+                id="ipp-pad-center"
+                defaultLayout={centerLayout.defaultLayout}
+                onLayoutChanged={centerLayout.onLayoutChanged}
               >
-                <PortalSlot node={consoleNode} className="h-full" />
-              </Panel>
-            </Group>
-          </Panel>
-          <ResizeHandle />
-          <Panel id="chat" defaultSize="25%" minSize="260px" {...chatPanel.props}>
-            <PortalSlot node={chatNode} className="h-full" />
-          </Panel>
-        </Group>
-      ) : (
-        <div className="relative min-h-0 flex-1" data-testid="pad-panes">
-          {PANES.map((p) => (
-            <div
-              key={p}
-              id={`pane-${p}`}
-              role="tabpanel"
-              aria-labelledby={`pane-tab-${p}`}
-              hidden={pane !== p}
-              className="absolute inset-0"
-            >
-              <PortalSlot node={nodes[p]} className="h-full" />
-            </div>
-          ))}
-        </div>
-      )}
-      {desktop ? (
-        <StatusBar cursor={cursor} />
-      ) : (
-        !keyboard && (
-          <PaneTabs
-            pane={pane}
-            onPane={setPane}
-            tabs={[
-              { id: 'problem', label: 'Problem', Icon: FileTextIcon },
-              { id: 'code', label: 'Code', Icon: CodeXmlIcon },
-              {
-                id: 'console',
-                label: 'Console',
-                Icon: SquareTerminalIcon,
-                busy: Boolean(running),
-                mark: unread.console && { testId: 'console-unread', spoken: 'new result' },
-              },
-              {
-                id: 'chat',
-                label: pad.isRoom && pad.isHost ? 'Chat & notes' : 'Chat',
-                Icon: MessagesSquareIcon,
-                count: unread.chat,
-              },
-            ]}
-          />
-        )
-      )}
-
-      {problemNode && createPortal(problemContent, problemNode, 'problem')}
-      {editorNode && createPortal(editorContent, editorNode, 'editor')}
-      {consoleNode && createPortal(consoleContent, consoleNode, 'console')}
-      {chatNode && createPortal(chatContent, chatNode, 'chat')}
-
-      <SettingsDialog
-        open={dialog === 'settings'}
-        onOpenChange={(o) => setDialog(o ? 'settings' : null)}
-        compact={compact}
-      />
-      <ShortcutsDialog
-        open={dialog === 'shortcuts'}
-        onOpenChange={(o) => setDialog(o ? 'shortcuts' : null)}
-      />
-      {compact && (
-        <ShareDialog
-          open={dialog === 'share'}
-          onOpenChange={(o) => setDialog(o ? 'share' : null)}
-        />
-      )}
-      <ResetDialog
-        open={dialog === 'reset'}
-        onOpenChange={(o) => setDialog(o ? 'reset' : null)}
-        onConfirm={() => {
-          const starter = problem ? problem.scaffolds[lang] : BLANK_SCAFFOLDS[lang];
-          if (starter === undefined) return;
-          const undo = editorRef.current?.replaceAll(starter);
-          if (undo)
-            toast.message('Code reset', {
-              id: RESET_TOAST,
-              duration: 15_000,
-              // Below, it would lie over a phone's run buttons and tab bar.
-              position: compact ? 'top-center' : undefined,
-              action: { label: 'Undo', onClick: undo },
-            });
-        }}
-        // Not on a phone, where the focus would bring up the keyboard over the code.
-        onReset={() => !compact && editorRef.current?.focus()}
-      />
-      {pad.isHost && (
-        <ChangeProblemDialog
-          open={dialog === 'problem'}
-          onOpenChange={(o) => setDialog(o ? 'problem' : null)}
-        />
-      )}
-      <EndDialog
-        open={dialog === 'end'}
-        onOpenChange={(o) => setDialog(o ? 'end' : null)}
-        onSubmit={submit}
-        onEnded={() =>
-          router.push(
-            soloDetail(state)
-              ? soloHome({ pad: state.pad, assessment: pad.assessment }).href
-              : `/pads/${state.pad.id}/report`,
+                <Panel id="editor" minSize="120px" defaultSize="64%">
+                  <PortalSlot node={editorNode} className="h-full" />
+                </Panel>
+                <ResizeHandle vertical />
+                <Panel
+                  id="console"
+                  panelRef={consolePanel}
+                  defaultSize="36%"
+                  minSize="120px"
+                  collapsible
+                  collapsedSize={36}
+                >
+                  <PortalSlot node={consoleNode} className="h-full" />
+                </Panel>
+              </Group>
+            </Panel>
+            <ResizeHandle />
+            <Panel id="chat" defaultSize="25%" minSize="260px" {...chatPanel.props}>
+              <PortalSlot node={chatNode} className="h-full" />
+            </Panel>
+          </Group>
+        ) : (
+          <div className="relative min-h-0 flex-1" data-testid="pad-panes">
+            {PANES.map((p) => (
+              <div
+                key={p}
+                id={`pane-${p}`}
+                role="tabpanel"
+                aria-labelledby={`pane-tab-${p}`}
+                hidden={pane !== p}
+                className="absolute inset-0"
+              >
+                <PortalSlot node={nodes[p]} className="h-full" />
+              </div>
+            ))}
+          </div>
+        )}
+        {desktop ? (
+          <StatusBar cursor={cursor} />
+        ) : (
+          !keyboard && (
+            <PaneTabs
+              pane={pane}
+              onPane={setPane}
+              tabs={[
+                { id: 'problem', label: 'Problem', Icon: FileTextIcon },
+                { id: 'code', label: 'Code', Icon: CodeXmlIcon },
+                {
+                  id: 'console',
+                  label: 'Console',
+                  Icon: SquareTerminalIcon,
+                  busy: Boolean(running),
+                  mark: unread.console && { testId: 'console-unread', spoken: 'new result' },
+                },
+                {
+                  id: 'chat',
+                  label: pad.isRoom && pad.isHost ? 'Chat & notes' : 'Chat',
+                  Icon: MessagesSquareIcon,
+                  count: unread.chat,
+                },
+              ]}
+            />
           )
-        }
-      />
+        )}
+
+        {problemNode && createPortal(problemContent, problemNode, 'problem')}
+        {editorNode && createPortal(editorContent, editorNode, 'editor')}
+        {consoleNode && createPortal(consoleContent, consoleNode, 'console')}
+        {chatNode && createPortal(chatContent, chatNode, 'chat')}
+
+        <SettingsDialog
+          open={dialog === 'settings'}
+          onOpenChange={(o) => setDialog(o ? 'settings' : null)}
+          compact={compact}
+        />
+        <ShortcutsDialog
+          open={dialog === 'shortcuts'}
+          onOpenChange={(o) => setDialog(o ? 'shortcuts' : null)}
+        />
+        {compact && (
+          <ShareDialog
+            open={dialog === 'share'}
+            onOpenChange={(o) => setDialog(o ? 'share' : null)}
+          />
+        )}
+        <ResetDialog
+          open={dialog === 'reset'}
+          onOpenChange={(o) => setDialog(o ? 'reset' : null)}
+          onConfirm={() => {
+            const starter = problem ? problem.scaffolds[lang] : BLANK_SCAFFOLDS[lang];
+            if (starter === undefined) return;
+            const undo = editorRef.current?.replaceAll(starter);
+            if (undo)
+              toast.message('Code reset', {
+                id: RESET_TOAST,
+                duration: 15_000,
+                // Below, it would lie over a phone's run buttons and tab bar.
+                position: compact ? 'top-center' : undefined,
+                action: { label: 'Undo', onClick: undo },
+              });
+          }}
+          // Not on a phone, where the focus would bring up the keyboard over the code.
+          onReset={() => !compact && editorRef.current?.focus()}
+        />
+        {pad.isHost && (
+          <ChangeProblemDialog
+            open={dialog === 'problem'}
+            onOpenChange={(o) => setDialog(o ? 'problem' : null)}
+          />
+        )}
+        <EndDialog
+          open={dialog === 'end'}
+          onOpenChange={(o) => setDialog(o ? 'end' : null)}
+          onSubmit={submit}
+          onEnded={() =>
+            router.push(
+              soloDetail(state)
+                ? soloHome({ pad: state.pad, assessment: pad.assessment }).href
+                : `/pads/${state.pad.id}/report`,
+            )
+          }
+        />
+      </main>
     </div>
   );
 }

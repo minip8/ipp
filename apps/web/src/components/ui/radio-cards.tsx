@@ -18,8 +18,8 @@ export function RadioCard({
       )}
       {...props}
     >
-      <span className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border border-border-strong bg-surface group-data-[state=checked]:border-accent">
-        <RadioGroup.Indicator className="size-2 rounded-full bg-accent" />
+      <span className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border border-control bg-surface group-data-[state=checked]:border-accent">
+        <RadioGroup.Indicator className="size-2 rounded-full bg-accent" data-bar />
       </span>
       <span className="min-w-0 flex-1">{children}</span>
     </RadioGroup.Item>

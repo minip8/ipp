@@ -4,6 +4,7 @@ import { MINIGAME_SPECS } from '@ipp/contracts';
 import { type UseQueryResult, useQueryClient } from '@tanstack/react-query';
 import { Gamepad2Icon, Trash2Icon } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
+import { RelativeTime } from '@/components/relative-time';
 import { EmptyState, ErrorState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
@@ -147,7 +148,7 @@ export function MinigameHistoryPanel({
               className="hover:bg-bad-soft hover:text-bad-text max-sm:h-9"
               onClick={() => setClearing(true)}
             >
-              <Trash2Icon /> Clear
+              <Trash2Icon /> Clear history
             </Button>
           </span>
         )}
@@ -182,7 +183,7 @@ export function MinigameHistoryPanel({
                   >
                     <dt className="text-fg-muted">{m.label}</dt>
                     <dd className={cn('tabular', best ? 'font-semibold' : 'text-fg-subtle')}>
-                      {best ? best.score : '—'}
+                      {best ? best.score : '–'}
                     </dd>
                   </div>
                 );
@@ -215,7 +216,7 @@ export function MinigameHistoryPanel({
                       title={modeLabel(game, r.mode)}
                       detail={
                         <>
-                          {formatRelative(r.finishedAt)}
+                          <RelativeTime iso={r.finishedAt} />
                           {summary && <> · {summary}</>}
                         </>
                       }

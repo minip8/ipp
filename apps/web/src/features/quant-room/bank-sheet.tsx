@@ -179,7 +179,7 @@ export function HostBankSheet({ compact }: { compact: boolean }) {
                       <Button
                         size="xs"
                         className="max-lg:h-9"
-                        disabled={busy}
+                        aria-disabled={busy}
                         onClick={() => void room.setQueue(addToQueue(ids, id))}
                         aria-label={`Queue ${id}`}
                         data-testid="bank-queue"
@@ -191,7 +191,7 @@ export function HostBankSheet({ compact }: { compact: boolean }) {
                       size="xs"
                       variant="primary"
                       className="max-lg:h-9"
-                      disabled={busy}
+                      aria-disabled={busy}
                       onClick={() => room.requestPose(id)}
                       aria-label={`Ask ${id} now`}
                       data-testid="bank-ask"

@@ -23,7 +23,7 @@ import {
   useProblemLibrary,
 } from '@/features/new/problem-library';
 import { SolveProblem, StatusLine } from '@/features/problem/solve';
-import { useOnScreen } from '@/lib/layout-hooks';
+import { scrollBehavior, useOnScreen } from '@/lib/layout-hooks';
 import { MARKETPLACE, OPEN_VSX } from '@/lib/links';
 import { ASSESSMENT_HREF, PROBLEM_PARAM, problemHref } from '@/lib/track';
 
@@ -181,14 +181,16 @@ export function ProblemsView() {
       </p>
 
       {current && !cardOnScreen && (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/95 px-4 pt-2 pb-[calc(0.5rem_+_env(safe-area-inset-bottom))] backdrop-blur-sm lg:hidden">
+        <div className="bottom-bar fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/95 px-4 pt-2 pb-[calc(0.5rem_+_env(safe-area-inset-bottom))] backdrop-blur-sm lg:hidden">
           <div className="mx-auto flex max-w-6xl items-center gap-3">
             <p className="min-w-0 flex-1 truncate text-sm font-medium">{current.title}</p>
             <Button
               size="lg"
               variant="primary"
               onClick={() =>
-                document.getElementById('problem-card')?.scrollIntoView({ behavior: 'smooth' })
+                document
+                  .getElementById('problem-card')
+                  ?.scrollIntoView({ behavior: scrollBehavior() })
               }
             >
               View problem

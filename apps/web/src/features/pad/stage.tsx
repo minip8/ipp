@@ -16,7 +16,6 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Spinner } from '@/components/ui/spinner';
 import { stageSummary } from '@/features/interview/logic';
 import {
   SkipStage,
@@ -25,7 +24,7 @@ import {
   useAdvanceInterview,
 } from '@/features/interview/next-stage';
 import { useStageNames } from '@/features/interview/use-names';
-import { startError } from '@/features/interview-builder/logic';
+import { StartError } from '@/features/interview-builder/start-error';
 import { api } from '@/lib/api';
 import { plural } from '@/lib/format';
 import { isOpening, qk } from '@/lib/queries';
@@ -162,11 +161,11 @@ function NextStage({
         variant="primary"
         size={size}
         className="max-w-full max-lg:h-10"
-        disabled={isOpening(advance)}
+        pending={isOpening(advance)}
         onClick={() => advance.mutate({ from, to: target })}
         data-testid="next-stage"
       >
-        {isOpening(advance) ? <Spinner /> : advance.isError ? <RotateCwIcon /> : <ArrowRightIcon />}
+        {advance.isError ? <RotateCwIcon /> : <ArrowRightIcon />}
         <span className="truncate">
           {advance.isError ? 'Try again: ' : 'Next: '}
           {target === from + 1 ? stage.nextSummary : `stage ${target + 1}`}
@@ -229,16 +228,19 @@ function EndInterviewDialog({
         {end.isError && (
           <DialogBody>
             <p role="alert" className="text-sm text-bad-text">
-              {startError(end.error)}
+              <StartError error={end.error} />
             </p>
           </DialogBody>
         )}
         <DialogFooter>
-          <Button variant="ghost" disabled={isOpening(end)} onClick={() => onOpenChange(false)}>
+          <Button
+            variant="ghost"
+            aria-disabled={isOpening(end)}
+            onClick={() => onOpenChange(false)}
+          >
             Keep going
           </Button>
-          <Button variant="primary" disabled={isOpening(end)} onClick={() => end.mutate()}>
-            {isOpening(end) && <Spinner />}
+          <Button variant="primary" pending={isOpening(end)} onClick={() => end.mutate()}>
             End interview
           </Button>
         </DialogFooter>

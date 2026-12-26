@@ -32,16 +32,15 @@ import { Card } from '@/components/ui/card';
 import { Label } from '@/components/ui/input';
 import { Segmented } from '@/components/ui/segmented';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
 import { DeletePadDialog } from '@/features/delete-pad/delete-pad-dialog';
 import type { DeleteTarget } from '@/features/delete-pad/logic';
 import { soloHistory, soloRows } from '@/features/interviews/logic';
 import { ActiveRows, SoloHistory } from '@/features/interviews/pad-lists';
 import { MinigameLobby } from '@/features/minigames/shell/lobby';
-import { api } from '@/lib/api';
+import { api, retryLabel } from '@/lib/api';
 import { formatPercent, plural } from '@/lib/format';
-import { useOnScreen } from '@/lib/layout-hooks';
+import { scrollBehavior, useOnScreen } from '@/lib/layout-hooks';
 import { usePageTitle } from '@/lib/page-title';
 import { hasNothingToShow, isOpening, qk } from '@/lib/queries';
 import { useSearchText } from '@/lib/search-text';
@@ -252,11 +251,13 @@ function SetupPanel({
             variant="primary"
             size="lg"
             className="w-full"
-            disabled={matching === 0 || isOpening(start) || wait > 0}
+            pending={isOpening(start)}
+            aria-disabled={wait > 0}
+            disabled={matching === 0}
             onClick={() => start.mutate(setupRequest(setup))}
           >
-            {isOpening(start) ? <Spinner /> : <PlayIcon />}
-            {wait > 0 ? `Try again in ${wait}s` : 'Start quiz'}
+            <PlayIcon />
+            {wait > 0 ? retryLabel(wait) : 'Start quiz'}
           </Button>
           <p className="mt-2 text-center text-xs text-fg-muted" data-testid="setup-summary">
             {selected.length === 0
@@ -294,11 +295,12 @@ function TimedPreset() {
       </p>
       <Button
         className="mt-3 w-full max-sm:h-10"
-        disabled={isOpening(start) || wait > 0}
+        pending={isOpening(start)}
+        aria-disabled={wait > 0}
         onClick={() => start.mutate(TIMED_PRESET)}
       >
-        {isOpening(start) ? <Spinner /> : <TimerIcon />}
-        {wait > 0 ? `Try again in ${wait}s` : 'Start the clock'}
+        <TimerIcon />
+        {wait > 0 ? retryLabel(wait) : 'Start the clock'}
       </Button>
       <InlineError error={start.error} className="mt-3" />
     </Card>
@@ -517,7 +519,7 @@ export function QuizHub({ track }: { track: Track }) {
       </PageTabs>
       <DeletePadDialog target={padToDelete} onClose={() => setPadToDelete(null)} />
       {showBar && (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/95 px-4 pt-2 pb-[calc(0.5rem_+_env(safe-area-inset-bottom))] backdrop-blur-sm lg:hidden">
+        <div className="bottom-bar fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/95 px-4 pt-2 pb-[calc(0.5rem_+_env(safe-area-inset-bottom))] backdrop-blur-sm lg:hidden">
           <div className="mx-auto flex max-w-6xl items-center gap-3">
             <span className="min-w-0 flex-1 truncate text-sm">
               <span className="font-medium">{plural(selected.length, 'topic')}</span> selected
@@ -528,7 +530,7 @@ export function QuizHub({ track }: { track: Track }) {
               onClick={() =>
                 document
                   .getElementById('setup-heading')
-                  ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                  ?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' })
               }
             >
               Choose mode

@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
+import { BackLink } from '@/components/back-link';
 import { MathMarkdown, MathText } from '@/components/math-markdown';
 import { SourceLink } from '@/components/source-link';
 import { InlineError } from '@/components/states';
@@ -17,7 +18,6 @@ import { OUTCOME_ICON, OUTCOME_TEXT } from '@/components/status-icon';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
-import { Spinner } from '@/components/ui/spinner';
 import { DeleteAttemptButton } from '@/features/delete-history/delete-attempt-button';
 import { Note } from '@/features/marks/note';
 import { StarButton } from '@/features/marks/star-button';
@@ -262,6 +262,11 @@ export function QuizResults({ attempt }: { attempt: QuizAttempt }) {
   const interview = interviewTopics(attempt.topics);
   const retry = useOpenAttempt<{ retryOf: string }>(origin);
 
+  const BAR: Partial<Record<RowOutcome, string>> = {
+    correct: '',
+    partial: 'rest',
+    incorrect: 'rest',
+  };
   const segments: { key: RowOutcome; cls: string }[] = [
     { key: 'correct', cls: 'bg-ok' },
     { key: 'partial', cls: 'bg-warn' },
@@ -272,13 +277,7 @@ export function QuizResults({ attempt }: { attempt: QuizAttempt }) {
   return (
     <div className={cn('mx-auto max-w-3xl px-4 py-6 sm:px-6 max-sm:pt-3', PHONE_FIT)}>
       <div className="flex items-center gap-3">
-        <Link
-          href={back.href}
-          className="inline-flex min-w-0 items-center gap-1 text-sm text-fg-muted hover:text-fg max-sm:min-h-10"
-        >
-          <ArrowLeftIcon className="size-3.5 shrink-0" />
-          <span className="truncate">{back.label}</span>
-        </Link>
+        <BackLink href={back.href}>{back.label}</BackLink>
         <DeleteAttemptButton attempt={attempt} topics={topicLine} className="ml-auto" />
       </div>
 
@@ -323,6 +322,7 @@ export function QuizResults({ attempt }: { attempt: QuizAttempt }) {
                 tally[s.key] ? (
                   <div
                     key={s.key}
+                    data-bar={BAR[s.key]}
                     className={s.cls}
                     style={{ width: `${(tally[s.key] / rows.length) * 100}%` }}
                   />
@@ -355,9 +355,9 @@ export function QuizResults({ attempt }: { attempt: QuizAttempt }) {
                 variant="primary"
                 className="max-sm:h-10 max-sm:flex-auto"
                 onClick={() => retry.mutate({ retryOf: attempt.id })}
-                disabled={isOpening(retry)}
+                pending={isOpening(retry)}
               >
-                {isOpening(retry) ? <Spinner /> : <RotateCcwIcon />}
+                <RotateCcwIcon />
                 Practice {plural(missed.length, 'missed question')}
               </Button>
             )
@@ -404,6 +404,7 @@ export function QuizResults({ attempt }: { attempt: QuizAttempt }) {
                   aria-hidden
                 >
                   <div
+                    data-bar
                     className="h-full rounded-full bg-accent"
                     style={{ width: `${(t.score / t.total) * 100}%` }}
                   />

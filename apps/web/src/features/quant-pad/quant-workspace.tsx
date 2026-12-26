@@ -215,89 +215,91 @@ export function QuantWorkspace() {
         panels={[{ name: 'Scratchpad', Icon: NotebookPenIcon, panel: scratchPanel }]}
         compact={compact}
       />
-      <EndedBanner />
-      <InviteBanner />
-      <RoomAnnouncements />
-      <ClockNews onEnd={() => setDialog('end')} />
+      <main className="flex min-h-0 flex-1 flex-col">
+        <EndedBanner />
+        <InviteBanner />
+        <RoomAnnouncements />
+        <ClockNews onEnd={() => setDialog('end')} />
 
-      {desktop ? (
-        <Group
-          orientation="horizontal"
-          id={layoutId}
-          className="min-h-0 flex-1"
-          defaultLayout={mainLayout.defaultLayout}
-          onLayoutChanged={mainLayout.onLayoutChanged}
-        >
-          <Panel
-            id="question"
-            defaultSize={isHost ? '35%' : '29%'}
-            minSize={isHost ? '340px' : '260px'}
+        {desktop ? (
+          <Group
+            orientation="horizontal"
+            id={layoutId}
+            className="min-h-0 flex-1"
+            defaultLayout={mainLayout.defaultLayout}
+            onLayoutChanged={mainLayout.onLayoutChanged}
           >
-            <PortalSlot node={questionNode} className="h-full" />
-          </Panel>
-          <ResizeHandle />
-          <Panel id="chat" minSize="320px" defaultSize={isHost ? '35%' : '41%'}>
-            <PortalSlot node={chatNode} className="h-full" />
-          </Panel>
-          <ResizeHandle />
-          <Panel id="scratch" defaultSize="30%" minSize="240px" {...scratchPanel.props}>
-            <PortalSlot node={scratchNode} className="h-full" />
-          </Panel>
-        </Group>
-      ) : (
-        <div className="relative min-h-0 flex-1" data-testid="pad-panes">
-          {QUANT_PANES.map((p) => (
-            <div
-              key={p}
-              id={`pane-${p}`}
-              role="tabpanel"
-              aria-labelledby={`pane-tab-${p}`}
-              hidden={pane !== p}
-              className="absolute inset-0"
+            <Panel
+              id="question"
+              defaultSize={isHost ? '35%' : '29%'}
+              minSize={isHost ? '340px' : '260px'}
             >
-              <PortalSlot node={nodes[p]} className="h-full" />
-            </div>
-          ))}
-        </div>
-      )}
-      {compact && !keyboard && (
-        <PaneTabs
-          pane={pane}
-          onPane={setPane}
-          tabs={[
-            {
-              id: 'question',
-              label: isHost ? 'Desk' : 'Question',
-              Icon: HelpCircleIcon,
-              mark: unread.question && { testId: 'question-unread', spoken: 'new question' },
-            },
-            {
-              id: 'scratch',
-              label: 'Scratchpad',
-              Icon: NotebookPenIcon,
-              mark: scratchUnseen && { testId: 'scratch-unread', spoken: 'new work' },
-            },
-            {
-              id: 'chat',
-              label: isHost ? 'Chat & notes' : 'Chat',
-              Icon: MessagesSquareIcon,
-              count: unread.chat,
-            },
-          ]}
-        />
-      )}
+              <PortalSlot node={questionNode} className="h-full" />
+            </Panel>
+            <ResizeHandle />
+            <Panel id="chat" minSize="320px" defaultSize={isHost ? '35%' : '41%'}>
+              <PortalSlot node={chatNode} className="h-full" />
+            </Panel>
+            <ResizeHandle />
+            <Panel id="scratch" defaultSize="30%" minSize="240px" {...scratchPanel.props}>
+              <PortalSlot node={scratchNode} className="h-full" />
+            </Panel>
+          </Group>
+        ) : (
+          <div className="relative min-h-0 flex-1" data-testid="pad-panes">
+            {QUANT_PANES.map((p) => (
+              <div
+                key={p}
+                id={`pane-${p}`}
+                role="tabpanel"
+                aria-labelledby={`pane-tab-${p}`}
+                hidden={pane !== p}
+                className="absolute inset-0"
+              >
+                <PortalSlot node={nodes[p]} className="h-full" />
+              </div>
+            ))}
+          </div>
+        )}
+        {compact && !keyboard && (
+          <PaneTabs
+            pane={pane}
+            onPane={setPane}
+            tabs={[
+              {
+                id: 'question',
+                label: isHost ? 'Desk' : 'Question',
+                Icon: HelpCircleIcon,
+                mark: unread.question && { testId: 'question-unread', spoken: 'new question' },
+              },
+              {
+                id: 'scratch',
+                label: 'Scratchpad',
+                Icon: NotebookPenIcon,
+                mark: scratchUnseen && { testId: 'scratch-unread', spoken: 'new work' },
+              },
+              {
+                id: 'chat',
+                label: isHost ? 'Chat & notes' : 'Chat',
+                Icon: MessagesSquareIcon,
+                count: unread.chat,
+              },
+            ]}
+          />
+        )}
 
-      {questionNode && createPortal(questionContent, questionNode, 'question')}
-      {scratchNode && createPortal(scratchContent, scratchNode, 'scratch')}
-      {chatNode && createPortal(chatContent, chatNode, 'chat')}
+        {questionNode && createPortal(questionContent, questionNode, 'question')}
+        {scratchNode && createPortal(scratchContent, scratchNode, 'scratch')}
+        {chatNode && createPortal(chatContent, chatNode, 'chat')}
 
-      {compact && (
-        <ShareDialog
-          open={dialog === 'share'}
-          onOpenChange={(o) => setDialog(o ? 'share' : null)}
-        />
-      )}
-      {isHost ? <HostEndDialog {...end} compact={compact} /> : <EndDialog {...end} />}
+        {compact && (
+          <ShareDialog
+            open={dialog === 'share'}
+            onOpenChange={(o) => setDialog(o ? 'share' : null)}
+          />
+        )}
+        {isHost ? <HostEndDialog {...end} compact={compact} /> : <EndDialog {...end} />}
+      </main>
     </div>
   );
   return isHost ? (

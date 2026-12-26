@@ -18,8 +18,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Spinner } from '@/components/ui/spinner';
-import { api } from '@/lib/api';
+import { api, retryLabel } from '@/lib/api';
 import { formatPercent, plural } from '@/lib/format';
 import { hasNothingToShow, isOpening, qk } from '@/lib/queries';
 import { storage } from '@/lib/storage';
@@ -426,11 +425,13 @@ function NodeDetails({
           variant="primary"
           size="lg"
           className="w-full"
-          disabled={auto === 0 || isOpening(start) || wait > 0}
+          pending={isOpening(start)}
+          aria-disabled={wait > 0}
+          disabled={auto === 0}
           onClick={begin}
         >
-          {isOpening(start) ? <Spinner /> : <PlayIcon />}
-          {wait > 0 ? `Try again in ${wait}s` : 'Practise'}
+          <PlayIcon />
+          {wait > 0 ? retryLabel(wait) : 'Practise'}
         </Button>
         {auto === 0 && (
           <p className="text-center text-xs text-fg-muted">

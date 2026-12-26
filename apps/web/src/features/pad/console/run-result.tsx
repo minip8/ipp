@@ -19,7 +19,6 @@ import {
   toneText,
 } from '@/components/domain';
 import { Button } from '@/components/ui/button';
-import { Spinner } from '@/components/ui/spinner';
 import { Tooltip } from '@/components/ui/tooltip';
 import { soloDetail } from '@/features/problem/logic';
 import { formatMs, plural } from '@/lib/format';
@@ -229,12 +228,12 @@ function TestDetail({
                 >
                   <td className="px-2 py-1 text-fg-subtle tabular">{i + 1}</td>
                   <td className="px-2 py-1 break-all">{c.label}</td>
-                  <td className="px-2 py-1 text-fg-muted">{c.expected ?? '—'}</td>
+                  <td className="px-2 py-1 text-fg-muted">{c.expected ?? '–'}</td>
                   <td className={cn('px-2 py-1', c.ok === false && 'font-semibold text-bad-text')}>
                     {c.ok === false && <span className="sr-only">Mismatch: </span>}
                     {c.actual ??
                       (test.actual && i < test.actual.length ? (
-                        '—'
+                        '–'
                       ) : (
                         <span className="font-sans text-fg-subtle">not reached</span>
                       ))}
@@ -482,7 +481,7 @@ export function RunResult({
             <div className="flex gap-1.5">
               <dt>Exit code</dt>
               <dd className={cn('font-mono tabular', run.file.exitCode !== 0 && 'text-bad-text')}>
-                {run.file.exitCode ?? '—'}
+                {run.file.exitCode ?? '–'}
               </dd>
             </div>
             {run.file.signal && (
@@ -607,7 +606,7 @@ export function RunProgressView({ run }: { run: Run }) {
             size="xs"
             variant="secondary"
             className="ml-auto max-lg:h-9"
-            disabled={stopping}
+            pending={stopping}
             onClick={async () => {
               setStopping(true);
               await stopRun(run.id);
@@ -615,7 +614,7 @@ export function RunProgressView({ run }: { run: Run }) {
             }}
             data-testid="stop-run"
           >
-            {stopping ? <Spinner /> : <SquareIcon className="fill-current" />} Stop
+            <SquareIcon className="fill-current" /> Stop
           </Button>
         )}
       </div>
@@ -662,6 +661,7 @@ export function RunProgressView({ run }: { run: Run }) {
           aria-label="Tests run"
         >
           <div
+            data-bar
             className="h-full rounded-full bg-accent transition-[width] duration-200"
             style={{ width: `${pct}%` }}
           />

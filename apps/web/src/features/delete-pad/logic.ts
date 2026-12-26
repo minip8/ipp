@@ -56,7 +56,7 @@ export function deleteCopy(t: DeleteTarget): DeleteCopy {
         'It is removed from your history only. The owner keeps it; you would need their invite link to see it again.',
       lostHeading: 'What changes for you',
       lost: [
-        ...(active ? ['You leave the session in progress; it goes on for the others.'] : []),
+        ...(active ? ['You leave the interview in progress; it goes on for the others.'] : []),
         'Your access to the report, the code playback and the transcript.',
       ],
     };
@@ -88,7 +88,7 @@ export function deleteCopy(t: DeleteTarget): DeleteCopy {
       lostHeading: 'What is lost',
       failed: 'The attempt was not deleted.',
       lost: [
-        ...(active ? ['The session in progress ends.'] : []),
+        ...(active ? ['The interview in progress ends.'] : []),
         'Your code, its playback and your notes.',
         'Every run and submission, so the problem may no longer count as solved.',
       ],
@@ -103,7 +103,7 @@ export function deleteCopy(t: DeleteTarget): DeleteCopy {
     lostHeading: 'What is lost',
     failed: 'The interview was not deleted.',
     lost: [
-      ...(active ? ['The session in progress ends, and anyone in the pad is disconnected.'] : []),
+      ...(active ? ['The interview in progress ends, and anyone in the pad is disconnected.'] : []),
       'The report and the interviewer’s assessment.',
       'The code playback and every run and submission.',
       'The transcript of your conversation with the interviewer.',

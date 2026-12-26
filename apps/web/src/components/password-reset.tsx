@@ -11,7 +11,6 @@ import { AuthShell } from './auth-shell';
 import { ErrorState, InlineError, useRetryCountdown } from './states';
 import { Button } from './ui/button';
 import { FieldHint, Input, Label } from './ui/input';
-import { Spinner } from './ui/spinner';
 
 const LINK = 'font-medium text-accent-text hover:underline';
 const TEXT = 'mt-2 text-sm text-fg-muted';
@@ -86,9 +85,10 @@ export function ForgotPassword() {
           variant="primary"
           size="lg"
           className="w-full"
-          disabled={ask.isPending || config.isPending || wait > 0}
+          pending={ask.isPending}
+          aria-disabled={config.isPending || wait > 0}
         >
-          {ask.isPending && <Spinner />} Send the link
+          Send the link
         </Button>
       </form>
       {back}
@@ -155,21 +155,26 @@ export function ResetPassword() {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             aria-invalid={authErrorField(reset.error) === 'password' || undefined}
-            aria-describedby="password-hint"
+            aria-describedby={
+              authErrorField(reset.error) === 'password'
+                ? 'password-hint reset-error'
+                : 'password-hint'
+            }
           />
           <FieldHint id="password-hint">
             At least {PASSWORD_MIN} characters. Your other devices will be signed out.
           </FieldHint>
         </div>
-        <InlineError error={reset.error} />
+        <InlineError id="reset-error" error={reset.error} />
         <Button
           type="submit"
           variant="primary"
           size="lg"
           className="w-full"
-          disabled={reset.isPending || wait > 0}
+          pending={reset.isPending}
+          aria-disabled={wait > 0}
         >
-          {reset.isPending && <Spinner />} Change password
+          Change password
         </Button>
       </form>
     </AuthShell>

@@ -77,7 +77,7 @@ test('a game page shows the mode, its rules, the best to beat and the history', 
   await expect(page.getByTestId('mg-best')).toHaveText('Your best at Forward: 7 digits');
   await expect(page.getByTestId('mg-rules').getByRole('listitem')).toHaveCount(4);
   await expect(page.getByTestId('mg-rules')).toContainText('in the same order');
-  await expect(page.getByTestId('mg-bests')).toHaveText('Forward7Reverse5Sorted—');
+  await expect(page.getByTestId('mg-bests')).toHaveText('Forward7Reverse5Sorted–');
   const rows = page.getByTestId('mg-runs').getByRole('listitem');
   await expect(rows).toHaveCount(2);
   await expect(rows.first()).toContainText('5 of 7 sequences recalled');
@@ -144,7 +144,7 @@ test('a run that fails to save can be retried, and the results stand meanwhile',
   await finished(page);
   await expect(resultScore(page)).toHaveText('3');
   await expect(page.getByTestId('mg-save')).toContainText('This run was not saved');
-  await page.getByRole('button', { name: 'Retry' }).click();
+  await page.getByRole('button', { name: 'Try again' }).click();
   await expect(page.getByTestId('mg-save')).toHaveText('Saved to your history.');
   await expect(page.getByTestId('mg-new-best')).toBeVisible();
   expect(backend.minigames.runs).toHaveLength(1);
@@ -176,7 +176,7 @@ test('a run can be deleted, handing its best on, and the history cleared', async
   await expect(dialog).toContainText('It is your best at Forward');
   await dialog.getByRole('button', { name: 'Delete run' }).click();
   await expect(rows).toHaveCount(2);
-  await expect(page.getByTestId('mg-bests')).toHaveText('Forward6Reverse5Sorted—');
+  await expect(page.getByTestId('mg-bests')).toHaveText('Forward6Reverse5Sorted–');
   await expect(page.getByTestId('mg-best')).toHaveText('Your best at Forward: 6 digits');
 
   await page.getByRole('button', { name: 'Clear' }).click();

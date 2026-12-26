@@ -8,9 +8,9 @@ import {
   type QuizAttempt,
 } from '@ipp/contracts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeftIcon, ArrowRightIcon, ListChecksIcon, SendIcon } from 'lucide-react';
-import Link from 'next/link';
+import { ArrowRightIcon, ListChecksIcon, SendIcon } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { BackLink } from '@/components/back-link';
 import { MathMarkdown } from '@/components/math-markdown';
 import { InlineError, useRetryCountdown } from '@/components/states';
 import { Badge } from '@/components/ui/badge';
@@ -30,8 +30,9 @@ import { AiKeyPrompt } from '@/features/ai-key/ai-key-prompt';
 import { DeleteAttemptButton } from '@/features/delete-history/delete-attempt-button';
 import { Note } from '@/features/marks/note';
 import { StarButton } from '@/features/marks/star-button';
-import { api } from '@/lib/api';
+import { api, retryLabel } from '@/lib/api';
 import { plural } from '@/lib/format';
+import { scrollBehavior } from '@/lib/layout-hooks';
 import { qk, useAiKey } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 import { outcomeOf, resumeIndex } from './logic';
@@ -160,8 +161,8 @@ export function DiscussionFlow({ attempt }: { attempt: QuizAttempt }) {
   useEffect(() => {
     if (shown === 0) return;
     if (window.matchMedia('(max-width: 1023.98px)').matches)
-      window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' });
-    else endRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      window.scrollTo({ top: document.documentElement.scrollHeight, behavior: scrollBehavior() });
+    else endRef.current?.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() });
   }, [shown, q.id]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: refocus when the question changes
   useEffect(() => {
@@ -177,13 +178,7 @@ export function DiscussionFlow({ attempt }: { attempt: QuizAttempt }) {
   return (
     <div className={cn('mx-auto max-w-3xl px-4 py-6 sm:px-6 max-sm:pt-3', PHONE_FIT)}>
       <div className="flex items-center gap-3">
-        <Link
-          href={back.href}
-          className="inline-flex min-w-0 items-center gap-1 text-sm text-fg-muted hover:text-fg max-sm:min-h-10"
-        >
-          <ArrowLeftIcon className="size-3.5 shrink-0" />
-          <span className="truncate">{back.label}</span>
-        </Link>
+        <BackLink href={back.href}>{back.label}</BackLink>
         <span className="shrink-0 text-xs text-fg-subtle">Progress is saved</span>
         <DeleteAttemptButton
           attempt={attempt}
@@ -333,10 +328,9 @@ export function DiscussionFlow({ attempt }: { attempt: QuizAttempt }) {
                 variant="primary"
                 className="ml-auto max-sm:h-10 max-sm:flex-1"
                 onClick={next}
-                disabled={finish.isPending}
+                pending={finish.isPending}
                 data-testid="quiz-primary"
               >
-                {finish.isPending && <Spinner />}
                 {last ? 'See results' : 'Next question'} <ArrowRightIcon />
               </Button>
             ) : (
@@ -348,11 +342,13 @@ export function DiscussionFlow({ attempt }: { attempt: QuizAttempt }) {
                   variant="primary"
                   className="ml-auto md:ml-2 max-sm:h-10 max-sm:flex-1"
                   onClick={send}
-                  disabled={!canSend || needsKey}
+                  pending={reply.isPending}
+                  aria-disabled={wait > 0}
+                  disabled={!text || needsKey}
                   data-testid="quiz-primary"
                 >
-                  {reply.isPending ? <Spinner /> : <SendIcon />}
-                  {wait > 0 ? `Try again in ${wait}s` : 'Send'}
+                  <SendIcon />
+                  {wait > 0 ? retryLabel(wait) : 'Send'}
                 </Button>
               </>
             )}
@@ -376,10 +372,9 @@ export function DiscussionFlow({ attempt }: { attempt: QuizAttempt }) {
             </Button>
             <Button
               variant="primary"
-              disabled={finish.isPending}
+              pending={finish.isPending}
               onClick={() => finish.mutate(undefined, { onSuccess: () => setConfirmOpen(false) })}
             >
-              {finish.isPending && <Spinner />}
               Finish
             </Button>
           </DialogFooter>

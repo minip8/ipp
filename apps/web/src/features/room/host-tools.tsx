@@ -37,7 +37,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { AiKeyPrompt } from '@/features/ai-key/ai-key-prompt';
 import { usePad } from '@/features/pad/session';
-import { ApiRequestError, api, errorMessage } from '@/lib/api';
+import { ApiRequestError, api, errorMessage, retryLabel } from '@/lib/api';
 import { formatTimeOfDay } from '@/lib/format';
 import { hasNothingToShow, qk, useAiKey } from '@/lib/queries';
 import { useSessionEnded } from '@/lib/session';
@@ -306,7 +306,7 @@ export function PrivateNotes({
               className="font-medium text-bad-text hover:underline"
               onClick={() => void saver.flush().catch(() => {})}
             >
-              Not saved. Retry
+              Not saved. Try again
             </button>
           ) : status === 'saved' ? (
             merged ? (
@@ -343,7 +343,7 @@ function KeepReview({ asked, notes }: { asked: Asked; notes: RefObject<NotesHand
       size="xs"
       variant="ghost"
       className="max-lg:h-9"
-      disabled={keep.isPending || keep.isSuccess}
+      aria-disabled={keep.isPending || keep.isSuccess}
       onClick={() => keep.mutate()}
     >
       {keep.isSuccess ? <CheckIcon /> : <NotebookPenIcon />}
@@ -510,19 +510,21 @@ export function SecondOpinion({ notes }: { notes: RefObject<NotesHandle | null> 
           onChange={(e) => setQuestion(e.target.value)}
           disabled={keyState !== undefined && keyState !== 'active'}
           placeholder="Anything specific to check? (optional)"
-          className="h-8 w-full rounded-md border border-border-strong bg-surface px-2.5 text-[13.5px] outline-none placeholder:text-fg-subtle focus-visible:border-accent focus-visible:ring-3 focus-visible:ring-accent/20 disabled:opacity-60 max-lg:h-10 max-lg:text-base"
+          className="h-8 w-full rounded-md border border-control bg-surface px-2.5 text-[13.5px] outline-none placeholder:text-fg-subtle focus-visible:border-accent focus-visible:ring-3 focus-visible:ring-accent/20 disabled:opacity-60 max-lg:h-10 max-lg:text-base"
         />
         <Button
           type="submit"
           variant="primary"
           size="sm"
           className="w-full max-lg:h-10"
-          disabled={ask.isPending || wait > 0 || (keyState !== undefined && keyState !== 'active')}
+          pending={ask.isPending}
+          aria-disabled={wait > 0}
+          disabled={keyState !== undefined && keyState !== 'active'}
           data-testid="review-button"
         >
-          {ask.isPending ? <Spinner /> : <SparklesIcon />}
+          <SparklesIcon />
           {wait > 0
-            ? `Try again in ${wait}s`
+            ? retryLabel(wait)
             : question.trim()
               ? 'Ask about the code'
               : current.length

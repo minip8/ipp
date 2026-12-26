@@ -6,7 +6,6 @@ import { useId } from 'react';
 import { MathMarkdown } from '@/components/math-markdown';
 import { Button } from '@/components/ui/button';
 import { FieldHint, Label, Textarea } from '@/components/ui/input';
-import { Spinner } from '@/components/ui/spinner';
 import { useHostRoom } from './host-room';
 import { SectionTitle } from './material';
 
@@ -76,9 +75,11 @@ export function OwnQuestion({
           variant="primary"
           size="sm"
           className="max-lg:h-10 max-sm:w-full"
-          disabled={empty || room.ended || room.busy !== null}
+          pending={room.busy === 'pose'}
+          aria-disabled={room.busy !== null}
+          disabled={empty || room.ended}
         >
-          {room.busy === 'pose' ? <Spinner /> : <SendIcon />} Ask it now
+          <SendIcon /> Ask it now
         </Button>
       </div>
     </form>

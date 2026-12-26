@@ -33,7 +33,6 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } fro
 import { toast } from 'sonner';
 import { LoadErrorLine, useRetryCountdown } from '@/components/states';
 import { Button } from '@/components/ui/button';
-import { Spinner } from '@/components/ui/spinner';
 import { AiKeyDialog } from '@/features/ai-key/ai-key-dialog';
 import { AiKeyPrompt } from '@/features/ai-key/ai-key-prompt';
 import { rejectedTitle } from '@/features/ai-key/logic';
@@ -44,7 +43,7 @@ import { STAGE_ICON } from '@/features/interview/stage-icon';
 import { useStageNames } from '@/features/interview/use-names';
 import { InterviewerOptions, useSpeechSupported } from '@/features/new/interviewer-options';
 import { ApiRequestError, api } from '@/lib/api';
-import { useFitBelow, useOnScreen } from '@/lib/layout-hooks';
+import { scrollBehavior, useFitBelow, useOnScreen } from '@/lib/layout-hooks';
 import { loadStartPrefs, saveStartPrefs } from '@/lib/prefs';
 import { hasNothingToShow, isOpening, qk, useAiKey, useMe } from '@/lib/queries';
 import { AGAIN_PARAM } from '@/lib/track';
@@ -61,7 +60,6 @@ import {
   moveStage,
   removeStage,
   replaceStage,
-  startError,
 } from './logic';
 import { PresetPicker } from './preset-picker';
 import { focusChosenCard } from './return-focus';
@@ -97,6 +95,7 @@ import {
   withoutLink,
 } from './selection';
 import { StageCard } from './stage-card';
+import { StartError } from './start-error';
 import { useBuilder } from './use-builder';
 
 function initialBuilder(track: Track, params: URLSearchParams): Builder {
@@ -596,7 +595,7 @@ export function InterviewBuilder({ track, header }: { track: Track; header?: Rea
             <InterviewerOptions value={interviewer} onChange={setOptions} voiceOk={voiceOk} />
           </div>
         </div>
-        <div className="sticky bottom-0 z-10 space-y-2 rounded-b-lg border-t border-border bg-surface p-4 pb-[calc(1rem_+_env(safe-area-inset-bottom))] lg:pb-4">
+        <div className="bottom-bar sticky bottom-0 z-10 space-y-2 rounded-b-lg border-t border-border bg-surface p-4 pb-[calc(1rem_+_env(safe-area-inset-bottom))] lg:pb-4">
           {start.error && (
             <p
               role="alert"
@@ -604,7 +603,9 @@ export function InterviewBuilder({ track, header }: { track: Track; header?: Rea
               data-testid="start-error"
             >
               <AlertTriangleIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
-              <span>{startError(start.error)}</span>
+              <span>
+                <StartError error={start.error} />
+              </span>
             </p>
           )}
           {withdrawn.length > 0 && (
@@ -622,10 +623,12 @@ export function InterviewBuilder({ track, header }: { track: Track; header?: Rea
             variant="primary"
             size="lg"
             className="w-full"
-            disabled={isOpening(start) || wait > 0 || withdrawn.length > 0 || again.isLoading}
+            pending={isOpening(start)}
+            aria-disabled={wait > 0}
+            disabled={withdrawn.length > 0 || again.isLoading}
             onClick={begin}
           >
-            {isOpening(start) ? <Spinner /> : <PlayIcon />}
+            <PlayIcon />
             Start the interview
           </Button>
         </div>
@@ -740,7 +743,7 @@ export function InterviewBuilder({ track, header }: { track: Track; header?: Rea
 
       <div
         className={cn(
-          'fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/95 px-4 pt-2 pb-[calc(0.5rem_+_env(safe-area-inset-bottom))] backdrop-blur-sm lg:hidden',
+          'bottom-bar fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/95 px-4 pt-2 pb-[calc(0.5rem_+_env(safe-area-inset-bottom))] backdrop-blur-sm lg:hidden',
           panelOnScreen && 'hidden',
         )}
       >
@@ -750,7 +753,9 @@ export function InterviewBuilder({ track, header }: { track: Track; header?: Rea
             size="lg"
             variant="primary"
             onClick={() =>
-              document.getElementById('interview-setup')?.scrollIntoView({ behavior: 'smooth' })
+              document
+                .getElementById('interview-setup')
+                ?.scrollIntoView({ behavior: scrollBehavior() })
             }
           >
             Set up interview

@@ -208,7 +208,8 @@ function CustomTestsTab({
         <Button
           size="sm"
           variant="primary"
-          disabled={drafts.length === 0 || readOnly || busyMode !== null}
+          aria-disabled={busyMode !== null}
+          disabled={drafts.length === 0 || readOnly}
           onClick={run}
         >
           <FlaskConicalIcon /> Run custom tests

@@ -2,7 +2,7 @@
 import { AlertTriangleIcon, ClockIcon, LockIcon, RotateCwIcon, WifiOffIcon } from 'lucide-react';
 import type * as React from 'react';
 import { useEffect, useState } from 'react';
-import { ApiRequestError, errorMessage, formatRetry } from '@/lib/api';
+import { ApiRequestError, errorMessage, formatRetry, retryLabel, sentence } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { Button } from './ui/button';
 
@@ -35,22 +35,44 @@ export function EmptyState({
   );
 }
 
+const secondsTo = (at: number) => Math.max(0, Math.ceil((at - Date.now()) / 1000));
+
 export function useRetryCountdown(err: unknown) {
-  const retryAfter =
-    err instanceof ApiRequestError && err.isRateLimited ? err.retryAfter : undefined;
-  const [left, setLeft] = useState(retryAfter ?? 0);
+  const until = err instanceof ApiRequestError && err.isRateLimited ? err.retryAt : undefined;
+  const [left, setLeft] = useState(() => (until ? secondsTo(until) : 0));
   useEffect(() => {
-    if (!retryAfter) return;
-    const until = Date.now() + retryAfter * 1000;
-    setLeft(retryAfter);
-    const t = setInterval(() => {
-      const s = Math.max(0, Math.ceil((until - Date.now()) / 1000));
+    if (!until) return;
+    const tick = () => {
+      const s = secondsTo(until);
       setLeft(s);
       if (s === 0) clearInterval(t);
-    }, 500);
+    };
+    const t = setInterval(tick, 500);
+    tick();
     return () => clearInterval(t);
-  }, [retryAfter]);
-  return retryAfter ? left : 0;
+  }, [until]);
+  return until ? left : 0;
+}
+
+/** How long a rate limit still lasts, as a sentence. Counted down on screen, but read out once. */
+export function RetryNote({ error, can = 'You can try again' }: { error: unknown; can?: string }) {
+  const wait = useRetryCountdown(error);
+  return (
+    <span aria-live="off">
+      {can} {wait > 0 ? `in ${formatRetry(wait)}` : 'now'}.
+    </span>
+  );
+}
+
+/** `errorMessage` for text that stays on the page. */
+function ErrorText({ error }: { error: unknown }) {
+  if (error instanceof ApiRequestError && error.isRateLimited && error.retryAt)
+    return (
+      <>
+        {sentence(error.message)} <RetryNote error={error} />
+      </>
+    );
+  return errorMessage(error);
 }
 
 const isQuantInterviewGuard = (e: unknown) =>
@@ -127,12 +149,12 @@ export function ErrorState({
       </div>
       <p className="text-base font-medium text-fg">{heading}</p>
       <p className="mt-1 max-w-sm text-sm text-fg-muted">
-        {isNetwork ? 'Check your connection and try again.' : errorMessage(error)}
+        {isNetwork ? 'Check your connection and try again.' : <ErrorText error={error} />}
       </p>
       {onRetry && (
-        <Button className="mt-4" size="sm" onClick={onRetry} disabled={wait > 0}>
+        <Button className="mt-4" size="sm" onClick={onRetry} aria-disabled={wait > 0}>
           <RotateCwIcon />
-          {wait > 0 ? `Try again in ${formatRetry(wait)}` : 'Try again'}
+          {wait > 0 ? retryLabel(wait) : 'Try again'}
         </Button>
       )}
     </div>
@@ -141,10 +163,13 @@ export function ErrorState({
 
 export function InlineError({
   error,
+  id,
   className,
   children,
 }: {
   error: unknown;
+  /** For the field it is about, which names it in `aria-describedby`. */
+  id?: string;
   className?: string;
   /** What to do about it, after the message. */
   children?: React.ReactNode;
@@ -168,6 +193,7 @@ export function InlineError({
     );
   return (
     <p
+      id={id}
       role="alert"
       className={cn(
         'flex items-start gap-2 rounded-md border border-bad/30 bg-bad-soft px-3 py-2 text-sm text-bad-text',
@@ -176,7 +202,7 @@ export function InlineError({
     >
       <AlertTriangleIcon className="mt-0.5 size-4 shrink-0" />
       <span>
-        {errorMessage(error)}
+        <ErrorText error={error} />
         {children && <> {children}</>}
       </span>
     </p>

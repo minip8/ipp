@@ -1,9 +1,10 @@
 'use client';
 import type { ProblemDetail, ProblemStatus } from '@ipp/contracts';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeftIcon, ArrowRightIcon, FileQuestionIcon } from 'lucide-react';
+import { ArrowRightIcon, FileQuestionIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { BackLink, NAV_LINK } from '@/components/back-link';
 import { TAB_PAGE } from '@/components/page-header';
 import { EmptyState, ErrorState } from '@/components/states';
 import { Button } from '@/components/ui/button';
@@ -31,14 +32,11 @@ import { useOnScreen } from '@/lib/layout-hooks';
 import { usePageTitle } from '@/lib/page-title';
 import { hasNothingToShow, qk, useProblemProgress } from '@/lib/queries';
 import { libraryHref, problemHref } from '@/lib/track';
-import { cn } from '@/lib/utils';
 import { Attempts } from './attempts';
 import { LocalRuns } from './local-runs';
 import { OpenInEditor } from './open-in-editor';
 import { SolveActions, SolveBar, StatusLine, useSolve } from './solve';
 import { ProblemBadges, ProblemStatement } from './statement';
-
-const NAV_LINK = 'inline-flex items-center gap-1 text-sm text-fg-muted hover:text-fg';
 
 /** The list this tab's library last showed, if any, and what comes after the problem in it. */
 function useLibraryList(slug: string, progress: ReturnType<typeof useProblemProgress>) {
@@ -127,14 +125,14 @@ export function ProblemPage({ slug }: { slug: string }) {
   return (
     <div className={TAB_PAGE}>
       <div className="flex items-center justify-between gap-4">
-        <Link
+        <BackLink
           href={libraryHref(problem.data?.slug, address && libraryParams(address))}
-          className={cn(NAV_LINK, 'shrink-0')}
+          className="shrink-0"
         >
-          <ArrowLeftIcon className="size-3.5 shrink-0" aria-hidden /> Problems
-        </Link>
+          Problems
+        </BackLink>
         {next && (
-          <Link href={problemHref(next.slug)} className={cn(NAV_LINK, 'min-w-0')}>
+          <Link href={problemHref(next.slug)} className={NAV_LINK}>
             <span className="truncate">Next: {next.title}</span>
             <ArrowRightIcon className="size-3.5 shrink-0" aria-hidden />
           </Link>

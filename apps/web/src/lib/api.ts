@@ -110,6 +110,8 @@ import { noteServerTime } from './server-clock';
 import { sessionEnded } from './session';
 
 export class ApiRequestError extends Error {
+  /** When a rate limit ends, so that everything that shows the wait counts to the same moment. */
+  readonly retryAt?: number;
   constructor(
     readonly status: number,
     readonly code: string,
@@ -118,6 +120,7 @@ export class ApiRequestError extends Error {
   ) {
     super(message);
     this.name = 'ApiRequestError';
+    if (retryAfter) this.retryAt = Date.now() + retryAfter * 1000;
   }
   get isRateLimited() {
     return this.status === 429;
@@ -491,10 +494,13 @@ export const api = {
     request(`/minigames/runs?game=${game}`, MinigameHistory, { method: 'DELETE' }),
 };
 
+/** With its full stop, so that another sentence can follow. */
+export const sentence = (s: string) => (/[.!?…]$/.test(s.trimEnd()) ? s : `${s}.`);
+
 export function errorMessage(err: unknown): string {
   if (err instanceof ApiRequestError) {
     if (err.isRateLimited && err.retryAfter)
-      return `${err.message} You can try again in ${formatRetry(err.retryAfter)}.`;
+      return `${sentence(err.message)} You can try again in ${formatRetry(err.retryAfter)}.`;
     return err.message;
   }
   if (err instanceof Error) return err.message;
@@ -507,3 +513,6 @@ export function formatRetry(sec: number): string {
   const m = Math.ceil(s / 60);
   return m < 60 ? `${m} min` : `${Math.ceil(m / 60)} h`;
 }
+
+/** A button that waits out a rate limit. */
+export const retryLabel = (wait: number) => `Try again in ${formatRetry(wait)}`;

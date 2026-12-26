@@ -10,6 +10,7 @@ import {
 import type { UseQueryResult } from '@tanstack/react-query';
 import { TimerIcon, Trash2Icon } from 'lucide-react';
 import { useState } from 'react';
+import { RelativeTime } from '@/components/relative-time';
 import { EmptyState, ErrorState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
@@ -64,7 +65,7 @@ function BestsTable({ history, config }: { history: DrillHistory; config: DrillC
                   )}
                   aria-current={chosen ? 'true' : undefined}
                 >
-                  {best ? best.score : '—'}
+                  {best ? best.score : '–'}
                 </td>
               );
             })}
@@ -108,7 +109,7 @@ export function DrillHistoryPanel({
               className="hover:bg-bad-soft hover:text-bad-text max-sm:h-9"
               onClick={() => setClearing(true)}
             >
-              <Trash2Icon /> Clear
+              <Trash2Icon /> Clear history
             </Button>
           </span>
         )}
@@ -165,7 +166,7 @@ export function DrillHistoryPanel({
                       title={setupLabel(r.config)}
                       detail={
                         <>
-                          {formatRelative(r.finishedAt)}
+                          <RelativeTime iso={r.finishedAt} />
                           {acc !== null && <> · {formatPercent(acc)} accuracy</>}
                         </>
                       }

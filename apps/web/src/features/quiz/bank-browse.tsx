@@ -59,8 +59,8 @@ export function ProgressBar({ counts }: { counts: StatusCounts }) {
   const pct = (n: number) => `${counts.total ? (n / counts.total) * 100 : 0}%`;
   return (
     <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-surface-3" aria-hidden>
-      <div className="h-full bg-ok" style={{ width: pct(counts.correct) }} />
-      <div className="h-full bg-warn" style={{ width: pct(counts.missed) }} />
+      <div data-bar className="h-full bg-ok" style={{ width: pct(counts.correct) }} />
+      <div data-bar="rest" className="h-full bg-warn" style={{ width: pct(counts.missed) }} />
     </div>
   );
 }
@@ -152,6 +152,7 @@ export function BankToolbar({
         )}
       </div>
       <Segmented<StatusFilter>
+        showHint
         aria-label="Status"
         className="max-sm:flex max-sm:w-full max-sm:[&>button]:h-9"
         value={filters.status}

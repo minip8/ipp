@@ -21,11 +21,10 @@ import {
 } from '@/components/ui/dialog';
 import { Input, Label } from '@/components/ui/input';
 import { RadioCard, RadioRoot } from '@/components/ui/radio-cards';
-import { Spinner } from '@/components/ui/spinner';
 import { planTotal } from '@/features/interview/logic';
 import { ApiRequestError, api, formatRetry } from '@/lib/api';
 import { qk } from '@/lib/queries';
-import { useReturnFocus } from './return-focus';
+import { chosenCard } from './return-focus';
 import { type SavedPlan, templateProblem } from './selection';
 
 function Problem({ error, name }: { error: unknown; name: string }) {
@@ -137,7 +136,6 @@ export function SaveDialog({
     wasOpen.current = open;
   }, [open, update, suggested, reset]);
 
-  const returnFocus = useReturnFocus(open);
   const wait = useRetryCountdown(save.error);
   const problem = templateProblem(save.error, name);
   const asNew = mode === 'new' || !update;
@@ -153,7 +151,7 @@ export function SaveDialog({
         className="max-w-md"
         data-testid="save-dialog"
         onOpenAutoFocus={update ? undefined : focusName(input)}
-        onCloseAutoFocus={returnFocus}
+        returnFocusTo={chosenCard}
       >
         <form onSubmit={submit} noValidate>
           <DialogHeader>
@@ -202,15 +200,17 @@ export function SaveDialog({
             <Problem error={save.error} name={name} />
           </DialogBody>
           <DialogFooter>
-            <Button variant="ghost" disabled={busy} onClick={() => onOpenChange(false)}>
+            <Button variant="ghost" aria-disabled={busy} onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
             <Button
               type="submit"
               variant="primary"
-              disabled={busy || wait > 0 || (asNew && !name.trim())}
+              pending={busy}
+              aria-disabled={wait > 0}
+              disabled={asNew && !name.trim()}
             >
-              {busy ? <Spinner /> : <SaveIcon />}
+              <SaveIcon />
               {asNew ? 'Save' : 'Update'}
             </Button>
           </DialogFooter>
@@ -243,7 +243,6 @@ export function RenameDialog({
     reset();
   }, [plan, reset]);
 
-  const returnFocus = useReturnFocus(plan !== null);
   const wait = useRetryCountdown(rename.error);
   const problem = templateProblem(rename.error, name);
   const busy = rename.isPending;
@@ -261,7 +260,7 @@ export function RenameDialog({
           className="max-w-md"
           data-testid="rename-dialog"
           onOpenAutoFocus={focusName(input)}
-          onCloseAutoFocus={returnFocus}
+          returnFocusTo={chosenCard}
         >
           <form onSubmit={submit} noValidate>
             <DialogHeader>
@@ -283,11 +282,16 @@ export function RenameDialog({
               <Problem error={rename.error} name={name} />
             </DialogBody>
             <DialogFooter>
-              <Button variant="ghost" disabled={busy} onClick={onClose}>
+              <Button variant="ghost" aria-disabled={busy} onClick={onClose}>
                 Cancel
               </Button>
-              <Button type="submit" variant="primary" disabled={busy || wait > 0 || !name.trim()}>
-                {busy && <Spinner />}
+              <Button
+                type="submit"
+                variant="primary"
+                pending={busy}
+                aria-disabled={wait > 0}
+                disabled={!name.trim()}
+              >
                 Rename
               </Button>
             </DialogFooter>

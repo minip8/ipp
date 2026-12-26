@@ -11,6 +11,7 @@ import { Input, Textarea } from '@/components/ui/input';
 import { RadioCard, RadioRoot } from '@/components/ui/radio-cards';
 import { Spinner } from '@/components/ui/spinner';
 import { humanize } from '@/lib/format';
+import { scrollBehavior } from '@/lib/layout-hooks';
 import { cn } from '@/lib/utils';
 import {
   choiceLetter,
@@ -42,11 +43,11 @@ export const PHONE_FIT = 'max-sm:[overflow-wrap:anywhere]';
 export const PHONE_FIELD = 'max-sm:text-md';
 
 export const ACTION_BAR =
-  'max-lg:sticky max-lg:bottom-0 max-lg:z-10 max-lg:-mx-4 max-lg:bg-bg max-lg:px-4 max-lg:pt-3 max-lg:pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:max-lg:-mx-6 sm:max-lg:px-6';
+  'bottom-bar max-lg:sticky max-lg:bottom-0 max-lg:z-10 max-lg:-mx-4 max-lg:bg-bg max-lg:px-4 max-lg:pt-3 max-lg:pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:max-lg:-mx-6 sm:max-lg:px-6';
 
 export function revealOnNarrow(el: HTMLElement | null) {
   if (!el || !window.matchMedia('(max-width: 1023.98px)').matches) return;
-  el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  el.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() });
 }
 
 /**

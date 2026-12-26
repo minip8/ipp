@@ -203,8 +203,8 @@ function Reveals({ game }: { game: QuantGameReview }) {
               </dd>
               <dt className="text-fg-subtle">Your mid</dt>
               <dd>
-                {r.midBefore === null ? '—' : num(r.midBefore)} →{' '}
-                {r.midAfter === null ? '—' : num(r.midAfter)}
+                {r.midBefore === null ? '–' : num(r.midBefore)} →{' '}
+                {r.midAfter === null ? '–' : num(r.midAfter)}
                 {r.midMove !== null && (
                   <span className="text-fg-muted"> ({signed(r.midMove)})</span>
                 )}

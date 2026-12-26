@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { CodeBlock } from '@/components/code-block';
 import { CopyButton } from '@/components/copy-button';
 import { LANG_LABEL } from '@/components/domain';
+import { RelativeTime } from '@/components/relative-time';
 import { ErrorState, InlineError } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
@@ -20,7 +21,6 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Spinner } from '@/components/ui/spinner';
 import {
   ConfirmDeleteDialog,
   DeleteRowButton,
@@ -86,8 +86,8 @@ function ContinueHere({ run }: { run: LocalRun }) {
       <p className="min-w-0 flex-1 text-xs text-fg-muted">
         Opens this code in a new pad on the website. The file in your editor stays as it is.
       </p>
-      <Button variant="primary" disabled={busy} onClick={() => start.mutate()}>
-        {busy ? <Spinner /> : <PencilLineIcon />} Continue here
+      <Button variant="primary" pending={busy} onClick={() => start.mutate()}>
+        <PencilLineIcon /> Continue here
       </Button>
     </DialogFooter>
   );
@@ -128,7 +128,7 @@ export function LocalRuns({ slug }: { slug: string }) {
             >
               <span className="block font-medium">{summary(r)}</span>
               <span className="mt-0.5 block text-xs text-fg-muted">
-                {MODE_LABEL[r.mode]} · {LANG_LABEL[r.language]} · {formatRelative(r.ranAt)}
+                {MODE_LABEL[r.mode]} · {LANG_LABEL[r.language]} · <RelativeTime iso={r.ranAt} />
               </span>
             </button>
             <DeleteRowButton
@@ -145,7 +145,7 @@ export function LocalRuns({ slug }: { slug: string }) {
             <DialogHeader>
               <DialogTitle>{summary(open)}</DialogTitle>
               <DialogDescription>
-                Ran on your machine {formatRelative(open.ranAt)}.
+                Ran on your machine <RelativeTime iso={open.ranAt} />.
               </DialogDescription>
             </DialogHeader>
             <DialogBody className="max-h-[70vh] overflow-auto">

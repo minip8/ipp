@@ -42,7 +42,6 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Spinner } from '@/components/ui/spinner';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ResizeHandle } from '@/features/pad/pad-chrome';
 import { useNow } from '@/features/pad/top-bar';
@@ -120,7 +119,7 @@ function Undo({ label, onUndo }: { label: string; onUndo: () => void }) {
       size="xs"
       variant="ghost"
       className="-my-1 max-lg:h-9"
-      disabled={room.busy !== null}
+      aria-disabled={room.busy !== null}
       onClick={onUndo}
       aria-label={label}
     >
@@ -186,12 +185,14 @@ function HintLadder({ q }: { q: HostRoundQuestion }) {
                   size="xs"
                   variant="primary"
                   className="-my-0.5 shrink-0 max-lg:h-9"
-                  disabled={!can || room.busy !== null}
+                  pending={room.busy === 'hint'}
+                  aria-disabled={room.busy !== null}
+                  disabled={!can}
                   onClick={() => void room.hint(q.index, r.rung)}
                   data-testid="record-hint"
                   aria-label={`I gave hint ${r.rung}`}
                 >
-                  {room.busy === 'hint' ? <Spinner /> : <LightbulbIcon />} Gave it
+                  <LightbulbIcon /> Gave it
                 </Button>
               )}
               {r.state === 'given' && <span className="sr-only">(given)</span>}
@@ -206,7 +207,8 @@ function HintLadder({ q }: { q: HostRoundQuestion }) {
           size="xs"
           variant="ghost"
           className="-ml-2 max-lg:h-9"
-          disabled={!can || room.busy !== null}
+          aria-disabled={room.busy !== null}
+          disabled={!can}
           onClick={() => void room.hint(q.index, 0)}
           data-testid="record-own-hint"
         >
@@ -252,7 +254,8 @@ function FollowUps({ q }: { q: HostRoundQuestion }) {
           size="xs"
           variant="ghost"
           className="mt-1 -ml-2 max-lg:h-9"
-          disabled={room.ended || room.busy !== null}
+          aria-disabled={room.busy !== null}
+          disabled={room.ended}
           onClick={() => void room.followUp(q.index, true)}
           data-testid="record-follow-up"
         >
@@ -338,13 +341,15 @@ function OpenQuestion({ q, compact }: { q: HostRoundQuestion; compact: boolean }
           variant={scored ? 'primary' : 'secondary'}
           size="sm"
           className="w-full max-lg:h-10"
-          disabled={room.ended || room.busy !== null}
+          pending={room.busy === 'close'}
+          aria-disabled={room.busy !== null}
+          disabled={room.ended}
           onClick={() =>
             isUnscoredNote(room.draft) ? setConfirming(true) : void room.close(q.index)
           }
           data-testid="close-question"
         >
-          {room.busy === 'close' ? <Spinner /> : <CheckIcon />}
+          <CheckIcon />
           {scored ? `Close with ${pct(room.draft.score ?? 0)}` : 'Close without a verdict'}
         </Button>
       </div>
@@ -363,11 +368,13 @@ function OpenQuestion({ q, compact }: { q: HostRoundQuestion; compact: boolean }
             </Button>
             <Button
               variant="primary"
-              disabled={room.ended || room.busy !== null}
+              pending={room.busy === 'close'}
+              aria-disabled={room.busy !== null}
+              disabled={room.ended}
               onClick={() => void room.close(q.index)}
               data-testid="confirm-close"
             >
-              {room.busy === 'close' ? <Spinner /> : <CheckIcon />}
+              <CheckIcon />
               {scored ? `Close with ${pct(room.draft.score ?? 0)}` : 'Close and move the note'}
             </Button>
           </DialogFooter>
@@ -424,11 +431,12 @@ function Idle() {
               size="sm"
               variant="primary"
               className="max-lg:h-10"
-              disabled={room.busy !== null}
+              pending={room.busy === 'pose'}
+              aria-disabled={room.busy !== null}
               onClick={() => room.requestPose(next.questionId)}
               data-testid="ask-next"
             >
-              {room.busy === 'pose' ? <Spinner /> : <SendIcon />} Ask it now
+              <SendIcon /> Ask it now
             </Button>
             <Button size="sm" className="max-lg:h-10" onClick={() => room.setBankOpen(true)}>
               <LibraryIcon /> Something else
@@ -487,7 +495,7 @@ function QueueRow({ item, i, ids }: { item: HostQueueItem; i: number; ids: strin
               size="xs"
               variant="ghost"
               className="max-lg:h-9"
-              disabled={disabled}
+              aria-disabled={disabled}
               onClick={() => room.requestPose(item.questionId)}
               aria-label={`Ask queued question ${i + 1} now`}
               data-testid="ask-queued"
@@ -500,7 +508,7 @@ function QueueRow({ item, i, ids }: { item: HostQueueItem; i: number; ids: strin
             variant="ghost"
             className="max-lg:size-9"
             aria-label={`Move queued question ${i + 1} up`}
-            disabled={disabled || i === 0}
+            aria-disabled={disabled || i === 0}
             onClick={() => void room.setQueue(moveInQueue(ids, item.questionId, -1))}
           >
             <ArrowUpIcon />
@@ -510,7 +518,7 @@ function QueueRow({ item, i, ids }: { item: HostQueueItem; i: number; ids: strin
             variant="ghost"
             className="max-lg:size-9"
             aria-label={`Move queued question ${i + 1} down`}
-            disabled={disabled || i === ids.length - 1}
+            aria-disabled={disabled || i === ids.length - 1}
             onClick={() => void room.setQueue(moveInQueue(ids, item.questionId, 1))}
           >
             <ArrowDownIcon />
@@ -520,7 +528,7 @@ function QueueRow({ item, i, ids }: { item: HostQueueItem; i: number; ids: strin
             variant="ghost"
             className="max-lg:size-9"
             aria-label={`Remove queued question ${i + 1}`}
-            disabled={disabled}
+            aria-disabled={disabled}
             onClick={() => void room.setQueue(removeFromQueue(ids, item.questionId))}
           >
             <XIcon />
@@ -634,11 +642,13 @@ function AskedRow({ q }: { q: HostRoundQuestion }) {
                 size="xs"
                 variant="primary"
                 className="max-lg:h-9"
-                disabled={draft.score === null || !changed || room.busy !== null}
+                pending={room.busy === 'verdict'}
+                aria-disabled={room.busy !== null || !changed}
+                disabled={draft.score === null}
                 onClick={() => void room.verdict(q.index, draft)}
                 data-testid="save-verdict"
               >
-                {room.busy === 'verdict' ? <Spinner /> : <CheckIcon />} Save verdict
+                <CheckIcon /> Save verdict
               </Button>
             </div>
           )}
@@ -734,11 +744,11 @@ function ConfirmPose({ compact }: { compact: boolean }) {
           </Button>
           <Button
             variant="primary"
-            disabled={room.busy !== null}
+            pending={room.busy !== null}
             onClick={() => room.confirmPose && void room.pose(room.confirmPose)}
             data-testid="confirm-pose"
           >
-            {room.busy ? <Spinner /> : <SendIcon />} Close it and ask
+            <SendIcon /> Close it and ask
           </Button>
         </DialogFooter>
       </DialogContent>

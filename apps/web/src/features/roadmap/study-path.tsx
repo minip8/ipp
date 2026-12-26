@@ -17,7 +17,6 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Spinner } from '@/components/ui/spinner';
 import { DrillCard } from '@/features/drill/drill-card';
 import { progressMap } from '@/features/new/logic';
 import { PATHS } from '@/features/quant/logic';
@@ -139,7 +138,9 @@ function TopicStep({
             variant={step.next ? 'primary' : 'secondary'}
             size="sm"
             className={ACTION}
-            disabled={auto === 0 || blocked}
+            pending={busy}
+            aria-disabled={blocked}
+            disabled={auto === 0}
             aria-label={`Practise ${t.title}`}
             onClick={() =>
               start.mutate({
@@ -150,7 +151,7 @@ function TopicStep({
               })
             }
           >
-            {busy ? <Spinner /> : <PlayIcon />}
+            <PlayIcon />
             Practise
           </Button>
           <Button asChild variant="ghost" size="sm" className={ACTION}>

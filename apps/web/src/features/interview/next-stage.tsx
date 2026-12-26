@@ -14,7 +14,7 @@ import {
 } from '@/components/ui/dialog';
 import { AiKeyPrompt } from '@/features/ai-key/ai-key-prompt';
 import { rejectedTitle } from '@/features/ai-key/logic';
-import { startError } from '@/features/interview-builder/logic';
+import { StartError } from '@/features/interview-builder/start-error';
 import { ApiRequestError, api } from '@/lib/api';
 import { qk, useAiKey } from '@/lib/queries';
 import { cn } from '@/lib/utils';
@@ -54,7 +54,7 @@ export function StageRefused({
   if (!keyMissing(advance.error))
     return (
       <p role="alert" className={cn('text-sm text-bad-text', className)} data-testid={testId}>
-        {startError(advance.error)}
+        <StartError error={advance.error} />
       </p>
     );
   const rejected = key.data?.state === 'rejected';
@@ -102,7 +102,7 @@ export function SkipStage({
         variant="ghost"
         size="sm"
         className={className}
-        disabled={busy}
+        aria-disabled={busy}
         onClick={() => setOpen(true)}
         data-testid="skip-stage"
       >

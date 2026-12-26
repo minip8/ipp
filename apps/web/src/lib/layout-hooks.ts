@@ -1,5 +1,5 @@
 'use client';
-import { type RefObject, useEffect, useState } from 'react';
+import { type RefObject, useEffect, useState, useSyncExternalStore } from 'react';
 
 export function useOnScreen(ref: RefObject<HTMLElement | null>) {
   const [onScreen, setOnScreen] = useState(false);
@@ -51,3 +51,20 @@ export function useFitBelow(ref: RefObject<HTMLElement | null>, gap = 16) {
     };
   }, [ref, gap]);
 }
+
+const PHONE = '(max-width: 639.98px)';
+function subscribePhone(cb: () => void) {
+  const m = window.matchMedia(PHONE);
+  m.addEventListener('change', cb);
+  return () => m.removeEventListener('change', cb);
+}
+export const usePhone = () =>
+  useSyncExternalStore(
+    subscribePhone,
+    () => window.matchMedia(PHONE).matches,
+    () => false,
+  );
+
+/** For scrolling started by script, which the stylesheet's reduced-motion rule does not reach. */
+export const scrollBehavior = (): ScrollBehavior =>
+  window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';

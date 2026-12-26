@@ -8,7 +8,6 @@ import {
 } from '@ipp/contracts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  ArrowLeftIcon,
   CodeIcon,
   FileQuestionIcon,
   LockIcon,
@@ -22,6 +21,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { BackLink } from '@/components/back-link';
 import { DifficultyBadge, LanguageTag, RoundBadge } from '@/components/domain';
 import { LazyMathMarkdown } from '@/components/lazy-math-markdown';
 import { SourceLink } from '@/components/source-link';
@@ -37,6 +37,7 @@ import { PrivateNotes } from '@/features/room/host-tools';
 import { candidatesOf, roomNote } from '@/features/room/logic';
 import { RenameRoomDialog } from '@/features/room/rename-dialog';
 import { ApiRequestError, api, errorMessage } from '@/lib/api';
+import { LOCALE } from '@/lib/format';
 import { usePageTitle } from '@/lib/page-title';
 import { hasNothingToShow, qk, useMe } from '@/lib/queries';
 import { interviewsHref, practiceHref, problemHref } from '@/lib/track';
@@ -51,7 +52,7 @@ const QuantReview = dynamic(() => import('./quant-review').then((m) => m.QuantRe
 });
 
 function formatDate(iso: string) {
-  return new Date(iso).toLocaleString(undefined, {
+  return new Date(iso).toLocaleString(LOCALE, {
     weekday: 'short',
     month: 'short',
     day: 'numeric',
@@ -62,7 +63,7 @@ function formatDate(iso: string) {
 
 const SOLO_HISTORY = practiceHref('software', { view: 'history' });
 
-function BackLink({
+function BackToList({
   track,
   interview,
   solo,
@@ -73,15 +74,11 @@ function BackLink({
 }) {
   const staged = interview && interview.total > 1;
   return (
-    <Link
+    <BackLink
       href={staged ? `/interviews/${interview.id}` : solo ? SOLO_HISTORY : interviewsHref(track)}
-      className="inline-flex max-w-full items-center gap-1 text-sm text-fg-muted hover:text-fg print:hidden"
     >
-      <ArrowLeftIcon className="size-3.5 shrink-0" aria-hidden />{' '}
-      <span className="truncate">
-        {staged ? interview.title : solo ? 'Practice' : 'Interviews'}
-      </span>
-    </Link>
+      {staged ? interview.title : solo ? 'Practice' : 'Interviews'}
+    </BackLink>
   );
 }
 
@@ -197,7 +194,7 @@ export function ReportPage({ id }: { id: string }) {
         <ReportSkeleton />
       ) : hasNothingToShow(pad) ? (
         <>
-          <BackLink track={track} />
+          <BackToList track={track} />
           <Card className="mt-4">
             {pad.error instanceof ApiRequestError &&
             (pad.error.isNotFound || pad.error.status === 403) ? (
@@ -219,7 +216,7 @@ export function ReportPage({ id }: { id: string }) {
         </>
       ) : (
         <>
-          <BackLink track={track} interview={pad.data.interview} solo={solo} />
+          <BackToList track={track} interview={pad.data.interview} solo={solo} />
           <header className="mt-2 flex flex-wrap items-end justify-between gap-4">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2.5">

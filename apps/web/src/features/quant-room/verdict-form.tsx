@@ -24,6 +24,7 @@ function ScorePicker({
   return (
     <Segmented
       aria-label="Score"
+      showHint
       size="sm"
       className="flex w-full max-lg:[&>*]:h-9 [&>*]:px-1"
       value={value.score === null ? NONE : String(value.score)}
@@ -93,7 +94,7 @@ export function VerdictForm({
         value={value.summary}
         onChange={(e) => onChange({ ...value, summary: e.target.value })}
         placeholder="What was right, what was missing (optional; for you and the report)"
-        className="block w-full resize-none rounded-md border border-border-strong bg-surface px-2.5 py-1.5 text-[13px] leading-snug outline-none placeholder:text-fg-subtle focus-visible:border-accent focus-visible:ring-3 focus-visible:ring-accent/20 max-lg:text-base"
+        className="block w-full resize-none rounded-md border border-control bg-surface px-2.5 py-1.5 text-[13px] leading-snug outline-none placeholder:text-fg-subtle focus-visible:border-accent focus-visible:ring-3 focus-visible:ring-accent/20 max-lg:text-base"
       />
     </div>
   );

@@ -260,6 +260,7 @@ export function PlayFrame({
       <div className="mt-2 h-1 overflow-hidden rounded-full bg-surface-3" aria-hidden>
         {bar !== undefined && (
           <div
+            data-bar
             className="h-full rounded-full bg-accent/70"
             style={{ width: `${Math.max(0, Math.min(1, bar)) * 100}%` }}
           />

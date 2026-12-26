@@ -128,6 +128,7 @@ export function ScoreBars({
               {[1, 2, 3, 4].map((i) => (
                 <span
                   key={i}
+                  data-bar={i <= s.score ? '' : undefined}
                   className={cn('h-1 rounded-full', i <= s.score ? toneFill[tone] : 'bg-surface-3')}
                 />
               ))}
@@ -213,6 +214,7 @@ function DimensionMeter({
           {[1, 2, 3, 4].map((i) => (
             <span
               key={i}
+              data-bar={i <= score ? '' : undefined}
               className={cn('h-1.5 rounded-full', i <= score ? toneFill[tone] : 'bg-surface-3')}
             />
           ))}
@@ -363,7 +365,7 @@ function codingTiles(
       sub: over && stats.accepted !== null ? 'of the last problem' : undefined,
       value:
         stats.accepted === null ? (
-          '—'
+          '–'
         ) : stats.accepted ? (
           <span className="inline-flex items-center gap-1.5 text-ok-text">
             <CircleCheckIcon className="size-4.5 text-ok" aria-hidden /> Solved
@@ -393,7 +395,7 @@ export function QuantStatsStrip({ stats, quant }: { stats: Report['stats']; quan
         },
     {
       label: 'Mean score',
-      value: f.meanScore === null ? '—' : scoreView(f.meanScore).label,
+      value: f.meanScore === null ? '–' : scoreView(f.meanScore).label,
       sub: hosted
         ? f.judged
           ? `over ${plural(f.judged, 'verdict')} of yours`
@@ -526,10 +528,10 @@ function RoomAssessmentOffer({ pad }: { pad: PadDetail }) {
           size="sm"
           variant="primary"
           onClick={() => ask.mutate()}
-          disabled={ask.isPending}
+          pending={ask.isPending}
           data-testid="request-assessment"
         >
-          {ask.isPending ? <Spinner /> : <SparklesIcon />} Write an AI assessment
+          <SparklesIcon /> Write an AI assessment
         </Button>
       }
     >
@@ -554,8 +556,8 @@ function NoAssessment({ report, pad }: { report: Report; pad: PadDetail }) {
             <Button asChild size="sm" variant="primary">
               <Link href="/settings/ai-key">Open the AI key settings</Link>
             </Button>
-            <Button size="sm" onClick={() => ask.mutate()} disabled={ask.isPending}>
-              {ask.isPending ? <Spinner /> : <RotateCwIcon />} Try again
+            <Button size="sm" onClick={() => ask.mutate()} pending={ask.isPending}>
+              <RotateCwIcon /> Try again
             </Button>
           </div>
         }
@@ -589,10 +591,9 @@ function NoAssessment({ report, pad }: { report: Report; pad: PadDetail }) {
               size="sm"
               variant="primary"
               onClick={() => ask.mutate()}
-              disabled={ask.isPending}
+              pending={ask.isPending}
             >
-              {ask.isPending ? <Spinner /> : <RotateCwIcon />}{' '}
-              {report.status === 'failed' ? 'Try again' : 'Write the assessment'}
+              <RotateCwIcon /> {report.status === 'failed' ? 'Try again' : 'Write the assessment'}
             </Button>
           )
         }
@@ -628,7 +629,7 @@ function NoAssessment({ report, pad }: { report: Report; pad: PadDetail }) {
       className="bg-surface px-5 py-5"
     >
       The assessment runs on your own AI API key (Anthropic, OpenAI, Google Gemini or OpenRouter).
-      Add it and the interviewer reviews this session right away. {below}
+      Add it and the interviewer reviews this interview right away. {below}
     </AiKeyPrompt>
   );
 }
@@ -664,7 +665,7 @@ export function Assessment({
   if (report.status === 'pending') {
     return (
       <Notice icon={<Spinner className="text-accent-text" />} title="Writing your assessment…">
-        {pad.pad.kind === 'room' ? 'The AI' : 'The interviewer'} is reviewing the session.{' '}
+        {pad.pad.kind === 'room' ? 'The AI' : 'The interviewer'} is reviewing the interview.{' '}
         <PendingHint />
       </Notice>
     );

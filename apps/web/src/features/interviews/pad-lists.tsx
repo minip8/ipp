@@ -24,6 +24,7 @@ import {
 import Link from 'next/link';
 import { type ReactNode, useState } from 'react';
 import { DifficultyBadge, LanguageTag, PadTag } from '@/components/domain';
+import { RelativeTime } from '@/components/relative-time';
 import { EmptyState } from '@/components/states';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -43,7 +44,7 @@ import {
 import { STAGE_ICON } from '@/features/interview/stage-icon';
 import { RecommendationBadge } from '@/features/report/scorecard';
 import { roomNote } from '@/features/room/logic';
-import { formatDateTime, formatDuration, formatRelative, plural } from '@/lib/format';
+import { formatDuration, plural } from '@/lib/format';
 import { interviewsHref, problemHref } from '@/lib/track';
 import { cn } from '@/lib/utils';
 import { MODE_LABEL, RUN_VERDICT } from '@/lib/verdict';
@@ -86,7 +87,7 @@ export function PadOutcome({ p }: { p: PadSummary }) {
         <FileTextIcon className="size-4 text-fg-subtle" aria-hidden /> Your verdicts in the report
       </span>
     ) : (
-      <span className="text-fg-subtle">—</span>
+      <span className="text-fg-subtle">–</span>
     );
   if (p.format === 'quant')
     return (
@@ -355,7 +356,9 @@ function ActiveInterviewLine({ interview }: { interview: Interview }) {
         {between ? `${done} of ${interview.stages.length} done` : stagePosition(interview)}
       </Badge>
       {between && <span>Next: {STAGE_KIND_INFO[action.stage.stage.kind].label}</span>}
-      <span>Started {formatRelative(interview.startedAt)}</span>
+      <span>
+        Started <RelativeTime iso={interview.startedAt} />
+      </span>
     </>
   );
 }
@@ -401,7 +404,9 @@ export function ActiveRows({ rows, onDelete }: { rows: HistoryRow[]; onDelete: O
                     <>
                       {v.badges}
                       {v.tag()}
-                      <span>Started {formatRelative(v.startedAt)}</span>
+                      <span>
+                        Started <RelativeTime iso={v.startedAt} />
+                      </span>
                     </>
                   )}
                 </p>
@@ -460,14 +465,6 @@ export function ActiveRows({ rows, onDelete }: { rows: HistoryRow[]; onDelete: O
   );
 }
 
-function When({ iso }: { iso: string }) {
-  return (
-    <time dateTime={iso} title={formatDateTime(iso)}>
-      {formatRelative(iso)}
-    </time>
-  );
-}
-
 function RowDelete({
   target,
   onDelete,
@@ -511,7 +508,7 @@ function HistoryCards({
               <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-xs text-fg-muted">
                 {v.tag('text-xs')}
                 <span aria-hidden>·</span>
-                <When iso={v.startedAt} />
+                <RelativeTime iso={v.startedAt} />
                 {v.length && (
                   <>
                     <span aria-hidden>·</span>
@@ -613,10 +610,10 @@ function HistoryTable({
                 </td>
                 <td className="hidden px-4 py-2.5 whitespace-nowrap md:table-cell">{v.tag()}</td>
                 <td className="hidden px-4 py-2.5 whitespace-nowrap text-fg-muted sm:table-cell">
-                  <When iso={v.startedAt} />
+                  <RelativeTime iso={v.startedAt} />
                 </td>
                 <td className="hidden px-4 py-2.5 whitespace-nowrap text-fg-muted tabular lg:table-cell">
-                  {v.length ?? '—'}
+                  {v.length ?? '–'}
                 </td>
                 <td className="px-4 py-2.5">{v.outcome}</td>
                 <td className="px-4 py-2.5 text-right">

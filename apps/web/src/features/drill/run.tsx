@@ -174,6 +174,7 @@ export function DrillRunScreen({
       </div>
       <div className="mt-2 h-1 overflow-hidden rounded-full bg-surface-3" aria-hidden>
         <div
+          data-bar
           className="h-full rounded-full bg-accent/70"
           style={{ width: `${(remainingMs(state) / state.durationMs) * 100}%` }}
         />
