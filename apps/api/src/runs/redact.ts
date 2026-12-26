@@ -11,7 +11,14 @@
  * or sleep), so an exact value is a ~20-bit channel per hidden test per submission: enough to
  * read the hidden inputs out one by one. Rounded up to 1-2-5 steps it carries ~3 bits.
  */
-import type { JudgeProgress, JudgeResult, PublicTestResult, Run, RunMode } from '@ipp/contracts';
+import {
+  type JudgeProgress,
+  type JudgeResult,
+  type PublicTestResult,
+  type Run,
+  type RunMode,
+  sourceHash,
+} from '@ipp/contracts';
 
 /** The persisted run as the redactor needs it (a subset of the `runs` row). */
 export interface StoredRun {
@@ -27,6 +34,7 @@ export interface StoredRun {
   testCount: number;
   createdAt: Date;
   finishedAt: Date | null;
+  source: string;
 }
 
 function base(row: StoredRun): Omit<Run, 'tests' | 'passed'> {
@@ -47,6 +55,7 @@ function base(row: StoredRun): Omit<Run, 'tests' | 'passed'> {
     createdAt: row.createdAt.toISOString(),
     finishedAt: row.finishedAt?.toISOString() ?? null,
     ...(isCancelled(row) ? { cancelled: true } : {}),
+    ...(row.mode === 'submit' ? { sourceHash: sourceHash(row.source) } : {}),
   };
 }
 

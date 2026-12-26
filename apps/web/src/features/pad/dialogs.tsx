@@ -45,6 +45,7 @@ import { touchEditorSettings } from './layout';
 import { usePad } from './session';
 import { SHORTCUTS } from './shortcuts';
 import { useStage } from './stage';
+import { unsubmitted } from './state';
 
 function SettingRow({
   label,
@@ -528,17 +529,19 @@ export function EndDialog({
   open,
   onOpenChange,
   onEnded,
+  onSubmit,
   first = null,
   disabled = false,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
   onEnded: () => void;
+  onSubmit?: () => void;
   /** What to do before ending, and what to say about it. Ending is called off when it fails. */
   first?: { note: string; form: React.ReactNode; run: () => Promise<boolean> } | null;
   disabled?: boolean;
 }) {
-  const { state, endPad, isRoom } = usePad();
+  const { state, endPad, isRoom, source, synced, running } = usePad();
   const router = useRouter();
   const stage = useStage();
   const solo = soloDetail(state);
@@ -551,6 +554,12 @@ export function EndDialog({
   );
   const lastSubmit = submissions.at(-1);
   const accepted = submissions.some((r) => r.verdict === 'accepted');
+  const submitting = running?.mode === 'submit';
+  const { problem } = state;
+  const left =
+    open && synced && problem
+      ? unsubmitted(state.runs, source(), problem.scaffolds[state.pad.language])
+      : null;
   const round = state.round;
   const progress = round && roundProgress(round);
   const hosted = round !== null && isHosted(round);
@@ -613,7 +622,9 @@ export function EndDialog({
             </p>
           ) : (
             <div className="mt-3 text-sm">
-              {lastSubmit?.verdict ? (
+              {submitting ? (
+                <p className="text-fg-muted">A submission is still running.</p>
+              ) : lastSubmit?.verdict ? (
                 <p className="flex items-center gap-2">
                   Last submission <RunVerdictBadge verdict={lastSubmit.verdict} />
                 </p>
@@ -628,6 +639,11 @@ export function EndDialog({
               {!accepted && submissions.length > 0 && (
                 <p className="mt-1 text-fg-muted">No submission has passed every test yet.</p>
               )}
+              {left === 'changed' && (
+                <p className="mt-1 font-medium text-warn-text" data-testid="code-changed">
+                  {isRoom ? 'The' : 'Your'} code has changed since that submission.
+                </p>
+              )}
             </div>
           )}
           {first?.form}
@@ -636,6 +652,17 @@ export function EndDialog({
           <Button variant="ghost" disabled={busy} onClick={() => onOpenChange(false)}>
             Keep going
           </Button>
+          {left && onSubmit && (
+            <Button
+              disabled={busy || Boolean(running)}
+              onClick={() => {
+                onOpenChange(false);
+                onSubmit();
+              }}
+            >
+              Submit first
+            </Button>
+          )}
           <Button
             variant="primary"
             disabled={busy || disabled}

@@ -720,6 +720,7 @@ export function Workspace() {
       <EndDialog
         open={dialog === 'end'}
         onOpenChange={(o) => setDialog(o ? 'end' : null)}
+        onSubmit={submit}
         onEnded={() =>
           router.push(soloDetail(state) ? soloHome(state.pad) : `/pads/${state.pad.id}/report`)
         }

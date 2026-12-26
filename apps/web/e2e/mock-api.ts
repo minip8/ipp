@@ -48,6 +48,7 @@ import {
   SetTrackRequest,
   type SignInMethod,
   SubmitAnswerRequest,
+  sourceHash,
   type Track,
   topicInTrack,
   UpdateHostNotesRequest,
@@ -915,6 +916,7 @@ export class MockBackend {
           padId: id,
           language: req.language,
           problemSlug: pad.pad.problemSlug,
+          ...(req.mode === 'submit' ? { sourceHash: sourceHash(req.source) } : {}),
         };
         this.runs.set(runId, queued);
         const script = this.nextRun ?? defaultScript(req.mode);
@@ -1191,7 +1193,13 @@ export class MockBackend {
       this.push({ type: 'run.progress', runId, event: { type: 'compiling' } });
       await sleep(this.runDelayMs / 2);
     }
-    const final = { ...script(runId, mode), mode, padId: queued.padId, language };
+    const final = {
+      ...script(runId, mode),
+      mode,
+      padId: queued.padId,
+      language,
+      sourceHash: queued.sourceHash,
+    };
     if (mode === 'file' && final.file?.stdout) {
       for (const line of final.file.stdout.split(/(?<=\n)/)) {
         this.push({

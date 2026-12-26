@@ -7,6 +7,7 @@ import {
   type QuantRoundView,
   type Run,
   type ServerEvent,
+  sourceHash,
 } from '@ipp/contracts';
 
 export type RunProgress = {
@@ -456,4 +457,19 @@ export function chatItems(
 
 export function activeRun(state: Pick<PadState, 'runs'>): Run | undefined {
   return [...state.runs].reverse().find((r) => !isFinal(r));
+}
+
+/**
+ * Whether ending now would leave the code unjudged: nothing was submitted, or something else was.
+ * Null for the starter code, and where the server is too old to say what a submission was given.
+ */
+export function unsubmitted(
+  runs: readonly Run[],
+  code: string,
+  starter: string | undefined,
+): 'never' | 'changed' | null {
+  if (code.trim() === '' || code === starter) return null;
+  const last = runs.findLast((r) => r.mode === 'submit' && !r.cancelled);
+  if (!last) return 'never';
+  return last.sourceHash && last.sourceHash !== sourceHash(code) ? 'changed' : null;
 }

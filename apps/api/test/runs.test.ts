@@ -1,5 +1,5 @@
 import { request } from 'node:http';
-import { JUDGE_KEYS, Run } from '@ipp/contracts';
+import { JUDGE_KEYS, Run, sourceHash } from '@ipp/contracts';
 import { runs } from '@ipp/db';
 import { eq } from '@ipp/db/orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -99,6 +99,7 @@ describe('run pipeline', () => {
     const finished = await ws.waitFor('run.finished', (e) => e.run.id === created.id);
     expect(Run.parse(finished.run)).toBeTruthy();
     expect(finished.run.verdict).toBe('wrong_answer');
+    expect(finished.run.sourceHash).toBe(sourceHash(SOURCE));
     expect(finished.run.passed).toBe(2);
     expect(finished.run.tests).toEqual([
       expect.objectContaining({
