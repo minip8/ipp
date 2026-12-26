@@ -20,7 +20,11 @@ export type EditorHandle = {
   /** Returns what brings the replaced text back, also from another language. */
   replaceAll(text: string): () => void;
   layout(): void;
+  /** As if pressed on a keyboard, for keys that a phone's has not or hides. */
+  press(key: EditorKey): void;
 };
+
+export type EditorKey = 'undo' | 'redo' | 'tab' | { text: string };
 
 export type EditorCommand = { keys: string; run: () => void };
 
@@ -195,6 +199,14 @@ export const CodeEditor = forwardRef<
       };
     },
     layout: () => editor?.layout(),
+    press: (key) => {
+      if (!editor || readOnlyRef.current) return;
+      editor.focus();
+      if (key === 'undo') editor.getModel()?.undo();
+      else if (key === 'redo') editor.getModel()?.redo();
+      else if (key === 'tab') editor.trigger('keyboard', 'tab', null);
+      else editor.trigger('keyboard', 'type', key);
+    },
   }));
 
   useEffect(() => {
