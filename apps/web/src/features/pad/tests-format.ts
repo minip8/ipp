@@ -65,9 +65,3 @@ export function describeTest(
   const ctor = `${sig.className}(${test.ctorArgs.map(fmt).join(', ')})`;
   return { kind: 'design' as const, ctor, calls };
 }
-
-export function tyName(t: ProblemSignature['methods'][number]['returns']): string {
-  if (typeof t === 'string') return t;
-  if ('array' in t) return `${tyName(t.array)}[]`;
-  return `list<${tyName(t.list)}>`;
-}

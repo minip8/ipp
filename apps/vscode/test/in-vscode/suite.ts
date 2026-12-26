@@ -1,9 +1,10 @@
 /**
  * Runs inside a real desktop VS Code (scripts/test-in-vscode.ts), whose extension host is Electron and
- * not Node: the extension loads, runs tests in each language, and can start an agent.
+ * not Node: the extension loads, runs tests in each language, works without an interviewer, and can
+ * start an agent.
  */
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -16,6 +17,8 @@ import { starterCode } from '../../src/session';
 
 // biome-ignore lint/suspicious/noExplicitAny: the bundled problem, whose shape the bundler checks
 declare const PROBLEM: any;
+/** What the installed extension keeps. */
+declare const STORAGE: string;
 
 export async function run(): Promise<void> {
   const extension = vscode.extensions.getExtension('minip8.interview-plus-plus-vscode');
@@ -45,10 +48,8 @@ export async function run(): Promise<void> {
   }
 
   const paths = { extension: extension.extensionPath, storage };
-  if (findBinary('claude', paths)) {
-    await opensLink(storage);
-    console.log('in VS Code: a link opens its problem');
-  }
+  await practisesAlone();
+  console.log('in VS Code: a link opens its problem, and it can be solved without an interviewer');
   for (const agent of ['claude', 'codex'] as const) {
     if (!findBinary(agent, paths)) {
       console.log(`in VS Code: ${agent} is not installed`);
@@ -82,20 +83,33 @@ export async function run(): Promise<void> {
 }
 
 /** Signed out, a link to the problem that comes with the extension needs no account. */
-async function opensLink(storage: string): Promise<void> {
-  // The interview this starts must not run on the login of whoever runs the test.
-  Object.assign(process.env, { HOME: storage, USERPROFILE: storage, CLAUDE_CONFIG_DIR: storage });
+async function practisesAlone(): Promise<void> {
   const opened = () =>
     vscode.window.visibleTextEditors.some((e) =>
       basename(e.document.fileName).startsWith(PROBLEM.slug),
     );
   const link = `${vscode.env.uriScheme}://minip8.interview-plus-plus-vscode/problem/${PROBLEM.slug}`;
   await vscode.commands.executeCommand('vscode.open', vscode.Uri.parse(link));
-  // Takes the first language and the first interviewer, whenever each list appears.
+  // Takes the first language and, as no agent is installed, no interviewer, whenever each list appears.
   for (let i = 0; i < 60 && !opened(); i++) {
     await sleep(500);
     await vscode.commands.executeCommand('workbench.action.acceptSelectedQuickOpenItem');
   }
   assert(opened(), 'the link opened no solution');
+  // The file is shown just before there is anything to submit to.
+  const sessions = join(STORAGE, 'sessions');
+  const saved = () => {
+    try {
+      const [id] = readdirSync(sessions);
+      return JSON.parse(readFileSync(join(sessions, id as string, 'state.json'), 'utf8'));
+    } catch {
+      return null;
+    }
+  };
+  for (let i = 0; i < 60 && !saved(); i++) await sleep(500);
+  await vscode.commands.executeCommand('interviewpp.submit');
+  const state = saved();
+  assert.equal(state?.agent, 'none');
+  assert.equal(state.runs[0]?.verdict, 'wrong_answer');
   await vscode.commands.executeCommand('interviewpp.stopEverything');
 }

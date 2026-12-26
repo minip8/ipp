@@ -53,6 +53,8 @@ interface Spare {
 
 export class AcpModelClient implements ModelClient {
   readonly model: string;
+  /** Why the last call failed; null once one has succeeded. */
+  lastError: ModelError | null = null;
   private agent: Agent | null = null;
   private spare: Spare | null = null;
   private idle: NodeJS.Timeout | undefined;
@@ -67,6 +69,17 @@ export class AcpModelClient implements ModelClient {
   }
 
   async call(req: ModelRequest): Promise<ModelResponse> {
+    try {
+      const res = await this.ask(req);
+      this.lastError = null;
+      return res;
+    } catch (err) {
+      if (err instanceof ModelError && err.kind !== 'aborted') this.lastError = err;
+      throw err;
+    }
+  }
+
+  private async ask(req: ModelRequest): Promise<ModelResponse> {
     const started = performance.now();
     const { system, user } = flatten(req);
     if (req.signal?.aborted) throw new ModelError('aborted', 'aborted');

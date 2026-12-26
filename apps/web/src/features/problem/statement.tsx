@@ -1,11 +1,11 @@
 'use client';
-import type { ProblemDetail } from '@ipp/contracts';
+import { type ProblemDetail, tyName } from '@ipp/contracts';
 import { ClockIcon, CpuIcon, EyeIcon, EyeOffIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { CategoryBadge, CompanyBadge, DifficultyBadge } from '@/components/domain';
 import { Markdown } from '@/components/markdown';
 import { loadShowCompanies, reportedCompanies } from '@/features/new/logic';
-import { describeTest, tyName } from '@/features/pad/tests-format';
+import { describeTest } from '@/features/pad/tests-format';
 import { formatMs, humanize, plural } from '@/lib/format';
 import { cn } from '@/lib/utils';
 

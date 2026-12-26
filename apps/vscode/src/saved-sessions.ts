@@ -6,12 +6,13 @@ import { z } from 'zod';
 import { readJson, writeJson } from './files';
 import type { BundledProblem } from './problem';
 
+/** Of interviews, and as many again of problems solved without one. */
 const KEEP = 20;
 const ID = /^[0-9a-f-]{36}$/;
 
 export const SessionState = z.object({
   v: z.literal(1),
-  agent: z.enum(['claude', 'codex']),
+  agent: z.enum(['claude', 'codex', 'none']),
   file: z.string(),
   savedAt: z.number(),
   pad: Pad,
@@ -19,6 +20,8 @@ export const SessionState = z.object({
   runs: z.array(Run),
   notes: z.array(z.string()),
   assessment: ReportAssessment.nullable(),
+  /** The solution when the interview ended. */
+  endCode: z.string().nullable().default(null),
 });
 export type SessionState = z.infer<typeof SessionState>;
 
@@ -30,7 +33,7 @@ const SavedProblem = z.custom<BundledProblem>(
 /** The time away does not count: the interviewer would think it had waited for hours. */
 export function withoutGap(s: SessionState, now = Date.now()): SessionState {
   const gap = now - s.savedAt;
-  if (gap < 60_000) return s;
+  if (gap < 60_000 || s.pad.status === 'ended') return s;
   const later = (iso: string) => new Date(Date.parse(iso) + gap).toISOString();
   return {
     ...s,
@@ -59,7 +62,7 @@ export class SavedSessions {
 
   load(id: string): { problem: BundledProblem; state: SessionState } | null {
     if (!ID.test(id)) return null;
-    const state = readJson(join(this.dir, id, 'state.json'), SessionState);
+    const state = this.state(id);
     const problem = readJson(join(this.dir, id, 'problem.json'), SavedProblem);
     return state && problem ? { state, problem } : null;
   }
@@ -80,11 +83,19 @@ export class SavedSessions {
       .map((x) => x.id);
   }
 
-  unfinished(): SessionState[] {
+  private state(id: string): SessionState | null {
+    return readJson(join(this.dir, id, 'state.json'), SessionState);
+  }
+
+  /** Newest first. */
+  all(): SessionState[] {
     return this.ids()
-      .map((id) => readJson(join(this.dir, id, 'state.json'), SessionState))
-      .filter((s) => s !== null)
-      .filter((s) => s.pad.status === 'active');
+      .map((id) => this.state(id))
+      .filter((s) => s !== null);
+  }
+
+  unfinished(): SessionState[] {
+    return this.all().filter((s) => s.pad.status === 'active');
   }
 
   moved(from: string, to: string, path: (p: string, from: string, to: string) => string | null) {
@@ -95,7 +106,9 @@ export class SavedSessions {
   }
 
   private prune(): void {
-    for (const id of this.ids().slice(KEEP))
-      rmSync(join(this.dir, id), { recursive: true, force: true });
+    const kept = { solo: 0, interview: 0 };
+    for (const id of this.ids())
+      if (++kept[this.state(id)?.agent === 'none' ? 'solo' : 'interview'] > KEEP)
+        rmSync(join(this.dir, id), { recursive: true, force: true });
   }
 }

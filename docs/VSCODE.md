@@ -8,7 +8,7 @@ and the website's own judge stay as they are. Rules for the code are in `apps/vs
 
 Works on Linux, WSL, macOS and Windows, in Python, C++ (g++ 11 or later, or Clang) and Java (JDK 17
 or later): sign in through the browser, pick any of the site's problems, practise with the interviewer, and see the runs and solves on the website. Interviews
-survive a reload. Checked in real VS Code against a local copy of the site. A live ChatGPT interview
+survive a reload, and the last 20 can be opened again. Neither agent is needed to solve problems alone. Checked in real VS Code against a local copy of the site. A live ChatGPT interview
 has not been confirmed: it needs its own login ("interview++: Sign in to the interviewer").
 
 How the website side works:
@@ -23,6 +23,9 @@ How the website side works:
 - **C++ and Java** compile with the user's tools. The first run builds the judge's driver, which takes
   some seconds and, for C++, about 160 MB. Java solutions get a folder each (`two-sum/Main.java`).
   Unlike the judge, a crash ends the run, and the user's `main` has to compile.
+- **Custom tests** run on the machine only: the website keeps runs of a problem's own tests.
+- **Signed out**, the runs of the open interview wait in memory for whoever signs in, and are forgotten when
+  it is closed.
 - **Links** (`<scheme>://minip8.interview-plus-plus-vscode/problem/<slug>`, from 0.1.1) go through the same
   choices as the list. Any website can open one, so signing in and leaving an open interview are asked first.
 - A candidate in a live room is refused the room's problem. Like the quiz guard, a deterrent only.
@@ -40,8 +43,8 @@ Release 0.1.1 before the website's "Open in VS Code" button: 0.1.0 ignores its l
 Known gaps: links are tested in VS Code on the desktop only, not in WSL or over SSH, nor in Antigravity or
 Cursor; nobody has used it by hand on macOS or Windows, where it is tested by CI only, without a
 login; Windows does not limit the size of files a program writes; `pool-allocator` runs on Linux only,
-which its tests assume; when the agent is signed out, the interviewer also posts its generic "connection hiccup"
-line; an interview continued in two windows at once keeps only the last one's changes.
+which its tests assume; how each agent words a used-up limit has not been seen, only guessed at in
+`trouble.ts`; an interview continued in two windows at once keeps only the last one's changes.
 
 ## Decided
 

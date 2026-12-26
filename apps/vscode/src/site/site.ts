@@ -43,6 +43,8 @@ export type SyncState =
   | { state: 'expired'; waiting: number }
   | { state: 'waiting'; waiting: number }
   | { state: 'saved' }
+  /** Nothing was waiting to be sent. */
+  | { state: 'nothing' }
   | { state: 'refused'; reason: string };
 
 export interface SiteOptions {
@@ -58,6 +60,8 @@ const isOffline = (err: unknown) =>
 export class Site {
   private sending: Promise<SyncState> | null = null;
   private notBefore = 0;
+  /** Made while signed out, for whoever signs in while their interview is still open. */
+  private unclaimed: RecordLocalRunRequest[] = [];
 
   constructor(private readonly o: SiteOptions) {}
 
@@ -128,11 +132,12 @@ export class Site {
         throw err;
       }
       if (got.status === 'pending') continue;
-      if (got.status === 'denied') throw new Error('The website refused this editor.');
+      if (got.status === 'denied') throw new Error('You refused the connection in the browser.');
       if (got.status === 'expired') break;
       const account: Account = { site, user: got.user, token: got.token };
       await this.o.secrets.store(SECRET, JSON.stringify(account));
       this.notBefore = 0;
+      this.claim(account);
       return got.user;
     }
     throw new Error('Signing in took too long. Try again.');
@@ -153,6 +158,20 @@ export class Site {
         // Already revoked is what was wanted.
         if (!(err instanceof SiteError && err.kind === 'unauthorized')) throw err;
       });
+  }
+
+  /** What is on this machine for the account: the list, and the problems that open without the site. */
+  async known(): Promise<{ library: EditorLibrary | null; saved: Set<string> }> {
+    const account = await this.account();
+    if (!account) return { library: null, saved: new Set() };
+    const dir = this.dir(account.site);
+    const cached = readJson(join(dir, 'library.json'), CachedLibrary);
+    const problems = join(dir, 'problems');
+    const names = existsSync(problems) ? readdirSync(problems) : [];
+    return {
+      library: cached?.userId === account.user.id ? cached : null,
+      saved: new Set(names.filter((n) => n.endsWith('.json')).map((n) => n.slice(0, -5))),
+    };
   }
 
   async library(): Promise<EditorLibrary & { stale: string | null }> {
@@ -243,14 +262,29 @@ export class Site {
   }
 
   async record(run: RecordLocalRunRequest): Promise<SyncState> {
-    const account = await this.account();
-    if (!account) return { state: 'signedOut' };
     if (Buffer.byteLength(run.source) > CAPS.sourceBytes)
       return { state: 'refused', reason: 'the file is larger than 64 KB' };
-    this.outbox(account.site).add(account.user.id, run);
+    const account = await this.account();
+    this.unclaimed.push(run);
+    if (!account) return { state: 'signedOut' };
+    this.claim(account);
     // One already on its way listed the folder before this run was in it.
     await this.sending?.catch(() => {});
-    return this.send();
+    const sent = await this.send();
+    // Then another window has sent it.
+    return sent.state === 'nothing' ? { state: 'saved' } : sent;
+  }
+
+  private claim(account: Account): void {
+    for (let run = this.unclaimed[0]; run; run = this.unclaimed[0]) {
+      this.outbox(account.site).add(account.user.id, run);
+      this.unclaimed.shift();
+    }
+  }
+
+  /** The interview is closed, and with it the offer to save its runs by signing in. */
+  forgetUnclaimed(): void {
+    this.unclaimed = [];
   }
 
   async waiting(): Promise<number> {
@@ -271,20 +305,19 @@ export class Site {
     const outbox = this.outbox(account.site);
     const count = () => outbox.waiting(account.user.id).length;
     let refused: string | null = null;
+    if (count() === 0) return { state: 'nothing' };
+    if (Date.now() < this.notBefore) return { state: 'waiting', waiting: count() };
     try {
-      if (count() > 0) {
-        if (Date.now() < this.notBefore) return { state: 'waiting', waiting: count() };
-        await this.authorised(account, (token) =>
-          outbox.send(
-            account.user.id,
-            (body) => siteRequest(account.site, '/runs', Done, { method: 'POST', token, body }),
-            (reason) => {
-              refused = reason;
-              this.o.log(`A run was not saved: ${reason}`);
-            },
-          ),
-        );
-      }
+      await this.authorised(account, (token) =>
+        outbox.send(
+          account.user.id,
+          (body) => siteRequest(account.site, '/runs', Done, { method: 'POST', token, body }),
+          (reason) => {
+            refused = reason;
+            this.o.log(`A run was not saved: ${reason}`);
+          },
+        ),
+      );
     } catch (err) {
       this.o.log(`Runs are waiting: ${(err as Error).message}`);
       if (err instanceof SiteError) {

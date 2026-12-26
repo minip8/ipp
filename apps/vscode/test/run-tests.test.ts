@@ -65,6 +65,14 @@ describe('verdicts', () => {
     expect(r.verdict).toBe('accepted');
   });
 
+  it('says what the solution returns for a test that has no answer', async () => {
+    const calls = [{ method: 'topKFrequent', args: [['b', 'a', 'b'], 1] }];
+    const r = await run(solve(RIGHT), {
+      tests: [{ id: 'custom', ctorArgs: [], calls, expected: null }],
+    });
+    expect(r).toMatchObject({ verdict: 'ok', tests: [{ verdict: 'ran', actual: [['b']] }] });
+  });
+
   it('keeps going after a wrong answer', async () => {
     const r = await run(solve('return words[:k]'));
     expect(r.verdict).toBe('wrong_answer');

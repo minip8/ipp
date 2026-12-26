@@ -1,5 +1,5 @@
 'use client';
-import { isLspLanguage, type Language, type Run, YDOC } from '@ipp/contracts';
+import { isLspLanguage, type Language, parseDiagnostics, type Run, YDOC } from '@ipp/contracts';
 import type * as MonacoNS from 'monaco-editor';
 import { useTheme } from 'next-themes';
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
@@ -7,7 +7,6 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import type { Collab } from '../collab';
 import { MonacoBinding, undoableStep, undoManagerOf } from './binding';
-import { parseDiagnostics } from './diagnostics';
 import { attachLanguageServer } from './language-server';
 import { loadKeymap, loadMonaco, type Monaco } from './monaco-loader';
 import type { EditorSettings } from './settings';
