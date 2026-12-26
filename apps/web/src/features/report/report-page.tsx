@@ -166,6 +166,7 @@ export function ReportPage({ id }: { id: string }) {
     enabled: ended,
     refetchInterval: (q) => (q.state.data?.status === 'pending' ? 3000 : false),
   });
+  const [jump, setJump] = useState<{ at: number } | null>(null);
   const playback = useQuery({
     queryKey: qk.playback(id),
     queryFn: () => api.playback(id),
@@ -359,6 +360,16 @@ export function ReportPage({ id }: { id: string }) {
                   {report.data.quant && (
                     <QuantReview
                       quant={report.data.quant}
+                      record={{
+                        said: pad.data.messages.filter(
+                          (m) =>
+                            m.role === 'candidate' &&
+                            // As in the quiz's record: a practice round's answers are its owner's.
+                            (quantRoom || m.userId === pad.data.pad.ownerId),
+                        ),
+                        mine: !quantRoom && pad.data.role === 'owner',
+                        onPlay: playback.data ? (at) => setJump({ at }) : undefined,
+                      }}
                       padId={id}
                       canGiveVerdicts={isRoomHost}
                     />
@@ -394,6 +405,7 @@ export function ReportPage({ id }: { id: string }) {
                   playback={playback.data}
                   selfId={me.data?.id}
                   Text={quant ? LazyMathMarkdown : undefined}
+                  jump={jump}
                 />
               )}
             </div>

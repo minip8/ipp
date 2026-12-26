@@ -451,6 +451,9 @@ export const QuantQuestionReview = z.object({
   hintsAvailable: z.int().min(0),
   hintRungs: z.array(z.int().min(0)).default([]),
   followUpAsked: z.boolean().default(false),
+  /** The real times, to find what was said about it in the transcript. */
+  posedAt: IsoDate.nullable().default(null),
+  closedAt: IsoDate.nullable().default(null),
   timeSec: z.int().nullable(),
   /** null for a question never posed, and for every question of a hosted round. */
   budgetSec: z.int().nullable(),

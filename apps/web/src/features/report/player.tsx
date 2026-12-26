@@ -303,9 +303,12 @@ export function Player({
   playback,
   selfId,
   Text,
+  jump,
 }: {
   detail: PadDetail;
   playback: Playback;
+  /** Plays from a moment (ms since the epoch); each new object is a new request. */
+  jump?: { at: number } | null;
   selfId?: string;
   Text?: TranscriptText;
 }) {
@@ -355,6 +358,15 @@ export function Player({
     (next: number) => setT(Math.min(span.end, Math.max(span.start, next))),
     [span],
   );
+
+  const root = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!jump) return;
+    seek(jump.at);
+    setPlaying(true);
+    root.current?.scrollIntoView();
+    root.current?.focus({ preventScroll: true });
+  }, [jump, seek]);
 
   useEffect(() => {
     if (!playing) return;
@@ -424,9 +436,11 @@ export function Player({
 
   return (
     <section
+      ref={root}
+      tabIndex={-1}
       aria-labelledby="playback-heading"
       onKeyDown={onKeyDown}
-      className="overflow-hidden rounded-lg border border-border bg-surface"
+      className="scroll-mt-20 outline-none overflow-hidden rounded-lg border border-border bg-surface"
     >
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-2.5">
         <h2 id="playback-heading" className="text-sm font-semibold">

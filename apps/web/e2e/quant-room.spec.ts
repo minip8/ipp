@@ -780,6 +780,7 @@ test.describe('the report', () => {
     await expect(first.getByTestId('review-score')).toHaveText('100%');
     await expect(first.getByTestId('review-time')).toHaveText('1:50 open');
     await expect(first.getByTestId('review-follow-up')).toBeVisible();
+    await expect(first.getByTestId('review-said')).toContainText('What the candidate said');
     await expect(first.getByTestId('review-verdict')).toContainText('Your verdict');
     await expect(first.getByTestId('review-solution')).toContainText('0.139');
     const second = reviews.nth(1);

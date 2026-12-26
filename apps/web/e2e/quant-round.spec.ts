@@ -542,6 +542,19 @@ test.describe('the quant report', () => {
       'Question 3 of 4',
     ]);
     await expect(playback.getByRole('list').locator('.katex').first()).toBeVisible();
+
+    const said = first.getByTestId('review-said');
+    await said.getByText('What you said').click();
+    await expect(said.getByRole('listitem')).toHaveCount(1);
+    await expect(said).toContainText('Five ordered pairs give 8 out of 36, so 5/36.');
+    await expect(second.getByTestId('review-said')).toContainText('What you said2');
+    await expect(fourth.getByTestId('review-said')).toHaveCount(0);
+    await first.screenshot({ path: 'e2e/.screens/quant-said.png' });
+    const code = page.getByTestId('playback-code');
+    await said.getByRole('button', { name: 'Play from here' }).click();
+    await expect(playback).toBeInViewport();
+    await expect(code).not.toContainText('E = sum');
+    await playback.getByRole('button', { name: 'Pause' }).click();
   });
 });
 

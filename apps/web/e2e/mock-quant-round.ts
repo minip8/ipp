@@ -876,6 +876,8 @@ export class MockQuantRounds {
           verdict: q.verdict,
           hintsGiven: q.hintRungs.length,
           hintsAvailable: q.hintsAvailable,
+          posedAt: q.posedAt,
+          closedAt: q.closedAt,
           timeSec: quantTimeSec(q),
           budgetSec: q.budgetSec,
           game: quantGameReview(q),
@@ -898,6 +900,8 @@ export class MockQuantRounds {
         verdict: q.verdict,
         hintsGiven: q.hintRungs.length,
         hintsAvailable: q.hintsAvailable,
+        posedAt: q.posedAt,
+        closedAt: q.closedAt,
         timeSec: quantTimeSec(q),
         budgetSec: q.budgetSec,
       });

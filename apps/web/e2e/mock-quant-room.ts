@@ -858,6 +858,8 @@ export class MockQuantRooms {
         hintsAvailable: q.hintsAvailable,
         hintRungs: [...q.hintRungs],
         followUpAsked: q.followUpAsked,
+        posedAt: q.posedAt,
+        closedAt: q.closedAt,
         timeSec: quantTimeSec(q),
         budgetSec: null,
         game: null,
