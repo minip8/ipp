@@ -10,11 +10,13 @@
  * and round answers (which exist only once their pad has ended, so they never reveal a verdict
  * mid-round).
  */
-import type {
-  AnswerFeedback,
-  QuizQuestion,
-  QuizQuestionStatus,
-  QuizResponse,
+import {
+  type AnswerFeedback,
+  type QuizQuestion,
+  type QuizQuestionStatus,
+  type QuizResponse,
+  REVIEW_CORRECT_DAYS,
+  REVIEW_MISSED_DAYS,
 } from '@ipp/contracts';
 import {
   type Db,
@@ -201,6 +203,10 @@ export function latestAnswers(
     .from(all)
     .orderBy(all.questionId, desc(all.answeredAt));
 }
+
+/** Whether the latest answer to a question is old enough for it to be asked again. */
+export const isDue = (latest: { correct: Column; answeredAt: Column }) =>
+  sql<boolean>`${latest.answeredAt} < now() - make_interval(days => case when ${latest.correct} then ${REVIEW_CORRECT_DAYS}::int else ${REVIEW_MISSED_DAYS}::int end)`;
 
 /**
  * The "focus weak" order of question ids: missed or never seen first (mixed), then the ones

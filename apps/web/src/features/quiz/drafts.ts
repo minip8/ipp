@@ -1,6 +1,7 @@
 /**
- * Answers typed or chosen but not sent yet, kept in this browser so that a reload, a closed tab or
- * a sign-in does not lose them. Only what the user entered, never what the server said about it.
+ * Answers typed or chosen but not sent yet, and an exam's marked questions, kept in this browser
+ * so that a reload, a closed tab or a sign-in does not lose them. Only what the user entered,
+ * never what the server said about it.
  */
 import type { PublicQuizQuestion, QuizResponse } from '@ipp/contracts';
 import { storage } from '@/lib/storage';
@@ -65,6 +66,25 @@ function draftStore(userId: string | undefined, scope: string): DraftStore {
       if (draft) save(q, draft, response);
     },
     drop,
+  };
+}
+
+/** Not a question's id, and under the attempt's drafts so that it is forgotten with them. */
+const MARKS = ':marks';
+
+/** The questions of an exam its user means to come back to. */
+export function attemptMarks(userId: string | undefined, attemptId: string) {
+  const key = `${PREFIX}${userId}.${attemptScope(attemptId)}${MARKS}`;
+  return {
+    load(): string[] {
+      const kept = userId ? storage.get<{ ids?: unknown } | null>(key, null) : null;
+      return Array.isArray(kept?.ids) ? kept.ids.filter((id) => typeof id === 'string') : [];
+    },
+    save(ids: readonly string[]) {
+      if (!userId) return;
+      if (ids.length) storage.set(key, { ids, at: Date.now() });
+      else storage.remove(key);
+    },
   };
 }
 

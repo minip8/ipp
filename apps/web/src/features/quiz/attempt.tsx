@@ -1,5 +1,5 @@
 'use client';
-import type { AnswerFeedback, PublicQuizQuestion, QuizAttempt, QuizResponse } from '@ipp/contracts';
+import type { AnswerFeedback, PublicQuizQuestion, QuizResponse } from '@ipp/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeftIcon,
@@ -8,6 +8,7 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
   FlagIcon,
+  ListChecksIcon,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -32,13 +33,15 @@ import { AiKeyPrompt } from '@/features/ai-key/ai-key-prompt';
 import { rejectedTitle } from '@/features/ai-key/logic';
 import { DeleteAttemptButton } from '@/features/delete-history/delete-attempt-button';
 import { ApiRequestError, api, errorMessage } from '@/lib/api';
-import { humanize, plural } from '@/lib/format';
+import { plural } from '@/lib/format';
 import { hasNothingToShow, qk, useAiKey, useMe } from '@/lib/queries';
+import type { TimedQuizAttempt } from '@/lib/schemas';
 import { practiceHref } from '@/lib/track';
 import { useTrack } from '@/lib/track-hooks';
 import { cn } from '@/lib/utils';
 import { DiscussionFlow } from './discussion';
-import { attemptDrafts, forgetAttemptDrafts } from './drafts';
+import { attemptDrafts, attemptMarks, forgetAttemptDrafts } from './drafts';
+import { ExamClock } from './exam-clock';
 import {
   type Draft,
   draftForKey,
@@ -52,6 +55,7 @@ import {
   type UnsavedAnswer,
   unsavedAnswers,
 } from './logic';
+import { useQuizPlace } from './place';
 import { ProgressSegments, type SegState } from './progress';
 import {
   ACTION_BAR,
@@ -65,18 +69,6 @@ import {
   typesNumber,
 } from './question';
 import { QuizResults } from './results';
-
-function useTopicTitles() {
-  const topics = useQuery({
-    queryKey: qk.quizTopics,
-    queryFn: api.quizTopics,
-    staleTime: 5 * 60_000,
-  });
-  return useCallback(
-    (slug: string) => topics.data?.find((t) => t.slug === slug)?.title ?? humanize(slug),
-    [topics.data],
-  );
-}
 
 function AttemptSkeleton() {
   return (
@@ -136,7 +128,7 @@ export function QuizAttemptView({ id }: { id: string }) {
   }
   if (attempt.data.status === 'finished') return <QuizResults attempt={attempt.data} />;
   if (attempt.data.mode === 'discussion')
-    return <DiscussionRoute key={attempt.data.id} attempt={attempt.data} />;
+    return <DiscussionFlow key={attempt.data.id} attempt={attempt.data} />;
   return <QuizFlow key={attempt.data.id} attempt={attempt.data} userId={me.data?.id} />;
 }
 
@@ -153,16 +145,10 @@ export function isTyping(el: EventTarget | null) {
 const isBehind = (e: unknown) =>
   e instanceof ApiRequestError && (e.code === 'already_answered' || e.code === 'attempt_finished');
 
-function DiscussionRoute({ attempt }: { attempt: QuizAttempt }) {
-  const titleOf = useTopicTitles();
-  return <DiscussionFlow attempt={attempt} topicLine={attempt.topics.map(titleOf).join(', ')} />;
-}
-
-function QuizFlow({ attempt, userId }: { attempt: QuizAttempt; userId: string | undefined }) {
+function QuizFlow({ attempt, userId }: { attempt: TimedQuizAttempt; userId: string | undefined }) {
   const qc = useQueryClient();
-  const back = practiceHref(useTrack());
+  const { topicLine, back } = useQuizPlace(attempt);
   const aiKey = useAiKey();
-  const titleOf = useTopicTitles();
   const exam = attempt.mode === 'exam';
   const qs = attempt.questions;
   const [responses, setResponses] = useState<Record<string, QuizResponse>>(attempt.responses);
@@ -184,6 +170,18 @@ function QuizFlow({ attempt, userId }: { attempt: QuizAttempt; userId: string | 
     resumeIndex(qs, attempt.responses, attempt.feedback, attempt.mode),
   );
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const marks = useMemo(() => attemptMarks(userId, attempt.id), [userId, attempt.id]);
+  const [marked, setMarked] = useState<ReadonlySet<string>>(
+    () => new Set(exam ? marks.load() : []),
+  );
+  const toggleMark = (id: string) => {
+    const next = new Set(marked);
+    if (!next.delete(id)) next.add(id);
+    setMarked(next);
+    marks.save([...next]);
+  };
+  /** The exam's time is over: nothing can be changed any more, and what is chosen is sent. */
+  const [timeUp, setTimeUp] = useState(false);
   const [grading, setGrading] = useState<number | null>(null);
   const mainRef = useRef<HTMLHeadingElement>(null);
   const feedbackRef = useRef<HTMLDivElement>(null);
@@ -192,7 +190,7 @@ function QuizFlow({ attempt, userId }: { attempt: QuizAttempt; userId: string | 
   const draft = drafts[q.id] as Draft;
   const fb = feedback[q.id];
   const settled = !exam && Boolean(fb && !fb.needsSelfGrade);
-  const locked = !exam && Boolean(fb);
+  const locked = timeUp || (!exam && Boolean(fb));
   const response = toResponse(draft);
   // A typed number that cannot be sent: Submit explains why instead of sending it.
   const unsendable = isUnsendable(draft);
@@ -279,7 +277,7 @@ function QuizFlow({ attempt, userId }: { attempt: QuizAttempt; userId: string | 
     if (exam) kept.sent(question, r);
     else kept.drop(id);
     setResponses((all) => ({ ...all, [id]: r }));
-    qc.setQueryData<QuizAttempt>(qk.attempt(attempt.id), (old) =>
+    qc.setQueryData<TimedQuizAttempt>(qk.attempt(attempt.id), (old) =>
       old ? { ...old, responses: { ...old.responses, [id]: r } } : old,
     );
   };
@@ -333,7 +331,7 @@ function QuizFlow({ attempt, userId }: { attempt: QuizAttempt; userId: string | 
         if (target !== -1) go(target);
       } else {
         setFeedback((all) => ({ ...all, [question.id]: res }));
-        qc.setQueryData<QuizAttempt>(qk.attempt(attempt.id), (old) =>
+        qc.setQueryData<TimedQuizAttempt>(qk.attempt(attempt.id), (old) =>
           old
             ? {
                 ...old,
@@ -355,11 +353,15 @@ function QuizFlow({ attempt, userId }: { attempt: QuizAttempt; userId: string | 
 
   const finish = useMutation({
     mutationFn: async () => {
-      try {
-        for (const u of unsaved) await autosave.mutateAsync(u);
-      } catch (e) {
-        // Finished somewhere else already: finishing again answers with its results.
-        if (!isBehind(e)) throw e;
+      for (const u of unsaved) {
+        try {
+          await autosave.mutateAsync(u);
+        } catch (e) {
+          // Finished somewhere else already: finishing again answers with its results.
+          if (isBehind(e)) break;
+          // Out of time, an answer the server will not take must not keep the results back.
+          if (!(timeUp && e instanceof ApiRequestError && e.status !== 0)) throw e;
+        }
       }
       return api.finishAttempt(attempt.id);
     },
@@ -375,6 +377,16 @@ function QuizFlow({ attempt, userId }: { attempt: QuizAttempt; userId: string | 
     if (finish.isError) finish.reset();
   };
 
+  const finishNow = useRef(() => {});
+  finishNow.current = () => {
+    if (!finish.isPending) finish.mutate();
+  };
+  useEffect(() => {
+    if (!timeUp) return;
+    setConfirmOpen(false);
+    finishNow.current();
+  }, [timeUp]);
+
   const setDraft = (d: Draft) => {
     setDrafts((all) => ({ ...all, [q.id]: d }));
     kept.save(q, d, responses[q.id]);
@@ -389,7 +401,7 @@ function QuizFlow({ attempt, userId }: { attempt: QuizAttempt; userId: string | 
   }, [q.id, fbKey]);
 
   const primary = useCallback(() => {
-    if (submit.isPending || finish.isPending || submitWait > 0) return;
+    if (timeUp || submit.isPending || finish.isPending || submitWait > 0) return;
     if (settled) {
       if (index < qs.length - 1) go(index + 1);
       else if (allSettled) finish.mutate();
@@ -402,6 +414,7 @@ function QuizFlow({ attempt, userId }: { attempt: QuizAttempt; userId: string | 
       setDrafts((all) => ({ ...all, [q.id]: { ...draft, checked: true } }));
     else if (exam && index === qs.length - 1) setConfirmOpen(true);
   }, [
+    timeUp,
     submit,
     finish,
     submitWait,
@@ -461,7 +474,7 @@ function QuizFlow({ attempt, userId }: { attempt: QuizAttempt; userId: string | 
   const last = index === qs.length - 1;
   let primaryLabel: string;
   if (settled) primaryLabel = last ? (allSettled ? 'See results' : 'Next unanswered') : 'Continue';
-  else if (locked) primaryLabel = 'Grade to continue';
+  else if (locked && !exam) primaryLabel = 'Grade to continue';
   else if (exam)
     primaryLabel = savedSame
       ? last
@@ -477,18 +490,19 @@ function QuizFlow({ attempt, userId }: { attempt: QuizAttempt; userId: string | 
     submitWait > 0 ||
     (!settled && (locked || (!response && !unsendable) || (exam && savedSame && last)));
 
-  const topicLine = attempt.topics.map(titleOf).join(', ');
+  const markedNumbers = qs.flatMap((qq, i) => (marked.has(qq.id) ? [i + 1] : []));
 
   return (
     <div className={cn('mx-auto max-w-3xl px-4 py-6 sm:px-6 max-sm:pt-3', PHONE_FIT)}>
       <div className="flex items-center gap-3">
         <Link
-          href={back}
-          className="inline-flex items-center gap-1 text-sm text-fg-muted hover:text-fg max-sm:min-h-10"
+          href={back.href}
+          className="inline-flex min-w-0 items-center gap-1 text-sm text-fg-muted hover:text-fg max-sm:min-h-10"
         >
-          <ArrowLeftIcon className="size-3.5" /> Practice
+          <ArrowLeftIcon className="size-3.5 shrink-0" />
+          <span className="truncate">{back.label}</span>
         </Link>
-        <span className="text-xs text-fg-subtle">
+        <span className="shrink-0 text-xs text-fg-subtle">
           {autosave.isPending ? 'Saving…' : leftUnsaved > 0 ? null : 'Progress is saved'}
         </span>
         <DeleteAttemptButton
@@ -503,7 +517,7 @@ function QuizFlow({ attempt, userId }: { attempt: QuizAttempt; userId: string | 
           className="max-sm:h-10"
           onClick={() => setConfirmOpen(true)}
         >
-          <FlagIcon /> Finish quiz
+          <ListChecksIcon /> Finish quiz
         </Button>
       </div>
 
@@ -513,12 +527,21 @@ function QuizFlow({ attempt, userId }: { attempt: QuizAttempt; userId: string | 
           <span className="min-w-0 flex-1 truncate text-sm font-medium" title={topicLine}>
             {topicLine}
           </span>
+          {attempt.endsAt !== null && (
+            <ExamClock endsAt={attempt.endsAt} onEnd={() => setTimeUp(true)} />
+          )}
           <span className="text-sm text-fg-muted tabular" data-testid="quiz-counter">
             Question {index + 1} of {qs.length}
           </span>
         </div>
         <div className="mt-3">
-          <ProgressSegments questions={qs} index={index} stateOf={stateOf} onJump={leaveFor} />
+          <ProgressSegments
+            questions={qs}
+            index={index}
+            stateOf={stateOf}
+            marked={marked}
+            onJump={leaveFor}
+          />
         </div>
         <p className="mt-2.5 text-xs text-fg-muted tabular">
           {exam
@@ -528,7 +551,21 @@ function QuizFlow({ attempt, userId }: { attempt: QuizAttempt; userId: string | 
       </div>
 
       <article className="mt-6 max-sm:mt-5" aria-labelledby={`q-${q.id}`}>
-        <QuestionHeader q={q} />
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <QuestionHeader q={q} />
+          {exam && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="-mr-2 max-sm:h-10"
+              aria-pressed={marked.has(q.id)}
+              onClick={() => toggleMark(q.id)}
+            >
+              <FlagIcon className={cn(marked.has(q.id) && 'fill-warn text-warn-text')} />
+              {marked.has(q.id) ? 'Marked for review' : 'Mark for review'}
+            </Button>
+          )}
+        </div>
         <h1 ref={mainRef} tabIndex={-1} className="sr-only">
           Question {index + 1} of {qs.length}
         </h1>
@@ -584,8 +621,23 @@ function QuizFlow({ attempt, userId }: { attempt: QuizAttempt; userId: string | 
           </div>
         )}
 
+        {timeUp && (
+          <div
+            role="alert"
+            className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-warn/40 bg-warn-soft px-3 py-2 text-sm text-warn-text"
+          >
+            <span className="min-w-0 flex-1">
+              Time is up. {finish.isPending ? 'Finishing…' : 'Your results are not here yet.'}
+            </span>
+            {!finish.isPending && (
+              <Button size="sm" variant="secondary" onClick={() => finish.mutate()}>
+                Get my results
+              </Button>
+            )}
+          </div>
+        )}
         <InlineError error={submitError ?? finish.error} className="mt-4" />
-        {leftUnsaved > 0 && !autosave.isPending && (
+        {!timeUp && leftUnsaved > 0 && !autosave.isPending && (
           <div
             role="alert"
             className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-bad/30 bg-bad-soft px-3 py-2 text-sm text-bad-text"
@@ -702,6 +754,8 @@ function QuizFlow({ attempt, userId }: { attempt: QuizAttempt; userId: string | 
                 : exam
                   ? 'You have answered every question. You will see your score and the explanations next.'
                   : 'You will see your score and a review of every answer.'}
+              {markedNumbers.length > 0 &&
+                ` You marked ${markedNumbers.length === 1 ? 'question' : 'questions'} ${markedNumbers.join(', ')} for review.`}
             </DialogDescription>
           </DialogHeader>
           {finish.error ? (

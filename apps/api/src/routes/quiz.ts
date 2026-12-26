@@ -15,7 +15,9 @@ import {
   type QuizQuestion,
   type QuizResponse,
   type QuizTopicStats,
+  REVIEW_MAX,
   SubmitAnswerRequest,
+  type Track,
   topicInTrack,
 } from '@ipp/contracts';
 import {
@@ -25,7 +27,7 @@ import {
   quizStandaloneAnswers,
   quizTopics,
 } from '@ipp/db';
-import { and, arrayOverlaps, count, desc, eq, inArray, ne, sql } from '@ipp/db/orm';
+import { and, arrayOverlaps, asc, count, desc, eq, inArray, ne, sql } from '@ipp/db/orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { Ctx } from '../context';
@@ -41,20 +43,28 @@ import {
 import { isForeignKeyViolation } from '../pg';
 import { refuseDuringQuantInterview } from '../quant/guard';
 import {
-  type AnswerRow,
   applySelfGrade,
   feedbackOf,
   gradeResponse,
+  isDue,
   latestAnswerMap,
   latestAnswers,
   weakFirst,
 } from '../quiz/answers';
+import {
+  type AttemptRow,
+  answersOf,
+  attemptScore,
+  finishAttempt,
+  lockAttempt,
+  settleAttempt,
+  settleAttemptsOf,
+  timeLeftMs,
+} from '../quiz/attempts';
 import { CORRECT_THRESHOLD, publicQuestion } from '../quiz/grade';
 import { loadRoadmapTopics, nodeFilter, roadmapTopics, subtopicCounts } from '../quiz/roadmap';
 import { shuffle } from '../random';
 import { quizBankRoutes } from './quiz-bank';
-
-type AttemptRow = typeof quizAttempts.$inferSelect;
 
 const HISTORY_PAGE = 30;
 
@@ -80,7 +90,7 @@ export function quizRoutes(ctx: Ctx) {
       .from(quizAttempts)
       .where(and(eq(quizAttempts.id, id), eq(quizAttempts.userId, userId)));
     if (!row) throw notFound('Attempt');
-    return row;
+    return settleAttempt(db, row);
   }
 
   async function deleteLimit(userId: string) {
@@ -105,9 +115,11 @@ export function quizRoutes(ctx: Ctx) {
     return new Map(rows.map((q) => [q.id, q.data]));
   }
 
-  async function answersOf(attemptId: string): Promise<Map<string, AnswerRow>> {
-    const rows = await db.select().from(quizAnswers).where(eq(quizAnswers.attemptId, attemptId));
-    return new Map(rows.map((a) => [a.questionId, a]));
+  async function topicsOn(track: Track): Promise<string[]> {
+    const topics = await db
+      .select({ slug: quizTopics.slug, track: quizTopics.track, also: quizTopics.also })
+      .from(quizTopics);
+    return topics.filter((t) => topicInTrack(t, track)).map((t) => t.slug);
   }
 
   /**
@@ -118,7 +130,7 @@ export function quizRoutes(ctx: Ctx) {
     const from = await loadAttempt(id, userId);
     if (from.status !== 'finished')
       throw conflict('attempt_active', 'Finish this quiz before practising what it missed');
-    const answers = await answersOf(from.id);
+    const answers = await answersOf(db, from.id);
     const missed = from.questionIds.filter((q) => !answers.get(q)?.correct);
     const rows = missed.length
       ? await db
@@ -148,10 +160,41 @@ export function quizRoutes(ctx: Ctx) {
     return attempt;
   }
 
+  async function reviewAttempt(track: Track, userId: string): Promise<AttemptRow> {
+    const latest = db.$with('latest').as(latestAnswers(db, userId, { graded: true }));
+    const due = await db
+      .with(latest)
+      .select({ id: quizQuestions.id, topic: quizQuestions.topic })
+      .from(quizQuestions)
+      .innerJoin(latest, eq(latest.questionId, quizQuestions.id))
+      .where(
+        and(
+          inArray(quizQuestions.topic, await topicsOn(track)),
+          eq(quizQuestions.active, true),
+          ne(quizQuestions.type, 'short'),
+          isDue(latest),
+        ),
+      )
+      .orderBy(asc(latest.correct), asc(latest.answeredAt), asc(quizQuestions.id))
+      .limit(REVIEW_MAX);
+    if (due.length === 0) throw conflict('nothing_due', 'Nothing is due for review');
+    const [attempt] = await db
+      .insert(quizAttempts)
+      .values({
+        userId,
+        mode: 'practice',
+        topics: [...new Set(due.map((q) => q.topic))],
+        questionIds: due.map((q) => q.id),
+      })
+      .returning();
+    if (!attempt) throw new Error('attempt insert failed');
+    return attempt;
+  }
+
   async function view(attempt: AttemptRow): Promise<QuizAttempt> {
     const [qs, answers] = await Promise.all([
       questionsOf(attempt.questionIds),
-      answersOf(attempt.id),
+      answersOf(db, attempt.id),
     ]);
     const ordered = attempt.questionIds
       .map((id) => qs.get(id))
@@ -178,13 +221,9 @@ export function quizRoutes(ctx: Ctx) {
       score: attempt.score,
       startedAt: attempt.startedAt.toISOString(),
       finishedAt: attempt.finishedAt?.toISOString() ?? null,
+      timeLimitSec: attempt.timeLimitSec,
+      timeLeftMs: timeLeftMs(attempt),
     };
-  }
-
-  async function recomputeScore(attempt: AttemptRow): Promise<number> {
-    const answers = await answersOf(attempt.id);
-    const total = attempt.questionIds.reduce((s, id) => s + (answers.get(id)?.score ?? 0), 0);
-    return attempt.questionIds.length ? total / attempt.questionIds.length : 0;
   }
 
   r.get('/quiz/topics', async (c) => {
@@ -230,6 +269,7 @@ export function quizRoutes(ctx: Ctx) {
         easy: ofDifficulty('easy'),
         medium: ofDifficulty('medium'),
         hard: ofDifficulty('hard'),
+        due: sql<number>`count(*) filter (where ${practice} and ${isDue(latest)})`.mapWith(Number),
       })
       .from(quizTopics)
       .leftJoin(quizQuestions, eq(quizQuestions.topic, quizTopics.slug))
@@ -277,6 +317,10 @@ export function quizRoutes(ctx: Ctx) {
       await refuseDuringQuantInterview(ctx, user.id);
       return c.json(await view(await retryAttempt(body.retryOf, user.id)));
     }
+    if ('review' in body) {
+      await refuseDuringQuantInterview(ctx, user.id);
+      return c.json(await view(await reviewAttempt(body.review, user.id)));
+    }
     const topics = [...new Set(body.topics)];
     const known = await db
       .select({ slug: quizTopics.slug })
@@ -297,6 +341,7 @@ export function quizRoutes(ctx: Ctx) {
             ? eq(quizQuestions.type, 'short')
             : ne(quizQuestions.type, 'short'),
           body.difficulty ? eq(quizQuestions.difficulty, body.difficulty) : undefined,
+          body.type ? eq(quizQuestions.type, body.type) : undefined,
         ),
       );
     if (pool.length === 0)
@@ -318,7 +363,13 @@ export function quizRoutes(ctx: Ctx) {
     }
     const [attempt] = await db
       .insert(quizAttempts)
-      .values({ userId: user.id, mode: body.mode, topics, questionIds: chosen })
+      .values({
+        userId: user.id,
+        mode: body.mode,
+        topics,
+        questionIds: chosen,
+        timeLimitSec: body.minutesPerQuestion ? body.minutesPerQuestion * 60 * chosen.length : null,
+      })
       .returning();
     if (!attempt) throw new Error('attempt insert failed');
     return c.json(await view(attempt));
@@ -342,6 +393,7 @@ export function quizRoutes(ctx: Ctx) {
       score: a.score,
       startedAt: a.startedAt.toISOString(),
       finishedAt: a.finishedAt?.toISOString() ?? null,
+      timeLimitSec: a.timeLimitSec,
       questionCount: a.questionIds.length,
       answeredCount: countOf.get(a.id) ?? 0,
     }));
@@ -350,6 +402,7 @@ export function quizRoutes(ctx: Ctx) {
   /** For browser tabs older than `GET /quiz/history`: the newest 200, with no sign of the rest. */
   r.get('/quiz/attempts', async (c) => {
     const user = requireAccount(c);
+    await settleAttemptsOf(db, user.id);
     const rows = await db
       .select()
       .from(quizAttempts)
@@ -365,10 +418,8 @@ export function quizRoutes(ctx: Ctx) {
     if (!parsed.success) throw validationError(parsed.error);
     const { track, topic, status, cursor } = parsed.data;
     const after = cursor === undefined ? null : parseCursor(cursor);
-    const topics = await db
-      .select({ slug: quizTopics.slug, track: quizTopics.track, also: quizTopics.also })
-      .from(quizTopics);
-    const slugs = topics.filter((t) => topicInTrack(t, track)).map((t) => t.slug);
+    await settleAttemptsOf(db, user.id);
+    const slugs = await topicsOn(track);
     const onTrack = slugs.length ? arrayOverlaps(quizAttempts.topics, slugs) : sql`false`;
     const matching = and(
       onTrack,
@@ -487,22 +538,25 @@ export function quizRoutes(ctx: Ctx) {
       ...graded,
       answeredAt: new Date(),
     };
-    const [saved] = await unlessDeleted(
-      db
+    const saved = await db.transaction(async (tx) => {
+      const now = await lockAttempt(tx, attempt.id);
+      if (now.status === 'finished' && !selfGrade)
+        throw conflict('attempt_finished', 'This attempt is finished');
+      const [row] = await tx
         .insert(quizAnswers)
         .values(values)
         .onConflictDoUpdate({
           target: [quizAnswers.attemptId, quizAnswers.questionId],
           set: values,
         })
-        .returning(),
-    );
-    if (attempt.status === 'finished') {
-      await db
-        .update(quizAttempts)
-        .set({ score: await recomputeScore(attempt) })
-        .where(eq(quizAttempts.id, attempt.id));
-    }
+        .returning();
+      if (now.status === 'finished')
+        await tx
+          .update(quizAttempts)
+          .set({ score: await attemptScore(tx, now) })
+          .where(eq(quizAttempts.id, now.id));
+      return row;
+    });
     if (attempt.mode === 'exam' && attempt.status === 'active')
       return c.json({ recorded: true as const });
     return c.json(feedbackOf(q, saved));
@@ -530,7 +584,7 @@ export function quizRoutes(ctx: Ctx) {
     if (wait > 0) throw rateLimited(wait);
     const q = (await questionsOf([body.questionId])).get(body.questionId);
     if (q?.type !== 'short') throw notFound('Question');
-    if ((await answersOf(attempt.id)).has(q.id))
+    if ((await answersOf(db, attempt.id)).has(q.id))
       throw conflict('already_answered', 'This question has already been answered');
 
     const turns: DiscussionTurn[] = [
@@ -582,14 +636,7 @@ export function quizRoutes(ctx: Ctx) {
     const user = requireAccount(c);
     await refuseDuringQuantInterview(ctx, user.id);
     const attempt = await loadAttempt(c.req.param('id'), user.id);
-    if (attempt.status === 'finished') return c.json(await view(attempt));
-    const score = await recomputeScore(attempt);
-    const [row] = await db
-      .update(quizAttempts)
-      .set({ status: 'finished', score, finishedAt: new Date() })
-      .where(and(eq(quizAttempts.id, attempt.id), eq(quizAttempts.status, 'active')))
-      .returning();
-    return c.json(await view(row ?? (await loadAttempt(attempt.id, user.id))));
+    return c.json(await view(await finishAttempt(db, attempt.id)));
   });
 
   return r;

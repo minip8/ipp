@@ -8,7 +8,7 @@ import {
   type QuizAttempt,
 } from '@ipp/contracts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeftIcon, ArrowRightIcon, FlagIcon, SendIcon } from 'lucide-react';
+import { ArrowLeftIcon, ArrowRightIcon, ListChecksIcon, SendIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { MathMarkdown } from '@/components/math-markdown';
@@ -31,10 +31,9 @@ import { DeleteAttemptButton } from '@/features/delete-history/delete-attempt-bu
 import { api } from '@/lib/api';
 import { plural } from '@/lib/format';
 import { qk, useAiKey } from '@/lib/queries';
-import { practiceHref } from '@/lib/track';
-import { useTrack } from '@/lib/track-hooks';
 import { cn } from '@/lib/utils';
 import { outcomeOf, resumeIndex } from './logic';
+import { useQuizPlace } from './place';
 import { ProgressSegments, type SegState } from './progress';
 import { ACTION_BAR, FeedbackPanel, PHONE_FIELD, PHONE_FIT, QuestionHeader } from './question';
 
@@ -62,14 +61,8 @@ function Bubble({
   );
 }
 
-export function DiscussionFlow({
-  attempt,
-  topicLine,
-}: {
-  attempt: QuizAttempt;
-  topicLine: string;
-}) {
-  const back = practiceHref(useTrack());
+export function DiscussionFlow({ attempt }: { attempt: QuizAttempt }) {
+  const { topicLine, back } = useQuizPlace(attempt);
   const qc = useQueryClient();
   const aiKey = useAiKey();
   const qs = attempt.questions;
@@ -183,12 +176,13 @@ export function DiscussionFlow({
     <div className={cn('mx-auto max-w-3xl px-4 py-6 sm:px-6 max-sm:pt-3', PHONE_FIT)}>
       <div className="flex items-center gap-3">
         <Link
-          href={back}
-          className="inline-flex items-center gap-1 text-sm text-fg-muted hover:text-fg max-sm:min-h-10"
+          href={back.href}
+          className="inline-flex min-w-0 items-center gap-1 text-sm text-fg-muted hover:text-fg max-sm:min-h-10"
         >
-          <ArrowLeftIcon className="size-3.5" /> Practice
+          <ArrowLeftIcon className="size-3.5 shrink-0" />
+          <span className="truncate">{back.label}</span>
         </Link>
-        <span className="text-xs text-fg-subtle">Progress is saved</span>
+        <span className="shrink-0 text-xs text-fg-subtle">Progress is saved</span>
         <DeleteAttemptButton
           attempt={attempt}
           topics={topicLine}
@@ -201,7 +195,7 @@ export function DiscussionFlow({
           className="max-sm:h-10"
           onClick={() => setConfirmOpen(true)}
         >
-          <FlagIcon /> Finish
+          <ListChecksIcon /> Finish
         </Button>
       </div>
 

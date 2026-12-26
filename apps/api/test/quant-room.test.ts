@@ -588,6 +588,7 @@ describe('the quiz while a candidate is in a quant room', () => {
       text: 'x',
     });
     await refused('POST', `/api/quiz/attempts/${aid}/finish`);
+    await refused('POST', '/api/quiz/attempts', { review: 'software' });
     expect((await cand.get('/api/quiz/topics')).status).toBe(200);
     expect((await cand.get('/api/quiz/topics/roomfund/questions')).status).toBe(200);
     expect((await host.get('/api/quiz/questions/qroom-3')).status).toBe(200);

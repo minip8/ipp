@@ -500,6 +500,8 @@ export const quizAttempts = pgTable(
     score: real('score'),
     startedAt: tsz('started_at').notNull().defaultNow(),
     finishedAt: tsz('finished_at'),
+    /** Of a timed exam, counted from `startedAt`. Null: no limit. */
+    timeLimitSec: integer('time_limit_sec'),
   },
   (t) => [index('quiz_attempts_user_idx').on(t.userId, t.startedAt)],
 );

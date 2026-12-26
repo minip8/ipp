@@ -156,6 +156,17 @@ export function trackForTopic(topic: Omit<TrackedTopic, 'slug'>, track: Track): 
   return topicInTrack(topic, track) ? track : homeTrack(topic.track);
 }
 
+/** The track of something on several topics: the current one if any of them is on it. */
+export function trackForTopics(
+  slugs: readonly string[],
+  topics: readonly TrackedTopic[],
+  track: Track,
+): Track {
+  const known = topics.filter((t) => slugs.includes(t.slug));
+  const [first] = known;
+  return !first || known.some((t) => topicInTrack(t, track)) ? track : trackForTopic(first, track);
+}
+
 export function misplacedTopic(
   slug: string | null,
   topics: readonly TrackedTopic[],

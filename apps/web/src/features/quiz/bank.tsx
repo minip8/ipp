@@ -34,6 +34,7 @@ import { AiKeyPrompt } from '@/features/ai-key/ai-key-prompt';
 import { ApiRequestError, api } from '@/lib/api';
 import { formatRelative, humanize, plural } from '@/lib/format';
 import { hasNothingToShow, qk, useAiKey, useMe } from '@/lib/queries';
+import { useSearchText } from '@/lib/search-text';
 import { practiceHref, topicsOf, trackForTopic } from '@/lib/track';
 import { useTrack } from '@/lib/track-hooks';
 import { cn } from '@/lib/utils';
@@ -54,6 +55,7 @@ import {
   nextToPractise,
   normalizeQuery,
   parseFilters,
+  SEARCH_PARAM,
   STATUS_LABEL,
   statusCounts,
   subtopicNeighbours,
@@ -136,8 +138,10 @@ export function QuestionBank({ topic }: { topic: string }) {
   const router = useRouter();
   const qc = useQueryClient();
   const params = useSearchParams();
-  const filters = parseFilters(params);
-  const { difficulty, type, status } = filters;
+  const search = useSearchText(SEARCH_PARAM);
+  const query = search.text;
+  const { difficulty, type, status } = parseFilters(params);
+  const filters = { difficulty, type, status, q: query.trim() };
   const selected = params.get('question');
   const subtopicParam = params.get('subtopic');
   const bank = useQuery({ queryKey: qk.quizBank(topic), queryFn: () => api.quizBank(topic) });
@@ -148,13 +152,12 @@ export function QuestionBank({ topic }: { topic: string }) {
   const pickable = useMemo(() => topicsOf(topics.data ?? [], track), [topics.data, track]);
   const [keep, setKeep] = useState<Set<string>>(() => new Set(selected ? [selected] : []));
   const [session, setSession] = useState<Record<string, Local>>({});
-  const [query, setQuery] = useState('');
   const me = useMe();
   const kept = useMemo(() => bankDrafts(me.data?.id), [me.data?.id]);
 
   const items = bank.data?.items ?? [];
   const list = useMemo(
-    () => filterItems(items, { difficulty, type, status }, keep, query),
+    () => filterItems(items, { difficulty, type, status, q: query }, keep),
     [items, difficulty, type, status, keep, query],
   );
   const counts = useMemo(
@@ -188,38 +191,48 @@ export function QuestionBank({ topic }: { topic: string }) {
   if (subtopic !== null && subtopic !== lastOpened) setLastOpened(subtopic);
   if (!selected && subtopic === null && keep.size > 0) setKeep(new Set());
 
+  const { write } = search;
   const navigate = useCallback(
     (
-      next: { filters?: BankFilters; question?: string | null; subtopic?: string | null },
+      next: {
+        filters?: Omit<BankFilters, 'q'>;
+        q?: string;
+        question?: string | null;
+        subtopic?: string | null;
+      },
       mode: 'push' | 'replace',
     ) => {
-      const search = bankSearch(
-        next.filters ?? { difficulty, type, status },
+      // The place being left keeps its own search, for Back.
+      if (mode === 'push') write(query);
+      const q = (next.q ?? query).trim();
+      const address = bankSearch(
+        { ...(next.filters ?? { difficulty, type, status }), q },
         next.question === undefined ? selected : next.question,
         next.subtopic === undefined ? subtopicParam : next.subtopic,
       );
-      const url = `${window.location.pathname}${search}`;
+      const url = `${window.location.pathname}${address}`;
       if (mode === 'push') window.history.pushState(null, '', url);
       else window.history.replaceState(null, '', url);
+      write(q);
     },
-    [difficulty, type, status, selected, subtopicParam],
+    [difficulty, type, status, selected, subtopicParam, query, write],
   );
-  const setFilters = (patch: Partial<BankFilters>) => {
+  const setFilters = ({ q, ...patch }: Partial<BankFilters>) => {
     setKeep(new Set(selected ? [selected] : []));
-    navigate({ filters: { difficulty, type, status, ...patch } }, 'replace');
+    navigate({ filters: { difficulty, type, status, ...patch }, q }, 'replace');
   };
-  const search = (text: string) => {
-    setQuery(text);
+  const searchFor = (text: string) => {
+    search.setText(text);
     if (normalizeQuery(text) === normalizeQuery(query)) return;
     if (view !== 'overview' && normalizeQuery(text))
-      navigate({ question: null, subtopic: null }, 'push');
+      navigate({ q: text, question: null, subtopic: null }, 'push');
     else setKeep(new Set(selected ? [selected] : []));
   };
   const narrowed =
     difficulty !== 'all' || type !== 'all' || status !== 'all' || normalizeQuery(query) !== '';
   const clear = narrowed
     ? () => {
-        setQuery('');
+        search.setText('');
         setFilters(DEFAULT_FILTERS);
       }
     : undefined;
@@ -344,9 +357,7 @@ export function QuestionBank({ topic }: { topic: string }) {
               {pickable.length > 1 && (
                 <Select
                   value={topic}
-                  onValueChange={(t) =>
-                    router.push(bankHref(t, { ...DEFAULT_FILTERS, type, difficulty }))
-                  }
+                  onValueChange={(t) => router.push(bankHref(t, { ...filters, status: 'all' }))}
                 >
                   <SelectTrigger className="max-sm:h-10 max-sm:flex-1 sm:w-48" aria-label="Topic">
                     <SelectValue />
@@ -433,7 +444,7 @@ export function QuestionBank({ topic }: { topic: string }) {
             query={query}
             counts={counts}
             onChange={setFilters}
-            onQuery={search}
+            onQuery={searchFor}
             onSubmit={
               view === 'overview'
                 ? () => {

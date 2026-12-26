@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { ENDED_PAD_ID, QUIZ_ATTEMPT_ID } from './fixtures';
+import { ENDED_PAD_ID, makeAttempt, QUIZ_ATTEMPT_ID } from './fixtures';
 import { setup } from './helpers';
 
 const header = (page: Page) => page.getByRole('banner');
@@ -125,6 +125,8 @@ test.describe('the switch', () => {
       '/quant/roadmap',
     );
 
+    // On a topic of both tracks: another quiz would bring its own.
+    b.attempts.set(QUIZ_ATTEMPT_ID, makeAttempt({ topics: ['python'] }));
     await page.goto(`/quiz/${QUIZ_ATTEMPT_ID}`);
     await expect(current(page)).toHaveText('Quant');
     await expect(tabs(page).getByRole('link', { name: 'Practice' })).toHaveAttribute(

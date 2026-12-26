@@ -29,6 +29,7 @@ import {
   SHORT_MAX,
   TYPE_LABEL,
 } from './logic';
+import { ReportLink } from './report-link';
 
 /**
  * For a screen's root: on a phone, long words and identifiers wrap instead of widening the page.
@@ -588,6 +589,7 @@ export function FeedbackPanel({
             )}
           </>
         )}
+        <ReportLink q={q} className="max-sm:min-h-10" />
       </div>
     </section>
   );

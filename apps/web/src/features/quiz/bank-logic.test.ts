@@ -48,9 +48,8 @@ describe('filtering and grouping', () => {
       's2',
     ]);
     expect(ids(filterItems(items, { ...DEFAULT_FILTERS, status: 'correct' }))).toEqual(['p1']);
-    expect(ids(filterItems(items, { status: 'all', difficulty: 'hard', type: 'single' }))).toEqual([
-      'p2',
-      's3',
-    ]);
+    expect(
+      ids(filterItems(items, { ...DEFAULT_FILTERS, difficulty: 'hard', type: 'single' })),
+    ).toEqual(['p2', 's3']);
   });
 });

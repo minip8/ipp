@@ -4,15 +4,19 @@ import {
   type QuizBankItem,
   type QuizBankQuestion,
   type QuizQuestion,
+  QuizSearchQuery,
+  type QuizSearchResults,
   Slug,
   SubmitStandaloneAnswerRequest,
+  searchWords,
+  topicInTrack,
 } from '@ipp/contracts';
 import { quizQuestions, quizStandaloneAnswers, quizTopics } from '@ipp/db';
-import { and, eq } from '@ipp/db/orm';
+import { and, eq, inArray, lte, sql } from '@ipp/db/orm';
 import { Hono } from 'hono';
 import type { Ctx } from '../context';
 import { type Env, parseBody, requireAccount } from '../http/app';
-import { badRequest, notFound, rateLimited } from '../http/errors';
+import { badRequest, notFound, rateLimited, validationError } from '../http/errors';
 import { refuseDuringQuantInterview } from '../quant/guard';
 import {
   applySelfGrade,
@@ -23,6 +27,19 @@ import {
   statusOf,
 } from '../quiz/answers';
 import { publicQuestion } from '../quiz/grade';
+
+const SEARCH_SHOWN = 5;
+
+/** What `publicQuestion` shows of a question, and nothing else: see `searchWords`. */
+const PUBLIC_TEXT = sql`lower(concat_ws(E'\\n',
+  ${quizQuestions.subtopic},
+  ${quizQuestions.data} ->> 'prompt',
+  case when ${quizQuestions.type} = 'output' then ${quizQuestions.data} ->> 'code' end,
+  case when ${quizQuestions.type} in ('single', 'multiple') then (
+    select string_agg(choice ->> 'text', E'\\n')
+    from jsonb_array_elements(${quizQuestions.data} -> 'choices') as choice
+  ) end
+))`;
 
 const DIFFICULTY_RANK = { easy: 0, medium: 1, hard: 2 } as const;
 
@@ -78,6 +95,64 @@ export function quizBankRoutes(ctx: Ctx) {
         also: topic.also,
       },
       items: questions.map((q) => itemOf(q, latest.get(q.id))),
+    };
+    return c.json(out);
+  });
+
+  r.get('/quiz/search', async (c) => {
+    requireAccount(c);
+    const parsed = QuizSearchQuery.safeParse(c.req.query());
+    if (!parsed.success) throw validationError(parsed.error);
+    const { track, q } = parsed.data;
+    const topics = (await db.select().from(quizTopics))
+      .filter((t) => topicInTrack(t, track))
+      .sort((a, b) => a.position - b.position || a.title.localeCompare(b.title));
+    const found = db.$with('found').as(
+      db
+        .select({
+          topic: quizQuestions.topic,
+          data: quizQuestions.data,
+          count: sql<number>`count(*) over (partition by ${quizQuestions.topic})`
+            .mapWith(Number)
+            .as('count'),
+          place:
+            sql<number>`row_number() over (partition by ${quizQuestions.topic} order by ${quizQuestions.subtopic}, ${quizQuestions.id})`
+              .mapWith(Number)
+              .as('place'),
+        })
+        .from(quizQuestions)
+        .where(
+          and(
+            eq(quizQuestions.active, true),
+            inArray(
+              quizQuestions.topic,
+              topics.map((t) => t.slug),
+            ),
+            ...searchWords(q).map((word) => sql`strpos(${PUBLIC_TEXT}, ${word}) > 0`),
+          ),
+        ),
+    );
+    const rows = await db
+      .with(found)
+      .select()
+      .from(found)
+      .where(lte(found.place, SEARCH_SHOWN))
+      .orderBy(found.place);
+    const out: QuizSearchResults = {
+      topics: topics.flatMap((t) => {
+        const of = rows.filter((row) => row.topic === t.slug);
+        const count = of[0]?.count;
+        return count === undefined
+          ? []
+          : [
+              {
+                slug: t.slug,
+                title: t.title,
+                count,
+                questions: of.map((row) => publicQuestion(row.data)),
+              },
+            ];
+      }),
     };
     return c.json(out);
   });

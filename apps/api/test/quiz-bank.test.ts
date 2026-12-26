@@ -4,6 +4,7 @@ import {
   QuizBank,
   QuizBankQuestion,
   QuizQuestion,
+  QuizSearchResults,
 } from '@ipp/contracts';
 import { quizAttempts, quizQuestions } from '@ipp/db';
 import { eq } from '@ipp/db/orm';
@@ -198,5 +199,24 @@ describe('question bank', () => {
       .from(quizAttempts)
       .where(eq(quizAttempts.userId, me));
     expect(attempts).toHaveLength(2);
+  });
+
+  it('search reads what the browser may see, on the track asked for, and nothing else', async () => {
+    const c = await user('Searcher', false);
+    const search = async (q: string, track = 'software') => {
+      const res = await c.get(`/api/quiz/search?${new URLSearchParams({ q, track })}`);
+      expect(res.status, res.text).toBe(200);
+      noLeak(res.text);
+      return QuizSearchResults.parse(res.json).topics.flatMap((t) => t.questions.map((x) => x.id));
+    };
+    expect(await search('pick')).toEqual(['tq-multiple', 'tq-single']);
+    expect(await search('  AND   pick ')).toEqual(['tq-multiple']);
+    expect(await search('puts')).toEqual(['tq-output']);
+    expect(await search('basics')).toHaveLength(4);
+    expect(await search('basics', 'quant')).toEqual([]);
+    expect(await search('retired')).toEqual([]);
+    for (const secret of ['EXPLAIN-', 'REFERENCE', 'destructor', '"answer"', 'keyPoints', '%', '_'])
+      expect(await search(secret), secret).toEqual([]);
+    expect((await c.get('/api/quiz/search?track=software&q=%20')).status).toBe(400);
   });
 });

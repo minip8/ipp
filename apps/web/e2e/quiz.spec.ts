@@ -3,6 +3,7 @@ import {
   aiKeyStatus,
   DISCUSSION_ATTEMPT_ID,
   DISCUSSION_FOLLOW_UP,
+  makeAttempt,
   oldDiscussion,
   oldDiscussionSummary,
   QUIZ_ATTEMPT_ID,
@@ -464,6 +465,43 @@ test.describe('the Practice page', () => {
     expect((create?.body as { nodes?: string[] } | undefined)?.nodes).toHaveLength(3);
   });
 
+  test('offers what is due for review, of this track', async ({ page }) => {
+    const backend = await setup(page, (b) => {
+      b.quizTopics = b.quizTopics.map((t) => ({
+        ...t,
+        due: { cpp: 20, networking: 5, options: 7 }[t.slug] ?? 0,
+      }));
+    });
+    await page.goto('/software/practice');
+    const review = page.getByTestId('review-queue');
+    await expect(review).toContainText('Review: 25 due');
+    await review.getByRole('button', { name: 'Start review' }).click();
+    await expect(page.getByTestId('quiz-counter')).toHaveText('Question 1 of 2');
+    expect(backend.requests.find((r) => r.method === 'POST')?.body).toEqual({ review: 'software' });
+  });
+
+  test('searches every topic, and opens a match in its bank', async ({ page }) => {
+    await setup(page);
+    await page.goto('/software/practice');
+    const search = page.getByRole('searchbox', { name: 'Search all questions' });
+    await search.pressSequentially('fork child');
+    const results = page.getByTestId('search-results');
+    await expect(results).toContainText('1 question in 1 topic');
+    await expect(page.getByTestId('topic-grid')).toHaveCount(0);
+    await page.reload();
+    await expect(search).toHaveValue('fork child');
+    await results.getByRole('link').first().click();
+    await expect(page).toHaveURL(/\/quiz\/topics\/operating-systems\?q=fork\+child&question=/);
+    await expect(page.getByTestId('bank-counter')).toHaveText('Question 1 of 1');
+    await page.goBack();
+    await expect(results).toBeVisible();
+    await search.fill('derangement');
+    await expect(results).toContainText('No questions match');
+    await search.press('Escape');
+    await expect(page.getByTestId('topic-grid')).toBeVisible();
+    await expect(page).toHaveURL(/\/software\/practice$/);
+  });
+
   test('counts the questions of the chosen difficulty', async ({ page }) => {
     await setup(page, (b) => {
       b.quizTopics = b.quizTopics.map((t) =>
@@ -554,6 +592,150 @@ test.describe('topic maps', () => {
   });
 });
 
+test.describe('the way back', () => {
+  test('a quiz started on a map leads back to that map', async ({ page }) => {
+    await setup(page);
+    const map = '/software/roadmap?view=maps&roadmap=cpp&node=cpp-initialization';
+    await page.goto(map);
+    await page.getByRole('button', { name: 'Practise', exact: true }).click();
+    await expect(page.getByTestId('quiz-counter')).toBeVisible();
+    await page.getByRole('button', { name: 'Finish quiz' }).first().click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Finish quiz' }).click();
+    const back = page.getByRole('link', { name: 'Back to the C++ map' });
+    await expect(back).toHaveAttribute('href', map);
+    // A quiz of what it missed keeps the way back.
+    await page.getByRole('button', { name: /^Practice \d missed question/ }).click();
+    await expect(page.getByTestId('quiz-counter')).toBeVisible();
+    await expect(page).toHaveURL(/\?from=map&node=cpp-initialization$/);
+    await page.goBack();
+    await back.click();
+    await expect(page).toHaveURL(new RegExp(`${map.replace('?', '\\?')}$`));
+  });
+
+  test('a finished quiz leads to the history, on the track of its topics', async ({ page }) => {
+    const backend = await setup(page, (b) => {
+      b.track = 'quant';
+      b.attempts.set(
+        QUIZ_ATTEMPT_ID,
+        makeAttempt({ status: 'finished', topics: ['cpp'], questions: [], score: 0 }),
+      );
+    });
+    await page.goto(`/quiz/${QUIZ_ATTEMPT_ID}`);
+    await expect(page.getByRole('link', { name: 'History' })).toHaveAttribute(
+      'href',
+      '/software/practice?view=history',
+    );
+    await expect.poll(() => backend.trackSaves).toEqual(['software']);
+    await expect(page.getByRole('link', { name: 'New quiz' })).toHaveAttribute(
+      'href',
+      '/software/practice',
+    );
+  });
+});
+
+test.describe('a timed exam', () => {
+  const timed = (secondsLeft: number) =>
+    makeAttempt({
+      mode: 'exam',
+      timeLimitSec: 480,
+      startedAt: new Date(Date.now() - (480 - secondsLeft) * 1000).toISOString(),
+    });
+
+  test('sends the chosen answer at zero and shows the results', async ({ page }) => {
+    const backend = await setup(page);
+    await page.goto('/software/practice');
+    backend.attempts.set(QUIZ_ATTEMPT_ID, timed(6));
+    await page.goto(`/quiz/${QUIZ_ATTEMPT_ID}`);
+    await expect(page.getByTestId('exam-clock')).toHaveText(/^0:0\d/);
+    await page.getByRole('radio', { name: /page fault/ }).click();
+    await expect(page.getByTestId('quiz-score')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText('1 of 4 questions correct')).toBeVisible();
+    await expect(page.getByText('Time ran out')).toBeVisible();
+  });
+
+  test('without a connection at zero nothing changes any more, and the results can be asked for', async ({
+    page,
+  }) => {
+    const backend = await setup(page);
+    await page.goto('/software/practice');
+    backend.attempts.set(QUIZ_ATTEMPT_ID, timed(5));
+    await page.goto(`/quiz/${QUIZ_ATTEMPT_ID}`);
+    await page.getByRole('radio', { name: /page fault/ }).click();
+    backend.fail(
+      /POST .*\/(answers|finish)$/,
+      503,
+      { error: { code: 'down', message: 'Down.' } },
+      2,
+    );
+    const again = page.getByRole('button', { name: 'Get my results' });
+    await expect(again).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('radio', { name: /TLB/ })).toBeDisabled();
+    // Looking at another question must not take the way out away.
+    await page.getByRole('button', { name: 'Next question' }).click();
+    await again.click();
+    await expect(page.getByText('1 of 4 questions correct')).toBeVisible();
+  });
+
+  test('is set up with a pace, or as the ready-made probability set', async ({ page }) => {
+    const backend = await setup(page);
+    const sent = () => backend.requests.findLast((r) => r.method === 'POST')?.body;
+    await page.goto('/software/practice');
+    await page.getByRole('button', { name: /^Networking/ }).click();
+    await expect(page.getByRole('group', { name: 'Time limit' })).toHaveCount(0);
+    await page.getByRole('radio', { name: 'Exam' }).click();
+    await page.getByRole('radio', { name: '2 min' }).click();
+    await expect(page.getByTestId('setup-summary')).toContainText('20 min');
+    await page.getByRole('button', { name: 'Start quiz' }).click();
+    await expect(page.getByTestId('exam-clock')).toBeVisible();
+    expect(sent()).toMatchObject({ mode: 'exam', count: 10, minutesPerQuestion: 2 });
+
+    await page.goto('/quant/practice');
+    await page.getByTestId('timed-preset').getByRole('button').click();
+    await expect(page.getByTestId('exam-clock')).toBeVisible();
+    expect(sent()).toMatchObject({
+      topics: ['probability'],
+      type: 'numeric',
+      count: 15,
+      minutesPerQuestion: 3,
+    });
+  });
+});
+
+test('an exam question can be marked to come back to', async ({ page }) => {
+  await setup(page, (b) => {
+    b.quizMode = 'exam';
+  });
+  await page.goto(`/quiz/${QUIZ_ATTEMPT_ID}`);
+  await page.getByRole('button', { name: 'Next question' }).click();
+  await page.getByRole('button', { name: 'Mark for review' }).click();
+  const segment = page.getByRole('button', { name: 'Question 2: Not answered, marked for review' });
+  await expect(segment).toBeVisible();
+  await page.reload();
+  await expect(segment).toBeVisible();
+  await page.getByRole('button', { name: 'Finish quiz' }).first().click();
+  await expect(page.getByRole('dialog')).toContainText('marked question 2');
+  await page.getByRole('dialog').getByRole('button', { name: 'Finish quiz' }).click();
+  await expect(page.getByTestId('quiz-score')).toBeVisible();
+  const kept = await page.evaluate(() =>
+    Object.keys(localStorage).filter((k) => k.includes(':marks')),
+  );
+  expect(kept).toEqual([]);
+});
+
+test('a question can be reported, naming nothing but the question', async ({ page }) => {
+  await setup(page);
+  await page.goto(`/quiz/${QUIZ_ATTEMPT_ID}`);
+  await page.getByRole('radio', { name: /TLB/ }).click();
+  await page.getByTestId('quiz-primary').click();
+  const href = await page.getByRole('link', { name: /^Report a problem/ }).getAttribute('href');
+  const url = new URL(href ?? '');
+  expect(url.origin + url.pathname).toBe('https://github.com/minip8/ipp/issues/new');
+  expect(Object.fromEntries(url.searchParams)).toEqual({
+    title: 'Question os-virtual-memory-002: ',
+    body: 'Question: os-virtual-memory-002\nTopic: operating-systems\n\nWhat is wrong or unclear:\n',
+  });
+});
+
 test.describe('old discussions', () => {
   test('an unfinished one still opens, talks its question through and grades it', async ({
     page,
@@ -570,7 +752,7 @@ test.describe('old discussions', () => {
     await expect(row).toContainText('Networking');
     await expect(row).toContainText('Resume');
     await row.getByRole('link').click();
-    await expect(page).toHaveURL(new RegExp(`/quiz/${DISCUSSION_ATTEMPT_ID}$`));
+    await expect(page).toHaveURL(new RegExp(`/quiz/${DISCUSSION_ATTEMPT_ID}\\?from=history$`));
 
     const thread = page.getByRole('list', { name: 'Conversation' });
     await expect(page.getByTestId('quiz-counter')).toHaveText('Question 1 of 1');
@@ -887,7 +1069,7 @@ test.describe('question bank', () => {
     await expect(page.getByTestId('bank-counter')).toHaveText('Question 2 of 2');
 
     await search.fill('sigsegv');
-    await expect(page).toHaveURL(new RegExp(`${BANK}$`));
+    await expect(page).toHaveURL(new RegExp(`${BANK}\\?q=sigsegv$`));
     await expect(search).toBeFocused();
     await expect(cards).toHaveCount(1);
     await expect(cards.first()).toHaveAccessibleName(
@@ -903,6 +1085,31 @@ test.describe('question bank', () => {
     await page.getByRole('button', { name: 'Clear filters' }).first().click();
     await expect(search).toHaveValue('');
     await expect(cards).toHaveCount(3);
+  });
+
+  test('the search is in the address: a reload, a link and Back all have it', async ({ page }) => {
+    await setup(page);
+    await page.goto(`${BANK}?q=fork`);
+    const cards = page.getByTestId('bank-subtopics').getByRole('link');
+    const search = page.getByRole('searchbox', { name: 'Search questions' });
+    await expect(search).toHaveValue('fork');
+    await expect(cards).toHaveCount(1);
+    // Typed and followed by Enter at once, before the address has settled.
+    await search.fill('sigsegv');
+    await search.press('Enter');
+    await expect(page).toHaveURL(/q=sigsegv&question=/);
+    await expect(page.getByTestId('bank-counter')).toBeVisible();
+    await search.fill('virtual');
+    await expect(page).toHaveURL(/\?q=virtual$/);
+    await page.goBack();
+    await expect(page).toHaveURL(/q=sigsegv&question=/);
+    await expect(search).toHaveValue('sigsegv');
+    await page.goBack();
+    await expect(search).toHaveValue('sigsegv');
+    await expect(cards).toHaveCount(1);
+    await search.pressSequentially(' x', { delay: 20 });
+    await page.reload();
+    await expect(search).toHaveValue(/^sigsegv/);
   });
 
   test('a long bank: subtopic to subtopic, and links to a subtopic', async ({ page }) => {
