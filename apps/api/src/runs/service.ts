@@ -14,6 +14,8 @@ import {
   CAPS,
   type CreateRunRequest,
   composeJudgedSource,
+  fitsType,
+  type Json,
   JUDGE_KEYS,
   JudgeJob,
   JudgeProgress,
@@ -21,6 +23,7 @@ import {
   type JudgeTest,
   limitsForFile,
   limitsForTests,
+  type Param,
   type Run,
   type RunMode,
 } from '@ipp/contracts';
@@ -127,35 +130,38 @@ export class RunService {
     } else if (body.mode === 'custom') {
       if (body.customTests.length === 0) throw badRequest('Custom runs need at least one test');
       const sig = problem.signature;
-      const methods = new Map(sig.methods.map((m) => [m.name, m.params.length]));
+      const methods = new Map(sig.methods.map((m) => [m.name, m]));
+      const invalid = (message: string) => badRequest(message, 'invalid_custom_test');
       tests = body.customTests.map((t, i) => {
         const where = `customTests.${i}`;
         if (t.ctorArgs.length !== sig.ctorParams.length) {
-          throw badRequest(
-            `${where}: constructor takes ${sig.ctorParams.length} arguments`,
-            'invalid_custom_test',
-          );
+          throw invalid(`${where}: constructor takes ${sig.ctorParams.length} arguments`);
         }
-        if (t.calls.length > MAX_CALLS_PER_CUSTOM_TEST)
-          throw badRequest(`${where}: too many calls`, 'invalid_custom_test');
-        if (sig.kind === 'function' && t.calls.length !== 1) {
-          throw badRequest(
-            `${where}: function problems take exactly one call per test`,
-            'invalid_custom_test',
-          );
-        }
-        for (const call of t.calls) {
-          const arity = methods.get(call.method);
-          if (arity === undefined)
-            throw badRequest(`${where}: unknown method "${call.method}"`, 'invalid_custom_test');
-          if (call.args.length !== arity) {
-            throw badRequest(
-              `${where}: ${call.method} takes ${arity} arguments`,
-              'invalid_custom_test',
-            );
-          }
-        }
-        return { id: `custom-${i + 1}`, ctorArgs: t.ctorArgs, calls: t.calls, expected: null };
+        const assertFits = (params: Param[], args: Json[]) => {
+          const bad = params.find((p, k) => !fitsType(p.type, args[k] as Json));
+          if (bad) throw invalid(`${where}: ${bad.name} has the wrong type`);
+        };
+        assertFits(sig.ctorParams, t.ctorArgs);
+        if (t.calls.length > MAX_CALLS_PER_CUSTOM_TEST) throw invalid(`${where}: too many calls`);
+        if (sig.kind === 'function' && t.calls.length !== 1)
+          throw invalid(`${where}: function problems take exactly one call per test`);
+        if (t.expected && t.expected.length !== t.calls.length)
+          throw invalid(`${where}: give an expected result for every call, or for none`);
+        t.calls.forEach((call, k) => {
+          const method = methods.get(call.method);
+          if (!method) throw invalid(`${where}: unknown method "${call.method}"`);
+          if (call.args.length !== method.params.length)
+            throw invalid(`${where}: ${call.method} takes ${method.params.length} arguments`);
+          assertFits(method.params, call.args);
+          if (t.expected && !fitsType(method.returns, t.expected[k] as Json))
+            throw invalid(`${where}: the expected result of ${call.method} has the wrong type`);
+        });
+        return {
+          id: `custom-${i + 1}`,
+          ctorArgs: t.ctorArgs,
+          calls: t.calls,
+          expected: t.expected ?? null,
+        };
       });
     }
     const limits =

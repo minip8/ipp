@@ -79,10 +79,10 @@ function CompactRunButtons({
   onTests: () => void;
   onSubmit: () => void;
 }) {
-  const { state, running, readOnly, synced } = usePad();
+  const { state, busyMode, readOnly, synced } = usePad();
   if (readOnly) return null;
-  const disabled = !synced || Boolean(running);
-  const spin = (mode: string) => running?.mode === mode;
+  const disabled = !synced || busyMode !== null;
+  const spin = (mode: string) => busyMode === mode;
   return (
     <div
       className="flex shrink-0 items-center gap-2 border-t border-border bg-surface px-2 py-2"
@@ -139,9 +139,9 @@ function RunButtons({
   onTests: () => void;
   onSubmit: () => void;
 }) {
-  const { state, running, readOnly, synced } = usePad();
-  const disabled = readOnly || !synced || Boolean(running);
-  const spin = (mode: string) => running?.mode === mode;
+  const { state, busyMode, readOnly, synced } = usePad();
+  const disabled = readOnly || !synced || busyMode !== null;
+  const spin = (mode: string) => busyMode === mode;
   if (!state.problem)
     return (
       <Tooltip label="Run the file as written" shortcut="Mod+Enter">
@@ -247,7 +247,7 @@ function StatusBar({ cursor }: { cursor: { line: number; col: number } }) {
 
 export function Workspace() {
   const pad = usePad();
-  const { state, readOnly, collab, startRun, setLanguage, telemetry, running } = pad;
+  const { state, readOnly, collab, startRun, setLanguage, telemetry, running, busyMode } = pad;
   const router = useRouter();
   const settings = useEditorSettings();
   const cs = useConsoleState(state.pad.id);
@@ -335,34 +335,20 @@ export function Workspace() {
     if (compact) setPane('console');
     else consolePanel.current?.expand();
   };
-  const run = () => {
-    showResults();
-    void startRun('file', { stdin: cs.stdin });
+  /** The place the run was started from stays in view when it is refused. */
+  const start = async (...args: Parameters<typeof startRun>) => {
+    const refusal = await startRun(...args);
+    if (!refusal) return showResults();
+    if (!compact) consolePanel.current?.expand();
+    else if (paneRef.current !== 'console')
+      toast.warning(refusal.title, { description: refusal.description });
   };
-  const runTests = () => {
-    if (!problem) return;
-    showResults();
-    void startRun('samples');
-  };
-  const submit = () => {
-    if (!problem) return;
-    showResults();
-    void startRun('submit');
-  };
+  const run = () => void start('file', { stdin: cs.stdin });
+  const runTests = () => void (problem && start('samples'));
+  const submit = () => void (problem && start('submit'));
   const runCustom = () => {
-    if (!problem) return;
-    const c = compileAll(problem.signature, cs.drafts);
-    if (!c.ok || c.tests.length === 0) {
-      cs.setTab('custom');
-      if (compact) setPane('console');
-      toast.error('Fix the custom tests first', {
-        description:
-          c.results.find((r) => r.errors.length)?.errors[0]?.message ?? 'Add at least one test.',
-      });
-      return;
-    }
-    showResults();
-    void startRun('custom', { customTests: c.tests });
+    const tests = problem && compileAll(problem.signature, cs.drafts).tests;
+    if (tests?.length) void start('custom', { customTests: tests });
   };
   const toggleConsole = () => {
     const p = consolePanel.current;
@@ -371,9 +357,9 @@ export function Workspace() {
   };
 
   const handlers: Partial<Record<ShortcutId, () => void>> = {
-    run: () => !readOnly && !running && run(),
-    runTests: () => !readOnly && !running && runTests(),
-    submit: () => !readOnly && !running && submit(),
+    run: () => !readOnly && !busyMode && run(),
+    runTests: () => !readOnly && !busyMode && runTests(),
+    submit: () => !readOnly && !busyMode && submit(),
     save: () =>
       toast.message('Your code saves automatically', {
         description: 'Everyone in the pad sees every keystroke.',

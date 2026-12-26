@@ -135,17 +135,15 @@ function DiffValue({
 
 function TestDetail({
   test,
-  run,
   custom,
 }: {
   test: Extract<PublicTestResult, { hidden: false }>;
-  run: Run;
   custom: CustomTest | null;
 }) {
   const { problem } = usePad().state;
   const sample = problem?.sampleTests.find((t) => t.id === test.id);
   const input = sample ?? custom;
-  const expected = sample?.expected ?? null;
+  const expected = sample?.expected ?? custom?.expected ?? null;
   const view =
     input && problem ? describeTest(problem.signature, input, expected, test.actual) : null;
   const v = TEST_VERDICT[test.verdict];
@@ -257,9 +255,9 @@ function TestDetail({
           {test.stderr && <OutputBlock label="Stderr" text={test.stderr} tone="bad" />}
         </div>
       )}
-      {run.mode === 'custom' && (
+      {test.verdict === 'ran' && (
         <p className="text-xs text-fg-muted">
-          Custom tests have no expected output; compare the result with what you expect.
+          This test has no expected result. Give it one under Custom tests to have it checked.
         </p>
       )}
     </div>
@@ -374,6 +372,8 @@ export function RunResult({
   const current = visible.find((t) => t.id === selected) ?? visible[0];
   const sampleIndex = (id: string) =>
     `${run.mode === 'custom' ? 'Custom' : 'Sample'} ${visible.findIndex((t) => t.id === id) + 1}`;
+  const counted =
+    run.mode === 'custom' ? run.tests.filter((t) => t.verdict !== 'ran').length : run.total;
   const totalMs = run.tests.reduce((s, t) => s + t.timeMs, 0) || run.file?.timeMs || 0;
 
   return (
@@ -383,9 +383,9 @@ export function RunResult({
           {run.verdict && <RunVerdictIcon verdict={run.verdict} className="size-5 self-center" />}
           {head.label}
         </h3>
-        {run.total > 0 && run.mode !== 'custom' && !run.cancelled && (
+        {counted > 0 && !run.cancelled && (
           <span className="text-sm text-fg-muted tabular">
-            {run.passed} / {run.total} tests passed
+            {run.passed} / {counted} tests passed
           </span>
         )}
         <span className="text-xs text-fg-subtle">
@@ -532,7 +532,6 @@ export function RunResult({
           <div className="min-w-0" role="tabpanel">
             <TestDetail
               test={current}
-              run={run}
               custom={
                 run.mode === 'custom' ? (customInputs?.[visible.indexOf(current)] ?? null) : null
               }

@@ -28,7 +28,7 @@ import { Markdown } from '@/components/markdown';
 import { entryText } from '@/features/quant-game/logic';
 import { formatClock, formatDuration, humanize } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { MODE_LABEL, RUN_VERDICT } from '@/lib/verdict';
+import { MODE_LABEL, verdictLabel } from '@/lib/verdict';
 
 export type TranscriptItem =
   | { kind: 'message'; t: number; key: string; message: Message }
@@ -105,12 +105,11 @@ function asRunVerdict(v: string | null): RunVerdict | null {
 export function runEventLabel(e: Extract<TimelineEvent['event'], { type: 'run' }>) {
   const verdict = asRunVerdict(e.verdict);
   const mode = MODE_LABEL[e.mode as keyof typeof MODE_LABEL] ?? humanize(e.mode);
-  const label = verdict
-    ? e.mode === 'file' && verdict === 'ok'
-      ? 'Exited normally'
-      : RUN_VERDICT[verdict].label
-    : 'Stopped';
-  return { verdict, mode, label, counts: e.total > 0 ? `${e.passed}/${e.total} passed` : null };
+  const { label, tone } = verdict
+    ? verdictLabel(e.mode, verdict)
+    : { label: 'Stopped', tone: 'neutral' as const };
+  const counted = e.total > 0 && e.mode !== 'custom';
+  return { verdict, mode, label, tone, counts: counted ? `${e.passed}/${e.total} passed` : null };
 }
 
 function EventRow({
@@ -122,7 +121,7 @@ function EventRow({
 }) {
   switch (event.type) {
     case 'run': {
-      const { verdict, mode, label, counts } = runEventLabel(event);
+      const { verdict, mode, label, tone, counts } = runEventLabel(event);
       return (
         <span className="flex min-w-0 items-center gap-2">
           {verdict ? (
@@ -131,12 +130,7 @@ function EventRow({
             <CodeIcon className="size-4 text-fg-subtle" aria-hidden />
           )}
           <span className="font-medium text-fg">{mode}</span>
-          <span
-            className={cn(
-              'truncate',
-              verdict ? toneText[RUN_VERDICT[verdict].tone] : 'text-fg-muted',
-            )}
-          >
+          <span className={cn('truncate', verdict ? toneText[tone] : 'text-fg-muted')}>
             {label}
           </span>
           {counts && <span className="shrink-0 text-fg-subtle tabular">{counts}</span>}

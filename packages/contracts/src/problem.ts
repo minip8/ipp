@@ -22,6 +22,30 @@ export const Ty: z.ZodType<Ty> = z.lazy(() =>
   z.union([z.enum(PRIMITIVES), z.strictObject({ array: Ty }), z.strictObject({ list: Ty })]),
 );
 
+/** Whether a value can be passed to, or returned from, a method as this type. */
+export function fitsType(type: Ty, value: Json): boolean {
+  if (typeof type === 'object') {
+    const item = 'array' in type ? type.array : type.list;
+    return Array.isArray(value) && value.every((v) => fitsType(item, v));
+  }
+  switch (type) {
+    case 'int':
+      return typeof value === 'number' && (value | 0) === value;
+    case 'long':
+      return Number.isSafeInteger(value);
+    case 'double':
+      return Number.isFinite(value);
+    case 'bool':
+      return typeof value === 'boolean';
+    case 'string':
+      return typeof value === 'string';
+    case 'char':
+      return typeof value === 'string' && value.length === 1;
+    case 'void':
+      return value === null;
+  }
+}
+
 export const Param = z.object({ name: Identifier, type: Ty });
 export type Param = z.infer<typeof Param>;
 

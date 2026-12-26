@@ -33,18 +33,26 @@ export const MODE_LABEL: Record<Run['mode'], string> = {
   submit: 'Submission',
 };
 
+/** What a judged run came to. Custom tests are judged by the user's own expectations. */
+export function verdictLabel(mode: string, verdict: RunVerdict): { label: string; tone: Tone } {
+  if (mode === 'file' && verdict === 'ok') return { label: 'Exited normally', tone: 'ok' };
+  if (mode === 'custom') {
+    if (verdict === 'ok') return { label: 'Ran custom tests', tone: 'neutral' };
+    if (verdict === 'accepted') return { label: 'As expected', tone: 'ok' };
+    if (verdict === 'wrong_answer') return { label: 'Not as expected', tone: 'bad' };
+  }
+  return RUN_VERDICT[verdict];
+}
+
 export function runHeadline(run: Run): { label: string; tone: Tone } {
   if (run.cancelled) return { label: 'Stopped', tone: 'neutral' };
   if (!run.verdict)
     return { label: run.status === 'queued' ? 'Queued' : 'Running', tone: 'neutral' };
-  if (run.mode === 'file' && run.verdict === 'ok') return { label: 'Exited normally', tone: 'ok' };
-  if (run.mode === 'custom' && run.verdict === 'ok')
-    return { label: 'Ran custom tests', tone: 'neutral' };
   if (run.mode === 'file' && run.verdict === 'runtime_error') {
     const f = run.file;
     if (f?.signal) return { label: `Crashed (${f.signal})`, tone: 'bad' };
     if (f && f.exitCode !== null && f.exitCode !== 0)
       return { label: `Exited with code ${f.exitCode}`, tone: 'bad' };
   }
-  return RUN_VERDICT[run.verdict];
+  return verdictLabel(run.mode, run.verdict);
 }

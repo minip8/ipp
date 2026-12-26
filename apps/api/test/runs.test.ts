@@ -184,6 +184,35 @@ describe('run pipeline', () => {
     expect(r4.status).toBe(413);
   });
 
+  it('checks a custom test against the signature, and has it judged by what is expected', async () => {
+    const { c, pad } = await userWithPad('Custom');
+    const run = (over: object) =>
+      c.post(`/api/pads/${pad.id}/runs`, {
+        mode: 'custom',
+        language: 'python',
+        source: SOURCE,
+        customTests: [{ calls: [{ method: 'twoSum', args: [[3, 3], 6] }], ...over }],
+      });
+    const bad = [
+      { calls: [{ method: 'twoSum', args: [['3', 3], 6] }] },
+      { calls: [{ method: 'twoSum', args: [[3, 3], 2 ** 31] }] },
+      { expected: [] },
+      { expected: [null] },
+    ];
+    for (const over of bad) {
+      const res = await run(over);
+      expect([res.status, res.json.error?.code]).toEqual([400, 'invalid_custom_test']);
+    }
+    const verdictOf = async (over: object) => {
+      const { id } = (await run(over)).json;
+      const get = async () => Run.parse((await c.get(`/api/runs/${id}`)).json);
+      await until(async () => (await get()).status === 'finished');
+      return (await get()).tests.map((t) => t.verdict);
+    };
+    expect(await verdictOf({ expected: [[0, 1]] })).toEqual(['pass']);
+    expect(await verdictOf({})).toEqual(['ran']);
+  });
+
   it('allows one in-flight run per user', async () => {
     const { c, pad } = await userWithPad('Busy');
     judge.delayMs = 1500;

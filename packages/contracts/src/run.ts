@@ -10,6 +10,8 @@ export type RunMode = z.infer<typeof RunMode>;
 export const CustomTest = z.object({
   ctorArgs: z.array(Json).default([]),
   calls: z.array(Call).min(1),
+  /** What each call should return (null for `void`): every call's, or left out. */
+  expected: z.array(Json).optional(),
 });
 export type CustomTest = z.infer<typeof CustomTest>;
 

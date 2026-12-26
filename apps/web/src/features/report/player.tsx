@@ -26,7 +26,6 @@ import { Switch } from '@/components/ui/switch';
 import { Tooltip } from '@/components/ui/tooltip';
 import { formatClock, formatTimeOfDay, humanize } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { RUN_VERDICT } from '@/lib/verdict';
 import {
   activityHistogram,
   countAtTime,
@@ -85,8 +84,7 @@ function Marker({
   }
   if (item.kind === 'event') {
     if (item.event.type !== 'run') return null;
-    const { verdict, mode, label, counts } = runEventLabel(item.event);
-    const tone = verdict ? RUN_VERDICT[verdict].tone : 'neutral';
+    const { mode, label, tone, counts } = runEventLabel(item.event);
     const ok = tone === 'ok';
     const text = `${mode}: ${label}${counts ? `, ${counts}` : ''} at ${time}`;
     return (

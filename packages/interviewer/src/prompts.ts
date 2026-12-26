@@ -241,7 +241,12 @@ export function runFact(run: Run, hiddenFailures: number | null): string {
           : 'Program run (whole file)';
   const lang = LANGUAGE_LABELS[run.language];
   if (run.cancelled) return `${what} in ${lang}: stopped by hand before it finished.`;
-  const verdict = run.verdict ?? 'no verdict';
+  const verdict =
+    run.mode === 'custom' && run.verdict === 'accepted'
+      ? 'the results the candidate expected'
+      : run.mode === 'custom' && run.verdict === 'wrong_answer'
+        ? 'not the result the candidate expected'
+        : (run.verdict ?? 'no verdict');
   if (run.mode === 'file' || run.mode === 'custom') {
     const exit = run.file
       ? `, exit code ${run.file.exitCode ?? 'none'}${run.file.signal ? `, signal ${run.file.signal}` : ''}`

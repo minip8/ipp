@@ -1,5 +1,11 @@
 'use client';
-import { CAPS, type CustomTest, type ProblemDetail, type ProblemSignature } from '@ipp/contracts';
+import {
+  CAPS,
+  type CustomTest,
+  type ProblemDetail,
+  type ProblemSignature,
+  type Ty,
+} from '@ipp/contracts';
 import {
   CopyPlusIcon,
   FlaskConicalIcon,
@@ -9,6 +15,7 @@ import {
   SquareTerminalIcon,
   TextCursorInputIcon,
   Trash2Icon,
+  XIcon,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { RunVerdictIcon } from '@/components/domain';
@@ -20,23 +27,35 @@ import { formatTimeOfDay } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { MODE_LABEL, runHeadline } from '@/lib/verdict';
 import { usePad } from '../session';
+import { tyName } from '../tests-format';
 import {
   compileDraft,
+  cutToBytes,
   type DraftTest,
   draftFromSample,
   emptyDraft,
-  loadDrafts,
-  saveDrafts,
+  exampleOf,
 } from './custom-tests';
+import { loadDrafts, loadStdin, saveDrafts, saveStdin } from './kept';
 import { NoRunsYet, RunProgressView, RunResult } from './run-result';
 
 type ConsoleTab = 'result' | 'custom' | 'stdin';
 
 export function useConsoleState(padId: string) {
   const [tab, setTab] = useState<ConsoleTab>('result');
-  const [stdin, setStdin] = useState('');
+  const [stdin, setStdinState] = useState('');
   const [drafts, setDraftsState] = useState<DraftTest[]>([]);
-  useEffect(() => setDraftsState(loadDrafts(padId)), [padId]);
+  useEffect(() => {
+    setDraftsState(loadDrafts(padId));
+    setStdinState(loadStdin(padId));
+  }, [padId]);
+  const setStdin = useCallback(
+    (next: string) => {
+      setStdinState(next);
+      saveStdin(padId, next);
+    },
+    [padId],
+  );
   const setDrafts = useCallback(
     (next: DraftTest[]) => {
       setDraftsState(next);
@@ -50,54 +69,76 @@ type ConsoleState = ReturnType<typeof useConsoleState>;
 
 export function compileAll(sig: ProblemSignature, drafts: DraftTest[]) {
   const results = drafts.map((d) => compileDraft(sig, d));
-  const ok = results.every((r) => r.test);
   return {
-    ok,
     tests: results.map((r) => r.test).filter((t): t is CustomTest => t !== null),
     results,
   };
 }
 
-function ArgField({
+function JsonField({
   id,
   label,
+  type,
+  optional = false,
   value,
   onChange,
-  invalid,
+  onLeave,
+  error,
   disabled,
 }: {
   id: string;
   label: string;
+  type: Ty;
+  optional?: boolean;
   value: string;
   onChange: (v: string) => void;
-  invalid: boolean;
+  onLeave: () => void;
+  error: string | undefined;
   disabled: boolean;
 }) {
   return (
-    <div className="flex min-w-0 items-center gap-2">
-      <label
-        htmlFor={id}
-        className="w-20 shrink-0 truncate font-mono text-xs text-fg-muted"
-        title={label}
-      >
-        {label}
-      </label>
-      <input
-        id={id}
-        value={value}
-        spellCheck={false}
-        disabled={disabled}
-        aria-invalid={invalid || undefined}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder="JSON, e.g. [1, 2, 3]"
-        className={cn(
-          fieldClass,
-          'h-7 min-w-0 flex-1 px-2 font-mono text-xs max-lg:h-10 max-lg:text-base',
-        )}
-      />
+    <div className="min-w-0">
+      <div className="flex min-w-0 items-center gap-2">
+        <label
+          htmlFor={id}
+          className="w-28 shrink-0 truncate font-mono text-xs text-fg-muted"
+          title={`${label}: ${tyName(type)}`}
+        >
+          {label} <span className="text-2xs text-fg-subtle">{tyName(type)}</span>
+        </label>
+        <input
+          id={id}
+          value={value}
+          spellCheck={false}
+          autoCapitalize="none"
+          autoCorrect="off"
+          disabled={disabled}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${id}-error` : undefined}
+          onChange={(e) => onChange(e.target.value)}
+          onBlur={onLeave}
+          placeholder={optional ? 'optional' : `e.g. ${exampleOf(type)}`}
+          className={cn(
+            fieldClass,
+            'h-7 min-w-0 flex-1 px-2 font-mono text-xs max-lg:h-10 max-lg:text-base',
+          )}
+        />
+      </div>
+      {error && (
+        <p id={`${id}-error`} className="mt-1 text-xs text-bad-text">
+          {error}
+        </p>
+      )}
     </div>
   );
 }
+
+const replaceAt = (list: string[], at: number, value: string) => {
+  const next = [...list];
+  while (next.length < at) next.push('');
+  next[at] = value;
+  return next;
+};
 
 function CustomTestsTab({
   cs,
@@ -108,19 +149,29 @@ function CustomTestsTab({
   onRun: () => void;
   problem: ProblemDetail;
 }) {
-  const { readOnly, running } = usePad();
+  const { readOnly, busyMode } = usePad();
   const sig = problem.signature;
   const { drafts, setDrafts } = cs;
   const compiled = useMemo(() => compileAll(sig, drafts), [sig, drafts]);
   const update = (i: number, d: DraftTest) => setDrafts(drafts.map((x, j) => (j === i ? d : x)));
   const full = drafts.length >= CAPS.customTests;
+  // By field id. A field is not wrong before the user has been in it, or has tried to run.
+  const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
+  const check = (ids: string[]) => setChecked((was) => new Set([...was, ...ids]));
+  const run = () => {
+    const wrong = drafts.flatMap((d, i) =>
+      (compiled.results[i]?.errors ?? []).map((e) => `${d.id}-${e.path}`),
+    );
+    if (wrong.length === 0) return onRun();
+    check(wrong);
+    document.getElementById(wrong[0] ?? '')?.focus();
+  };
 
   return (
     <div className="space-y-3 p-4">
       <div className="flex flex-wrap items-center gap-2">
         <p className="mr-auto text-sm text-fg-muted">
-          Run your class on your own inputs. There is no expected output, so check the result
-          yourself.
+          Run your class on your own inputs. With an expected result, the test passes or fails.
         </p>
         <Button
           size="sm"
@@ -140,7 +191,10 @@ function CustomTestsTab({
             <MenuContent align="end">
               <MenuLabel>Start from</MenuLabel>
               {problem.sampleTests.map((t, i) => (
-                <MenuItem key={t.id} onSelect={() => setDrafts([...drafts, draftFromSample(t)])}>
+                <MenuItem
+                  key={t.id}
+                  onSelect={() => setDrafts([...drafts, draftFromSample(sig, t)])}
+                >
                   Sample {i + 1}
                 </MenuItem>
               ))}
@@ -150,8 +204,8 @@ function CustomTestsTab({
         <Button
           size="sm"
           variant="primary"
-          disabled={!compiled.ok || drafts.length === 0 || readOnly || Boolean(running)}
-          onClick={onRun}
+          disabled={drafts.length === 0 || readOnly || busyMode !== null}
+          onClick={run}
         >
           <FlaskConicalIcon /> Run custom tests
         </Button>
@@ -166,7 +220,21 @@ function CustomTestsTab({
       <ol className="space-y-3">
         {drafts.map((d, i) => {
           const errs = compiled.results[i]?.errors ?? [];
-          const bad = (path: string) => errs.some((e) => e.path === path);
+          const field = (path: string) => {
+            const id = `${d.id}-${path}`;
+            return {
+              id,
+              disabled: readOnly,
+              error: checked.has(id) ? errs.find((e) => e.path === path)?.message : undefined,
+              onLeave: () => check([id]),
+            };
+          };
+          const general = errs.filter((e) => !e.path.includes('-'));
+          const editCall = (ci: number, patch: Partial<DraftTest['calls'][number]>) =>
+            update(i, {
+              ...d,
+              calls: d.calls.map((x, k) => (k === ci ? { ...x, ...patch } : x)),
+            });
           return (
             <li key={d.id} className="rounded-md border border-border">
               <div className="flex h-8 items-center justify-between border-b border-border bg-surface-2 px-3">
@@ -184,16 +252,13 @@ function CustomTestsTab({
               <div className="space-y-2 p-3">
                 {sig.kind === 'design' &&
                   sig.ctorParams.map((p, pi) => (
-                    <ArgField
+                    <JsonField
                       key={p.name}
-                      id={`${d.id}-ctor-${pi}`}
+                      {...field(`ctor-${pi}`)}
                       label={p.name}
+                      type={p.type}
                       value={d.ctorArgs[pi] ?? ''}
-                      invalid={bad(`ctor.${pi}`)}
-                      disabled={readOnly}
-                      onChange={(v) =>
-                        update(i, { ...d, ctorArgs: d.ctorArgs.map((a, k) => (k === pi ? v : a)) })
-                      }
+                      onChange={(v) => update(i, { ...d, ctorArgs: replaceAt(d.ctorArgs, pi, v) })}
                     />
                   ))}
                 {d.calls.map((c, ci) => {
@@ -213,16 +278,10 @@ function CustomTestsTab({
                             disabled={readOnly}
                             onChange={(e) => {
                               const nm = sig.methods.find((x) => x.name === e.target.value);
-                              update(i, {
-                                ...d,
-                                calls: d.calls.map((x, k) =>
-                                  k === ci
-                                    ? {
-                                        method: e.target.value,
-                                        args: (nm?.params ?? []).map(() => ''),
-                                      }
-                                    : x,
-                                ),
+                              editCall(ci, {
+                                method: e.target.value,
+                                args: (nm?.params ?? []).map(() => ''),
+                                expected: undefined,
                               });
                             }}
                             className={cn(
@@ -252,27 +311,27 @@ function CustomTestsTab({
                       )}
                       <div className="grid gap-2 sm:grid-cols-2">
                         {(m?.params ?? []).map((p, ai) => (
-                          <ArgField
+                          <JsonField
                             key={p.name}
-                            id={`${d.id}-${ci}-${ai}`}
+                            {...field(`${ci}-${ai}`)}
                             label={p.name}
+                            type={p.type}
                             value={c.args[ai] ?? ''}
-                            invalid={bad(`call.${ci}.${ai}`)}
-                            disabled={readOnly}
-                            onChange={(v) =>
-                              update(i, {
-                                ...d,
-                                calls: d.calls.map((x, k) =>
-                                  k === ci
-                                    ? { ...x, args: x.args.map((a, q) => (q === ai ? v : a)) }
-                                    : x,
-                                ),
-                              })
-                            }
+                            onChange={(v) => editCall(ci, { args: replaceAt(c.args, ai, v) })}
                           />
                         ))}
                         {m && m.params.length === 0 && (
                           <span className="text-xs text-fg-subtle">No arguments</span>
+                        )}
+                        {m && m.returns !== 'void' && (
+                          <JsonField
+                            {...field(`${ci}-expected`)}
+                            label="Expected"
+                            type={m.returns}
+                            optional
+                            value={c.expected ?? ''}
+                            onChange={(expected) => editCall(ci, { expected })}
+                          />
                         )}
                       </div>
                     </div>
@@ -295,7 +354,11 @@ function CustomTestsTab({
                     <PlusIcon /> Add call
                   </Button>
                 )}
-                {errs.length > 0 && <p className="text-xs text-bad-text">{errs[0]?.message}</p>}
+                {general.map((e) => (
+                  <p key={e.path} className="text-xs text-bad-text">
+                    {e.message}
+                  </p>
+                ))}
               </div>
             </li>
           );
@@ -349,6 +412,65 @@ function RunHistory({
   );
 }
 
+/** Why the last run was refused, until the next one or until it may be tried again. */
+function Refusal() {
+  const { refusal, dismissRefusal } = usePad();
+  useEffect(() => {
+    if (!refusal?.retryAfter) return;
+    const t = setTimeout(dismissRefusal, refusal.retryAfter * 1000);
+    return () => clearTimeout(t);
+  }, [refusal, dismissRefusal]);
+  if (!refusal) return null;
+  return (
+    <div
+      className="flex shrink-0 items-start gap-2 border-b border-border bg-warn-soft px-4 py-2 text-sm"
+      role="alert"
+      data-testid="run-refused"
+    >
+      <p className="min-w-0 flex-1">
+        <span className="font-medium">{refusal.title}.</span>{' '}
+        <span className="text-fg-muted">{refusal.description}</span>
+      </p>
+      <Button size="icon-xs" variant="ghost" aria-label="Dismiss" onClick={dismissRefusal}>
+        <XIcon />
+      </Button>
+    </div>
+  );
+}
+
+function StdinTab({ cs }: { cs: ConsoleState }) {
+  const { readOnly } = usePad();
+  const [cut, setCut] = useState(false);
+  return (
+    <>
+      <label htmlFor="stdin" className="px-4 pt-3 text-sm text-fg-muted">
+        Standard input for <strong className="font-medium text-fg">Run</strong>. Tests ignore it.
+      </label>
+      <textarea
+        id="stdin"
+        value={cs.stdin}
+        readOnly={readOnly}
+        onChange={(e) => {
+          const kept = cutToBytes(e.target.value, CAPS.stdinBytes);
+          setCut(kept !== e.target.value);
+          cs.setStdin(kept);
+        }}
+        spellCheck={false}
+        placeholder={'5\n1 2 3 4 5'}
+        className={cn(
+          fieldClass,
+          'm-4 mt-2 min-h-0 w-auto flex-1 resize-none py-2 font-mono text-xs max-lg:text-base',
+        )}
+      />
+      {cut && (
+        <p role="alert" className="-mt-2 px-4 pb-3 text-xs text-warn-text">
+          Only the first {CAPS.stdinBytes / 1024} KB fit. The rest was cut off.
+        </p>
+      )}
+    </>
+  );
+}
+
 export function ConsolePanel({
   cs,
   onOpen,
@@ -361,7 +483,7 @@ export function ConsolePanel({
   onRunCustom: () => void;
   onJump: (line: number, col: number | null) => void;
 }) {
-  const { state, running, selectedRunId, selectRun, runInputs, readOnly } = usePad();
+  const { state, running, selectedRunId, selectRun, runInputs } = usePad();
   const latest = state.runs.at(-1);
   const shown = (selectedRunId && state.runs.find((r) => r.id === selectedRunId)) || latest;
   const isLive = shown && shown.status !== 'finished';
@@ -422,6 +544,7 @@ export function ConsolePanel({
           )}
         </div>
       </div>
+      <Refusal />
       <TabsContent
         value="result"
         className="stable-gutter min-h-0 flex-1 overflow-y-auto focus-visible:outline-none"
@@ -450,21 +573,7 @@ export function ConsolePanel({
         value="stdin"
         className="flex min-h-0 flex-1 flex-col focus-visible:outline-none"
       >
-        <label htmlFor="stdin" className="px-4 pt-3 text-sm text-fg-muted">
-          Standard input for <strong className="font-medium text-fg">Run</strong>. Tests ignore it.
-        </label>
-        <textarea
-          id="stdin"
-          value={cs.stdin}
-          readOnly={readOnly}
-          onChange={(e) => cs.setStdin(e.target.value.slice(0, CAPS.stdinBytes))}
-          spellCheck={false}
-          placeholder={'5\n1 2 3 4 5'}
-          className={cn(
-            fieldClass,
-            'm-4 mt-2 min-h-0 w-auto flex-1 resize-none py-2 font-mono text-xs max-lg:text-base',
-          )}
-        />
+        <StdinTab cs={cs} />
       </TabsContent>
     </Tabs>
   );
