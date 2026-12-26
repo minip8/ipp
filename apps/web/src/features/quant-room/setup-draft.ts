@@ -33,9 +33,8 @@ export function forgetSetup(): void {
   } catch {}
 }
 
-/** What an interview asked, then what it still had lined up. */
+/** What an interview asked of the bank, then what it still had lined up. */
 export const questionsOf = (round: Pick<HostRoundView, 'questions' | 'queue'>): string[] =>
-  [...new Set([...round.questions, ...round.queue].map((q) => q.questionId))].slice(
-    0,
-    QUANT_QUEUE_MAX,
-  );
+  [
+    ...new Set([...round.questions.filter((q) => !q.own), ...round.queue].map((q) => q.questionId)),
+  ].slice(0, QUANT_QUEUE_MAX);

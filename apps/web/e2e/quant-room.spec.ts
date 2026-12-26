@@ -24,6 +24,7 @@ const HOST_ONLY = [
   'Lighting both ends halves the time',
   'largest eigenvalue',
   'Counted the pairs without help',
+  'Roughly two hundred',
   'rb-prob-dice-eight',
   'rb-la-eigen-symmetric',
   '"queue"',
@@ -427,24 +428,48 @@ test.describe('the host and a guest candidate in one room', () => {
       'Choose every option that applies.',
     );
 
+    // A question of the host's own: begun, kept while the bank is closed, and asked.
+    await h.getByTestId('open-bank').click();
+    await sheet.getByTestId('write-own').click();
+    const own = sheet.getByTestId('own-question');
+    await expect(own.getByRole('button', { name: 'Ask it now' })).toBeDisabled();
+    await own
+      .getByLabel('Your question')
+      .fill('How many piano tuners, for $n = 9$ million people?');
+    await own.getByLabel('The answer (optional)').fill('Roughly two hundred');
+    await expect(own.getByTestId('own-preview').locator('.katex')).toHaveCount(1);
+    await sheet.getByRole('button', { name: 'Close the bank' }).click();
+    await h.getByTestId('open-bank').click();
+    await expect(own.getByLabel('The answer (optional)')).toHaveValue('Roughly two hundred');
+    await h.screenshot({ path: 'e2e/.screens/quant-own.png' });
+    await own.getByRole('button', { name: 'Ask it now' }).click();
+    await h.getByTestId('confirm-pose').click();
+    await expect(open).toContainText('Question 4');
+    await expect(open).toContainText('Your own question');
+    await expect(open.getByTestId('host-answer')).toContainText('Roughly two hundred');
+    await expect(c.getByTestId('round-heading')).toHaveText('Question 4');
+    await expect(c.getByTestId('question-prompt').locator('.katex')).toHaveCount(1);
+    await expect(c.getByTestId('current-question')).not.toContainText('Medium');
+    await h.screenshot({ path: 'e2e/.screens/quant-own-desk.png' });
+
     await open.getByTestId('close-question').click();
     await expect(open).toHaveCount(0);
     await h.getByRole('tab', { name: /^Asked/ }).click();
     const asked = h.getByTestId('asked-item');
-    await expect(asked).toHaveCount(3);
-    await expect(asked.nth(2).getByTestId('asked-score')).toHaveText('75%');
-    await expect(asked.nth(0).getByTestId('asked-score')).toHaveText('No verdict');
-    await asked.nth(0).locator('summary').first().click();
-    await asked.nth(0).getByRole('radio', { name: '50%' }).click();
-    await asked.nth(0).getByTestId('save-verdict').click();
-    await expect(asked.nth(0).getByTestId('asked-score')).toHaveText('50%');
+    await expect(asked).toHaveCount(4);
+    await expect(asked.nth(3).getByTestId('asked-score')).toHaveText('75%');
+    await expect(asked.nth(1).getByTestId('asked-score')).toHaveText('No verdict');
+    await asked.nth(1).locator('summary').first().click();
+    await asked.nth(1).getByRole('radio', { name: '50%' }).click();
+    await asked.nth(1).getByTestId('save-verdict').click();
+    await expect(asked.nth(1).getByTestId('asked-score')).toHaveText('50%');
     const put = host.requests.filter((r) => r.path.endsWith('/host/round/verdict')).at(-1);
     expect(put?.body).toEqual({ index: 2, verdict: { score: 0.5, summary: '' } });
     await h.getByRole('tab', { name: /^Queue/ }).click();
     await expect(h.getByTestId('queue-item')).toHaveCount(2);
 
     await h.getByRole('button', { name: 'End interview' }).click();
-    await expect(h.getByTestId('end-round-note')).toContainText('3 questions asked');
+    await expect(h.getByTestId('end-round-note')).toContainText('4 questions asked');
     await h.getByRole('button', { name: 'End and see report' }).click();
     await expect(h).toHaveURL(new RegExp(`/pads/${QROOM_PAD_ID}/report$`));
     await expect(c.getByText('This interview has ended. The pad is read-only.')).toBeVisible();

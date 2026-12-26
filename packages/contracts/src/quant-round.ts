@@ -185,6 +185,8 @@ export const QuantQuestionView = z.object({
   /** Hints given so far, the interviewer's own included. Never their text. */
   hintsGiven: z.int().min(0),
   posedMessageId: Id.nullable(),
+  /** The host's own question: it has no topic or difficulty to show. */
+  own: z.boolean().default(false),
   game: QuantGameView.nullable().default(null),
   /**
    * The bank question's id, to link back to it. Null while the pad is active (it would lead to the
@@ -221,6 +223,13 @@ export const QuantVerdict = z.object({
 export type QuantVerdict = z.infer<typeof QuantVerdict>;
 
 /**
+ * A question a quant room's host wrote: not in the bank, and never added to it. `answer` is their
+ * private note of the answer: HOST-ONLY, before and after the end.
+ */
+export const QuantOwnQuestion = z.object({ answer: z.string().nullable() });
+export type QuantOwnQuestion = z.infer<typeof QuantOwnQuestion>;
+
+/**
  * One question of a round. SERVER-ONLY (`quant_rounds.state`): the id and the verdict never reach
  * the browser while the pad is active, and nothing about a question does until it is posed.
  */
@@ -254,6 +263,8 @@ export const QuantRoundQuestion = z.object({
    * absent and null alike (`q.game ?? null`).
    */
   game: QuantGameState.nullable().optional(),
+  /** Set for the host's own question (`questionId` is then made up, `topic` and `difficulty` too). */
+  own: QuantOwnQuestion.optional(),
 });
 export type QuantRoundQuestion = z.infer<typeof QuantRoundQuestion>;
 
@@ -290,6 +301,7 @@ export type QuantPick = Pick<
   topicTitle: string;
   game?: QuantGameState;
   type?: QuantQuestionType;
+  own?: QuantOwnQuestion;
 };
 
 export function quantGamePick(game: QuantGame, topicTitle: string, rand: () => number): QuantPick {
@@ -382,8 +394,9 @@ export function publicRound(
       closedBy: q.closedBy,
       hintsGiven: q.hintRungs.length,
       posedMessageId: q.posedMessageId,
+      own: Boolean(q.own),
       game: q.game ? gameView(q.game) : null,
-      bankId: bankIds && !q.game ? q.questionId : null,
+      bankId: bankIds && !q.game && !q.own ? q.questionId : null,
     });
   });
   // Field by field: a hosted round's queue is never named here.
@@ -440,6 +453,8 @@ export const QuantQuestionReview = z.object({
   subtopic: z.string(),
   difficulty: QuizDifficulty,
   type: z.enum(['single', 'multiple', 'output', 'short', 'numeric', 'game']),
+  /** The host's own question; `solution` is their private answer, '' without one. */
+  own: z.boolean().default(false),
   prompt: z.string(),
   unit: z.string().nullable(),
   solution: z.string(),
@@ -606,7 +621,7 @@ export type QuantQuoteStep = {
  * compare-and-swap guards the write, and decides the step again when it loses). Each is refused
  * on an AI round (`wrong_mode`) and, once the pad ended, all but `host_verdict` (`ended`).
  *
- *  pose          poses `pick` (`hostedPick` of a bank question): appended to the round's
+ *  pose          poses `pick` (`hostedPick` of a bank question, or `ownPick`): appended to the round's
  *                questions and made the current one, with the posing message (`reveal`). An open
  *                question is closed first (by `interviewer`, without a verdict) in the same step.
  *                The pick leaves the queue. A question already posed in this round is refused.
@@ -992,6 +1007,7 @@ const pickIsValid = (p: QuantPick): boolean =>
   p.prompt.trim() !== '' &&
   Number.isInteger(p.hintsAvailable) &&
   p.hintsAvailable >= 0 &&
+  (p.own === undefined || QuantOwnQuestion.safeParse(p.own).success) &&
   (p.type === undefined || QuantQuestionType.safeParse(p.type).success) &&
   !p.game;
 
@@ -1047,6 +1063,7 @@ function advanceHosted(
         topic: p.topic,
         difficulty: p.difficulty,
         ...(p.type ? { type: p.type } : {}),
+        ...(p.own ? { own: { answer: p.own.answer } } : {}),
         topicTitle: p.topicTitle,
         prompt: p.prompt,
         unit: p.unit,

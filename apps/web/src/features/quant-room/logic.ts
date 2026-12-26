@@ -80,6 +80,16 @@ export function promptLine(prompt: string, max = 160): string {
   return `${out.trimEnd()}…`;
 }
 
+export const OWN_QUESTION = 'Your own question';
+
+/** What the host has to judge an answer by: the bank's solution, or their own note of it. */
+export function answerOf(
+  q: Pick<HostRoundQuestion, 'material' | 'own'>,
+): Pick<HostQuestionMaterial, 'solution' | 'tolerance'> | null {
+  if (q.own) return q.own.answer ? { solution: q.own.answer, tolerance: null } : null;
+  return q.material;
+}
+
 export const queueIds = (round: Pick<HostRoundView, 'queue'>): string[] =>
   round.queue.map((q) => q.questionId);
 

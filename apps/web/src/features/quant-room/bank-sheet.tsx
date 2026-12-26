@@ -6,7 +6,14 @@
  * while browsing); on a phone it takes the screen. HOST-ONLY.
  */
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { CheckIcon, ListPlusIcon, MessagesSquareIcon, SendIcon, XIcon } from 'lucide-react';
+import {
+  CheckIcon,
+  ListPlusIcon,
+  MessagesSquareIcon,
+  PencilIcon,
+  SendIcon,
+  XIcon,
+} from 'lucide-react';
 import { Dialog as D } from 'radix-ui';
 import { useCallback, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -28,6 +35,7 @@ import {
   openQuestion,
   queueIds,
 } from './logic';
+import { OwnQuestion } from './own-question';
 
 /** The chat is under the bank: what comes in meanwhile shows here. */
 function MissedMessages({ onOpen }: { onOpen: () => void }) {
@@ -127,59 +135,74 @@ export function HostBankSheet({ compact }: { compact: boolean }) {
               </Button>
             </D.Close>
           </div>
-          <BankBrowser
-            className="min-h-0 flex-1"
-            autoFocus={!compact}
-            trackFilter={false}
-            query={query}
-            onQuery={onQuery}
-            view={view}
-            loading={page.isFetching}
-            error={hasNothingToShow(page) ? page.error : null}
-            onRetry={() => void page.refetch()}
-            actions={(item) => {
-              const id = item.question.id;
-              if (asked.has(id) || item.status === 'posed')
-                return (
-                  <span className="px-2 text-xs text-fg-subtle" data-testid="bank-asked">
-                    Asked
-                  </span>
-                );
-              const isQueued = queued.has(id);
-              const busy = room.busy !== null;
-              return (
-                <>
-                  {isQueued ? (
-                    <span className="inline-flex items-center gap-1 px-2 text-xs text-accent-text">
-                      <CheckIcon className="size-3.5" aria-hidden /> Queued
+          {room.ownDraft ? (
+            <OwnQuestion value={room.ownDraft} onChange={room.setOwnDraft} />
+          ) : (
+            <BankBrowser
+              header={
+                <Button
+                  size="xs"
+                  className="max-lg:h-9"
+                  disabled={room.ended}
+                  onClick={() => room.setOwnDraft({ prompt: '', answer: '' })}
+                  data-testid="write-own"
+                >
+                  <PencilIcon /> Write your own
+                </Button>
+              }
+              className="min-h-0 flex-1"
+              autoFocus={!compact}
+              trackFilter={false}
+              query={query}
+              onQuery={onQuery}
+              view={view}
+              loading={page.isFetching}
+              error={hasNothingToShow(page) ? page.error : null}
+              onRetry={() => void page.refetch()}
+              actions={(item) => {
+                const id = item.question.id;
+                if (asked.has(id) || item.status === 'posed')
+                  return (
+                    <span className="px-2 text-xs text-fg-subtle" data-testid="bank-asked">
+                      Asked
                     </span>
-                  ) : (
+                  );
+                const isQueued = queued.has(id);
+                const busy = room.busy !== null;
+                return (
+                  <>
+                    {isQueued ? (
+                      <span className="inline-flex items-center gap-1 px-2 text-xs text-accent-text">
+                        <CheckIcon className="size-3.5" aria-hidden /> Queued
+                      </span>
+                    ) : (
+                      <Button
+                        size="xs"
+                        className="max-lg:h-9"
+                        disabled={busy}
+                        onClick={() => void room.setQueue(addToQueue(ids, id))}
+                        aria-label={`Queue ${id}`}
+                        data-testid="bank-queue"
+                      >
+                        <ListPlusIcon /> Queue
+                      </Button>
+                    )}
                     <Button
                       size="xs"
+                      variant="primary"
                       className="max-lg:h-9"
                       disabled={busy}
-                      onClick={() => void room.setQueue(addToQueue(ids, id))}
-                      aria-label={`Queue ${id}`}
-                      data-testid="bank-queue"
+                      onClick={() => room.requestPose(id)}
+                      aria-label={`Ask ${id} now`}
+                      data-testid="bank-ask"
                     >
-                      <ListPlusIcon /> Queue
+                      <SendIcon /> Ask now
                     </Button>
-                  )}
-                  <Button
-                    size="xs"
-                    variant="primary"
-                    className="max-lg:h-9"
-                    disabled={busy}
-                    onClick={() => room.requestPose(id)}
-                    aria-label={`Ask ${id} now`}
-                    data-testid="bank-ask"
-                  >
-                    <SendIcon /> Ask now
-                  </Button>
-                </>
-              );
-            }}
-          />
+                  </>
+                );
+              }}
+            />
+          )}
         </D.Content>
       </D.Portal>
     </D.Root>

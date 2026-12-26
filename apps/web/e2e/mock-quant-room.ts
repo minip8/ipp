@@ -10,11 +10,13 @@ import {
   type HostRoundView,
   hostedPick,
   type Message,
+  ownPick,
   type Pad,
   type PadDetail,
   type PadMember,
   type PadSummary,
   Playback,
+  PoseOwnQuestionRequest,
   PoseQuantQuestionRequest,
   publicRound,
   QUANT_HOSTED_HINTS_MAX,
@@ -484,6 +486,7 @@ export class MockQuantRooms {
                 followUpAsked: q.followUpAsked,
                 verdict: q.verdict ? { ...q.verdict } : null,
                 material: material(q.questionId),
+                own: q.own ?? null,
               },
             ],
       ),
@@ -762,6 +765,12 @@ export class MockQuantRooms {
       if (!active) return refused('ended');
       return this.step(r, { type: 'host_hint', index: req.index, rung: req.rung });
     }
+    if (rest === '/host/round/pose-own' && method === 'POST') {
+      const req = parse<PoseOwnQuestionRequest>(PoseOwnQuestionRequest);
+      if (!req) return invalid();
+      if (!active) return refused('ended');
+      return this.step(r, { type: 'pose', pick: ownPick(uuid(), req) });
+    }
     if (rest === '/host/round/hint/undo' && method === 'POST') {
       const req = parse<UndoQuantHintRequest>(UndoQuantHintRequest);
       if (!req) return invalid();
@@ -847,9 +856,10 @@ export class MockQuantRooms {
         subtopic: bank?.subtopic ?? '',
         difficulty: q.difficulty,
         type: q.type ?? bank?.type ?? 'short',
+        own: Boolean(q.own),
         prompt: q.prompt,
         unit: q.unit,
-        solution: bank ? quizSolution(bank) : '',
+        solution: q.own ? (q.own.answer ?? '') : bank ? quizSolution(bank) : '',
         keyPoints: bank?.type === 'short' ? [...bank.keyPoints] : [],
         explanation: bank?.explanation ?? '',
         status: quantQuestionStatus(q),

@@ -357,7 +357,7 @@ export function QuantRoomSetup({
           )}
           {gone > 0 && (
             <p className="mt-2 text-xs text-warn-text" role="status" data-testid="setup-queue-gone">
-              {plural(gone, 'question')} left out: no longer in the bank.
+              {plural(gone, 'question')} left out: not in the bank any more.
             </p>
           )}
         </div>

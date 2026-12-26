@@ -565,6 +565,7 @@ export class InterviewerHost {
         return {
           index,
           question: b,
+          own: q.own ?? null,
           prompt: q.prompt,
           topic: q.topic,
           topicTitle: q.topicTitle ?? q.topic,

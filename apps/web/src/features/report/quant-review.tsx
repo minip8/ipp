@@ -18,7 +18,13 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
 import { Spinner } from '@/components/ui/spinner';
-import { EMPTY_VERDICT, hintsSummary, TYPE_LABEL, verdictOf } from '@/features/quant-room/logic';
+import {
+  EMPTY_VERDICT,
+  hintsSummary,
+  OWN_QUESTION,
+  TYPE_LABEL,
+  verdictOf,
+} from '@/features/quant-room/logic';
 import { VerdictForm } from '@/features/quant-room/verdict-form';
 import { questionHref } from '@/features/quiz/bank-logic';
 import { api } from '@/lib/api';
@@ -48,7 +54,9 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 function Solution({ q }: { q: QuantQuestionReview }) {
   return (
     <div className="space-y-4 rounded-md border border-border bg-surface-2/60 px-4 py-3.5">
-      <Section title={q.type === 'game' ? 'Before anything was shown' : 'Solution'}>
+      <Section
+        title={q.type === 'game' ? 'Before anything was shown' : q.own ? 'Your answer' : 'Solution'}
+      >
         <div data-testid="review-solution">
           {q.type === 'game' ? (
             <p className="text-sm leading-relaxed tabular">{q.solution}</p>
@@ -201,7 +209,7 @@ function QuestionReview({
   const time = timeLabel(q);
   const score = q.verdict && scoreView(q.verdict.score);
   const reached = q.status !== 'not_reached';
-  const bankHref = q.type === 'game' ? null : questionHref(q.topic, q.questionId);
+  const bankHref = q.type === 'game' || q.own ? null : questionHref(q.topic, q.questionId);
   const head = (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
       <h3 className="font-medium">
@@ -211,9 +219,9 @@ function QuestionReview({
           <SourceLink href={bankHref}>Question {q.index + 1}</SourceLink>
         )}
       </h3>
-      <span className="text-sm text-fg-muted">· {q.topicTitle}</span>
-      <DifficultyBadge difficulty={q.difficulty} />
-      {hosted && q.type !== 'game' && (
+      <span className="text-sm text-fg-muted">· {q.own ? OWN_QUESTION : q.topicTitle}</span>
+      {!q.own && <DifficultyBadge difficulty={q.difficulty} />}
+      {hosted && q.type !== 'game' && !q.own && (
         <span className="rounded-[4px] border border-border px-1.5 text-2xs leading-[18px] text-fg-muted">
           {TYPE_LABEL[q.type]}
         </span>
@@ -305,7 +313,7 @@ function QuestionReview({
         <p className="text-sm text-fg-muted">No verdict was written for this answer.</p>
       )}
       {q.game && <GameReview game={q.game} />}
-      <Solution q={q} />
+      {(!q.own || q.solution) && <Solution q={q} />}
     </li>
   );
 }

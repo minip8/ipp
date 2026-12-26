@@ -128,6 +128,7 @@ export function BankBrowser({
   onRetry,
   actions,
   noMaterial,
+  header,
   className,
   autoFocus,
   trackFilter = true,
@@ -140,6 +141,8 @@ export function BankBrowser({
   onRetry: () => void;
   actions: (item: BankItem) => ReactNode;
   noMaterial?: ReactNode;
+  /** Last in the row of filters. */
+  header?: ReactNode;
   className?: string;
   autoFocus?: boolean;
   trackFilter?: boolean;
@@ -293,6 +296,7 @@ export function BankBrowser({
               <XIcon /> Clear
             </Button>
           )}
+          {header && <span className="ml-auto">{header}</span>}
         </div>
       </div>
 

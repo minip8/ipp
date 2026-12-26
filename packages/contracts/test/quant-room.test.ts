@@ -6,6 +6,7 @@ import {
   hostedPick,
   hostedPrompt,
   isHostStep,
+  ownPick,
   publicRound,
   type QuantAdvance,
   type QuantEffects,
@@ -170,6 +171,23 @@ describe('a hosted round', () => {
       /secret|VERDICT|"(questionId|verdict|hintRungs|followUpAsked|queue|subtopic|hintsAvailable|type)"/,
     );
     expect(QuantRoundView.parse(view)).toEqual(view);
+  });
+
+  it('keeps the answer to the host’s own question, and its made-up id, out of every member’s view', () => {
+    const r = hosted();
+    const own = ownPick('00000000-0000-4000-8000-0000000000aa', {
+      prompt: 'How many piano tuners?',
+      answer: 'OWN-ANSWER about 200',
+    });
+    r.apply({ type: 'pose', pick: own }, 0);
+    r.apply(closeQ(0), 5);
+    r.apply(end, 9);
+    expect(QuantRoundStateSchema.parse(r.state).questions[0]?.own?.answer).toContain('OWN-ANSWER');
+    for (const bankIds of [false, true]) {
+      const view = publicRound(r.state, r.version, { bankIds });
+      expect(view.questions[0]).toMatchObject({ own: true, bankId: null });
+      expect(JSON.stringify(view)).not.toMatch(/OWN-ANSWER|own-0000/);
+    }
   });
 
   it('takes back one hint or the follow-up, only of the open question, and only what the desk showed', () => {

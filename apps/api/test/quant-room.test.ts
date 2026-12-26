@@ -498,6 +498,55 @@ describe('a quant room, end to end with a guest', () => {
   });
 });
 
+describe('a question of the host’s own', () => {
+  it('reaches the candidate as asked; its answer stays with the host, and it is in no bank or quiz', async () => {
+    const { host, id, pad } = await quantRoom({}, true);
+    const { c: cand } = await guest(pad.shareToken);
+    const candSock = await events(cand, id);
+    const own = { prompt: 'How many piano tuners?', answer: 'OWN-ANSWER two hundred' };
+    const ask = (c: Client, body: unknown) => c.post(`/api/pads/${id}/host/round/pose-own`, body);
+    expect((await ask(cand, own)).status).toBe(403);
+    expect((await ask(host, { ...own, prompt: '  ' })).status).toBe(400);
+    const bank = await h.api.ctx.db.select({ id: quizQuestions.id }).from(quizQuestions);
+
+    const round = HostRoundView.parse((await ask(host, own)).json);
+    expect(round.questions[0]).toMatchObject({
+      prompt: own.prompt,
+      own: { answer: own.answer },
+      material: null,
+    });
+    const asked = await candSock.waitFor('message.created', (e) => e.message.intent === 'question');
+    expect(asked.message.text).toBe(own.prompt);
+    const context = await fake.deps.loadQuantRoomContext?.(id);
+    expect(context?.questions[0]).toMatchObject({ question: null, own: { answer: own.answer } });
+
+    // The same words again are another question, not a clash of ids.
+    expect((await ask(host, { prompt: own.prompt })).status).toBe(200);
+    await host.post(`/api/pads/${id}/host/round/close`, {
+      index: 1,
+      verdict: { score: 1, summary: '' },
+    });
+    await host.post(`/api/pads/${id}/end`);
+    await candSock.waitFor('round.updated', (e) => e.round.questions[1]?.closedAt != null);
+    const seen = [
+      ...candSock.raw,
+      (await cand.get(`/api/pads/${id}`)).text,
+      (await host.get(`/api/pads/${id}/playback`)).text,
+    ];
+    for (const text of seen) expect(text).not.toMatch(/OWN-ANSWER|"own-(?!question")/);
+    expect((await cand.get(`/api/pads/${id}/report`)).status).toBe(403);
+    const report = Report.parse((await host.get(`/api/pads/${id}/report`)).json);
+    expect(report.quant?.questions.map((q) => [q.own, q.solution])).toEqual([
+      [true, own.answer],
+      [true, ''],
+    ]);
+    expect(await h.api.ctx.db.select({ id: quizQuestions.id }).from(quizQuestions)).toHaveLength(
+      bank.length,
+    );
+    candSock.close();
+  });
+});
+
 describe("the host's view and queue", () => {
   it('refuses steps that do not fit the round', async () => {
     const { host, id } = await quantRoom();

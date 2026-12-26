@@ -266,6 +266,7 @@ describe('quant rounds', () => {
       closedBy: null,
       hintsGiven: 0,
       posedMessageId: null,
+      own: false,
       game: null,
       bankId: null,
     })),

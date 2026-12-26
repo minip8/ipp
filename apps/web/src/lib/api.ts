@@ -47,6 +47,7 @@ import {
   PadProblem,
   PadSummary,
   Playback,
+  type PoseOwnQuestionRequest,
   type PostQuantQuoteRequest,
   ProblemDetail,
   ProblemProgress,
@@ -326,6 +327,8 @@ export const api = {
       method: 'POST',
       body: { questionId },
     }),
+  poseOwnQuestion: (id: string, own: PoseOwnQuestionRequest) =>
+    request(`/pads/${id}/host/round/pose-own`, HostRoundView, { method: 'POST', body: own }),
   recordHint: (id: string, index: number, rung: number) =>
     request(`/pads/${id}/host/round/hint`, HostRoundView, {
       method: 'POST',

@@ -126,7 +126,7 @@ function Current({ q }: { q: QuantQuestionView }) {
         <span className="text-xs font-medium text-fg-muted" data-testid="question-topic">
           {q.topicTitle}
         </span>
-        <DifficultyBadge difficulty={q.difficulty} />
+        {!q.own && <DifficultyBadge difficulty={q.difficulty} />}
       </div>
       <div data-testid="question-prompt">
         <MathMarkdown className="text-[15px] leading-relaxed">{q.prompt}</MathMarkdown>

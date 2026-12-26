@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   ChangeProblemRequest,
   CloseQuantQuestionRequest,
@@ -14,9 +15,11 @@ import {
   type InviteInfo,
   JoinGuestRequest,
   type Language,
+  ownPick,
   type PadDetail,
   type PadFeedback,
   type Playback,
+  PoseOwnQuestionRequest,
   PoseQuantQuestionRequest,
   PostQuantQuoteRequest,
   QUANT_HOSTED_HINTS_MAX,
@@ -164,6 +167,16 @@ export function padRoutes(ctx: Ctx) {
     const out = await applyHostStep(ctx, pad.id, userId, step);
     if (!out.ok) throw hostRefused(out.reason);
     return hostRound(pad.id);
+  }
+
+  /** A question posed is a message in the chat. */
+  async function poseLimit(userId: string): Promise<void> {
+    const l = ctx.config.limits.chat;
+    const wait = await ctx.limiter.hit([
+      { key: `chat:u:${userId}:burst`, ...l.userBurst },
+      { key: `chat:u:${userId}:day`, ...l.userDaily },
+    ]);
+    if (wait > 0) throw rateLimited(wait);
   }
 
   async function hostEventLimit(userId: string): Promise<void> {
@@ -547,14 +560,17 @@ export function padRoutes(ctx: Ctx) {
     const { pad, user } = await quantRoomForHost(c);
     const { questionId } = await parseBody(c, PoseQuantQuestionRequest);
     if (pad.status !== 'active') throw hostRefused('ended');
-    const l = ctx.config.limits.chat;
-    const wait = await ctx.limiter.hit([
-      { key: `chat:u:${user.id}:burst`, ...l.userBurst },
-      { key: `chat:u:${user.id}:day`, ...l.userDaily },
-    ]);
-    if (wait > 0) throw rateLimited(wait);
+    await poseLimit(user.id);
     const entry = await activeBankQuestion(ctx, questionId);
     return c.json(await hostStep(pad, user.id, { type: 'pose', pick: poseOf(entry) }));
+  });
+
+  r.post('/pads/:id/host/round/pose-own', async (c) => {
+    const { pad, user } = await quantRoomForHost(c);
+    const own = await parseBody(c, PoseOwnQuestionRequest);
+    if (pad.status !== 'active') throw hostRefused('ended');
+    await poseLimit(user.id);
+    return c.json(await hostStep(pad, user.id, { type: 'pose', pick: ownPick(randomUUID(), own) }));
   });
 
   r.post('/pads/:id/host/round/hint', async (c) => {

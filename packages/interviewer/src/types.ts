@@ -18,6 +18,7 @@ import type {
   QuantGameBooks,
   QuantGameMechanics,
   QuantGameState,
+  QuantOwnQuestion,
   QuantPath,
   QuantPhase,
   QuantQuestionType,
@@ -177,6 +178,8 @@ export type { QuantClock, QuantStep, QuantStepResult };
 export interface QuantRoomQuestion {
   index: number;
   question: QuizQuestion | null;
+  /** The host wrote it: no bank question, topic or difficulty, at most their private answer. */
+  own?: QuantOwnQuestion | null;
   prompt: string;
   topic: string;
   topicTitle: string;

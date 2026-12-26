@@ -126,6 +126,7 @@ function buildHostRoundView(
             followUpAsked: q.followUpAsked,
             verdict: q.verdict ? { score: q.verdict.score, summary: q.verdict.summary } : null,
             material: material(q.questionId),
+            own: q.own ? { answer: q.own.answer } : null,
           },
         ],
   );
