@@ -36,8 +36,8 @@ import {
   type ServerEvent,
   SetQuantVerdictRequest,
   type TimelineEvent,
-  UpdatePadRequest,
   UndoQuantHintRequest,
+  UpdatePadRequest,
   UpdateQuantQueueRequest,
   YDOC,
 } from '@ipp/contracts';

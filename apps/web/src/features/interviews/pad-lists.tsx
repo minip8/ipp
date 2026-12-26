@@ -17,6 +17,7 @@ import {
   HistoryIcon,
   LayersIcon,
   PlayIcon,
+  RotateCcwIcon,
   UsersIcon,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -41,7 +42,7 @@ import { STAGE_ICON } from '@/features/interview/stage-icon';
 import { RecommendationBadge } from '@/features/report/scorecard';
 import { roomNote } from '@/features/room/logic';
 import { formatDateTime, formatDuration, formatRelative } from '@/lib/format';
-import { problemHref } from '@/lib/track';
+import { interviewsHref, problemHref } from '@/lib/track';
 import { cn } from '@/lib/utils';
 import { canEnd, EndRowDialog, isSoloRow } from './end-row-dialog';
 import { canOpenReport, padName, rowLength, rowPending } from './logic';
@@ -202,6 +203,7 @@ type RowView = {
   href: string;
   problem: { href: string; label: string } | null;
   report: { href: string; label: string } | null;
+  again: { href: string; label: string } | null;
   target: DeleteTarget;
   tag: (className?: string) => ReactNode;
   outcome: ReactNode;
@@ -228,6 +230,7 @@ function rowView(row: HistoryRow): RowView {
       href: `/interviews/${i.id}`,
       problem: null,
       report: { href: `/interviews/${i.id}`, label: `Results of ${i.title}` },
+      again: null,
       target: interviewTarget(i),
       tag: (className) => <StageKinds interview={i} className={className} />,
       outcome: <RowOutcome row={row} />,
@@ -248,6 +251,13 @@ function rowView(row: HistoryRow): RowView {
     report: canOpenReport(p)
       ? { href: `/pads/${p.id}/report`, label: `Report for ${padName(p)}` }
       : null,
+    again:
+      p.kind === 'room' && p.format === 'quant' && p.role === 'owner'
+        ? {
+            href: interviewsHref('quant', { again: p.id }),
+            label: `Interview again with the questions of ${padName(p)}`,
+          }
+        : null,
     target: row.kind === 'single' ? interviewTarget(row.interview) : deleteTarget(p),
     tag: (className) =>
       row.kind === 'single' ? (
@@ -440,6 +450,13 @@ function HistoryCards({
                   </Link>
                 </Button>
               )}
+              {v.again && (
+                <Button asChild variant="ghost" size="icon" className="size-10 [&_svg]:size-[18px]">
+                  <Link href={v.again.href} aria-label={v.again.label}>
+                    <RotateCcwIcon />
+                  </Link>
+                </Button>
+              )}
               {v.report && (
                 <Button asChild variant="ghost" size="icon" className="size-10 [&_svg]:size-[18px]">
                   <Link href={v.report.href} aria-label={v.report.label}>
@@ -529,6 +546,17 @@ function HistoryTable({
                       <Button asChild variant="ghost" size="xs">
                         <Link href={v.problem.href} aria-label={v.problem.label}>
                           <BookOpenIcon /> <span className="hidden lg:inline">Problem</span>
+                        </Link>
+                      </Button>
+                    )}
+                    {v.again && (
+                      <Button asChild variant="ghost" size="xs">
+                        <Link
+                          href={v.again.href}
+                          aria-label={v.again.label}
+                          title="Interview again with these questions"
+                        >
+                          <RotateCcwIcon /> <span className="hidden lg:inline">Again</span>
                         </Link>
                       </Button>
                     )}

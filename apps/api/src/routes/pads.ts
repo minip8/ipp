@@ -35,9 +35,9 @@ import {
   RoomClockRequest,
   SendFeedbackRequest,
   SetQuantVerdictRequest,
+  UndoQuantHintRequest,
   UpdateHostNotesRequest,
   UpdatePadRequest,
-  UndoQuantHintRequest,
   UpdateQuantQueueRequest,
 } from '@ipp/contracts';
 import {

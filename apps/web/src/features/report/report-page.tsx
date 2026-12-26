@@ -14,6 +14,7 @@ import {
   LockIcon,
   PencilIcon,
   PlayIcon,
+  RotateCcwIcon,
   Trash2Icon,
 } from 'lucide-react';
 import dynamic from 'next/dynamic';
@@ -273,10 +274,17 @@ export function ReportPage({ id }: { id: string }) {
                 <time dateTime={pad.data.pad.startedAt}>{formatDate(pad.data.pad.startedAt)}</time>
               </p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {target && (
                 <Button variant="danger-ghost" size="sm" onClick={() => setConfirming(true)}>
                   <Trash2Icon /> {deleteCopy(target).action}
+                </Button>
+              )}
+              {quantRoom && isRoomHost && Boolean(pad.data.round?.questions.length) && (
+                <Button asChild size="sm">
+                  <Link href={interviewsHref('quant', { again: id })}>
+                    <RotateCcwIcon /> Interview again with these questions
+                  </Link>
                 </Button>
               )}
               {ended ? (

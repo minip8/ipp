@@ -226,6 +226,36 @@ test.describe('creating a quant room', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Quant interview');
   });
 
+  test('what is lined up survives another page and a refresh, until the room exists', async ({
+    page,
+  }) => {
+    await setup(page, (b) => b.useRoomBank());
+    await page.goto('/quant/interviews?mode=host');
+    await page.getByRole('button', { name: 'Queue rb-teaser-ropes' }).click();
+    await page.getByRole('button', { name: 'Queue rb-prob-dice-eight' }).click();
+    await page.getByRole('radio', { name: '60 min' }).click();
+    await page.getByRole('radio', { name: 'Practise with the AI' }).click();
+    await expect(page.getByTestId('quant-room-setup')).toHaveCount(0);
+    await page.getByRole('radio', { name: 'Interview someone' }).click();
+    const items = page.getByTestId('setup-queue-item');
+    const lined = () => items.evaluateAll((els) => els.map((e) => e.getAttribute('data-question')));
+    await expect.poll(lined).toEqual(['rb-teaser-ropes', 'rb-prob-dice-eight']);
+    // One of them leaves the bank meanwhile.
+    await page.evaluate(() => {
+      const key = 'ipp-quant-room-setup';
+      const kept = JSON.parse(sessionStorage.getItem(key) ?? '{}');
+      sessionStorage.setItem(key, JSON.stringify({ ...kept, ids: [...kept.ids, 'rb-gone'] }));
+    });
+    await page.reload();
+    await expect.poll(lined).toEqual(['rb-teaser-ropes', 'rb-prob-dice-eight']);
+    await expect(page.getByTestId('setup-queue-gone')).toContainText('1 question left out');
+    await expect(page.getByRole('radio', { name: '60 min' })).toBeChecked();
+    await page.getByTestId('create-quant-room').click();
+    await expect(page).toHaveURL(/\/pads\/[0-9a-f-]{36}$/);
+    await page.goto('/quant/interviews?mode=host');
+    await expect(page.getByTestId('setup-queue-empty')).toBeVisible();
+  });
+
   test('one click makes one room, however long it takes to open', async ({ page }) => {
     const backend = await setup(page, (b) => b.useRoomBank());
     await page.goto('/quant/interviews?mode=host');
@@ -746,6 +776,23 @@ test.describe('the report', () => {
     await expect(page.getByRole('heading', { name: 'Assessment' })).toBeVisible({
       timeout: 10_000,
     });
+  });
+
+  test('its questions can be lined up for the next candidate, and changed from there', async ({
+    page,
+  }) => {
+    await setup(page, (b) => b.useRoomBank());
+    await page.goto(`/pads/${QROOM_ENDED_PAD_ID}/report`);
+    const asked = await page.getByTestId('quant-question').count();
+    await page.getByRole('link', { name: 'Interview again with these questions' }).click();
+    await expect(page).toHaveURL(/\/quant\/interviews\?mode=host$/);
+    const items = page.getByTestId('setup-queue-item');
+    await expect(items.first()).toBeVisible();
+    const count = await items.count();
+    expect(count).toBeGreaterThanOrEqual(Math.max(1, asked));
+    await page.getByRole('button', { name: 'Remove question 1', exact: true }).click();
+    await page.reload();
+    await expect(items).toHaveCount(count - 1);
   });
 
   test('an empty room has nothing to assess', async ({ page }) => {
