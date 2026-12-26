@@ -56,8 +56,8 @@ export function interviewRoutes(ctx: Ctx) {
 
   r.post('/interviews/:id/next', async (c) => {
     const user = requireAccount(c);
-    const { from } = await parseBody(c, AdvanceInterviewRequest);
-    return c.json(await advanceInterview(ctx, user.id, c.req.param('id'), from));
+    const body = await parseBody(c, AdvanceInterviewRequest);
+    return c.json(await advanceInterview(ctx, user.id, c.req.param('id'), body));
   });
 
   r.post('/interviews/:id/end', async (c) => {
