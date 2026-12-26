@@ -205,6 +205,8 @@ export const HostView = z.object({
     .nullable(),
   notes: z.string(),
   notesVersion: z.int().min(0).default(0),
+  /** The problems this room has been on so far. */
+  used: z.array(Slug).default([]),
   round: HostRoundView.nullable().default(null),
 });
 export type HostView = z.infer<typeof HostView>;

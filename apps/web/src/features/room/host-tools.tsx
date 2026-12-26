@@ -45,7 +45,7 @@ import { cn } from '@/lib/utils';
 import { REVIEW_VERDICT, reviewNote } from './logic';
 import { NotesSaver } from './notes-saver';
 
-function useHostView(padId: string) {
+export function useHostView(padId: string) {
   return useQuery({
     queryKey: qk.hostView(padId),
     queryFn: () => api.hostView(padId),

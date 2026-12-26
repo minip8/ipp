@@ -69,7 +69,7 @@ import { badRequest, conflict, forbidden, HttpError, notFound, rateLimited } fro
 import { padInterviewOf } from '../interviews/service';
 import { insertPad, insertQuantPad, padCreateLimit } from '../pads/create';
 import { padSummaries, recentPads } from '../pads/list';
-import { problemsUsed } from '../pads/problems-used';
+import { problemsSoFar, problemsUsed } from '../pads/problems-used';
 import type { PadRow } from '../pads/service';
 import {
   announceName,
@@ -544,6 +544,7 @@ export function padRoutes(ctx: Ctx) {
       problem: problem ?? null,
       notes: pad.hostNotes,
       notesVersion: pad.hostNotesVersion,
+      used: pad.format === 'coding' ? await problemsSoFar(ctx, pad) : [],
       round: pad.format === 'quant' ? await hostRoundView(ctx, pad.id) : null,
     };
     return c.json(view);

@@ -854,6 +854,7 @@ export class MockBackend {
           const view: HostView = {
             problem: pad.pad.problemSlug ? (HOST_VIEWS[pad.pad.problemSlug] ?? null) : null,
             ...this.notesOf(id),
+            used: ['two-sum'],
             round: null,
           };
           return view;

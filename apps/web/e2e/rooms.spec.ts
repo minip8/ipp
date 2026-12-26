@@ -91,8 +91,11 @@ test.describe('hosting', () => {
   test('or with a blank editor, where code only runs as a program', async ({ page }) => {
     const backend = await setup(page);
     await page.goto('/software/interviews?mode=host');
-    await page.getByRole('button', { name: 'Start with a blank editor' }).click();
+    await page.getByRole('button', { name: /^LRU Cache/ }).click();
+    await expect(page.getByTestId('selected-problem')).toHaveText('LRU Cache');
+    await page.getByRole('button', { name: 'Blank editor', exact: true }).click();
     await expect(page.getByTestId('selected-problem')).toHaveText('Blank editor');
+    await page.screenshot({ path: 'e2e/.screens/room-setup-1440.png' });
     await page.getByRole('button', { name: 'Create room' }).click();
     await expect(page).toHaveURL(/\/pads\/[0-9a-f-]{36}$/);
     const sent = backend.requests.find((r) => r.method === 'POST' && r.path === '/api/pads');
@@ -323,8 +326,27 @@ test.describe('the host in the room', () => {
     const dialog = page.getByRole('dialog', { name: 'Change the problem' });
     const confirm = dialog.getByRole('button', { name: 'Change problem' });
     await expect(confirm).toBeDisabled();
+    await page.screenshot({ path: 'e2e/.screens/room-change-1440.png' });
+    await dialog.getByLabel('Search problems').press('ArrowDown');
+    const rows = dialog.getByRole('radio');
+    const focused = () =>
+      rows.evaluateAll((all) => all.indexOf(document.activeElement as HTMLElement));
+    const start = await focused();
+    expect(start).toBeGreaterThan(0);
+    await page.keyboard.press('ArrowDown');
+    expect(await focused()).toBe(start + 1);
+    await expect(rows.nth(start + 1)).toBeChecked();
+    await page.keyboard.press('Home');
+    await expect(rows.first()).toBeChecked();
+    await page.keyboard.press('Tab');
+    expect(await focused()).toBe(-1);
+
     await dialog.getByLabel('Search problems').fill('lru');
     await dialog.getByRole('radio', { name: /LRU Cache/ }).click();
+    await expect(dialog.getByRole('region', { name: 'Preview' })).toContainText('LRU');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.screenshot({ path: 'e2e/.screens/room-change-390.png' });
+    await page.setViewportSize({ width: 1440, height: 900 });
     await confirm.click();
     await expect(dialog).toHaveCount(0);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('LRU Cache');
