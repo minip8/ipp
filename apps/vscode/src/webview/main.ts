@@ -1,9 +1,17 @@
 import type { FromPanel, ToPanel } from '../messages';
-import type { RunView, TestView, Text } from '../results';
+import type { AboutView, RunView, TestView, Text } from '../results';
+
+/** Brings the panel back after a reload, with the heights the user gave its parts, in percent. */
+interface Kept {
+  session: string;
+  heights?: Partial<Record<Part, number>>;
+}
+type Part = 'problem' | 'tests';
 
 declare function acquireVsCodeApi(): {
   postMessage(m: FromPanel): void;
-  setState(state: { session: string }): void;
+  setState(state: Kept): void;
+  getState(): Kept | undefined;
 };
 const vscode = acquireVsCodeApi();
 const send = (m: FromPanel) => vscode.postMessage(m);
@@ -110,6 +118,52 @@ function showTest(t: TestView): HTMLElement {
   return box;
 }
 
+function showAbout({ signature, samples, limits }: AboutView): void {
+  $('about').replaceChildren(
+    ...(signature ? [el('pre', signature)] : []),
+    ...samples.map(showTest),
+    el('p', limits, 'limits'),
+  );
+}
+
+const heights: Partial<Record<Part, number>> = vscode.getState()?.heights ?? {};
+let session = '';
+const keep = () => vscode.setState({ session, heights });
+
+/** The line below a part, moved with the pointer or the arrow keys. */
+function splitter(part: Part): void {
+  const section = $(part);
+  const line = $(`split-${part}`);
+  const set = (percent: number) => {
+    const height = Math.round(Math.min(part === 'tests' ? 60 : 80, Math.max(10, percent)));
+    heights[part] = height;
+    document.body.style.setProperty(`--${part}`, `${height}vh`);
+    document.body.classList.add(`sized-${part}`);
+    line.ariaValueNow = String(height);
+  };
+  const now = () => (section.offsetHeight * 100) / window.innerHeight;
+  if (heights[part]) set(heights[part]);
+  line.onpointerdown = (e) => {
+    line.setPointerCapture(e.pointerId);
+    const from = e.clientY;
+    const height = now();
+    line.onpointermove = (to) => set(height + ((to.clientY - from) * 100) / window.innerHeight);
+  };
+  line.onlostpointercapture = () => {
+    line.onpointermove = null;
+    keep();
+  };
+  line.onkeydown = (e) => {
+    const by = { ArrowUp: -5, ArrowDown: 5 }[e.key];
+    if (!by) return;
+    e.preventDefault();
+    set(now() + by);
+    keep();
+  };
+}
+splitter('problem');
+splitter('tests');
+
 function showRun(run: RunView): void {
   results.replaceChildren(verdict(run.ok, run.title));
   for (const text of run.output) results.append(linked('pre', text));
@@ -208,7 +262,8 @@ window.addEventListener('message', (event: MessageEvent<ToPanel>) => {
     case 'init':
       agent = m.agent;
       over = m.ended;
-      vscode.setState({ session: m.session });
+      session = m.session;
+      keep();
       document.body.classList.toggle('solo', agent === null);
       $('chat').hidden = agent === null;
       log.replaceChildren();
@@ -228,6 +283,7 @@ window.addEventListener('message', (event: MessageEvent<ToPanel>) => {
       $('title').textContent = m.title;
       $('difficulty').textContent = m.difficulty;
       $('statement').innerHTML = m.statementHtml;
+      showAbout(m.about);
       break;
     case 'message':
       partial.delete(m.message.id);

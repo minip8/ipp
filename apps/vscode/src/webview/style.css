@@ -6,11 +6,37 @@ body {
 }
 main {
   display: grid;
-  grid-template-rows: minmax(6rem, 2fr) auto minmax(10rem, 3fr);
+  grid-template-rows: minmax(6rem, 2fr) auto auto auto minmax(10rem, 3fr);
   height: 100vh;
 }
 .solo main {
-  grid-template-rows: minmax(6rem, 1fr) auto;
+  grid-template-rows: minmax(6rem, 1fr) auto auto;
+}
+/* Once the user has moved a line, its part keeps that height and the last one takes what is left. */
+.sized-problem main {
+  grid-template-rows: minmax(4rem, var(--problem)) auto auto auto minmax(6rem, 1fr);
+}
+.solo.sized-problem main {
+  grid-template-rows: minmax(4rem, var(--problem)) auto minmax(6rem, 1fr);
+}
+.sized-tests:not(.solo) #tests {
+  height: var(--tests);
+  max-height: none;
+  min-height: 4rem;
+}
+.split {
+  border-top: 1px solid var(--vscode-panel-border, var(--vscode-contrastBorder));
+  cursor: ns-resize;
+  height: 5px;
+  touch-action: none;
+}
+.split:hover,
+.split:focus-visible {
+  background: var(--vscode-sash-hoverBorder, var(--vscode-focusBorder));
+  outline: none;
+}
+.solo #split-tests {
+  display: none;
 }
 section {
   overflow: auto;
@@ -19,6 +45,9 @@ section {
 h1 {
   font-size: 1.3em;
   margin: 0;
+}
+.limits {
+  opacity: 0.85;
 }
 .difficulty {
   opacity: 0.75;
@@ -47,13 +76,16 @@ pre code {
   padding: 0;
 }
 #tests {
-  border-block: 1px solid var(--vscode-panel-border, var(--vscode-contrastBorder));
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   max-height: 40vh;
 }
 .solo #tests {
   max-height: 60vh;
+}
+.solo.sized-problem #tests {
+  max-height: none;
 }
 #results {
   margin-top: 0.5rem;

@@ -6,12 +6,15 @@ import { resultsEqual } from '@ipp/content/compare';
 import {
   type Json,
   type JudgeTestResult,
+  type Language,
+  limitsForTests,
   linkifyLocations,
   type ProblemSignature,
   type Run,
   type RunVerdict,
   type TestCase,
   type TestVerdict,
+  tyName,
 } from '@ipp/contracts';
 import type { BundledProblem } from './problem';
 
@@ -78,6 +81,44 @@ function shorten(lines: string[]): string[] {
   const left = lines.length - FIRST_CALLS - LAST_CALLS;
   if (left <= 1) return lines;
   return [...lines.slice(0, FIRST_CALLS), `… ${left} more calls …`, ...lines.slice(-LAST_CALLS)];
+}
+
+/** What the website shows below a problem's text. */
+export interface AboutView {
+  /** Empty when the statement gives the interface itself. */
+  signature: string;
+  samples: TestView[];
+  limits: string;
+}
+
+export function aboutView(problem: BundledProblem, language: Language): AboutView {
+  const { signature: sig } = problem;
+  const params = (from: ProblemSignature['ctorParams']) =>
+    from.map((p) => `${p.name}: ${tyName(p.type)}`).join(', ');
+  const hidden = problem.tests.filter((t) => t.hidden).length;
+  return {
+    // With a harness this class is the tests' own, which the user never writes.
+    signature: Object.keys(problem.harness).length
+      ? ''
+      : [
+          `class ${sig.className}${sig.kind === 'design' ? `(${params(sig.ctorParams)})` : ''}`,
+          ...sig.methods.map(
+            (m) =>
+              `  ${m.name}(${params(m.params)}) → ${tyName(m.returns)}${m.compare === 'exact' ? '' : ' (any order)'}`,
+          ),
+        ].join('\n'),
+    samples: problem.tests
+      .filter((t) => !t.hidden)
+      .map((t, i) => {
+        const view = testView(`Sample ${i + 1}`, sig, t, null, '');
+        return t.explanation ? { ...view, rows: [...view.rows, ['Why', t.explanation]] } : view;
+      }),
+    limits: [
+      `${time(limitsForTests(language, problem.limits).runMs)} for each test`,
+      `${problem.limits.memoryMb} MB of memory`,
+      `${hidden} hidden ${hidden === 1 ? 'test' : 'tests'} on Submit`,
+    ].join(' · '),
+  };
 }
 
 /** What the runner calls the solution. */

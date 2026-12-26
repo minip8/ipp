@@ -12,7 +12,7 @@ import { explain } from './interviewer/trouble';
 import type { FromPanel, ToPanel, Trouble } from './messages';
 import { MissingTool } from './missing';
 import type { BundledProblem } from './problem';
-import { hiddenTest, type RunView, runView } from './results';
+import { aboutView, hiddenTest, type RunView, runView } from './results';
 import { RunCancelled, runTests } from './runner/run-tests';
 import type { SavedSessions, SessionState } from './saved-sessions';
 import { PracticeSession, RECENT_RUNS, type SessionEvent } from './session';
@@ -289,6 +289,7 @@ export class Practice {
       title: this.problem.title,
       difficulty: this.problem.difficulty,
       statementHtml: markdown.render(this.problem.statement),
+      about: aboutView(this.problem, this.language),
       agent: this.agent === 'none' ? null : AGENTS[this.agent].label,
       session: this.id,
       ended: session.ended,
@@ -650,12 +651,14 @@ function page(webview: vscode.Webview, dist: vscode.Uri): string {
 </head>
 <body>
 <main>
-<section><h1 id="title"></h1><span id="difficulty" class="difficulty"></span><div id="statement"></div></section>
+<section id="problem"><h1 id="title"></h1><span id="difficulty" class="difficulty"></span><div id="statement"></div><div id="about"></div></section>
+<div id="split-problem" class="split" role="separator" tabindex="0" aria-orientation="horizontal" aria-label="Height of the problem" aria-controls="problem"></div>
 <section id="tests">
 <div class="bar"><button id="samples">Run samples</button><button id="submit">Submit</button><button id="stop" class="quiet" hidden>Stop</button><button id="finish" class="quiet" hidden>Finish and get feedback</button></div>
 <div id="results" aria-live="polite"></div>
 <p id="saved" aria-live="polite"></p>
 </section>
+<div id="split-tests" class="split" role="separator" tabindex="0" aria-orientation="horizontal" aria-label="Height of the tests" aria-controls="tests"></div>
 <section id="chat" hidden>
 <div id="log" aria-live="polite"></div>
 <div id="thinking" class="line" hidden></div>

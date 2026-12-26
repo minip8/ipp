@@ -1,6 +1,6 @@
 /** What the extension and its panel say to each other. */
 import type { Message, ReportAssessment } from '@ipp/contracts';
-import type { RunView, TestView } from './results';
+import type { AboutView, RunView, TestView } from './results';
 
 /** Why the interviewer said nothing, and what can be done about it. */
 export interface Trouble {
@@ -17,6 +17,7 @@ export type ToPanel =
       difficulty: string;
       /** Rendered with HTML in the source disabled. */
       statementHtml: string;
+      about: AboutView;
       /** Null without an interviewer. */
       agent: string | null;
       /** Kept by the webview, so VS Code can bring the panel back after a reload. */
