@@ -169,6 +169,13 @@
       "when": 1798247716304,
       "tag": "0023_quiz_time_limit",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798248852968,
+      "tag": "0024_pads_assessment",
+      "breakpoints": true
     }
   ]
 }

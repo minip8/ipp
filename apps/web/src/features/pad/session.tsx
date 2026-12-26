@@ -67,6 +67,7 @@ type PadSession = {
   isRoom: boolean;
   isHost: boolean;
   interview: PadDetail['interview'];
+  assessment: PadDetail['assessment'];
   changeProblem: (problemSlug: string | null) => Promise<boolean>;
   removeMember: (userId: string) => Promise<boolean>;
   replaceInvite: () => Promise<boolean>;
@@ -575,6 +576,7 @@ export function PadSessionProvider({
       isRoom,
       isHost,
       interview: detail.interview,
+      assessment: detail.assessment,
       changeProblem,
       removeMember,
       replaceInvite,
@@ -607,6 +609,7 @@ export function PadSessionProvider({
       isRoom,
       isHost,
       detail.interview,
+      detail.assessment,
       changeProblem,
       removeMember,
       replaceInvite,

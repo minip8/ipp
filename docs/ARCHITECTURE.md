@@ -93,6 +93,9 @@ A pad is `practice` (AI interviewer) or `room` (a person interviews), and `codin
   that lands while the model is writing makes that turn stale, so nothing of it is booked.
 - **Staged interviews.** An ordered plan whose stages become ordinary pads one at a time. The overall
   recommendation is arithmetic over the stages, not a model's judgement.
+- **Mock assessments.** Two or three solo pads created together, joined only by `assessment_id`: one start,
+  one length, no parent row to disagree with them. No pad ends when the time is up. The deadline decides
+  what counts as solved in time.
 
 ## Results marked in the browser
 

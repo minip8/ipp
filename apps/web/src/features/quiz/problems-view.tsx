@@ -1,6 +1,12 @@
 'use client';
 import type { ProblemSummary } from '@ipp/contracts';
-import { BookOpenIcon, MousePointerClickIcon, ShuffleIcon } from 'lucide-react';
+import {
+  ArrowRightIcon,
+  BookOpenIcon,
+  MousePointerClickIcon,
+  ShuffleIcon,
+  TimerIcon,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -17,7 +23,7 @@ import {
 } from '@/features/new/problem-library';
 import { SolveProblem, StatusLine } from '@/features/problem/solve';
 import { useOnScreen } from '@/lib/layout-hooks';
-import { PROBLEM_PARAM, problemHref } from '@/lib/track';
+import { ASSESSMENT_HREF, PROBLEM_PARAM, problemHref } from '@/lib/track';
 
 export function ProblemsView() {
   const params = useSearchParams();
@@ -51,6 +57,20 @@ export function ProblemsView() {
 
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <Link
+        href={ASSESSMENT_HREF}
+        className="group flex items-center gap-3 rounded-lg border border-border bg-surface px-4 py-3 text-sm transition-colors hover:border-border-strong lg:col-span-2"
+      >
+        <TimerIcon className="size-4 shrink-0 text-accent-text" aria-hidden />
+        <span className="min-w-0 flex-1">
+          <span className="font-medium">Mock assessment</span>
+          <span className="text-fg-muted max-sm:block">
+            <span className="max-sm:hidden">: </span>2 or 3 problems under one clock, without an
+            interviewer
+          </span>
+        </span>
+        <ArrowRightIcon className="size-3.5 shrink-0 text-fg-muted" aria-hidden />
+      </Link>
       <ProblemLibrary
         lib={lib}
         selected={selected}

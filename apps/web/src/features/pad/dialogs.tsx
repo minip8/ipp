@@ -524,7 +524,7 @@ export function EndDialog({
   first?: { note: string; form: React.ReactNode; run: () => Promise<boolean> } | null;
   disabled?: boolean;
 }) {
-  const { state, endPad, isRoom } = usePad();
+  const { state, endPad, isRoom, assessment } = usePad();
   const router = useRouter();
   const stage = useStage();
   const solo = soloDetail(state);
@@ -561,7 +561,9 @@ export function EndDialog({
               : stage
                 ? 'End the last stage?'
                 : solo
-                  ? 'Finish this attempt?'
+                  ? assessment
+                    ? 'Finish this problem?'
+                    : 'Finish this attempt?'
                   : 'End the interview?'}
           </DialogTitle>
           <DialogDescription>
@@ -572,7 +574,9 @@ export function EndDialog({
                 : isRoom
                   ? 'The room becomes read-only for everyone. The report, with the playback and your notes, is for you alone.'
                   : solo
-                    ? 'The pad becomes read-only and is kept in your Practice history.'
+                    ? assessment
+                      ? 'You cannot change your answer to it after that. The other problems stay as they are, and the clock goes on.'
+                      : 'The pad becomes read-only and is kept in your Practice history.'
                     : 'The pad becomes read-only for everyone and your report is generated.'}
           </DialogDescription>
         </DialogHeader>

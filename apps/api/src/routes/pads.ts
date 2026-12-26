@@ -53,6 +53,7 @@ import {
 import { and, arrayContains, asc, eq, type SQL, sql } from '@ipp/db/orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
+import { padAssessmentOf } from '../assessments/service';
 import type { SessionUser } from '../auth';
 import type { Ctx } from '../context';
 import { type C, type Env, parseBody, requireAccount, requireUser } from '../http/app';
@@ -441,7 +442,7 @@ export function padRoutes(ctx: Ctx) {
       : [];
     if (pad.problemSlug && !row) throw notFound('Problem');
     const roomCandidate = pad.kind === 'room' && role !== 'owner';
-    const [problem, members, msgs, runRows, key, round, interview] = await Promise.all([
+    const [problem, members, msgs, runRows, key, round, interview, assessment] = await Promise.all([
       publicProblem(ctx, row ?? null),
       padMembersOf(ctx, pad.id),
       db.select().from(messages).where(eq(messages.padId, pad.id)).orderBy(asc(messages.createdAt)),
@@ -453,12 +454,14 @@ export function padRoutes(ctx: Ctx) {
         ? roundView(ctx, pad.id, { bankIds: pad.status === 'ended' && !roomCandidate })
         : null,
       padInterviewOf(ctx, pad, user.id),
+      padAssessmentOf(ctx, pad, user.id),
     ]);
     const detail: PadDetail = {
       pad: padView(pad, user.id),
       role,
       problem,
       members,
+      assessment,
       messages: msgs.map(messageView),
       runs: runRows.map((r) => toPublicRun(storedRun(r))),
       interviewerAvailable: key.key === 'active',
@@ -709,6 +712,8 @@ export function padRoutes(ctx: Ctx) {
       body.title !== undefined && body.language === undefined && body.interviewer === undefined;
     if (pad.status !== 'active' && !onlyTitle) throw conflict('pad_ended', 'This pad has ended');
     if (body.language !== undefined && pad.format === 'quant') throw wrongFormat('language');
+    if (body.interviewer?.enabled && pad.assessmentId !== null)
+      throw conflict('in_assessment', 'A mock assessment has no interviewer');
     if (body.language !== undefined && body.language !== pad.language) {
       const [problem] = pad.problemSlug
         ? await db

@@ -249,6 +249,8 @@ export const pads = pgTable(
     /** The staged interview this pad is a stage of, and which stage; both null otherwise. */
     interviewId: uuid('interview_id').references(() => interviews.id, { onDelete: 'cascade' }),
     stageIndex: integer('stage_index'),
+    /** The mock assessment this pad is a problem of; its pads share this and nothing else does. */
+    assessmentId: uuid('assessment_id'),
   },
   (t) => [
     index('pads_owner_idx').on(t.ownerId, t.startedAt),
@@ -256,6 +258,7 @@ export const pads = pgTable(
     uniqueIndex('pads_interview_stage_idx')
       .on(t.interviewId, t.stageIndex)
       .where(sql`${t.interviewId} is not null`),
+    index('pads_assessment_idx').on(t.assessmentId).where(sql`${t.assessmentId} is not null`),
   ],
 );
 

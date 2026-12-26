@@ -71,6 +71,9 @@ export function libraryHref(slug?: string, filters?: URLSearchParams): string {
 export const problemHref = (slug: string) =>
   `${tabHref('software', 'practice')}/problems/${encodeURIComponent(slug)}`;
 
+export const ASSESSMENT_HREF = `${tabHref('software', 'practice')}/assessment`;
+export const assessmentHref = (id: string) => `${ASSESSMENT_HREF}/${id}`;
+
 export const TOPICS_PARAM = 'topics';
 
 export function interviewsHref(

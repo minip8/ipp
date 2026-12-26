@@ -90,6 +90,7 @@ import { publicOf, ROOM_BANK } from './fixtures-quant-room';
 import { QUANT_FOLLOW_UP, QUANT_QUESTIONS, QUANT_TOPIC } from './fixtures-quiz-quant';
 import { QUIZ_ROADMAP } from './fixtures-quiz-roadmap';
 import { MockAiUsage } from './mock-ai-usage';
+import { MockAssessments } from './mock-assessments';
 import { MockInterviews } from './mock-interviews';
 import { MockMinigames } from './mock-minigames';
 import { MockQuantRooms } from './mock-quant-room';
@@ -161,6 +162,7 @@ export class MockBackend {
   quant: MockQuantRounds;
   quantRooms: MockQuantRooms;
   interviews: MockInterviews;
+  assessments: MockAssessments;
   minigames: MockMinigames;
   inQuantInterview(): boolean {
     return [...this.pads.values()].some(
@@ -192,6 +194,7 @@ export class MockBackend {
     this.quant = new MockQuantRounds(this);
     this.quantRooms = new MockQuantRooms(this);
     this.interviews = new MockInterviews(this);
+    this.assessments = new MockAssessments(this);
     this.minigames = new MockMinigames(this);
   }
 
@@ -364,11 +367,12 @@ export class MockBackend {
   }
 
   detail(d: PadDetail): PadDetail {
-    if (d.role !== 'owner') return { ...d, interview: null };
+    if (d.role !== 'owner') return { ...d, interview: null, assessment: null };
     const provider = this.aiKey.state === 'active' ? this.aiKey.provider : null;
     return {
       ...d,
       interview: this.interviews.padInterview(d.pad.id),
+      assessment: this.assessments.padAssessment(d.pad.id),
       interviewerKey: this.aiKey.state,
       interviewerAvailable: this.aiKey.state === 'active',
       interviewerModel: provider
@@ -589,6 +593,8 @@ export class MockBackend {
 
     const interviews = this.interviews.handle(method, path, q, body);
     if (interviews !== undefined) return interviews;
+    const assessments = this.assessments.handle(method, path, body);
+    if (assessments !== undefined) return assessments;
     const minigames = this.minigames.handle(method, path, q, body);
     if (minigames !== undefined) return minigames;
 
