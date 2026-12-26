@@ -14,6 +14,8 @@ test('a starred problem is found again, and its note is saved on leaving the box
   await expect(library.getByRole('listitem').getByRole('link')).toHaveCount(1);
   await expect(page).toHaveURL(/starred=1/);
   await shoot(page, 'marks-library');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await shoot(page, 'marks-library', { fullPage: true });
   await page.reload();
   await expect(library.getByRole('listitem').getByRole('link')).toHaveCount(1);
 
@@ -21,8 +23,12 @@ test('a starred problem is found again, and its note is saved on leaving the box
   await expect(page.getByRole('button', { name: 'Star' })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Add a note' }).click();
   await note(page).fill('Forgot the empty case');
+  await shoot(page, 'marks-problem', { fullPage: true });
+  await page.setViewportSize({ width: 1440, height: 900 });
   await shoot(page, 'marks-problem');
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('link', { name: 'Problems', exact: true }).click();
+  await expect(page).toHaveURL(/view=problems/);
   await expect
     .poll(() => b.marks.problem.marks)
     .toEqual([{ id: 'two-sum', starred: true, note: 'Forgot the empty case' }]);
@@ -55,4 +61,6 @@ test('a question’s note shows beside its answer, not before', async ({ page })
   await expect(page.getByTestId('bank-counter')).toHaveText('Question 1 of 1');
   await expect.poll(() => b.marks.question.marks[0]?.starred).toBe(false);
   await shoot(page, 'marks-question');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await shoot(page, 'marks-question', { fullPage: true });
 });

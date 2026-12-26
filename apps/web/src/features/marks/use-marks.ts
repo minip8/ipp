@@ -19,7 +19,13 @@ const withMark = (marks: Marks, mark: Mark): Marks => ({
 
 /** The user's stars and notes on every problem, or on every quiz question. */
 export function useMarks(kind: MarkKind, enabled = true) {
-  const query = useQuery({ queryKey: qk.marks(kind), queryFn: () => api.marks(kind), enabled });
+  const query = useQuery({
+    queryKey: qk.marks(kind),
+    queryFn: () => api.marks(kind),
+    // The parts of a page that show them appear one after the other. No longer: an interview hides notes.
+    staleTime: 5_000,
+    enabled,
+  });
   const starred = useMemo(
     () => query.data && new Set(query.data.marks.filter((m) => m.starred).map((m) => m.id)),
     [query.data],
