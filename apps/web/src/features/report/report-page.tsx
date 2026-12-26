@@ -39,7 +39,9 @@ import { ApiRequestError, api, errorMessage } from '@/lib/api';
 import { hasNothingToShow, qk, useMe } from '@/lib/queries';
 import { interviewsHref, practiceHref, problemHref } from '@/lib/track';
 import { useTrack } from '@/lib/track-hooks';
+import { CopyReport } from './copy-report';
 import { Player } from './player';
+import { PractiseNext } from './practise-next';
 import { Assessment, ProblemsUsed, QuantStatsStrip, StatsStrip } from './scorecard';
 
 const QuantReview = dynamic(() => import('./quant-review').then((m) => m.QuantReview), {
@@ -71,7 +73,7 @@ function BackLink({
   return (
     <Link
       href={staged ? `/interviews/${interview.id}` : solo ? SOLO_HISTORY : interviewsHref(track)}
-      className="inline-flex max-w-full items-center gap-1 text-sm text-fg-muted hover:text-fg"
+      className="inline-flex max-w-full items-center gap-1 text-sm text-fg-muted hover:text-fg print:hidden"
     >
       <ArrowLeftIcon className="size-3.5 shrink-0" aria-hidden />{' '}
       <span className="truncate">
@@ -171,6 +173,10 @@ export function ReportPage({ id }: { id: string }) {
     enabled: ended,
     staleTime: Number.POSITIVE_INFINITY,
   });
+
+  const next = pad.data && report.data && (
+    <PractiseNext pad={pad.data} report={report.data} track={track} />
+  );
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
@@ -273,12 +279,13 @@ export function ReportPage({ id }: { id: string }) {
                 <time dateTime={pad.data.pad.startedAt}>{formatDate(pad.data.pad.startedAt)}</time>
               </p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 print:hidden">
               {target && (
                 <Button variant="danger-ghost" size="sm" onClick={() => setConfirming(true)}>
                   <Trash2Icon /> {deleteCopy(target).action}
                 </Button>
               )}
+              {ended && report.data && <CopyReport pad={pad.data} report={report.data} />}
               {ended ? (
                 <Button asChild size="sm">
                   <Link href={`/pads/${id}`}>
@@ -349,9 +356,10 @@ export function ReportPage({ id }: { id: string }) {
                       pad={pad.data}
                       dimensions={QUANT_REPORT_DIMENSIONS}
                       Text={LazyMathMarkdown}
+                      next={next}
                     />
                   ) : (
-                    <Assessment report={report.data} pad={pad.data} />
+                    <Assessment report={report.data} pad={pad.data} next={next} />
                   )}
                   {report.data.quant && (
                     <QuantReview
@@ -363,7 +371,7 @@ export function ReportPage({ id }: { id: string }) {
                 </>
               )}
               {isRoomHost && (
-                <Card aria-labelledby="host-notes-heading">
+                <Card aria-labelledby="host-notes-heading" className="print:hidden">
                   <CardHeader>
                     <CardTitle id="host-notes-heading">Your notes</CardTitle>
                   </CardHeader>

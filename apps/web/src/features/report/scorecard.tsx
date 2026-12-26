@@ -645,9 +645,12 @@ export function Assessment({
   pad,
   dimensions = REPORT_DIMENSIONS,
   Text = Markdown,
+  next,
 }: {
   report: Report;
   pad: PadDetail;
+  /** What to do next, under "To work on" or, with no assessment, in its place. */
+  next?: ReactNode;
   dimensions?: readonly ReportDimension[];
   Text?: ItemText;
 }) {
@@ -660,7 +663,15 @@ export function Assessment({
     );
   }
   const a = report.assessment;
-  if (!a) return <NoAssessment report={report} pad={pad} />;
+  if (!a)
+    return (
+      <>
+        <div className="print:hidden">
+          <NoAssessment report={report} pad={pad} />
+        </div>
+        {next}
+      </>
+    );
   const scores = dimensions.flatMap((d) => {
     const s = a.scores.find((x) => x.dimension === d);
     return s ? [{ ...s, dimension: d }] : [];
@@ -692,6 +703,7 @@ export function Assessment({
       <div className="space-y-4">
         <ListBlock title="Strengths" items={a.strengths} kind="plus" Text={Text} />
         <ListBlock title="To work on" items={a.improvements} kind="minus" Text={Text} />
+        {next}
       </div>
     </div>
   );

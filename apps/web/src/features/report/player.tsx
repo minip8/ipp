@@ -18,6 +18,7 @@ import {
   useState,
 } from 'react';
 import { CodeBlock } from '@/components/code-block';
+import { CopyButton } from '@/components/copy-button';
 import { LANG_LABEL, toneIcon } from '@/components/domain';
 import { EmptyState } from '@/components/states';
 import { Button } from '@/components/ui/button';
@@ -421,28 +422,42 @@ export function Player({
 
   const elapsed = (t - span.start) / 1000;
   const total = (span.end - span.start) / 1000;
+  const copy = (
+    <CopyButton
+      iconOnly
+      size="icon-sm"
+      variant="ghost"
+      className="print:hidden"
+      label={quant ? 'Copy the scratchpad' : view === 'notes' ? 'Copy the notes' : 'Copy the code'}
+      disabled={!code.trim()}
+      text={() => code}
+    />
+  );
 
   return (
     <section
       aria-labelledby="playback-heading"
       onKeyDown={onKeyDown}
-      className="overflow-hidden rounded-lg border border-border bg-surface"
+      className="overflow-hidden rounded-lg border border-border bg-surface print:overflow-visible"
     >
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-2.5">
         <h2 id="playback-heading" className="text-sm font-semibold">
           Playback
         </h2>
-        <Legend room={detail.pad.kind === 'room'} quant={quant} />
+        <div className="print:hidden">
+          <Legend room={detail.pad.kind === 'room'} quant={quant} />
+        </div>
       </div>
 
       <div className="grid lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="min-w-0 border-border lg:col-start-1 lg:row-start-1 lg:border-r">
           {quant ? (
             <div className="flex min-h-11 items-center border-b border-border px-3 py-2 sm:px-4">
-              <h3 className="text-sm font-medium">Scratchpad</h3>
+              <h3 className="mr-auto text-sm font-medium">Scratchpad</h3>
+              {copy}
             </div>
           ) : (
-            <div className="flex min-h-11 flex-wrap items-center gap-x-4 gap-y-2 border-b border-border px-3 py-2 sm:px-4">
+            <div className="flex min-h-11 flex-wrap items-center gap-x-4 gap-y-2 border-b border-border px-3 py-2 sm:px-4 print:hidden">
               <Segmented
                 aria-label="Buffer"
                 size="sm"
@@ -470,10 +485,11 @@ export function Player({
                   }}
                 />
               </label>
+              {copy}
             </div>
           )}
           <div
-            className="stable-gutter h-[360px] overflow-auto bg-editor sm:h-[460px]"
+            className="stable-gutter h-[360px] overflow-auto bg-editor sm:h-[460px] print:h-auto print:overflow-visible print:[&_.line]:whitespace-pre-wrap print:[&_pre]:whitespace-pre-wrap"
             data-testid="playback-code"
           >
             {code.trim() ? (
@@ -516,7 +532,7 @@ export function Player({
           ) : (
             <ol
               aria-labelledby="transcript-heading"
-              className="h-[360px] space-y-2.5 overflow-y-auto py-3 pr-3 pl-6 sm:h-[460px]"
+              className="h-[360px] space-y-2.5 overflow-y-auto py-3 pr-3 pl-6 sm:h-[460px] print:h-auto print:overflow-visible"
             >
               {items.map((item, i) => (
                 <TranscriptRow
@@ -542,7 +558,7 @@ export function Player({
           )}
         </div>
 
-        <div className="order-2 border-t border-border bg-surface-2/40 px-3 pt-2 pb-3 lg:order-none lg:col-span-2 lg:row-start-2">
+        <div className="order-2 border-t border-border bg-surface-2/40 px-3 pt-2 pb-3 lg:order-none lg:col-span-2 lg:row-start-2 print:hidden">
           <Timeline
             span={span}
             t={t}
