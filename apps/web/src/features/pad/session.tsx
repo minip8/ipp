@@ -130,6 +130,7 @@ function refusalOf(e: unknown): RunRefusal {
       return {
         title: 'A run is already in progress',
         description: 'Wait for it to finish, then try again.',
+        retryAfter: e.retryAfter,
       };
     if (e.isRateLimited)
       return {
@@ -137,7 +138,7 @@ function refusalOf(e: unknown): RunRefusal {
         description: e.retryAfter
           ? `You can run code again in ${formatRetry(e.retryAfter)}.`
           : e.message,
-        retryAfter: e.retryAfter ?? undefined,
+        retryAfter: e.retryAfter,
       };
     if (e.code === 'queue_unavailable')
       return {
@@ -355,6 +356,7 @@ export function PadSessionProvider({
         return refuse({
           title: 'A run is already in progress',
           description: 'Wait for it to finish, then try again.',
+          retryAfter: 2,
         });
       askingRef.current = true;
       setAsking(mode);

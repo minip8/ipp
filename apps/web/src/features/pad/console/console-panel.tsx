@@ -158,6 +158,9 @@ function CustomTestsTab({
   // By field id. A field is not wrong before the user has been in it, or has tried to run.
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
   const check = (ids: string[]) => setChecked((was) => new Set([...was, ...ids]));
+  /** The calls of a test have moved up, or take other arguments. */
+  const uncheck = (d: DraftTest) =>
+    setChecked((was) => new Set([...was].filter((id) => !id.startsWith(`${d.id}-`))));
   const run = () => {
     const wrong = drafts.flatMap((d, i) =>
       (compiled.results[i]?.errors ?? []).map((e) => `${d.id}-${e.path}`),
@@ -278,6 +281,7 @@ function CustomTestsTab({
                             disabled={readOnly}
                             onChange={(e) => {
                               const nm = sig.methods.find((x) => x.name === e.target.value);
+                              uncheck(d);
                               editCall(ci, {
                                 method: e.target.value,
                                 args: (nm?.params ?? []).map(() => ''),
@@ -301,9 +305,10 @@ function CustomTestsTab({
                             className="ml-auto"
                             aria-label={`Remove call ${ci + 1}`}
                             disabled={d.calls.length <= 1 || readOnly}
-                            onClick={() =>
-                              update(i, { ...d, calls: d.calls.filter((_, k) => k !== ci) })
-                            }
+                            onClick={() => {
+                              uncheck(d);
+                              update(i, { ...d, calls: d.calls.filter((_, k) => k !== ci) });
+                            }}
                           >
                             <Trash2Icon />
                           </Button>

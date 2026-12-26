@@ -138,7 +138,7 @@ const MESSAGES = {
     'Sorry, I lost my train of thought there for a second (connection hiccup). Could you say that again?',
   refused: "Let's keep our focus on the problem. Where are you with it right now?",
   budget: (reason: string) =>
-    `I've hit the AI usage limit for now (${reason}), so I'll stay quiet for now. The editor, runs and tests all keep working.`,
+    `I've hit the AI usage limit (${reason}), so I'll stay quiet for now. The editor, runs and tests all keep working.`,
   keyRejected: (provider: AiProvider) =>
     `${AI_PROVIDERS[provider].label} rejected the API key this pad runs on (it may have been revoked, run out of credit or hit its spend limit), so I'll stay quiet for now. The pad owner can update it under **AI key** in the account menu, and I'll pick up again as soon as they do.`,
   rateLimited: (provider: AiProvider) =>
