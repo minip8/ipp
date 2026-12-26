@@ -299,6 +299,8 @@ export function Workspace() {
   const chatPanel = useSidePanel();
   const consolePanel = useRef<PanelImperativeHandle>(null);
   const [view, setView] = useState<'code' | 'board'>('code');
+  // Kept from its first use on, with its zoom, tool and undo history.
+  const [boardOpened, setBoardOpened] = useState(false);
   const [dialog, setDialog] = useState<
     null | 'settings' | 'shortcuts' | 'end' | 'reset' | 'problem' | 'share'
   >(null);
@@ -477,7 +479,10 @@ export function Workspace() {
             type="button"
             role="tab"
             aria-selected={view === 'board'}
-            onClick={() => setView('board')}
+            onClick={() => {
+              setView('board');
+              setBoardOpened(true);
+            }}
             className={viewTab('board')}
           >
             <PenToolIcon className={compact ? 'size-4' : 'size-3.5'} aria-hidden />{' '}
@@ -549,9 +554,9 @@ export function Workspace() {
           nameOf={(id) => state.members.find((m) => m.userId === id)?.name}
           compact={compact}
         />
-        {view === 'board' && (
-          <div className="absolute inset-0">
-            <Whiteboard active />
+        {boardOpened && (
+          <div className="absolute inset-0" hidden={view !== 'board'}>
+            <Whiteboard active={view === 'board'} />
           </div>
         )}
       </div>

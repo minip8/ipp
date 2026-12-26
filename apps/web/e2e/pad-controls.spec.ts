@@ -267,3 +267,86 @@ test('panels dragged shut have a button that brings them back, with the unread c
   await page.getByRole('tab', { name: /Custom tests/ }).click();
   await expect(customTests).toBeInViewport({ ratio: 1 });
 });
+
+test('a drawing can be changed after it is drawn, and the board stays as it was left', async ({
+  page,
+}) => {
+  await openPad(page);
+  const tab = (name: RegExp) => page.getByRole('tab', { name });
+  await tab(/Whiteboard/).click();
+  const board = page.getByRole('img', { name: /^Whiteboard with/ });
+  await expect(page.getByText('cannot see drawings')).toBeVisible();
+  // The letters work at once, without a click on the board.
+  await page.keyboard.press('r');
+  await expect(page.getByRole('button', { name: 'Rectangle' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  const at = await board.boundingBox();
+  if (!at) throw new Error('no board');
+  const [x, y] = [at.x + 200, at.y + 160];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 120, y + 80, { steps: 4 });
+  await page.mouse.up();
+  await page.keyboard.press('v');
+  await page.mouse.click(x, y + 40);
+  await page.getByRole('radio', { name: 'Red' }).click();
+  const rect = board.locator('g rect[rx="4"]').first();
+  await expect(rect).toHaveAttribute('stroke', 'var(--bad)');
+
+  await page.keyboard.press('t');
+  await page.mouse.click(x + 200, y);
+  await page.getByLabel('Text', { exact: true }).fill('lft');
+  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Select and move' }).click();
+  await page.mouse.dblclick(x + 206, y);
+  await expect(page.getByLabel('Text', { exact: true })).toHaveValue('lft');
+  await page.getByLabel('Text', { exact: true }).fill('left');
+  await shoot(page, 'board-edit');
+  await page.keyboard.press('Enter');
+  await expect(board.getByText('left', { exact: true })).toBeVisible();
+  await expect(board).toHaveAccessibleName('Whiteboard with 2 shapes');
+
+  const kept = await board.evaluate((el) => {
+    const e = new WheelEvent('wheel', { deltaY: -100, ctrlKey: true, cancelable: true });
+    el.dispatchEvent(e);
+    return e.defaultPrevented;
+  });
+  expect(kept).toBe(true);
+  await expect(page.getByRole('button', { name: 'Reset zoom' })).toHaveText('110%');
+  await tab(/main\.cpp/).click();
+  await tab(/Whiteboard/).click();
+  await expect(page.getByRole('button', { name: 'Reset zoom' })).toHaveText('110%');
+  await page.keyboard.press('ControlOrMeta+Z');
+  await expect(board.getByText('lft', { exact: true })).toBeVisible();
+});
+
+test.describe('with a phone keyboard open', () => {
+  test.use({ viewport: PHONE, hasTouch: true });
+  test('a row of keys indents, types brackets and undoes', async ({ page }) => {
+    await openPad(page);
+    await code(page).click();
+    await page.keyboard.press('ControlOrMeta+End');
+    await expect(page.getByRole('toolbar', { name: 'Run' })).toBeVisible();
+    await page.evaluate(() => {
+      const vv = window.visualViewport;
+      if (!vv) throw new Error('no visual viewport');
+      Object.defineProperty(vv, 'height', { configurable: true, value: 500 });
+      vv.dispatchEvent(new Event('resize'));
+    });
+    const keys = page.getByRole('toolbar', { name: 'Editor keys' });
+    await expect(keys).toBeVisible();
+    await expect(page.getByRole('toolbar', { name: 'Run' })).toHaveCount(0);
+    const mark = `keys_${Date.now()}`;
+    await page.keyboard.press('Enter');
+    await keys.getByRole('button', { name: 'Tab' }).tap();
+    await page.keyboard.type(mark);
+    await keys.getByRole('button', { name: '[', exact: true }).tap();
+    await page.keyboard.type('0');
+    await expect(code(page)).toContainText(new RegExp(`\\s{4}${mark}\\[0\\]`));
+    await shoot(page, 'editor-keys');
+    for (let i = 0; i < 6; i++) await keys.getByRole('button', { name: 'Undo' }).tap();
+    await expect(code(page)).not.toContainText(mark);
+  });
+});
