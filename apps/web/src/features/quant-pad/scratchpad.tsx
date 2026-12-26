@@ -60,13 +60,18 @@ export function Scratchpad({
 }) {
   const { readOnly } = usePad();
   const [tab, setTab] = useState<Tab>('scratch');
+  // Kept from its first use on, with its zoom, tool and undo history.
+  const [boardOpened, setBoardOpened] = useState(false);
   const unseen = useUnseenWork(shown ? tab : null);
   const any = unseen.scratch || unseen.board;
   useEffect(() => onUnseen(any), [any, onUnseen]);
   return (
     <Tabs
       value={tab}
-      onValueChange={(v) => setTab(v as 'scratch' | 'board')}
+      onValueChange={(v) => {
+        setTab(v as Tab);
+        if (v === 'board') setBoardOpened(true);
+      }}
       className={cn('flex h-full flex-col bg-surface', className)}
     >
       <TabsList
@@ -99,9 +104,14 @@ export function Scratchpad({
           className="px-5 py-4 text-[14px] leading-6 max-lg:px-4"
         />
       </TabsContent>
-      <TabsContent value="board" className="relative min-h-0 flex-1 focus-visible:outline-none">
+      <TabsContent
+        value="board"
+        className="relative min-h-0 flex-1 focus-visible:outline-none"
+        forceMount
+        hidden={tab !== 'board'}
+      >
         <div className="absolute inset-0">
-          <Whiteboard active />
+          {boardOpened && <Whiteboard active={tab === 'board'} />}
         </div>
       </TabsContent>
     </Tabs>

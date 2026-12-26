@@ -11,6 +11,7 @@ import { hasNothingToShow, qk, useMe } from '@/lib/queries';
 import { tabHref } from '@/lib/track';
 import { useTrack } from '@/lib/track-hooks';
 import { PadSkeleton } from './pad-skeleton';
+import { usePadTitle } from './pad-title';
 import { PadSessionProvider } from './session';
 import { Workspace } from './workspace';
 
@@ -23,6 +24,11 @@ const QuantWorkspace = dynamic(
   () => import('@/features/quant-pad/quant-workspace').then((m) => m.QuantWorkspace),
   { ssr: false, loading: () => <PadSkeleton /> },
 );
+
+function PadTitle() {
+  usePadTitle();
+  return null;
+}
 
 function PadLoader({ id }: { id: string }) {
   const me = useMe();
@@ -68,6 +74,7 @@ function PadLoader({ id }: { id: string }) {
   }
   return (
     <PadSessionProvider key={id} detail={q.data} me={me.data}>
+      <PadTitle />
       {q.data.pad.format === 'quant' ? <QuantWorkspace /> : <Workspace />}
     </PadSessionProvider>
   );

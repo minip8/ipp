@@ -31,6 +31,8 @@ export const RoomSidePanel = forwardRef<
 >(function RoomSidePanel({ className, review, Text, empty, notes }, ref) {
   const { isHost, state, me } = usePad();
   const chat = useRef<ChatHandle>(null);
+  const ownNotes = useRef<NotesHandle>(null);
+  const notesRef = notes ?? ownNotes;
   const [tab, setTab] = useState('chat');
   const [unread, setUnread] = useState(0);
   const [notesFailed, setNotesFailed] = useState(false);
@@ -97,7 +99,7 @@ export const RoomSidePanel = forwardRef<
         hidden={tab !== 'notes'}
         className="min-h-0 flex-1 focus-visible:outline-none"
       >
-        <PrivateNotes padId={state.pad.id} handle={notes} onFailed={setNotesFailed} />
+        <PrivateNotes padId={state.pad.id} handle={notesRef} onFailed={setNotesFailed} />
       </TabsContent>
       <TabsContent
         value="review"
@@ -105,7 +107,7 @@ export const RoomSidePanel = forwardRef<
         hidden={tab !== 'review'}
         className="min-h-0 flex-1 focus-visible:outline-none"
       >
-        {review ?? <SecondOpinion />}
+        {review ?? <SecondOpinion notes={notesRef} />}
       </TabsContent>
     </Tabs>
   );

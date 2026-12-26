@@ -74,7 +74,7 @@ async function counts(ctx: Ctx, userId: string, offsetMin: number, since: Date) 
         from interviews where owner_id = ${userId} and started_at >= ${from}
       union all
       select 'interview', null, false, pads.started_at
-        from pads join pad_members m on m.pad_id = pads.id and m.user_id = ${userId}
+        from pads join pad_members m on m.pad_id = pads.id and m.user_id = ${userId} and m.role <> 'observer'
         where pads.started_at >= ${from} and pads.interview_id is null and not pads.clock_waiting
           and not ${soloPad(ctx)}
       union all

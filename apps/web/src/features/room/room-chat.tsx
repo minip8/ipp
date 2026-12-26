@@ -52,7 +52,7 @@ export const RoomChat = forwardRef<
     empty?: { host: string; candidate: string };
   }
 >(function RoomChat({ className, bare, Text = Markdown, empty }, ref) {
-  const { state, me, isHost, sendChat, readOnly, socketStatus } = usePad();
+  const { state, me, isHost, isObserver, sendChat, ended, socketStatus } = usePad();
   const input = useRef<HTMLTextAreaElement>(null);
   const items = useMemo(() => chatItems(state), [state]);
 
@@ -128,10 +128,16 @@ export const RoomChat = forwardRef<
         <NewMessagesButton unseen={unseen} onClick={toBottom} />
       </div>
 
-      {!readOnly && (
+      {!ended && (
         <ChatComposer
           input={input}
-          placeholder={isHost ? 'Message your candidate…' : 'Message your interviewer…'}
+          placeholder={
+            isHost
+              ? 'Message your candidate…'
+              : isObserver
+                ? 'Message the room…'
+                : 'Message your interviewer…'
+          }
           onSend={(text) => {
             sendChat(text);
             toBottom();

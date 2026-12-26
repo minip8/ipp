@@ -3,7 +3,7 @@ import { memo } from 'react';
 import ReactMarkdown, { type Components, type Options } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { cn } from '@/lib/utils';
-import { CodeBlock } from './code-block';
+import { MarkdownCode } from './code-block';
 
 /**
  * Markdown without raw HTML (react-markdown ignores HTML unless rehype-raw is added, and we never
@@ -24,7 +24,7 @@ export const markdownComponents: Components = {
     const text = String(children ?? '');
     const isBlock = Boolean(match) || text.includes('\n');
     if (!isBlock) return <code {...rest}>{children}</code>;
-    return <CodeBlock code={text.replace(/\n$/, '')} language={match?.[1]} />;
+    return <MarkdownCode code={text.replace(/\n$/, '')} language={match?.[1]} />;
   },
   table: ({ children }) => (
     <div className="table-scroll">

@@ -25,7 +25,7 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { toast } from 'sonner';
-import { runsForProblem } from '@/features/room/logic';
+import { languageNews, runsForProblem } from '@/features/room/logic';
 import { ApiRequestError, api, errorMessage, formatRetry } from '@/lib/api';
 import { wsBaseUrl } from '@/lib/env';
 import { qk } from '@/lib/queries';
@@ -40,6 +40,7 @@ import {
   saveStateOf,
 } from './collab';
 import { loadRunInputs, saveRunInputs } from './console/kept';
+import type { PresenceUser } from './editor/binding';
 import { PadSocket, SocketRefused, type SocketStatus } from './socket';
 import { activeRun, initPadState, type PadState, padReducer } from './state';
 
@@ -55,7 +56,11 @@ type PadSession = {
   socketRetryInMs: number | null;
   collabStatus: CollabStatus;
   synced: boolean;
+  /** The interview is over, or the viewer only watches it. */
   readOnly: boolean;
+  ended: boolean;
+  /** Watches and chats: see `PadMember.observer`. */
+  isObserver: boolean;
   running: Run | undefined;
   /** Custom test inputs sent with each custom run (the Run itself does not echo them). */
   runInputs: Map<string, CustomTest[]>;
@@ -80,6 +85,7 @@ type PadSession = {
   changeProblem: (problemSlug: string | null) => Promise<boolean>;
   removeMember: (userId: string) => Promise<boolean>;
   replaceInvite: () => Promise<boolean>;
+  inviteObservers: () => Promise<boolean>;
   changeClock: (change: RoomClockRequest) => Promise<void>;
   extendPad: () => Promise<void>;
   rename: (title: string) => Promise<boolean>;
@@ -198,7 +204,11 @@ export function PadSessionProvider({
     const s = new PadSocket({
       url: (ticket) => `${wsBaseUrl()}/ws/pads/${padId}?ticket=${encodeURIComponent(ticket)}`,
       getTicket,
-      onEvent: (event) => dispatch({ type: 'event', event }),
+      onEvent: (event) => {
+        const news = languageNews(stateRef.current, event);
+        if (news) toast.message(news, { id: 'language-news', position: 'top-center' });
+        dispatch({ type: 'event', event });
+      },
       onStatus: (st, d) => {
         setSocketStatus(st);
         setSocketRetryInMs(d?.retryInMs ?? null);
@@ -226,7 +236,6 @@ export function PadSessionProvider({
     const c = createCollab({
       padId,
       getTicket,
-      user: { name: me.name, color: colorFor(me.id), userId: me.id },
       onStatus: setCollabStatus,
       onSynced: setSynced,
       isRefused: isFatalTicketError,
@@ -237,7 +246,18 @@ export function PadSessionProvider({
       setCollab(null);
       setSynced(false);
     };
-  }, [padId, getTicket, me.id, me.name]);
+  }, [padId, getTicket]);
+
+  // Apart from the connection: a guest may change their name in another tab, and a new document
+  // would drop what was typed here and not saved yet.
+  const myName = state.members.find((m) => m.userId === me.id)?.name ?? me.name;
+  useEffect(() => {
+    collab?.provider.setAwarenessField('user', {
+      name: myName,
+      color: colorFor(me.id),
+      userId: me.id,
+    } satisfies PresenceUser);
+  }, [collab, myName, me.id]);
 
   const echoTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>()).current;
   const awaitEcho = useCallback(
@@ -493,6 +513,16 @@ export function PadSessionProvider({
     }
   }, [padId]);
 
+  const inviteObservers = useCallback(async () => {
+    try {
+      dispatch({ type: 'pad.set', pad: (await api.observerLink(padId)).pad });
+      return true;
+    } catch (e) {
+      toast.error('Could not make the link', { description: errorMessage(e) });
+      return false;
+    }
+  }, [padId]);
+
   const changeClock = useCallback(
     async (change: RoomClockRequest) => {
       try {
@@ -590,7 +620,9 @@ export function PadSessionProvider({
     wasSignedOut.current = signedOut;
   }, [signedOut, reconnect]);
 
-  const readOnly = state.pad.status === 'ended';
+  const ended = state.pad.status === 'ended';
+  const isObserver = detail.observer === true;
+  const readOnly = ended || isObserver;
   useEffect(() => {
     if (!collab || readOnly) return;
     const warn = (e: BeforeUnloadEvent) => {
@@ -621,6 +653,8 @@ export function PadSessionProvider({
       collabStatus,
       synced,
       readOnly,
+      ended,
+      isObserver,
       running,
       runInputs,
       selectedRunId,
@@ -641,6 +675,7 @@ export function PadSessionProvider({
       changeProblem,
       removeMember,
       replaceInvite,
+      inviteObservers,
       changeClock,
       extendPad,
       rename,
@@ -662,6 +697,8 @@ export function PadSessionProvider({
       collabStatus,
       synced,
       readOnly,
+      ended,
+      isObserver,
       running,
       selectedRunId,
       asking,
@@ -679,6 +716,7 @@ export function PadSessionProvider({
       changeProblem,
       removeMember,
       replaceInvite,
+      inviteObservers,
       changeClock,
       extendPad,
       rename,

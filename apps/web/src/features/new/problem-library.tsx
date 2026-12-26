@@ -400,7 +400,16 @@ export function RestrictionBadge({ p }: { p: ProblemSummary }) {
   );
 }
 
-export function ProblemPreview({ slug, unavailable }: { slug: string; unavailable: string }) {
+export function ProblemPreview({
+  slug,
+  unavailable,
+  whole = false,
+}: {
+  slug: string;
+  unavailable: string;
+  /** The statement to its end; otherwise its beginning. */
+  whole?: boolean;
+}) {
   const q = useQuery({ queryKey: qk.problem(slug), queryFn: () => api.problem(slug) });
   if (q.isPending)
     return (
@@ -411,6 +420,7 @@ export function ProblemPreview({ slug, unavailable }: { slug: string; unavailabl
       </div>
     );
   if (hasNothingToShow(q)) return <p className="text-sm text-fg-muted">{unavailable}</p>;
+  if (whole) return <Markdown className="text-sm">{q.data.statement}</Markdown>;
   return (
     <div className="relative max-h-56 overflow-hidden">
       <Markdown className="text-sm">{q.data.statement}</Markdown>

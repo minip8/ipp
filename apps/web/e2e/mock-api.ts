@@ -407,7 +407,10 @@ export class MockBackend {
 
   private padByToken(token: string): PadDetail | undefined {
     return [...this.pads.values()].find(
-      (p) => p.pad.shareToken === token || this.tokens.get(token) === p.pad.id,
+      (p) =>
+        p.pad.shareToken === token ||
+        p.pad.observerToken === token ||
+        this.tokens.get(token) === p.pad.id,
     );
   }
 
@@ -913,6 +916,7 @@ export class MockBackend {
           const view: HostView = {
             problem: pad.pad.problemSlug ? (HOST_VIEWS[pad.pad.problemSlug] ?? null) : null,
             ...this.notesOf(id),
+            used: ['two-sum'],
             round: null,
           };
           return view;
@@ -937,6 +941,10 @@ export class MockBackend {
           return pad.feedback;
         }
         if (rest === '/host/invite' && method === 'POST') return this.newLink(pad);
+        if (rest === '/host/observers' && method === 'POST') {
+          pad.pad = { ...pad.pad, observerToken: pad.pad.observerToken ?? 'room_watch' };
+          return { pad: pad.pad, members: pad.members };
+        }
         const removed = /^\/host\/members\/(.+)$/.exec(rest)?.[1];
         if (removed && method === 'DELETE') {
           const userId = decodeURIComponent(removed);

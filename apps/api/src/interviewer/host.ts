@@ -385,7 +385,7 @@ export class InterviewerHost {
       db
         .select()
         .from(messages)
-        .where(eq(messages.padId, padId))
+        .where(and(eq(messages.padId, padId), eq(messages.observer, false)))
         .orderBy(desc(messages.createdAt))
         .limit(TRANSCRIPT_LIMIT),
       db.select().from(runs).where(eq(runs.padId, padId)).orderBy(desc(runs.createdAt)).limit(10),
@@ -580,7 +580,7 @@ export class InterviewerHost {
       db
         .select()
         .from(messages)
-        .where(eq(messages.padId, padId))
+        .where(and(eq(messages.padId, padId), eq(messages.observer, false)))
         .orderBy(desc(messages.createdAt))
         .limit(TRANSCRIPT_LIMIT),
     ]);

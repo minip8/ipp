@@ -12,7 +12,7 @@
  *  - raises code_changed at most once per codeChangedMinGapMs per pad
  *  - socket guard: one document per socket, a byte cap and a deadline before authentication
  *    (Hocuspocus queues unauthenticated messages without bound), a per-pad cap on accumulated
- *    update bytes, and awareness `user` must be the authenticated user
+ *    update bytes, and awareness `user` must carry the authenticated user's id
  */
 import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
@@ -24,7 +24,7 @@ import {
   type StarterSource,
   YDOC,
 } from '@ipp/contracts';
-import { padDocs, padMembers, pads, padUpdates, problems, user } from '@ipp/db';
+import { padDocs, padMembers, pads, padUpdates, problems } from '@ipp/db';
 import { and, eq, max, sql } from '@ipp/db/orm';
 import { type RawData, WebSocketServer } from 'ws';
 import * as Y from 'yjs';
@@ -63,19 +63,18 @@ const refuse = (code: number, reason: string) => Object.assign(new Error(reason)
 interface SocketGuard {
   authenticated: boolean;
   userId: string | null;
-  userName: string | null;
 }
 
 /**
- * Awareness may carry `user` only as the authenticated user, so presence (names on cursors)
- * cannot be spoofed. Providers also echo other clients' states back; an echo is recognised by a
+ * Awareness may carry `user` only under the authenticated user's id. The name beside it is not
+ * checked: a guest may rename themselves in another tab, and refusing the old name would cut this
+ * one off for good. Browsers show the name from the pad's member list instead. Providers also echo other clients' states back; an echo is recognised by a
  * clock the server has already seen for that client and is not checked.
  */
 function awarenessAllowed(
   entries: AwarenessEntry[],
   knownClock: (clientID: number) => number | undefined,
   userId: string,
-  userName: string,
 ): boolean {
   for (const { clientID, clock, state } of entries) {
     if (state === null) continue;
@@ -85,8 +84,7 @@ function awarenessAllowed(
     const u = (state as { user?: unknown }).user;
     if (u === undefined) continue;
     if (typeof u !== 'object' || u === null) return false;
-    const { userId: id, name } = u as { userId?: unknown; name?: unknown };
-    if (id !== userId || name !== userName) return false;
+    if ((u as { userId?: unknown }).userId !== userId) return false;
   }
   return true;
 }
@@ -156,7 +154,7 @@ export class Collab {
         const claims = await ctx.tickets.redeem(token);
         if (!padId || !claims || claims.padId !== padId) throw denied('unauthorized');
         const [row] = await ctx.db
-          .select({ status: pads.status })
+          .select({ status: pads.status, role: padMembers.role })
           .from(pads)
           .innerJoin(
             padMembers,
@@ -164,16 +162,11 @@ export class Collab {
           )
           .where(eq(pads.id, padId));
         if (!row) throw denied('forbidden');
-        connectionConfig.readOnly = row.status !== 'active';
-        const [u] = await ctx.db
-          .select({ name: user.name })
-          .from(user)
-          .where(eq(user.id, claims.userId));
+        connectionConfig.readOnly = row.status !== 'active' || row.role === 'observer';
         const guard = context.guard as SocketGuard | undefined;
         if (guard) {
           guard.authenticated = true;
           guard.userId = claims.userId;
-          guard.userName = u?.name ?? '';
         }
         return { userId: claims.userId, padId };
       },
@@ -202,7 +195,6 @@ export class Collab {
                 states,
                 (id) => document.awareness.meta.get(id)?.clock,
                 guard.userId,
-                guard.userName ?? '',
               ))
           )
             throw refuse(4403, 'awareness-identity');
@@ -256,7 +248,7 @@ export class Collab {
   handleUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer): void {
     this.wss.handleUpgrade(req, socket, head, (ws) => {
       const limits = this.ctx.config.limits.collab;
-      const guard: SocketGuard = { authenticated: false, userId: null, userName: null };
+      const guard: SocketGuard = { authenticated: false, userId: null };
       let documentName: string | null = null;
       let preAuthBytes = 0;
       const deadline = setTimeout(() => {

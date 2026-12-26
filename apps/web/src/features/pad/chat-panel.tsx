@@ -1,5 +1,5 @@
 'use client';
-import type { InterviewerPause, Message } from '@ipp/contracts';
+import { CAPS, type InterviewerPause, type Message } from '@ipp/contracts';
 import {
   AlertCircleIcon,
   BotOffIcon,
@@ -28,6 +28,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { CodeCopying } from '@/components/code-block';
 import { Markdown } from '@/components/markdown';
 import { Button } from '@/components/ui/button';
 import {
@@ -41,6 +42,7 @@ import {
 import { Kbd } from '@/components/ui/kbd';
 import {
   Menu,
+  MenuCheckboxItem,
   MenuContent,
   MenuItem,
   MenuLabel,
@@ -61,7 +63,7 @@ import { cn } from '@/lib/utils';
 import { ChatComposer, NewMessagesButton, useStickToBottom } from './chat-parts';
 import { questionNumber } from './questions';
 import { usePad } from './session';
-import { type ChatItem, chatItems, type PendingMessage } from './state';
+import { type ChatItem, chatItems, type PendingMessage, unansweredMessage } from './state';
 import { useVoice, type VoiceMode } from './voice/use-voice';
 
 export type ChatHandle = { focus(): void; toggleMic(): void };
@@ -236,7 +238,7 @@ function Thinking() {
   );
 }
 
-function Item({ item }: { item: ChatItem }) {
+function Item({ item, onSendAgain }: { item: ChatItem; onSendAgain?: () => void }) {
   const { me, retryPending } = usePad();
   const { Text, streamingText } = useContext(ChatCtx);
   if (item.kind === 'streaming')
@@ -272,13 +274,28 @@ function Item({ item }: { item: ChatItem }) {
       text={m.text}
       via={m.via}
       who={m.userId && m.userId !== me.id ? 'Collaborator' : undefined}
-      meta={formatTimeOfDay(m.createdAt)}
+      meta={
+        <>
+          {formatTimeOfDay(m.createdAt)}
+          {onSendAgain && (
+            <button
+              type="button"
+              onClick={onSendAgain}
+              className="touch-hit ml-1 inline-flex items-center gap-0.5 font-medium text-accent-text hover:underline"
+            >
+              <RotateCwIcon className="size-3" /> Send again
+            </button>
+          )}
+        </>
+      }
     />
   );
 }
 
 function VoiceBar({ voice }: { voice: ReturnType<typeof useVoice> }) {
   const push = voice.mode === 'push';
+  // Hands-free without headphones hears nothing while the interviewer speaks.
+  const waiting = voice.listening && voice.speaking && !push && !voice.headphones;
   return (
     <div className="border-t border-border bg-surface-2/60 px-3 py-2.5" data-testid="voice-bar">
       {!voice.supported.recognition ? (
@@ -318,20 +335,29 @@ function VoiceBar({ voice }: { voice: ReturnType<typeof useVoice> }) {
                 : 'border-border-strong bg-surface text-fg hover:bg-surface-3',
             )}
           >
-            {voice.listening && (
+            {voice.listening && !waiting && (
               <span className="absolute inset-0 animate-ping rounded-full bg-bad/30" aria-hidden />
             )}
             <MicIcon className="relative size-4.5" />
           </button>
           <div className="min-w-0 flex-1" aria-live="polite">
-            {voice.listening ? (
-              <p className="truncate text-sm text-fg">
-                {voice.interim || <span className="text-fg-muted">Listening…</span>}
-              </p>
+            {voice.listening && !waiting ? (
+              // Of a long answer the newest lines stay in view.
+              <div className="flex max-h-15 flex-col-reverse overflow-hidden text-sm text-fg">
+                {voice.interim || (
+                  <span className="text-fg-muted">
+                    Listening…{push && ' It is sent when you stop.'}
+                  </span>
+                )}
+              </div>
             ) : voice.speaking ? (
               <p className="flex items-center gap-1.5 text-sm text-fg-muted">
-                <Volume2Icon className="size-4 text-accent-text" aria-hidden /> Speaking. Start
-                talking to interrupt.
+                <Volume2Icon className="size-4 text-accent-text" aria-hidden /> Speaking.{' '}
+                {waiting
+                  ? 'Then it is your turn.'
+                  : push
+                    ? 'Hold the mic to interrupt.'
+                    : 'Start talking to interrupt.'}
               </p>
             ) : (
               <p className="text-sm text-fg-muted">
@@ -542,6 +568,7 @@ export const ChatPanel = forwardRef<ChatHandle, ChatPanelProps>(function ChatPan
   const input = useRef<HTMLTextAreaElement>(null);
   const items = useMemo(() => chatItems(state), [state]);
   const round = state.round;
+  const unanswered = readOnly || state.thinking ? null : unansweredMessage(items, state.me);
   const ctx = useMemo(
     () => ({ Text, streamingText, questionNumber: (id: string) => questionNumber(round, id) }),
     [Text, streamingText, round],
@@ -556,7 +583,11 @@ export const ChatPanel = forwardRef<ChatHandle, ChatPanelProps>(function ChatPan
     enabled: voiceOn,
     messages: state.messages,
     round,
-    onUtterance: (t) => sendChat(t, 'voice'),
+    onUtterance: (t) => {
+      if (readOnly) return;
+      for (let i = 0; i < t.length; i += CAPS.chatChars)
+        sendChat(t.slice(i, i + CAPS.chatChars), 'voice');
+    },
   });
 
   useImperativeHandle(ref, () => ({
@@ -651,6 +682,14 @@ export const ChatPanel = forwardRef<ChatHandle, ChatPanelProps>(function ChatPan
                   <MenuRadioItem value="push">Push to talk</MenuRadioItem>
                   <MenuRadioItem value="handsfree">Hands-free</MenuRadioItem>
                 </MenuRadioGroup>
+                {voice.mode === 'handsfree' && (
+                  <MenuCheckboxItem
+                    checked={voice.headphones}
+                    onCheckedChange={(on) => voice.setHeadphones(on === true)}
+                  >
+                    I use headphones, so I can interrupt
+                  </MenuCheckboxItem>
+                )}
                 <MenuSeparator />
                 <MenuLabel>Model</MenuLabel>
                 {state.role === 'owner' ? (
@@ -734,21 +773,28 @@ export const ChatPanel = forwardRef<ChatHandle, ChatPanelProps>(function ChatPan
             </div>
           ) : (
             <ChatCtx.Provider value={ctx}>
-              <div className="space-y-4">
-                {items.map((it) => (
-                  <Item
-                    key={
-                      it.kind === 'message'
-                        ? it.message.id
-                        : it.kind === 'streaming'
-                          ? it.id
-                          : it.pending.localId
-                    }
-                    item={it}
-                  />
-                ))}
-                {state.thinking && Object.keys(state.streaming).length === 0 && <Thinking />}
-              </div>
+              <CodeCopying value={true}>
+                <div className="space-y-4">
+                  {items.map((it) => (
+                    <Item
+                      onSendAgain={
+                        it.kind === 'message' && it.message.id === unanswered?.id
+                          ? () => sendChat(unanswered.text)
+                          : undefined
+                      }
+                      key={
+                        it.kind === 'message'
+                          ? it.message.id
+                          : it.kind === 'streaming'
+                            ? it.id
+                            : it.pending.localId
+                      }
+                      item={it}
+                    />
+                  ))}
+                  {state.thinking && Object.keys(state.streaming).length === 0 && <Thinking />}
+                </div>
+              </CodeCopying>
             </ChatCtx.Provider>
           )}
         </div>

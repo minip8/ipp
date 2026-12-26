@@ -21,10 +21,12 @@ import {
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { Tooltip } from '@/components/ui/tooltip';
+import { soloDetail } from '@/features/problem/logic';
 import { formatMs, plural } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { MODE_LABEL, runHeadline, TEST_VERDICT } from '@/lib/verdict';
 import { usePad } from '../session';
+import { useStage } from '../stage';
 import { describeTest } from '../tests-format';
 
 function OutputBlock({
@@ -342,10 +344,23 @@ function HiddenSummary({ tests }: { tests: Extract<PublicTestResult, { hidden: t
         })}
       </ul>
       <p className="mt-2 text-xs text-fg-muted">
-        Hidden test inputs are not shown. The verdicts hint at which edge cases you missed.
+        Hidden test inputs are not shown.
+        {passed < tests.length && ' The verdicts hint at which edge cases you missed.'}
       </p>
     </section>
   );
+}
+
+/** What to do after an accepted submission, in the words of the button that ends the pad. */
+function useAfterAccepted(): string {
+  const { state, readOnly, isRoom } = usePad();
+  const hasNext = useStage()?.hasNext;
+  if (readOnly) return '';
+  const talk = 'Talk through the complexity of your solution';
+  if (soloDetail(state)) return 'Choose Finish when you are done.';
+  if (isRoom || state.role !== 'owner') return `${talk}.`;
+  if (hasNext) return `${talk}, or end the stage to go on to the next.`;
+  return `${talk}, or end the interview to see your report.`;
 }
 
 export function RunResult({
@@ -359,6 +374,7 @@ export function RunResult({
 }) {
   const head = runHeadline(run);
   const partial = usePad().state.progress[run.id];
+  const next = useAfterAccepted();
   const visible = run.tests.filter(
     (t): t is Extract<PublicTestResult, { hidden: false }> => !t.hidden,
   );
@@ -545,8 +561,7 @@ export function RunResult({
 
       {run.verdict === 'accepted' && run.mode === 'submit' && (
         <p className="text-sm text-fg-muted">
-          All {plural(run.total, 'test')} passed. Talk through the complexity of your solution, or
-          end the interview to see your report.
+          All {plural(run.total, 'test')} passed. {next}
         </p>
       )}
     </div>

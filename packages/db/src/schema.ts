@@ -38,6 +38,7 @@ import type {
 } from '@ipp/contracts';
 import { sql } from 'drizzle-orm';
 import {
+  type AnyPgColumn,
   bigint,
   boolean,
   customType,
@@ -177,7 +178,8 @@ export const problemTests = pgTable(
 );
 
 export type PadStatus = 'active' | 'ended';
-export type PadRole = 'owner' | 'collaborator';
+/** A room's observer watches and chats: on the wire a `collaborator` marked `observer`. */
+export type PadRole = 'owner' | 'collaborator' | 'observer';
 export type PadKind = 'practice' | 'room';
 
 export const interviews = pgTable(
@@ -234,6 +236,10 @@ export const pads = pgTable(
     durationMin: integer('duration_min'),
     interviewer: jsonb('interviewer').$type<InterviewerSettings>().notNull(),
     shareToken: text('share_token').notNull().unique(),
+    /** Rooms: the link that makes whoever opens it an observer. Null until the host asks for one. */
+    observerToken: text('observer_token').unique(),
+    /** Rooms: the ended one this follows with the roles swapped. Its host is given this one's link. */
+    followsId: uuid('follows_id').references((): AnyPgColumn => pads.id, { onDelete: 'set null' }),
     /** Rooms: the host's private notes on the interview. Never sent to anyone else. */
     hostNotes: text('host_notes').notNull().default(''),
     /** Goes up with every save, so that a copy open elsewhere cannot overwrite a newer one. */
@@ -259,6 +265,7 @@ export const pads = pgTable(
     uniqueIndex('pads_interview_stage_idx')
       .on(t.interviewId, t.stageIndex)
       .where(sql`${t.interviewId} is not null`),
+    index('pads_follows_idx').on(t.followsId).where(sql`${t.followsId} is not null`),
     index('pads_assessment_idx').on(t.assessmentId).where(sql`${t.assessmentId} is not null`),
   ],
 );
@@ -322,6 +329,8 @@ export const messages = pgTable(
       .notNull()
       .references(() => pads.id, { onDelete: 'cascade' }),
     role: text('role').$type<'interviewer' | 'candidate'>().notNull(),
+    /** Written by a room's observer; `role` is then `interviewer`, so it never counts as the candidate's. */
+    observer: boolean('observer').notNull().default(false),
     kind: text('kind').$type<'chat' | 'proactive'>().notNull(),
     intent: text('intent'),
     text: text('text').notNull(),

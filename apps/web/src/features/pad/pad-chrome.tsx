@@ -7,6 +7,7 @@ import { soloDetail, soloHome } from '@/features/problem/logic';
 import { useNextProblems } from '@/features/report/practise-next';
 import { ReadFeedback } from '@/features/room/feedback';
 import { hostOf } from '@/features/room/logic';
+import { NextRoomLink } from '@/features/room/next-room';
 import { interviewsHref, problemHref } from '@/lib/track';
 import { cn } from '@/lib/utils';
 import { usePad } from './session';
@@ -78,7 +79,7 @@ function NextProblem() {
 export function EndedBanner() {
   const pad = usePad();
   const stage = useStage();
-  if (!pad.readOnly) return null;
+  if (!pad.ended) return null;
   const solo = soloDetail(pad.state)
     ? soloHome({ pad: pad.state.pad, assessment: pad.assessment })
     : null;
@@ -135,6 +136,7 @@ export function EndedBanner() {
         </Link>
       )}
       {solo && pad.state.role === 'owner' && <NextProblem />}
+      <NextRoomLink />
       {!pad.isRoom || pad.isHost ? report : <CandidateNext />}
     </div>
   );

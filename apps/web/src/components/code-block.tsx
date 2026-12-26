@@ -1,6 +1,7 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import { cn } from '@/lib/utils';
+import { CopyButton } from './copy-button';
 
 type Highlighter = {
   codeToHtml: (
@@ -64,6 +65,27 @@ function normalizeLang(lang?: string): string | null {
   if (!lang) return null;
   const l = LANG_ALIASES[lang.toLowerCase()] ?? lang.toLowerCase();
   return SUPPORTED.has(l) ? l : null;
+}
+
+/** Whether code in Markdown can be copied. Off by default: a quiz option is itself a button. */
+export const CodeCopying = createContext(false);
+
+export function MarkdownCode(props: { code: string; language?: string }) {
+  const copying = useContext(CodeCopying);
+  if (!copying) return <CodeBlock {...props} />;
+  return (
+    <div className="group/code relative">
+      <CodeBlock {...props} className="pr-11" />
+      <CopyButton
+        text={() => props.code}
+        label="Copy code"
+        iconOnly
+        size="icon-xs"
+        variant="secondary"
+        className="absolute top-1.5 right-1.5 max-lg:size-9 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/code:opacity-100 [@media(hover:hover)]:focus-visible:opacity-100"
+      />
+    </div>
+  );
 }
 
 export function CodeBlock({

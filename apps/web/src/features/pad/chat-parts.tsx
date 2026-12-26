@@ -4,7 +4,9 @@ import { ArrowDownIcon, ArrowUpIcon } from 'lucide-react';
 import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
+import { keptText } from '@/lib/storage';
 import { cn } from '@/lib/utils';
+import { usePad } from './session';
 
 export function useStickToBottom(count: number, growth: unknown = null) {
   const scroller = useRef<HTMLDivElement>(null);
@@ -68,7 +70,13 @@ export function ChatComposer({
   placeholder: string;
   onSend: (text: string) => void;
 }) {
-  const [draft, setDraft] = useState('');
+  const { state, me } = usePad();
+  const key = `ipp-chat-draft-${state.pad.id}-${me.id}`;
+  const [draft, setDraftState] = useState(() => keptText.get(key) ?? '');
+  const setDraft = (text: string) => {
+    setDraftState(text);
+    keptText.set(key, text || null);
+  };
   const over = draft.length > CAPS.chatChars;
   const send = () => {
     const t = draft.trim();
@@ -76,8 +84,7 @@ export function ChatComposer({
     onSend(t);
     setDraft('');
   };
-  // biome-ignore lint/correctness/useExhaustiveDependencies: re-measure when the text changes
-  useLayoutEffect(() => {
+  const measure = useCallback(() => {
     const el = input.current;
     if (!el) return;
     // Measured without a scrollbar: one at the collapsed height would narrow the text and add a line.
@@ -88,7 +95,23 @@ export function ChatComposer({
     if (full === 0) return;
     el.style.height = `${Math.min(full, COMPOSER_MAX_PX)}px`;
     if (full > COMPOSER_MAX_PX) el.style.overflowY = 'auto';
-  }, [draft]);
+  }, [input]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-measure when the text changes
+  useLayoutEffect(measure, [draft, measure]);
+  useEffect(() => {
+    const el = input.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    // Its own height is what `measure` sets, so only a new width counts, as from a pane coming
+    // into view.
+    let width = el.clientWidth;
+    const ro = new ResizeObserver(() => {
+      if (el.clientWidth === width) return;
+      width = el.clientWidth;
+      measure();
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [input, measure]);
   return (
     <form
       className="shrink-0 border-t border-border p-2.5"

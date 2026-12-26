@@ -8,11 +8,11 @@ import type { PadRow } from './service';
 /** A run without a problem that was submitted is from before rooms, when a pad had only one. */
 export const forProblemOfPad = sql`coalesce(${runs.problemSlug}, ${pads.problemSlug}) = ${pads.problemSlug}`;
 
-/** `Report.problems`, and whether the problem the pad ended on was solved. */
-export async function problemsUsed(
+/** The problems the pad was on, in the order they came up, and those that were solved. */
+async function slugsUsed(
   ctx: Ctx,
   pad: PadRow,
-): Promise<{ problems: Report['problems']; accepted: boolean | null }> {
+): Promise<{ slugs: string[]; solved: ReadonlySet<string | null> }> {
   const [ran, changes] = await Promise.all([
     ctx.db
       .select({
@@ -50,7 +50,18 @@ export async function problemsUsed(
     if (event.type === 'problem') seen.push({ slug: event.problemSlug, at: at.getTime() });
   seen.push({ slug: pad.problemSlug, at: Number.POSITIVE_INFINITY });
   seen.sort((a, b) => a.at - b.at);
-  const slugs = [...new Set(seen.flatMap((s) => s.slug ?? []))];
+  return { slugs: [...new Set(seen.flatMap((s) => s.slug ?? []))], solved };
+}
+
+export const problemsSoFar = async (ctx: Ctx, pad: PadRow): Promise<string[]> =>
+  (await slugsUsed(ctx, pad)).slugs;
+
+/** `Report.problems`, and whether the problem the pad ended on was solved. */
+export async function problemsUsed(
+  ctx: Ctx,
+  pad: PadRow,
+): Promise<{ problems: Report['problems']; accepted: boolean | null }> {
+  const { slugs, solved } = await slugsUsed(ctx, pad);
   const accepted = pad.problemSlug === null ? null : solved.has(pad.problemSlug);
   if (slugs.every((s) => s === pad.problemSlug)) return { problems: [], accepted };
   const rows = await ctx.db
