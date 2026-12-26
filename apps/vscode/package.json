@@ -439,7 +439,7 @@
     "try-interviewer": "tsx scripts/try-interviewer.ts",
     "check-solutions": "tsx scripts/check-solutions.ts",
     "test-in-vscode": "tsx scripts/test-in-vscode.ts",
-    "package": "tsx scripts/bundle.ts --release && vsce package --no-dependencies --out interview-plus-plus.vsix"
+    "package": "tsx scripts/bundle.ts --release && vsce package --no-dependencies --baseContentUrl https://github.com/minip8/ipp/blob/HEAD/apps/vscode --baseImagesUrl https://github.com/minip8/ipp/raw/HEAD/apps/vscode --out interview-plus-plus.vsix"
   },
   "dependencies": {
     "@agentclientprotocol/claude-agent-acp": "0.119.2",
