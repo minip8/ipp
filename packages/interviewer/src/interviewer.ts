@@ -139,6 +139,8 @@ const MESSAGES = {
   refused: "Let's keep our focus on the problem. Where are you with it right now?",
   budget: (reason: string) =>
     `I've hit the AI usage limit for now (${reason}), so I'll stay quiet from here on. The editor, runs and tests all keep working.`,
+  quantBudget: (reason: string) =>
+    `I've hit the AI usage limit for now (${reason}), so I'll stay quiet from here on. The clock keeps running: questions still close on time. Your scratchpad and this chat are kept for the report.`,
   keyRejected: (provider: AiProvider) =>
     `${AI_PROVIDERS[provider].label} rejected the API key this pad runs on (it may have been revoked, run out of credit or hit its spend limit), so I'll stay quiet for now. The pad owner can update it under **AI key** in the account menu, and I'll pick up again as soon as they do.`,
   rateLimited: (provider: AiProvider) =>
@@ -668,7 +670,7 @@ export function createInterviewer(
         await deps.saveMessage(rt.padId, {
           kind,
           intent: 'answer',
-          text: MESSAGES.budget(res.reason),
+          text: (rt.quant ? MESSAGES.quantBudget : MESSAGES.budget)(res.reason),
         });
         policy.onInterviewerMessage(rt.policy, now(), kind === 'proactive');
       } catch (err) {

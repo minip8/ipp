@@ -674,6 +674,9 @@ export function replyTask(o: {
           : "This question's time budget is up and you haven't said so yet: unless you are closing the question, your message must also tell them briefly and ask for their best answer.",
       );
     lines.push(
+      'If they ask to move on or give up on it, don\'t hold them back: close it (action "close") with your verdict on what they have shown so far.',
+    );
+    lines.push(
       o.via === 'voice'
         ? 'They are speaking, and speech arrives in pieces. If this is plainly the middle of a thought (an unfinished sentence, "hmm, so if I condition on the first roll..."), choose "silent" and let them carry on; otherwise reply.'
         : '"silent" is not allowed: they typed a message and get a reply.',
