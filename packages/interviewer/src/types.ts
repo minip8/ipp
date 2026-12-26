@@ -45,6 +45,8 @@ export type Trigger =
   | { type: 'run_finished'; run: Run; hiddenFailures: number }
   | { type: 'telemetry'; kind: 'paste' | 'blur'; chars?: number; ms?: number }
   | { type: 'language_changed'; language: Language }
+  /** The owner's key was saved, removed or rejected (a quant round's clock may depend on it). */
+  | { type: 'key_changed' }
   | { type: 'tick' }
   | { type: 'session_ended' };
 

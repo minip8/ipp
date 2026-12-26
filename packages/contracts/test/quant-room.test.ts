@@ -118,6 +118,8 @@ describe('a hosted round', () => {
       },
       { type: 'verdict', version: r.version, index: 0, verdict: { score: 1, summary: '' } },
       { type: 'quote', index: 0, bid: 1, ask: 2, size: 1 },
+      { type: 'pause' },
+      { type: 'resume' },
     ];
     for (const step of aiSteps) expect(r.refuse(step, 1)).toBe('wrong_mode');
 
@@ -148,6 +150,8 @@ describe('a hosted round', () => {
       total: null,
       phase: 'pending',
       questions: [],
+      pause: null,
+      pausedMs: 0,
       version: 0,
     });
     r.apply(pose(1), 0);

@@ -347,7 +347,8 @@ export function quantHarness(opts: QuantHarnessOptions = {}) {
   const logs: { level: string; msg?: string; obj: object }[] = [];
   const steps: { step: QuantStep; result: QuantStepResult }[] = [];
   const unavailable: unknown[] = [];
-  const keyState: { current: ResolvedKey } = {
+  const keyState: { current: ResolvedKey; lookup: (() => ResolvedKey) | null } = {
+    lookup: null,
     current: opts.key ?? { ok: true, keyId: 'k1', provider: 'anthropic', apiKey: TEST_KEY },
   };
   let scratch = '';
@@ -513,6 +514,7 @@ export function quantHarness(opts: QuantHarnessOptions = {}) {
       {
         now: () => new Date(state.clock),
         async resolveKey(_scope: AiScope) {
+          if (keyState.lookup) return keyState.lookup();
           return keyState.current;
         },
         async keyRejected() {
@@ -598,6 +600,9 @@ export function quantHarness(opts: QuantHarnessOptions = {}) {
     },
     set key(k: ResolvedKey) {
       keyState.current = k;
+    },
+    set keyLookup(f: (() => ResolvedKey) | null) {
+      keyState.lookup = f;
     },
     get scratch() {
       return scratch;

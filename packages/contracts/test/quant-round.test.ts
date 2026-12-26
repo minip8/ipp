@@ -22,6 +22,7 @@ import {
   quantQuestionStatus,
   quantRoundEndsAt,
   quantTimeSec,
+  roundNow,
 } from '../src';
 
 const T0 = Date.parse('2026-11-26T10:00:00.000Z');
@@ -460,4 +461,91 @@ describe('a game in a round', () => {
     for (const reason of ['not_game', 'no_quote', 'bad_quantity', 'bad_quote', 'nothing_to_reveal'])
       expect(refusals).toContain(reason);
   }, 30_000);
+});
+
+describe('a clock that stands still', () => {
+  const start = (r: ReturnType<typeof round>, sec = 0) =>
+    r.apply({ type: 'start', version: r.v, say: null }, sec);
+  const closeBy = (r: ReturnType<typeof round>, by: 'timeout' | 'round_time' | 'interviewer') =>
+    ({
+      type: 'close',
+      version: r.v,
+      index: r.cur,
+      kind: 'chat',
+      say: null,
+      by,
+      verdict: null,
+    }) as const;
+
+  it('moves the question’s and the round’s time on, and keeps when the question was asked', () => {
+    const r = round();
+    start(r);
+    const before = quantClock(r.state, r.endsAt);
+    r.apply({ type: 'pause' }, 60);
+    expect(roundNow(r.state.pause, +at(200))).toBe(+at(60));
+    r.apply({ type: 'resume' }, 300);
+    const after = quantClock(r.state, r.endsAt);
+    expect(after?.posedAt).toBe((before?.posedAt ?? 0) + 240_000);
+    expect(after?.roundEndsAt).toBe((before?.roundEndsAt ?? 0) + 240_000);
+    expect(r.state.questions[0]?.posedAt).toBe(at(0).toISOString());
+    const budget = r.state.questions[0]?.budgetSec ?? 0;
+    expect(r.refuse(closeBy(r, 'timeout'), budget + 200)).toBe('too_early');
+    r.apply(closeBy(r, 'timeout'), budget + 240);
+    expect(quantTimeSec(r.state.questions[0] as never)).toBe(budget);
+    expect(r.refuse(closeBy(r, 'round_time'), 30 * 60)).toBe('too_early');
+  });
+
+  it('gives a question at most ten minutes a round, however often it is asked for', () => {
+    const r = round();
+    start(r);
+    let sec = 0;
+    let refused: QuantRefusal | null = null;
+    for (let i = 0; i < 100 && !refused; i++) {
+      const out = r.try({ type: 'pause' }, sec);
+      if (!out.ok) refused = out.reason;
+      else {
+        r.apply({ type: 'pause' }, sec);
+        expect(r.refuse({ type: 'pause' }, sec)).toBe('paused');
+        r.apply({ type: 'resume' }, sec + 90);
+        // The next question has no allowance of its own.
+        if (i === 2) r.apply(closeBy(r, 'interviewer'), sec + 90);
+      }
+      sec += 90;
+    }
+    expect(refused).toBe('pause_used');
+    expect(r.state.pausedMs).toBe(600_000);
+  });
+
+  it('goes on by itself once the allowance is used, with nothing running', () => {
+    const r = round();
+    start(r);
+    r.apply({ type: 'pause' }, 60);
+    expect(roundNow(r.state.pause, +at(60 + 600 + 30))).toBe(+at(90));
+    const budget = r.state.questions[0]?.budgetSec ?? 0;
+    r.apply(closeBy(r, 'timeout'), budget + 600);
+    expect(r.state.pausedMs).toBe(600_000);
+    expect(r.refuse({ type: 'pause' }, budget + 700)).toBe('pause_used');
+  });
+
+  it('waits as long as it takes before the first question, and then has all its time', () => {
+    const r = round();
+    r.apply({ type: 'pause' }, 1);
+    expect(r.state.pause?.until).toBeNull();
+    start(r, 7200);
+    expect(r.cur).toBe(0);
+    expect(quantClock(r.state, r.endsAt)?.roundEndsAt).toBe(+at(30 * 60 + 7199));
+    // The wait did not use up what an open question may get.
+    r.apply({ type: 'pause' }, 7300);
+    expect(r.state.pause?.until).toBe(at(7900).toISOString());
+  });
+
+  it('ends with the pad, and never for a finished round', () => {
+    const r = round();
+    start(r);
+    r.apply({ type: 'pause' }, 30);
+    r.apply({ type: 'end' }, 90);
+    expect(r.state.pause).toBeNull();
+    expect(quantTimeSec(r.state.questions[0] as never)).toBe(30);
+    expect(r.refuse({ type: 'pause' }, 100)).toBe('ended');
+  });
 });

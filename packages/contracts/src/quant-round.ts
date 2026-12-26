@@ -25,6 +25,10 @@
  *   asking(i, game) ──quote──▶ live quote ──turn + trade──▶ no quote ──quote──▶ … ──close──▶ settled
  *                       └──turn + reveal (withdraws the quote)──┘
  *
+ * The clock of an AI round can stand still (`pause` / `resume`, raised by the interviewer) while it
+ * has no working key; see `QuantPause`. A pause ends by itself, so nothing has to be running for the
+ * clock to go on.
+ *
  * A round is driven one of two ways (`QuantRoundState.mode`, read with `quantMode`):
  *
  *  ai      (absent in every round stored before quant rooms) assembled up front and moved by the
@@ -112,6 +116,33 @@ const QUANT_GRACE_MAX_SEC = 90;
  */
 const QUANT_CLOCK_SKEW_MS = 5_000;
 
+/** The most a round's clock stands still, in all, once its first question is on the screen. */
+export const QUANT_PAUSE_MAX_MS = 10 * 60_000;
+
+/**
+ * The clock standing still from `at`. With a question open it goes on by itself at `until`, when the
+ * round's allowance (`QUANT_PAUSE_MAX_MS`) is used up; before the first question there is nothing to
+ * gain by waiting, so `until` is null and it stands until the round starts. The next step that moves
+ * the round adds what passed to `pausedMs` and drops the pause.
+ */
+export const QuantPause = z.object({ at: IsoDate, until: IsoDate.nullable() });
+export type QuantPause = z.infer<typeof QuantPause>;
+
+/**
+ * What the round's clocks read at `now`: they stand at `at` during a pause, and run behind by its
+ * length after it. Judge a question's or the round's time only against this.
+ */
+export function roundNow(pause: QuantPause | null | undefined, now: number): number {
+  if (!pause) return now;
+  const at = Date.parse(pause.at);
+  const until = pause.until === null ? now : Date.parse(pause.until);
+  return now - Math.max(0, Math.min(now, until) - at);
+}
+
+export const isPaused = (pause: QuantPause | null | undefined, now: number): boolean =>
+  Boolean(pause) && (pause?.until == null || now < Date.parse(pause.until));
+
+/** When a round's time would be up had its clock never stood still (`pausedMs` comes on top). */
 export const quantRoundEndsAt = (startedAt: Date | string, durationMin: number): Date =>
   new Date(new Date(startedAt).getTime() + durationMin * 60_000);
 
@@ -146,6 +177,7 @@ export const QuantQuestionView = z.object({
   difficulty: QuizDifficulty,
   prompt: z.string(),
   unit: z.string().nullable(),
+  /** Moved on by the time its clock stood still, so that `now - posedAt` is the time used. */
   posedAt: IsoDate,
   budgetSec: z.int().nullable(),
   closedAt: IsoDate.nullable(),
@@ -174,6 +206,9 @@ export const QuantRoundView = z.object({
   total: z.int().min(0).nullable(),
   phase: QuantPhase,
   questions: z.array(QuantQuestionView),
+  pause: QuantPause.nullable().default(null),
+  /** How long the clock stood still before now: the round's end moved by this. */
+  pausedMs: z.number().min(0).default(0),
   version: z.int().min(0),
 });
 export type QuantRoundView = z.infer<typeof QuantRoundView>;
@@ -206,6 +241,8 @@ export const QuantRoundQuestion = z.object({
   followUpAsked: z.boolean(),
   closedAt: IsoDate.nullable(),
   closedBy: QuantClosedBy.nullable(),
+  /** How long its clock stood still. `posedAt` stays the real time, which cuts the transcript. */
+  pausedMs: z.number().min(0).optional(),
   /**
    * null until judged; a question closed for time or by the pad's end may be judged later. In a
    * hosted round, the host's own verdict (the AI never gives one there).
@@ -239,6 +276,10 @@ export const QuantRoundState = z.object({
    */
   queue: z.array(Slug).optional(),
   ended: z.boolean().optional(),
+  pause: QuantPause.nullable().optional(),
+  pausedMs: z.number().min(0).optional(),
+  /** The part of `pausedMs` that counts against `QUANT_PAUSE_MAX_MS`. */
+  pauseUsedMs: z.number().min(0).optional(),
 });
 export type QuantRoundState = z.infer<typeof QuantRoundState>;
 
@@ -335,7 +376,7 @@ export function publicRound(
       difficulty: q.difficulty,
       prompt: q.prompt,
       unit: q.unit,
-      posedAt: q.posedAt,
+      posedAt: q.pausedMs ? new Date(Date.parse(q.posedAt) + q.pausedMs).toISOString() : q.posedAt,
       budgetSec: hosted ? null : (q.budgetSec ?? 0),
       closedAt: q.closedAt,
       closedBy: q.closedBy,
@@ -353,6 +394,8 @@ export function publicRound(
     total: hosted ? null : state.questions.length,
     phase: quantPhase(state),
     questions,
+    pause: state.pause ? { at: state.pause.at, until: state.pause.until } : null,
+    pausedMs: state.pausedMs ?? 0,
     version,
   };
 }
@@ -375,9 +418,12 @@ export function quantQuestionStatus(
   return 'unfinished';
 }
 
-export function quantTimeSec(q: Pick<QuantRoundQuestion, 'posedAt' | 'closedAt'>): number | null {
+export function quantTimeSec(
+  q: Pick<QuantRoundQuestion, 'posedAt' | 'closedAt' | 'pausedMs'>,
+): number | null {
   if (q.posedAt === null || q.closedAt === null) return null;
-  return Math.max(0, Math.round((Date.parse(q.closedAt) - Date.parse(q.posedAt)) / 1000));
+  const ms = Date.parse(q.closedAt) - Date.parse(q.posedAt) - (q.pausedMs ?? 0);
+  return Math.max(0, Math.round(ms / 1000));
 }
 
 /**
@@ -428,27 +474,38 @@ export const QuantReport = z.object({
 });
 export type QuantReport = z.infer<typeof QuantReport>;
 
+/**
+ * The open question's clock. `posedAt` and `roundEndsAt` are moved on by the pauses that are over;
+ * the one in `pause` is not, so read the time through `roundNow(pause, now)`.
+ */
 export interface QuantClock {
   index: number;
   posedAt: number;
+  /** What `posedAt` was moved by. */
+  pausedMs?: number;
+  pause?: QuantPause | null;
   budgetMs: number;
   graceMs: number;
   nudged: boolean;
   roundEndsAt: number;
 }
 
+/** `roundEndsAt` is `quantRoundEndsAt`; the state's own pauses are added here. */
 export function quantClock(state: QuantRoundState, roundEndsAt: Date | number): QuantClock | null {
   if (quantMode(state) === 'hosted' || quantPhase(state) !== 'asking') return null;
   const q = state.questions[state.current];
   if (!q || q.posedAt === null) return null;
   const budgetSec = q.budgetSec ?? 0;
+  const pausedMs = q.pausedMs ?? 0;
   return {
     index: state.current,
-    posedAt: Date.parse(q.posedAt),
+    posedAt: Date.parse(q.posedAt) + pausedMs,
+    pausedMs,
+    pause: state.pause ?? null,
     budgetMs: budgetSec * 1000,
     graceMs: quantGraceSec(budgetSec) * 1000,
     nudged: q.nudgedAt !== null,
-    roundEndsAt: +roundEndsAt,
+    roundEndsAt: +roundEndsAt + (state.pausedMs ?? 0),
   };
 }
 
@@ -472,8 +529,16 @@ export function quantClock(state: QuantRoundState, roundEndsAt: Date | number): 
  *           against the live quote, as on a turn), made before the game settles, so "I lift you
  *           for five; that's the game" is one step; the whole step is refused when the move is.
  *  verdict  the judgement of a question closed without one (any phase, the round finished included)
+ *  pause    the clock stands still (`QuantPause`), for what is left of the round's allowance once a
+ *           question is open; says nothing. The interviewer raises it when the provider rejected the
+ *           key, and before the first question also when there is none.
+ *  resume   the clock goes on. Any other step here but `verdict` ends a pause as well.
+ *
+ * `pause` and `resume` name no version, like `end`.
  */
 export type QuantStep =
+  | { type: 'pause' }
+  | { type: 'resume' }
   | { type: 'start'; version: number; say: string | null; note?: string; messageId?: string }
   | {
       type: 'turn';
@@ -589,6 +654,9 @@ export type QuantRoundStep = QuantStep | QuantEndStep | QuantQuoteStep | QuantHo
  *                  (by more than `QUANT_CLOCK_SKEW_MS`)
  *  not_closed      `verdict` for a question that is open or was never posed
  *  has_verdict     `verdict` for a question that already has one
+ *  paused          `pause` while the clock already stands still
+ *  not_paused      `resume` of a round without a pause
+ *  pause_used      `pause` with nothing left of `QUANT_PAUSE_MAX_MS`
  *  invalid         a verdict outside 0..1, a rung that is not a whole number, or a trade's side
  *                  that is neither `buy` nor `sell`
  *  not_game        a `quote`, or a `turn` or `close` with a game move, on a question that is not a game
@@ -615,6 +683,9 @@ export type QuantRefusal =
   | 'too_early'
   | 'not_closed'
   | 'has_verdict'
+  | 'paused'
+  | 'not_paused'
+  | 'pause_used'
   | 'invalid'
   | 'not_game'
   | 'wrong_mode'
@@ -651,6 +722,7 @@ export type QuantAdvance =
 interface QuantAdvanceEnv {
   version: number;
   now: Date;
+  /** `quantRoundEndsAt`; the state's own pauses are added here. */
   roundEndsAt: Date;
   newId: () => string;
 }
@@ -666,7 +738,7 @@ function sayIntent(step: QuantStep, finishes: boolean): MessageIntent {
       return step.kind === 'chat' ? 'answer' : 'nudge';
     case 'close':
       return finishes || step.by === 'round_time' ? 'wrap_up' : 'feedback';
-    case 'verdict':
+    default:
       return 'feedback';
   }
 }
@@ -693,8 +765,7 @@ export function advanceRound(
 
   const phase = quantPhase(state);
   if (phase === 'finished' && step.type !== 'verdict') return refuse('ended');
-  if (step.type !== 'end' && step.type !== 'quote' && step.version !== env.version)
-    return refuse('stale');
+  if ('version' in step && step.version !== env.version) return refuse('stale');
 
   const nowIso = env.now.toISOString();
   const questions = state.questions.map((q) => ({ ...q, hintRungs: [...q.hintRungs] }));
@@ -708,6 +779,18 @@ export function advanceRound(
     game: null,
   };
   const entries: QuantGameEntry[] = [];
+  // A quote and a late verdict leave the clock alone; every other step ends a pause.
+  if (state.pause && step.type !== 'quote' && step.type !== 'verdict') {
+    const ms = env.now.getTime() - roundNow(state.pause, env.now.getTime());
+    const open = phase === 'asking' ? questions[state.current] : undefined;
+    next.pausedMs = (state.pausedMs ?? 0) + ms;
+    if (open) {
+      open.pausedMs = (open.pausedMs ?? 0) + ms;
+      next.pauseUsedMs = (state.pauseUsedMs ?? 0) + ms;
+    }
+    next.pause = null;
+  }
+  const roundEndsMs = env.roundEndsAt.getTime() + (next.pausedMs ?? 0);
   const settle = (q: QuantRoundQuestion | undefined) => {
     if (!q?.game || q.game.settlement) return;
     const out = settleGame(q.game, env.now);
@@ -739,7 +822,7 @@ export function advanceRound(
   /** Poses question `index`, or finishes the round when it cannot. */
   const reveal = (index: number) => {
     const q = questions[index];
-    const leftMs = env.roundEndsAt.getTime() - env.now.getTime();
+    const leftMs = roundEndsMs - env.now.getTime();
     if (!q || leftMs < QUANT_BUDGET_MIN_SEC * 1000) {
       next.current = questions.length;
       effects.finished = true;
@@ -750,7 +833,7 @@ export function advanceRound(
       total: questions.length,
       remaining: questions.length - index,
       now: env.now,
-      roundEndsAt: env.roundEndsAt,
+      roundEndsAt: roundEndsMs,
     });
     const messageId = env.newId();
     q.posedAt = nowIso;
@@ -770,6 +853,22 @@ export function advanceRound(
       }
       next.current = questions.length;
       effects.finished = true;
+      break;
+    }
+
+    case 'pause': {
+      if (isPaused(state.pause, env.now.getTime())) return refuse('paused');
+      const left = QUANT_PAUSE_MAX_MS - (next.pauseUsedMs ?? 0);
+      if (phase === 'asking' && left <= 0) return refuse('pause_used');
+      next.pause = {
+        at: nowIso,
+        until: phase === 'asking' ? new Date(env.now.getTime() + left).toISOString() : null,
+      };
+      break;
+    }
+
+    case 'resume': {
+      if (!state.pause) return refuse('not_paused');
       break;
     }
 
@@ -830,10 +929,9 @@ export function advanceRound(
         return refuse('invalid');
       }
       const now = env.now.getTime() + QUANT_CLOCK_SKEW_MS;
-      if (step.by === 'timeout' && now < Date.parse(q.posedAt) + (q.budgetSec ?? 0) * 1000) {
-        return refuse('too_early');
-      }
-      if (step.by === 'round_time' && now < env.roundEndsAt.getTime()) return refuse('too_early');
+      const budgetEndsMs = Date.parse(q.posedAt) + (q.pausedMs ?? 0) + (q.budgetSec ?? 0) * 1000;
+      if (step.by === 'timeout' && now < budgetEndsMs) return refuse('too_early');
+      if (step.by === 'round_time' && now < roundEndsMs) return refuse('too_early');
       const refused = play(q, step.game);
       if (refused) return refuse(refused);
       q.closedAt = nowIso;
@@ -861,7 +959,7 @@ export function advanceRound(
   }
 
   if (entries.length > 0) effects.game = { index: state.current, entries };
-  if (step.type !== 'end' && step.type !== 'verdict' && step.type !== 'quote') {
+  if ('say' in step) {
     if (step.say !== null && step.say.trim() !== '') {
       effects.say = {
         text: step.say,
