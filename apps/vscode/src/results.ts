@@ -143,7 +143,7 @@ type Result = Pick<JudgeTestResult, 'verdict' | 'actual' | 'stdout' | 'stderr' |
 export function testView(
   name: string,
   signature: ProblemSignature,
-  test: CustomTest & { expected: Json[] | null },
+  test: Omit<CustomTest, 'expected'> & { expected: Json[] | null },
   result: Result | null,
   file: string,
 ): TestView {
