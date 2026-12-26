@@ -1,5 +1,5 @@
 'use client';
-import { MessagesSquareIcon, NotebookPenIcon, SparklesIcon } from 'lucide-react';
+import { CircleAlertIcon, MessagesSquareIcon, NotebookPenIcon, SparklesIcon } from 'lucide-react';
 import {
   type ComponentProps,
   forwardRef,
@@ -33,6 +33,7 @@ export const RoomSidePanel = forwardRef<
   const chat = useRef<ChatHandle>(null);
   const [tab, setTab] = useState('chat');
   const [unread, setUnread] = useState(0);
+  const [notesFailed, setNotesFailed] = useState(false);
   const seen = useRef(state.messages.length);
   useEffect(() => {
     const fresh = state.messages.slice(seen.current).filter((m) => m.userId !== me.id).length;
@@ -71,6 +72,12 @@ export const RoomSidePanel = forwardRef<
         </TabsTrigger>
         <TabsTrigger value="notes">
           <NotebookPenIcon /> My notes
+          {notesFailed && (
+            <span className="text-bad-text" data-testid="notes-failed">
+              <CircleAlertIcon aria-hidden />
+              <span className="sr-only"> not saved</span>
+            </span>
+          )}
         </TabsTrigger>
         <TabsTrigger value="review">
           <SparklesIcon /> Second opinion
@@ -90,7 +97,7 @@ export const RoomSidePanel = forwardRef<
         hidden={tab !== 'notes'}
         className="min-h-0 flex-1 focus-visible:outline-none"
       >
-        <PrivateNotes padId={state.pad.id} handle={notes} />
+        <PrivateNotes padId={state.pad.id} handle={notes} onFailed={setNotesFailed} />
       </TabsContent>
       <TabsContent
         value="review"

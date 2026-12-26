@@ -32,6 +32,7 @@ import { HostEndDialog } from '@/features/quant-room/end-dialog';
 import { HostDesk } from '@/features/quant-room/host-desk';
 import { HostRoomProvider } from '@/features/quant-room/host-room';
 import { QuantSecondOpinionPanel } from '@/features/quant-room/second-opinion';
+import { RoomAnnouncements } from '@/features/room/announcements';
 import type { NotesHandle } from '@/features/room/host-tools';
 import { InviteBanner } from '@/features/room/invite-banner';
 import { RoomChat } from '@/features/room/room-chat';
@@ -190,6 +191,7 @@ export function QuantWorkspace() {
       <TopBar onEnd={() => setDialog('end')} onShare={() => setDialog('share')} compact={compact} />
       <EndedBanner />
       <InviteBanner />
+      <RoomAnnouncements />
 
       {desktop ? (
         <Group

@@ -10,7 +10,7 @@ const RECONNECT = { code: 1012, reason: 'session-changed' } as const;
 export function dropUserSockets(ctx: Ctx, userId: string): void {
   ctx.rooms.closeUser(userId, RECONNECT.code, RECONNECT.reason);
   ctx.collab.dropSockets(userId, RECONNECT.code, RECONNECT.reason);
-  ctx.lsp.closeUser(userId, RECONNECT.code, RECONNECT.reason);
+  ctx.lsp.dropSockets(userId, RECONNECT.code, RECONNECT.reason);
 }
 
 /** Links that were sent and not used. The rows of a password reset hold the user's id as value. */

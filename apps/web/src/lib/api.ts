@@ -25,6 +25,7 @@ import {
   EditorConnectInfo,
   HostBankPage,
   type HostBankQuery,
+  HostNotes,
   HostRoundView,
   type HostVerdictInput,
   HostView,
@@ -65,6 +66,7 @@ import {
   type RecordMinigameRunBody,
   RecordMinigameRunResponse,
   Report,
+  RoomAccess,
   Run,
   type SaveInterviewTemplateRequest,
   type SetAiLimitsRequest,
@@ -73,7 +75,7 @@ import {
   SetTrackResponse,
   SolutionReview,
   type Track,
-  UpdateHostNotesRequest,
+  type UpdateHostNotesRequest,
   type UpdateInterviewTemplateRequest,
   type UpdatePadRequest,
   WsTicketResponse,
@@ -116,14 +118,24 @@ const FALLBACK_MESSAGES: Record<number, string> = {
   503: 'The service is busy. Try again shortly.',
 };
 
-type Options = { method?: string; body?: unknown; signal?: AbortSignal };
+type Options = {
+  method?: string;
+  body?: unknown;
+  signal?: AbortSignal;
+  /** Lets the request finish after the page is gone. */
+  keepalive?: boolean;
+};
+
+/** Browsers refuse a keepalive request whose body is over 64 KiB. */
+const KEEPALIVE_MAX_BYTES = 60_000;
 
 async function request<S extends z.ZodType>(
   path: string,
   schema: S,
-  { method = 'GET', body, signal }: Options = {},
+  { method = 'GET', body, signal, keepalive }: Options = {},
 ): Promise<z.infer<S>> {
   let res: Response;
+  const sent = body === undefined ? undefined : JSON.stringify(body);
   try {
     res = await fetch(`/api${path}`, {
       method,
@@ -133,7 +145,10 @@ async function request<S extends z.ZodType>(
         body === undefined
           ? { accept: 'application/json' }
           : { 'content-type': 'application/json', accept: 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: sent,
+      ...(keepalive && new Blob([sent ?? '']).size <= KEEPALIVE_MAX_BYTES
+        ? { keepalive: true }
+        : {}),
     });
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') throw err;
@@ -252,8 +267,17 @@ export const api = {
   changeProblem: (id: string, problemSlug: string | null) =>
     request(`/pads/${id}/problem`, PadProblem, { method: 'POST', body: { problemSlug } }),
   hostView: (id: string) => request(`/pads/${id}/host`, HostView),
-  saveHostNotes: (id: string, notes: string) =>
-    request(`/pads/${id}/host/notes`, UpdateHostNotesRequest, { method: 'PUT', body: { notes } }),
+  saveHostNotes: (id: string, notes: string, baseVersion: number) =>
+    request(`/pads/${id}/host/notes`, HostNotes, {
+      method: 'PUT',
+      body: { notes, baseVersion } satisfies UpdateHostNotesRequest,
+      keepalive: true,
+    }),
+  removeMember: (id: string, userId: string) =>
+    request(`/pads/${id}/host/members/${encodeURIComponent(userId)}`, RoomAccess, {
+      method: 'DELETE',
+    }),
+  replaceInvite: (id: string) => request(`/pads/${id}/host/invite`, RoomAccess, { method: 'POST' }),
   reviewSolution: (id: string, question?: string) =>
     request(`/pads/${id}/review`, SolutionReview, {
       method: 'POST',

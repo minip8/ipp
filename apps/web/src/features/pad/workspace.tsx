@@ -30,6 +30,7 @@ import {
 import { Spinner } from '@/components/ui/spinner';
 import { Tooltip } from '@/components/ui/tooltip';
 import { soloDetail, soloHome } from '@/features/problem/logic';
+import { RoomAnnouncements } from '@/features/room/announcements';
 import { ChangeProblemDialog } from '@/features/room/change-problem-dialog';
 import { InviteBanner } from '@/features/room/invite-banner';
 import { RoomSidePanel } from '@/features/room/side-panel';
@@ -560,6 +561,7 @@ export function Workspace() {
 
       <EndedBanner />
       <InviteBanner />
+      <RoomAnnouncements />
 
       {desktop ? (
         <Group

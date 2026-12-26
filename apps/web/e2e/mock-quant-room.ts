@@ -61,7 +61,7 @@ export interface RoomBackend {
   summaries: PadSummary[];
   aiKey: AiKeyStatus;
   me: { id: string; name: string; guest?: boolean };
-  hostNotes: Map<string, string>;
+  notesOf(id: string): { notes: string; notesVersion: number };
   push(event: ServerEvent): void;
 }
 
@@ -729,7 +729,7 @@ export class MockQuantRooms {
     if (denied) return denied;
 
     if (rest === '/host' && method === 'GET')
-      return { problem: null, notes: b.hostNotes.get(padId) ?? '', round: this.hostView(padId) };
+      return { problem: null, ...b.notesOf(padId), round: this.hostView(padId) };
     if (rest === '/review' && method === 'POST')
       return response(409, 'wrong_format', 'A quant room has no code to review');
     if (rest === '/problem' && method === 'POST')
@@ -874,7 +874,7 @@ export class MockQuantRooms {
       },
       assessment: r.assessment === 'ready' ? QUANT_ASSESSMENT : null,
       assessmentUnavailable: r.assessment === 'none' ? 'not_requested' : null,
-      hostNotes: b.hostNotes.get(d.pad.id) ?? '',
+      hostNotes: b.notesOf(d.pad.id).notes,
       quant: { mode: 'hosted', path: null, questions },
     });
   }

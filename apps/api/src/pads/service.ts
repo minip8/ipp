@@ -1,6 +1,7 @@
 import {
   LANGUAGE_LABELS,
   type Language,
+  PAD_MEMBERS_MAX,
   type PadMember,
   type PadProblem,
   type PadRole,
@@ -25,6 +26,7 @@ import { badRequest, conflict, notFound } from '../http/errors';
 import { isForeignKeyViolation } from '../pg';
 import { finishRound } from '../quant/round';
 import { padView, problemDetail } from '../views';
+import { newShareToken } from './create';
 
 export type PadRow = typeof pads.$inferSelect;
 type ProblemRow = typeof problems.$inferSelect;
@@ -346,16 +348,100 @@ export async function deletePad(ctx: Ctx, padId: string): Promise<boolean> {
   return true;
 }
 
-export async function leavePad(ctx: Ctx, padId: string, userId: string): Promise<void> {
-  await ctx.db
-    .delete(padMembers)
-    .where(
-      and(
-        eq(padMembers.padId, padId),
-        eq(padMembers.userId, userId),
-        eq(padMembers.role, 'collaborator'),
-      ),
-    );
+const collaborator = (padId: string, userId: string) =>
+  and(
+    eq(padMembers.padId, padId),
+    eq(padMembers.userId, userId),
+    eq(padMembers.role, 'collaborator'),
+  );
+
+function memberGone(ctx: Ctx, padId: string, userId: string): void {
   ctx.rooms.close(padId, PAD_GONE.code, PAD_GONE.reason, userId);
   ctx.collab.closeUser(padId, userId);
+  ctx.lsp.closeUser(padId, userId);
+  ctx.rooms.broadcast(padId, { type: 'member.left', userId });
+}
+
+export async function leavePad(ctx: Ctx, padId: string, userId: string): Promise<void> {
+  await ctx.db.delete(padMembers).where(collaborator(padId, userId));
+  memberGone(ctx, padId, userId);
+}
+
+/**
+ * Takes someone out of a room for its host. The link changes with it, or they would be back at
+ * once; `joinByLink` locks the same row, so a join under way is either undone here or refused.
+ * An ended room takes nobody new, and its link is how the others find their pad again: it stays.
+ */
+export async function removeMember(ctx: Ctx, padId: string, userId: string): Promise<void> {
+  const row = await ctx.db.transaction(async (tx) => {
+    const row = await newLink(tx, padId);
+    const gone = await tx.delete(padMembers).where(collaborator(padId, userId)).returning();
+    if (!gone.length) throw notFound('Member');
+    return row;
+  });
+  memberGone(ctx, padId, userId);
+  if (row) linkChanged(ctx, row);
+}
+
+export async function replaceLink(ctx: Ctx, padId: string): Promise<void> {
+  const row = await newLink(ctx.db, padId);
+  if (!row) throw conflict('pad_ended', 'This interview has ended');
+  linkChanged(ctx, row);
+}
+
+async function newLink(db: Pick<Ctx['db'], 'update'>, padId: string): Promise<PadRow | undefined> {
+  const [row] = await db
+    .update(pads)
+    .set({ shareToken: newShareToken() })
+    .where(and(eq(pads.id, padId), eq(pads.status, 'active')))
+    .returning();
+  return row;
+}
+
+/** For the host's other tabs, which would go on copying a dead link; nobody else may have it. */
+function linkChanged(ctx: Ctx, row: PadRow): void {
+  const event = { type: 'pad.updated', pad: padView(row, row.ownerId) } as const;
+  ctx.rooms.broadcast(row.id, event, row.ownerId);
+}
+
+/** Makes the user a member through the invite link, unless they are one already. */
+export async function joinByLink(ctx: Ctx, shareToken: string, userId: string): Promise<string> {
+  const { pad, joined } = await ctx.db.transaction(async (tx) => {
+    const [pad] = await tx
+      .select()
+      .from(pads)
+      .where(eq(pads.shareToken, shareToken))
+      .for('no key update');
+    if (!pad) throw notFound('Invite');
+    const members = await tx
+      .select({ userId: padMembers.userId, role: padMembers.role })
+      .from(padMembers)
+      .where(eq(padMembers.padId, pad.id));
+    if (members.some((m) => m.userId === userId)) return { pad, joined: false };
+    if (pad.kind === 'room' && pad.status !== 'active')
+      throw conflict('pad_ended', 'This interview has ended');
+    if (members.filter((m) => m.role !== 'owner').length >= PAD_MEMBERS_MAX)
+      throw conflict('pad_full', 'This interview is full');
+    await tx.insert(padMembers).values({ padId: pad.id, userId, role: 'collaborator' });
+    await tx.insert(timelineEvents).values({ padId: pad.id, event: { type: 'joined', userId } });
+    return { pad, joined: true };
+  });
+  if (joined) {
+    const member = (await padMembersOf(ctx, pad.id)).find((m) => m.userId === userId);
+    if (member) ctx.rooms.broadcast(pad.id, { type: 'member.joined', member });
+  }
+  return pad.id;
+}
+
+/** Tells the rooms a guest is in about their new name. */
+export async function announceName(ctx: Ctx, userId: string, name: string): Promise<void> {
+  const rows = await ctx.db
+    .select({ padId: padMembers.padId, role: padMembers.role })
+    .from(padMembers)
+    .where(eq(padMembers.userId, userId));
+  for (const { padId, role } of rows)
+    ctx.rooms.broadcast(padId, {
+      type: 'member.joined',
+      member: { userId, name, role, guest: true },
+    });
 }

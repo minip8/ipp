@@ -9,12 +9,13 @@ import {
   QuestionCard,
 } from '@/features/pad/chat-panel';
 import { ChatComposer, NewMessagesButton, useStickToBottom } from '@/features/pad/chat-parts';
+import { usePresence } from '@/features/pad/presence';
 import { questionNumber } from '@/features/pad/questions';
 import { usePad } from '@/features/pad/session';
 import { type ChatItem, chatItems } from '@/features/pad/state';
 import { formatTimeOfDay } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { authorName, roomSubtitle } from './logic';
+import { authorName, peopleOf, roomSubtitle } from './logic';
 
 function Item({ item, Text }: { item: ChatItem; Text: MessageText }) {
   const { me, state, retryPending } = usePad();
@@ -62,7 +63,9 @@ export const RoomChat = forwardRef<
 
   const { scroller, onScroll, toBottom, unseen } = useStickToBottom(items.length);
 
-  const subtitle = roomSubtitle(state.members, me.id);
+  const { here } = usePresence();
+  const people = peopleOf(state.members, here, me.id);
+  const someoneHere = people.some((p) => p.here && p.userId !== me.id);
 
   return (
     <section aria-label="Chat" className={cn('flex h-full flex-col bg-surface', className)}>
@@ -73,12 +76,12 @@ export const RoomChat = forwardRef<
             <span
               className={cn(
                 'size-1.5 shrink-0 rounded-full',
-                socketStatus === 'open' ? 'bg-ok' : 'bg-warn',
+                socketStatus !== 'open' ? 'bg-warn' : someoneHere ? 'bg-ok' : 'bg-fg-subtle/50',
               )}
               aria-hidden
             />
             <span className="truncate" data-testid="room-people">
-              {socketStatus === 'open' ? subtitle : 'connecting'}
+              {socketStatus === 'open' ? roomSubtitle(people, me.id) : 'connecting'}
             </span>
           </span>
         </header>

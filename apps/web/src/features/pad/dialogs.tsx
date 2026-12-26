@@ -6,11 +6,14 @@ import {
   LinkIcon,
   MonitorIcon,
   MoonIcon,
+  RefreshCwIcon,
+  Share2Icon,
   SunIcon,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useTheme } from 'next-themes';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { toast } from 'sonner';
 import { LANG_LABEL, RunVerdictBadge } from '@/components/domain';
 import { Button } from '@/components/ui/button';
 import {
@@ -287,44 +290,137 @@ function shareText(isRoom: boolean) {
     : 'Anyone signed in with this link can join, edit the code and chat. Share it with a friend playing interviewer, or a mentor.';
 }
 
-function ShareLink() {
-  const { state } = usePad();
+export const inviteUrl = (token: string) => `${window.location.origin}/join/${token}`;
+
+/** The phone's own share sheet; null where there is none, or a mouse and a clipboard do better. */
+export function useNativeShare(): ((token: string) => void) | null {
+  const [offered, setOffered] = useState(false);
+  useEffect(() => {
+    setOffered(
+      typeof navigator.share === 'function' && window.matchMedia('(pointer: coarse)').matches,
+    );
+  }, []);
+  return offered
+    ? (token) =>
+        // Rejects when the reader closes the sheet, which needs no answer.
+        void navigator
+          .share({ title: 'interview++ invitation', url: inviteUrl(token) })
+          .catch(() => {})
+    : null;
+}
+
+function NewLink() {
+  const { replaceInvite } = usePad();
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  if (!asking)
+    return (
+      <Button
+        size="xs"
+        variant="ghost"
+        className="-ml-2 max-lg:h-9"
+        onClick={() => setAsking(true)}
+      >
+        <RefreshCwIcon /> New link
+      </Button>
+    );
+  return (
+    <div>
+      <p className="text-xs text-fg-muted">
+        The link you have sent stops working at once. People already in the room stay in.
+      </p>
+      <div className="mt-2 flex gap-2">
+        <Button
+          size="xs"
+          className="max-lg:h-9"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            const ok = await replaceInvite();
+            setBusy(false);
+            if (ok) {
+              setAsking(false);
+              toast.success('New link ready');
+            }
+          }}
+        >
+          {busy && <Spinner />} Replace the link
+        </Button>
+        <Button
+          size="xs"
+          variant="ghost"
+          className="max-lg:h-9"
+          disabled={busy}
+          onClick={() => setAsking(false)}
+        >
+          Cancel
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function ShareLink({ copyFailed = false }: { copyFailed?: boolean }) {
+  const { state, isHost } = usePad();
   const [copied, setCopied] = useState(false);
+  const [failed, setFailed] = useState(copyFailed);
+  const field = useRef<HTMLInputElement>(null);
+  const share = useNativeShare();
   const token = state.pad.shareToken;
   const [url, setUrl] = useState('');
   useEffect(() => {
-    if (token) setUrl(`${window.location.origin}/join/${token}`);
+    if (token) setUrl(inviteUrl(token));
   }, [token]);
+  useEffect(() => {
+    if (failed && url) field.current?.select();
+  }, [failed, url]);
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(url);
+      setFailed(false);
       setCopied(true);
       setTimeout(() => setCopied(false), 1600);
     } catch {
-      (document.getElementById('share-url') as HTMLInputElement | null)?.select();
+      setFailed(true);
+      field.current?.select();
     }
   };
   return (
-    <div className="mt-3 flex gap-2">
-      <label htmlFor="share-url" className="sr-only">
-        Share link
-      </label>
-      <input
-        id="share-url"
-        readOnly
-        value={url}
-        onFocus={(e) => e.target.select()}
-        className="h-8 min-w-0 flex-1 rounded-md border border-border-strong bg-surface-2 px-2 font-mono text-xs text-fg-muted outline-none focus-visible:border-accent max-lg:h-10 max-lg:text-base"
-      />
-      <Button
-        size="sm"
-        variant={copied ? 'secondary' : 'primary'}
-        onClick={copy}
-        className="w-24 max-lg:h-10"
-      >
-        {copied ? <CheckIcon /> : <CopyIcon />}
-        {copied ? 'Copied' : 'Copy'}
-      </Button>
+    <div className="mt-3 space-y-2">
+      <div className="flex gap-2">
+        <label htmlFor="share-url" className="sr-only">
+          Share link
+        </label>
+        <input
+          id="share-url"
+          ref={field}
+          readOnly
+          value={url}
+          onFocus={(e) => e.target.select()}
+          aria-describedby={failed ? 'share-url-hint' : undefined}
+          className="h-8 min-w-0 flex-1 rounded-md border border-border-strong bg-surface-2 px-2 font-mono text-xs text-fg-muted outline-none focus-visible:border-accent max-lg:h-10 max-lg:text-base"
+        />
+        <Button
+          size="sm"
+          variant={copied ? 'secondary' : 'primary'}
+          onClick={copy}
+          className="w-24 max-lg:h-10"
+        >
+          {copied ? <CheckIcon /> : <CopyIcon />}
+          {copied ? 'Copied' : 'Copy'}
+        </Button>
+      </div>
+      {failed && (
+        <p id="share-url-hint" role="alert" className="text-xs text-fg-muted">
+          Your browser did not allow copying. Copy it from here.
+        </p>
+      )}
+      {share && token && (
+        <Button className="w-full max-lg:h-10" onClick={() => share(token)}>
+          <Share2Icon /> Share…
+        </Button>
+      )}
+      {isHost && <NewLink />}
     </div>
   );
 }
@@ -350,9 +446,12 @@ export function SharePopover({ children }: { children: React.ReactNode }) {
 export function ShareDialog({
   open,
   onOpenChange,
+  copyFailed,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
+  /** Opened because the link could not be copied. */
+  copyFailed?: boolean;
 }) {
   const { state, isRoom } = usePad();
   if (!state.pad.shareToken) return null;
@@ -364,7 +463,7 @@ export function ShareDialog({
           <DialogDescription>{shareText(isRoom)}</DialogDescription>
         </DialogHeader>
         <DialogBody className="pb-5">
-          <ShareLink />
+          <ShareLink copyFailed={copyFailed} />
         </DialogBody>
       </DialogContent>
     </Dialog>

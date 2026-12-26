@@ -1,5 +1,11 @@
 'use client';
-import { HOST_NOTES_MAX, LANGUAGES, type Language, type SolutionReview } from '@ipp/contracts';
+import {
+  HOST_NOTES_MAX,
+  type HostView,
+  LANGUAGES,
+  type Language,
+  type SolutionReview,
+} from '@ipp/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   CheckIcon,
@@ -10,12 +16,14 @@ import {
 } from 'lucide-react';
 import {
   type RefObject,
-  useCallback,
   useEffect,
   useImperativeHandle,
+  useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
+import { z } from 'zod';
 import { CodeBlock } from '@/components/code-block';
 import { LANG_LABEL } from '@/components/domain';
 import { Markdown } from '@/components/markdown';
@@ -27,11 +35,13 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { AiKeyPrompt } from '@/features/ai-key/ai-key-prompt';
 import { usePad } from '@/features/pad/session';
-import { api } from '@/lib/api';
+import { ApiRequestError, api } from '@/lib/api';
 import { formatTimeOfDay } from '@/lib/format';
 import { hasNothingToShow, qk, useAiKey } from '@/lib/queries';
+import { useSessionEnded } from '@/lib/session';
 import { cn } from '@/lib/utils';
 import { REVIEW_VERDICT } from './logic';
+import { NotesSaver } from './notes-saver';
 
 function useHostView(padId: string) {
   return useQuery({
@@ -119,7 +129,80 @@ export function HostGuide() {
   );
 }
 
-type SaveState = 'saved' | 'dirty' | 'saving' | 'failed';
+const NotesDraftSchema = z.object({ text: z.string(), base: z.string() });
+const draftKey = (padId: string) => `ipp-host-notes-${padId}`;
+
+function useNotesSaver(padId: string) {
+  const qc = useQueryClient();
+  const [saver] = useState(
+    () =>
+      new NotesSaver({
+        save: (notes, baseVersion) => api.saveHostNotes(padId, notes, baseVersion),
+        load: async () => {
+          const { notes, notesVersion } = await api.hostView(padId);
+          return { notes, version: notesVersion };
+        },
+        draft: {
+          get: () => {
+            try {
+              const raw = window.sessionStorage.getItem(draftKey(padId));
+              return raw ? NotesDraftSchema.parse(JSON.parse(raw)) : null;
+            } catch {
+              return null;
+            }
+          },
+          set: (d) => {
+            try {
+              if (d) window.sessionStorage.setItem(draftKey(padId), JSON.stringify(d));
+              else window.sessionStorage.removeItem(draftKey(padId));
+            } catch {}
+          },
+        },
+        onServer: ({ notes, version }) => {
+          qc.setQueryData<HostView>(qk.hostView(padId), (old) =>
+            old ? { ...old, notes, notesVersion: version } : old,
+          );
+          void qc.invalidateQueries({ queryKey: qk.report(padId) });
+        },
+        isConflict: (e) => e instanceof ApiRequestError && e.code === 'notes_changed',
+        isPassing: (e) =>
+          !(e instanceof ApiRequestError) || e.status === 0 || e.status >= 500 || e.isRateLimited,
+      }),
+  );
+  useEffect(() => {
+    saver.start();
+    const flush = () => void saver.flush().catch(() => {});
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden' || saver.unsaved) flush();
+      // They may have been written on another device meanwhile.
+      else void qc.invalidateQueries({ queryKey: qk.hostView(padId), exact: true });
+    };
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (!saver.unsaved) return;
+      flush();
+      e.preventDefault();
+    };
+    window.addEventListener('online', flush);
+    window.addEventListener('pagehide', flush);
+    window.addEventListener('beforeunload', onBeforeUnload);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('online', flush);
+      window.removeEventListener('pagehide', flush);
+      window.removeEventListener('beforeunload', onBeforeUnload);
+      document.removeEventListener('visibilitychange', onVisibility);
+      saver.stop();
+    };
+  }, [saver, padId, qc]);
+  return saver;
+}
+
+/** Text that changed under the reader's hands must not throw their caret to the end. */
+function caretAfter(prev: string, caret: number, next: string): number {
+  if (next.startsWith(prev.slice(0, caret))) return caret;
+  const rest = prev.slice(caret);
+  return next.endsWith(rest) ? next.length - rest.length : next.length;
+}
 
 export type NotesHandle = {
   /** Adds a paragraph and saves; rejects when it could not. Trying again does not add it twice. */
@@ -130,78 +213,55 @@ export function PrivateNotes({
   padId,
   handle,
   className,
+  onFailed,
 }: {
   padId: string;
   handle?: RefObject<NotesHandle | null>;
   className?: string;
+  /** Whether what is written here could not be saved. */
+  onFailed?: (failed: boolean) => void;
 }) {
-  const qc = useQueryClient();
   const view = useHostView(padId);
-  const [value, setValue] = useState<string | null>(null);
-  const [status, setStatus] = useState<SaveState>('saved');
-  const latest = useRef('');
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const loaded = view.data?.notes;
+  const saver = useNotesSaver(padId);
+  const {
+    text: value,
+    status,
+    merged,
+  } = useSyncExternalStore(saver.subscribe, saver.getView, saver.getView);
+  const server = view.data;
   useEffect(() => {
-    if (loaded !== undefined && value === null) {
-      setValue(loaded);
-      latest.current = loaded;
-    }
-  }, [loaded, value]);
+    if (server) saver.loaded({ notes: server.notes, version: server.notesVersion });
+  }, [server, saver]);
 
-  const save = useCallback(async () => {
-    const text = latest.current;
-    setStatus('saving');
-    try {
-      await api.saveHostNotes(padId, text);
-      qc.setQueryData(qk.hostView(padId), (old: Awaited<ReturnType<typeof api.hostView>>) =>
-        old ? { ...old, notes: text } : old,
-      );
-      void qc.invalidateQueries({ queryKey: qk.report(padId) });
-      setStatus(latest.current === text ? 'saved' : 'dirty');
-      return null;
-    } catch (e) {
-      setStatus('failed');
-      return e;
-    }
-  }, [padId, qc]);
+  const signedOut = useSessionEnded();
+  useEffect(() => {
+    if (!signedOut && saver.unsaved) void saver.flush().catch(() => {});
+  }, [signedOut, saver]);
 
-  const onChange = (next: string) => {
-    setValue(next);
-    latest.current = next;
-    setStatus('dirty');
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => void save(), 700);
-  };
+  const failed = status === 'failed';
+  useEffect(() => {
+    // Stays up through the retries, until one works.
+    if (failed || status === 'saved') onFailed?.(failed);
+  }, [failed, status, onFailed]);
+
   useImperativeHandle(
     handle,
-    () => ({
-      append: async (paragraph) => {
-        if (value === null) throw new Error('They have not loaded yet.');
-        const text = latest.current;
-        if (!text.includes(paragraph)) {
-          const next = text.trim() ? `${text.trimEnd()}\n\n${paragraph}` : paragraph;
-          if (next.length > HOST_NOTES_MAX) throw new Error('They are full.');
-          latest.current = next;
-          setValue(next);
-        }
-        if (timer.current) clearTimeout(timer.current);
-        timer.current = null;
-        const failed = await save();
-        if (failed) throw failed;
-      },
-    }),
-    [value, save],
+    () => ({ append: (paragraph) => saver.append(paragraph, HOST_NOTES_MAX) }),
+    [saver],
   );
-  useEffect(
-    () => () => {
-      if (timer.current) {
-        clearTimeout(timer.current);
-        void api.saveHostNotes(padId, latest.current).catch(() => {});
-      }
-    },
-    [padId],
-  );
+
+  const box = useRef<HTMLTextAreaElement>(null);
+  const shown = useRef({ text: '', caret: 0 });
+  useLayoutEffect(() => {
+    const el = box.current;
+    const { text, caret } = shown.current;
+    if (value === null || value === text) return;
+    if (el && document.activeElement === el) {
+      const at = caretAfter(text, caret, value);
+      el.setSelectionRange(at, at);
+    }
+    shown.current.text = value;
+  }, [value]);
 
   if (hasNothingToShow(view))
     return <ErrorState error={view.error} onRetry={() => view.refetch()} compact />;
@@ -212,16 +272,19 @@ export function PrivateNotes({
       </label>
       <textarea
         id="host-notes"
+        ref={box}
         value={value ?? ''}
         disabled={value === null}
         maxLength={HOST_NOTES_MAX}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={(e) => {
+          shown.current = { text: e.target.value, caret: e.target.selectionStart };
+          saver.edit(e.target.value);
+        }}
+        onSelect={(e) => {
+          shown.current.caret = e.currentTarget.selectionStart;
+        }}
         onBlur={() => {
-          if (status === 'dirty' && timer.current) {
-            clearTimeout(timer.current);
-            timer.current = null;
-            void save();
-          }
+          if (saver.unsaved) void saver.flush().catch(() => {});
         }}
         placeholder={
           'Your notes on the candidate: what went well, where they needed help, what to ask next.\n\nOnly you can read these. They stay with the report after the interview.'
@@ -231,17 +294,21 @@ export function PrivateNotes({
       <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border px-4 py-1.5">
         <OnlyYou>Only you see these notes</OnlyYou>
         <p className="text-2xs text-fg-subtle" role="status" data-testid="host-notes-status">
-          {status === 'failed' ? (
+          {value === null ? (
+            ''
+          ) : value.length > HOST_NOTES_MAX ? (
+            <span className="font-medium text-bad-text">Too long to save: shorten them</span>
+          ) : failed ? (
             <button
               type="button"
               className="font-medium text-bad-text hover:underline"
-              onClick={() => void save()}
+              onClick={() => void saver.flush().catch(() => {})}
             >
               Not saved. Retry
             </button>
           ) : status === 'saved' ? (
-            value === null ? (
-              ''
+            merged ? (
+              'Saved, with what you wrote on another device'
             ) : (
               'Saved'
             )

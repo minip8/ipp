@@ -5,7 +5,7 @@ import { pads } from '@ipp/db';
 import { eq } from '@ipp/db/orm';
 import { WebSocket, WebSocketServer } from 'ws';
 import type { Ctx } from '../context';
-import { admitMember, startHeartbeat } from './sockets';
+import { admitMember, closeIfRemoved, startHeartbeat } from './sockets';
 
 const MAX_REQUEST_BYTES = 512 * 1024;
 const MAX_ANSWER_BYTES = 4 * 1024 * 1024;
@@ -21,6 +21,7 @@ export class LspGateway {
   private readonly wss = new WebSocketServer({ noServer: true, maxPayload: MAX_REQUEST_BYTES });
   private readonly heartbeat = startHeartbeat(this.wss);
   private readonly open = new Map<string, WebSocket[]>();
+  private readonly padOf = new WeakMap<WebSocket, string>();
 
   constructor(private readonly ctx: Ctx) {}
 
@@ -41,7 +42,9 @@ export class LspGateway {
     this.wss.handleUpgrade(req, socket, head, (ws) => {
       if (!path || pad?.status !== 'active' || pad.format !== 'coding')
         return ws.close(LSP_CLOSE.unavailable);
+      this.padOf.set(ws, padId);
       this.claimSlot(ws, userId);
+      void closeIfRemoved(this.ctx, padId, userId, () => ws.terminate());
       this.relay(ws, path);
     });
   }
@@ -60,7 +63,14 @@ export class LspGateway {
     });
   }
 
-  closeUser(userId: string, code: number, reason: string): void {
+  /** One pad's sockets, for someone who is no longer in it. */
+  closeUser(padId: string, userId: string): void {
+    for (const ws of [...(this.open.get(userId) ?? [])])
+      if (this.padOf.get(ws) === padId) ws.terminate();
+  }
+
+  /** Every socket of an account, whatever the pad. */
+  dropSockets(userId: string, code: number, reason: string): void {
     for (const ws of [...(this.open.get(userId) ?? [])]) ws.close(code, reason);
   }
 

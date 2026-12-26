@@ -137,7 +137,7 @@ test.describe('joining by the invite link', () => {
     await editorReady(page);
 
     await expect(page.getByTestId('room-role')).toHaveText('· interview with Grace Hopper');
-    await expect(page.getByTestId('room-people')).toHaveText('with Grace Hopper');
+    await expect(page.getByTestId('room-people')).toHaveText('Grace Hopper is away');
     for (const name of ['Invite', 'End interview', 'Change'])
       await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
     for (const name of ['Guide', 'My notes', 'Second opinion'])
@@ -262,7 +262,7 @@ test.describe('the host in the room', () => {
     await notes.fill('Clear approach. Missed the duplicate case.');
     await expect(page.getByTestId('host-notes-status')).toHaveText('Saved');
     const saved = backend.requests.filter((r) => r.path.endsWith('/host/notes')).at(-1);
-    expect(saved?.body).toEqual({ notes: 'Clear approach. Missed the duplicate case.' });
+    expect(saved?.body).toMatchObject({ notes: 'Clear approach. Missed the duplicate case.' });
     await page.getByRole('tab', { name: /Chat/ }).click();
     await page.getByRole('tab', { name: 'My notes' }).click();
     await expect(notes).toHaveValue('Clear approach. Missed the duplicate case.');
@@ -348,6 +348,149 @@ test.describe('the host in the room', () => {
     backend.push({ type: 'pad.problem', pad: detail.pad, problem: detail.problem });
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('LRU Cache');
     await expect(page.getByRole('heading', { level: 2, name: 'LRU Cache' })).toBeVisible();
+  });
+});
+
+test.describe('private notes', () => {
+  const openNotes = async (page: Page) => {
+    await page.getByRole('tab', { name: 'My notes' }).click();
+    const notes = page.getByLabel('Your private notes');
+    await expect(notes).toBeEnabled();
+    return notes;
+  };
+
+  test('survive a refresh right after typing', async ({ page }) => {
+    const backend = await openAsHost(page);
+    page.on('dialog', (d) => void d.accept());
+    // Nothing leaves this page any more, not even its last request.
+    backend.fail(/PUT .*\/host\/notes$/, 502, {}, 100);
+    await (await openNotes(page)).fill('Typed just now');
+    await page.reload();
+    backend.failures = [];
+    await editorReady(page);
+    await expect(await openNotes(page)).toHaveValue('Typed just now');
+    await expect(page.getByTestId('host-notes-status')).toHaveText('Saved');
+    expect(backend.hostNotes.get(ROOM_PAD_ID)).toBe('Typed just now');
+  });
+
+  test('a failed save shows from the chat too, and is tried again', async ({ page }) => {
+    const backend = await openAsHost(page);
+    const notes = await openNotes(page);
+    backend.fail(/PUT .*\/host\/notes$/, 502, {}, 2);
+    await notes.fill('Good questions');
+    await page.getByRole('tab', { name: /Chat/ }).click();
+    await expect(page.getByTestId('notes-failed')).toBeVisible();
+    await expect(page.getByTestId('notes-failed')).toHaveCount(0, { timeout: 15_000 });
+    expect(backend.hostNotes.get(ROOM_PAD_ID)).toBe('Good questions');
+  });
+
+  test('keep what another device wrote', async ({ page }) => {
+    const backend = await openAsHost(page);
+    const notes = await openNotes(page);
+    await notes.fill('Laptop');
+    await expect(page.getByTestId('host-notes-status')).toHaveText('Saved');
+    backend.saveNotes(ROOM_PAD_ID, { notes: 'Laptop\nFrom the tablet' });
+    await notes.fill('Laptop, more');
+    await expect(notes).toHaveValue('Laptop, more\nFrom the tablet');
+    await expect(page.getByTestId('host-notes-status')).toContainText('another device');
+    expect(backend.hostNotes.get(ROOM_PAD_ID)).toBe('Laptop, more\nFrom the tablet');
+  });
+});
+
+test.describe('who is in the room', () => {
+  test('arrivals and lost connections are said, and the host can remove someone', async ({
+    page,
+    browser,
+  }) => {
+    const backend = await openAsHost(page);
+    await expect(page.getByTestId('people')).toHaveAccessibleName('People: Casey Jones away');
+    // Whoever is there in the first seconds was there already, which is no news.
+    await page.waitForTimeout(3500);
+    const theirs = await browser.newContext();
+    const other = await theirs.newPage();
+    await setup(other, (b) => {
+      b.me = { ...GUEST_MEMBER, id: GUEST_MEMBER.userId, email: 'x@guest.invalid' };
+      candidateRoom(b, { members: [HOST_MEMBER, GUEST_MEMBER] });
+    });
+    await other.goto(`/pads/${ROOM_PAD_ID}`);
+    await expect(page.getByText('Casey Jones is back')).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId('people')).toHaveAccessibleName('People: Casey Jones here');
+    await expect(other.getByTestId('room-people')).toHaveText('with Ada Lovelace');
+    await theirs.close();
+    await expect(page.getByText('Casey Jones disconnected')).toBeVisible({ timeout: 15_000 });
+
+    await page.getByTestId('people').click();
+    await expect(
+      page.getByRole('list', { name: 'People in this room' }).getByRole('listitem'),
+    ).toHaveCount(2);
+    await page.getByRole('button', { name: 'Remove Casey Jones from the room' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Remove' }).click();
+    await expect(page.getByTestId('people')).toHaveCount(0);
+    await expect(page.getByTestId('invite-banner')).toBeVisible();
+    expect(backend.requests.some((r) => r.method === 'DELETE')).toBe(true);
+    await page.getByRole('button', { name: 'Invite', exact: true }).click();
+    await expect(page.getByLabel('Share link')).toHaveValue(/\/join\/room_new1$/);
+    await page.getByRole('button', { name: 'New link' }).click();
+    await page.getByRole('button', { name: 'Replace the link' }).click();
+    await expect(page.getByLabel('Share link')).toHaveValue(/\/join\/room_new2$/);
+  });
+
+  test('a link that cannot be copied is shown to copy by hand', async ({ page }) => {
+    await page.addInitScript(() => {
+      navigator.clipboard.writeText = () => Promise.reject(new Error('denied'));
+    });
+    await openAsHost(page, { alone: true });
+    await page.getByRole('button', { name: 'Copy invite link' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Invite your candidate' });
+    await expect(dialog.getByRole('alert')).toBeVisible();
+    await expect(dialog.getByLabel('Share link')).toBeFocused();
+    expect(await page.evaluate(() => window.getSelection()?.toString())).toContain(ROOM_TOKEN);
+  });
+});
+
+test.describe('the invite link of a room one is in already', () => {
+  const me = { userId: USER.id, name: USER.name, role: 'collaborator', guest: false } as const;
+  const owner = {
+    userId: 'user_grace',
+    name: 'Grace Hopper',
+    role: 'owner',
+    guest: false,
+  } as const;
+
+  test('leads back in, during the interview and after', async ({ page }) => {
+    const backend = await setup(page, (b) => candidateRoom(b, { members: [owner, me] }));
+    await page.goto(`/join/${ROOM_TOKEN}`);
+    await page.getByRole('link', { name: 'Rejoin' }).click();
+    await expect(page).toHaveURL(new RegExp(`/pads/${ROOM_PAD_ID}$`));
+    candidateRoom(backend, {
+      members: [owner, me],
+      pad: { status: 'ended', endedAt: iso(-60) },
+    });
+    await page.goto(`/join/${ROOM_TOKEN}`);
+    await expect(page.getByRole('heading', { name: 'This interview has ended' })).toBeVisible();
+    await expect(page.getByRole('link', { name: /report/i })).toHaveCount(0);
+    await page.getByRole('link', { name: 'Open your pad' }).click();
+    await expect(page).toHaveURL(new RegExp(`/pads/${ROOM_PAD_ID}$`));
+  });
+
+  test('is recognised as the host’s own', async ({ page }) => {
+    await setup(page, (b) => void b.pads.set(ROOM_PAD_ID, makeRoomDetail()));
+    await page.goto(`/join/${ROOM_TOKEN}`);
+    await expect(page.getByRole('heading', { name: 'This is your room' })).toBeVisible();
+    await page.getByRole('link', { name: 'Open the room' }).click();
+    await expect(page.getByTestId('room-role')).toHaveText('· you are hosting');
+  });
+
+  test('a full room says whom to ask', async ({ page }) => {
+    const backend = await setup(page, (b) => candidateRoom(b));
+    backend.fail(/POST \/api\/pads\/join$/, 409, {
+      error: { code: 'pad_full', message: 'This interview is full' },
+    });
+    await page.goto(`/join/${ROOM_TOKEN}`);
+    await page.getByRole('button', { name: 'Join the interview' }).click();
+    await expect(page.getByText('Ask Grace Hopper to make room for you')).toBeVisible();
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect(page).toHaveURL(new RegExp(`/pads/${ROOM_PAD_ID}$`));
   });
 });
 

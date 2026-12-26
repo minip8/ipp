@@ -7,6 +7,7 @@ import {
   PadProblem,
   Playback,
   Report,
+  RoomAccess,
   SolutionReview,
   YDOC,
 } from '@ipp/contracts';
@@ -64,7 +65,11 @@ async function guest(shareToken: string, name = 'Casey') {
   return { c, res };
 }
 
-async function openDoc(c: Client, padId: string) {
+async function openDoc(
+  c: Client,
+  padId: string,
+  token = () => c.ticket(padId).catch(() => 'gone'),
+) {
   const doc = new Y.Doc();
   const socket = new HocuspocusProviderWebsocket({
     url: `${h.wsBase}/collab`,
@@ -74,7 +79,7 @@ async function openDoc(c: Client, padId: string) {
     websocketProvider: socket,
     name: YDOC.name(padId),
     document: doc,
-    token: () => c.ticket(padId).catch(() => 'gone'),
+    token: async () => token(),
   });
   provider.attach();
   await new Promise<void>((resolve, reject) => {
@@ -237,6 +242,146 @@ describe('joining by the invite link', () => {
   });
 });
 
+describe('who may be in the room', () => {
+  const idOf = async (c: Client) => (await c.get('/api/me')).json.user.id as string;
+  const invite = async (c: Client, token: string) =>
+    InviteInfo.parse((await c.get(`/api/pads/invite/${token}`)).json);
+
+  it('the invite link gives the pad id to its members only, ended or not', async () => {
+    const { host, pad } = await room();
+    const { c } = await guest(pad.shareToken);
+    const { c: stranger } = await guest((await room()).pad.shareToken, 'Elsewhere');
+    const anon = new Client(h.base, nextIp());
+    for (const status of ['active', 'ended']) {
+      expect((await invite(c, pad.shareToken)).member).toEqual({
+        padId: pad.id,
+        role: 'collaborator',
+      });
+      expect((await invite(host, pad.shareToken)).member?.role).toBe('owner');
+      for (const other of [stranger, anon]) {
+        const res = await other.get(`/api/pads/invite/${pad.shareToken}`);
+        expect(res.json).toMatchObject({ status, member: null });
+        expect(res.text).not.toContain(pad.id);
+      }
+      await host.post(`/api/pads/${pad.id}/end`);
+    }
+  });
+
+  it('the host removes someone: every socket closes and neither link nor ticket lets them back', async () => {
+    const { host, pad } = await room();
+    const { c } = await guest(pad.shareToken);
+    const { c: other } = await guest(pad.shareToken, 'Dana');
+    const id = await idOf(c);
+    const unused = await c.ticket(pad.id);
+    const unusedForDoc = await c.ticket(pad.id);
+    const [hs, cs, os] = [
+      await events(host, pad.id),
+      await events(c, pad.id),
+      await events(other, pad.id),
+    ];
+    const hd = await openDoc(host, pad.id);
+    const cd = await openDoc(c, pad.id);
+    const closed = new Promise((r) => cs.ws.once('close', r));
+
+    const res = await host.del(`/api/pads/${pad.id}/host/members/${id}`);
+    const access = RoomAccess.parse(res.json);
+    expect(access.members.map((m) => m.name)).toEqual(['Hana', 'Dana']);
+    expect(access.pad.shareToken).not.toBe(pad.shareToken);
+    expect(await closed).toBe(4404);
+    await until(() => h.api.ctx.collab.connectionCount(pad.id) === 1);
+    expect((await os.waitFor('member.left')).userId).toBe(id);
+    const told = await hs.waitFor('pad.updated');
+    expect(told.pad.shareToken).toBe(access.pad.shareToken);
+    expect(JSON.stringify([os.events, cs.events])).not.toContain(access.pad.shareToken);
+
+    expect((await c.get(`/api/pads/${pad.id}`)).status).toBe(404);
+    expect((await c.post('/api/ws-ticket', { padId: pad.id })).status).toBe(404);
+    await expect(
+      EventSocket.open(`${h.wsBase}/ws/pads/${pad.id}?ticket=${unused}`),
+    ).rejects.toThrow();
+    await expect(openDoc(c, pad.id, async () => unusedForDoc)).rejects.toThrow('forbidden');
+    expect((await c.post('/api/pads/join', { shareToken: pad.shareToken })).status).toBe(404);
+    expect((await guest(pad.shareToken, 'Casey')).res.status).toBe(404);
+    expect((await c.get(`/api/pads/invite/${pad.shareToken}`)).status).toBe(404);
+    expect((await guest(access.pad.shareToken as string, 'Eve')).res.status).toBe(200);
+    cd.doc.getText(YDOC.notes).insert(0, 'after removal');
+    await sleep(200);
+    expect(hd.doc.getText(YDOC.notes).toString()).toBe('');
+    for (const x of [hs, os, hd, cd]) x.close();
+  });
+
+  it('a join under way when the link is replaced does not get in', async () => {
+    const { pad } = await room();
+    const friend = new Client(h.base, nextIp());
+    const { id } = await friend.signUp('Slow');
+    const { db } = h.api.ctx;
+    let joining: ReturnType<Client['post']> | undefined;
+    await db.transaction(async (tx) => {
+      await tx
+        .update(pads)
+        .set({ shareToken: `replaced-${pad.id}` })
+        .where(eq(pads.id, pad.id));
+      joining = friend.post('/api/pads/join', { shareToken: pad.shareToken });
+      await sleep(200);
+    });
+    expect((await joining)?.status).toBe(404);
+    expect(await db.select().from(padMembers).where(eq(padMembers.userId, id))).toEqual([]);
+  });
+
+  it('two people cannot both take the last place', async () => {
+    const { pad } = await room();
+    const { db } = h.api.ctx;
+    for (let i = 0; i < 11; i++) {
+      const id = `seat-${pad.id}-${i}`;
+      await db.insert(user).values({ id, name: `S${i}`, email: `${id}@example.com` });
+      await db.insert(padMembers).values({ padId: pad.id, userId: id, role: 'collaborator' });
+    }
+    const both = await Promise.all([guest(pad.shareToken, 'A'), guest(pad.shareToken, 'B')]);
+    expect(both.map((x) => x.res.status).sort()).toEqual([200, 409]);
+  });
+
+  it('only the host removes people or replaces the link, and nobody removes the host', async () => {
+    const { host, hostId, pad } = await room();
+    const { c } = await guest(pad.shareToken);
+    const other = await room();
+    const victim = await idOf(c);
+    for (const who of [c, other.host]) {
+      for (const res of [
+        await who.del(`/api/pads/${pad.id}/host/members/${victim}`),
+        await who.post(`/api/pads/${pad.id}/host/invite`),
+      ])
+        expect([403, 404]).toContain(res.status);
+    }
+    expect((await host.del(`/api/pads/${pad.id}/host/members/${hostId}`)).status).toBe(404);
+    expect((await invite(host, pad.shareToken)).member?.role).toBe('owner');
+
+    const replaced = RoomAccess.parse((await host.post(`/api/pads/${pad.id}/host/invite`)).json);
+    expect((await guest(pad.shareToken)).res.status).toBe(404);
+    expect((await c.get(`/api/pads/${pad.id}`)).status).toBe(200);
+    await host.post(`/api/pads/${pad.id}/end`);
+    expect((await host.post(`/api/pads/${pad.id}/host/invite`)).status).toBe(409);
+    await host.del(`/api/pads/${pad.id}/host/members/${victim}`);
+    expect((await invite(host, replaced.pad.shareToken as string)).status).toBe('ended');
+  });
+
+  it('the others hear of a new name, and of someone leaving', async () => {
+    const { host, pad } = await room();
+    const { c } = await guest(pad.shareToken);
+    const id = await idOf(c);
+    const hs = await events(host, pad.id);
+    await c.post('/api/pads/join-guest', { shareToken: pad.shareToken, name: 'Casey Jones' });
+    expect((await hs.waitFor('member.joined')).member).toEqual({
+      userId: id,
+      name: 'Casey Jones',
+      role: 'collaborator',
+      guest: true,
+    });
+    await c.del(`/api/pads/${pad.id}`);
+    expect((await hs.waitFor('member.left')).userId).toBe(id);
+    hs.close();
+  });
+});
+
 describe('in the room', () => {
   it('chat is between the host and the candidate; the AI is never triggered', async () => {
     const { host, hostId, pad } = await room({ problemSlug: 'two-sum' }, true);
@@ -354,7 +499,7 @@ describe('host only', () => {
     const saved = await host.put(`/api/pads/${pad.id}/host/notes`, {
       notes: 'Strong start. Missed duplicates.',
     });
-    expect(saved.json).toEqual({ notes: 'Strong start. Missed duplicates.' });
+    expect(saved.json).toEqual({ notes: 'Strong start. Missed duplicates.', version: 1 });
     expect(
       (await host.put(`/api/pads/${pad.id}/host/notes`, { notes: 'x'.repeat(20_001) })).status,
     ).toBe(400);
@@ -372,8 +517,26 @@ describe('host only', () => {
     expect(HostView.parse((await host.get(`/api/pads/${pad.id}/host`)).json)).toEqual({
       problem: null,
       notes: 'Strong start. Missed duplicates.',
+      notesVersion: 1,
       round: null,
     });
+  });
+
+  it('private notes written on an older version do not replace newer ones', async () => {
+    const { host, pad } = await room();
+    const save = (body: object) => host.put(`/api/pads/${pad.id}/host/notes`, body);
+    const both = await Promise.all([
+      save({ notes: 'laptop', baseVersion: 0 }),
+      save({ notes: 'tablet', baseVersion: 0 }),
+    ]);
+    expect(both.map((r) => r.status).sort()).toEqual([200, 409]);
+    const won = both.find((r) => r.status === 200)?.json;
+    const view = HostView.parse((await host.get(`/api/pads/${pad.id}/host`)).json);
+    expect([view.notes, view.notesVersion]).toEqual([won.notes, 1]);
+    expect(both.find((r) => r.status === 409)?.json.error.code).toBe('notes_changed');
+    // A tab from before versions still saves, and is noticed by the others.
+    expect((await save({ notes: 'old tab' })).json.version).toBe(2);
+    expect((await save({ notes: 'late', baseVersion: 1 })).status).toBe(409);
   });
 
   it("the AI second opinion runs on the host's key and goes to the host alone", async () => {

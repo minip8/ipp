@@ -30,6 +30,7 @@ import { type RawData, WebSocketServer } from 'ws';
 import * as Y from 'yjs';
 import type { Ctx } from '../context';
 import { isForeignKeyViolation } from '../pg';
+import { closeIfRemoved } from './sockets';
 import {
   type AwarenessEntry,
   isDocWrite,
@@ -146,6 +147,12 @@ export class Collab {
           guard.userName = u?.name ?? '';
         }
         return { userId: claims.userId, padId };
+      },
+      connected: async ({ documentName, context }) => {
+        const padId = padIdOf(documentName);
+        const userId = (context as { userId?: string }).userId;
+        if (padId && userId)
+          await closeIfRemoved(ctx, padId, userId, () => this.closeUser(padId, userId));
       },
       beforeHandleMessage: async ({ update, documentName, context, document }) => {
         const head = readHead(update);
@@ -323,13 +330,18 @@ export class Collab {
     this.hocuspocus.closeConnections(YDOC.name(padId));
   }
 
-  /** Drops one user's connections to a pad (they left it); they cannot authenticate again. */
+  /**
+   * Drops one user's connections to a pad (they left it or were removed); they cannot authenticate
+   * again. The socket goes too: Hocuspocus would keep it and queue whatever it still sends.
+   */
   closeUser(padId: string, userId: string): void {
     const doc = this.hocuspocus.documents.get(YDOC.name(padId));
     if (!doc) return;
-    for (const { connection } of doc.connections.values()) {
+    for (const { connection } of [...doc.connections.values()]) {
       const context = connection.context as { userId?: string } | undefined;
-      if (context?.userId === userId) connection.close();
+      if (context?.userId !== userId) continue;
+      connection.close();
+      connection.webSocket.terminate();
     }
   }
 

@@ -16,12 +16,14 @@ export async function padCreateLimit(ctx: Ctx, userId: string): Promise<void> {
   if (wait > 0) throw rateLimited(wait);
 }
 
+export const newShareToken = () => randomBytes(18).toString('base64url');
+
 type NewPad = Omit<typeof pads.$inferInsert, 'shareToken'>;
 
 export async function insertPad(tx: Tx, values: NewPad): Promise<PadRow> {
   const [pad] = await tx
     .insert(pads)
-    .values({ ...values, shareToken: randomBytes(18).toString('base64url') })
+    .values({ ...values, shareToken: newShareToken() })
     .returning();
   if (!pad) throw new Error('pad insert failed');
   await tx.insert(padMembers).values({ padId: pad.id, userId: values.ownerId, role: 'owner' });

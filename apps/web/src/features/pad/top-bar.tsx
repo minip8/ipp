@@ -17,7 +17,6 @@ import { LogoMark } from '@/components/logo';
 import { Button } from '@/components/ui/button';
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@/components/ui/menu';
 import { Tooltip } from '@/components/ui/tooltip';
-import { Avatar } from '@/components/user-menu';
 import { soloDetail, soloHome } from '@/features/problem/logic';
 import { hostOf } from '@/features/room/logic';
 import { formatTimeOfDay } from '@/lib/format';
@@ -27,11 +26,10 @@ import { interviewsHref } from '@/lib/track';
 import { useTrack } from '@/lib/track-hooks';
 import { cn } from '@/lib/utils';
 import { SharePopover } from './dialogs';
-import type { PresenceUser } from './editor/binding';
+import { People } from './people';
 import { usePad, useSaveState } from './session';
 import { StageChip, useStage } from './stage';
 import { timerView } from './timer';
-import { presenceUser } from './yjs-guards';
 
 function endLabel(state: Parameters<typeof soloDetail>[0], hasNext: boolean | undefined) {
   if (hasNext) return 'End stage';
@@ -160,52 +158,6 @@ function Connection() {
   );
 }
 
-function Presence({ max = 4, more = false }: { max?: number; more?: boolean }) {
-  const { collab, me } = usePad();
-  const [users, setUsers] = useState<PresenceUser[]>([]);
-  useEffect(() => {
-    const aw = collab?.awareness;
-    if (!aw) return;
-    const update = () => {
-      const seen = new Map<string, PresenceUser>();
-      aw.getStates().forEach((s, id) => {
-        const u = presenceUser(s.user);
-        if (!u || id === aw.clientID || u.userId === me.id) return;
-        seen.set(u.userId ?? String(id), u);
-      });
-      setUsers([...seen.values()]);
-    };
-    update();
-    aw.on('change', update);
-    return () => aw.off('change', update);
-  }, [collab, me.id]);
-  if (users.length === 0) return null;
-  return (
-    // biome-ignore lint/a11y/useSemanticElements: a group of avatars, not a form fieldset
-    <div
-      className="flex items-center -space-x-1.5"
-      role="group"
-      aria-label={`${users.length} other ${users.length === 1 ? 'person' : 'people'} in this pad`}
-    >
-      {users.slice(0, max).map((u) => (
-        <Tooltip key={u.userId ?? u.name} label={`${u.name} is here`}>
-          <span
-            className="rounded-full ring-2 ring-surface"
-            style={{ boxShadow: `0 0 0 2px ${u.color}` }}
-          >
-            <Avatar name={u.name} className="size-6 text-[10px]" />
-          </span>
-        </Tooltip>
-      ))}
-      {more && users.length > max && (
-        <span className="z-10 flex size-6 items-center justify-center rounded-full bg-surface-3 text-[10px] font-medium text-fg-muted ring-2 ring-surface">
-          +{users.length - max}
-        </span>
-      )}
-    </div>
-  );
-}
-
 type TopBarProps = {
   onSettings?: () => void;
   onShortcuts?: () => void;
@@ -268,7 +220,7 @@ function CompactTopBar({ onSettings, onShortcuts, onEnd, onShare }: TopBarProps)
       <StageChip compact />
       <div className="flex shrink-0 items-center gap-0.5">
         <Connection />
-        <Presence max={2} more />
+        <People max={2} />
         <Timer />
         <Menu>
           <MenuTrigger asChild>
@@ -341,7 +293,7 @@ export function TopBar(props: TopBarProps) {
       </div>
       <div className="ml-auto flex items-center gap-1">
         <Connection />
-        <Presence />
+        <People />
         <Timer />
         <span className="mx-1 h-4 w-px bg-border" aria-hidden />
         {!readOnly && (

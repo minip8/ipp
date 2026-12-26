@@ -10,7 +10,7 @@ import { changeLanguage } from '../pads/service';
 import { roundView } from '../quant/round';
 import { messageView } from '../views';
 import type { RoomClient } from './rooms';
-import { admitMember, startHeartbeat } from './sockets';
+import { admitMember, closeIfRemoved, startHeartbeat } from './sockets';
 
 const MAX_FRAME_BYTES = 64 * 1024;
 
@@ -44,6 +44,7 @@ export class EventsGateway {
       close: (code, reason) => ws.close(code, reason),
     };
     ctx.rooms.join(padId, client);
+    void closeIfRemoved(ctx, padId, userId, (code, reason) => ws.close(code, reason));
     ws.on('close', () => {
       ctx.rooms.leave(padId, client);
       if (ctx.rooms.count(padId) === 0 && ctx.collab.connectionCount(padId) === 0)
@@ -52,12 +53,16 @@ export class EventsGateway {
     ws.on('error', () => {});
     let chain = Promise.resolve();
     ws.on('message', (data, isBinary) => {
-      chain = chain.then(() =>
-        this.onMessage(client, padId, userId, isBinary ? null : data.toString()).catch((err) => {
-          ctx.log.error({ err, padId }, 'event handling failed');
-          send(client, { type: 'error', code: 'internal', message: 'Something went wrong' });
-        }),
-      );
+      chain = chain.then(async () => {
+        // A socket being closed still delivers frames until the other end answers.
+        if (ws.readyState !== WebSocket.OPEN) return;
+        await this.onMessage(client, padId, userId, isBinary ? null : data.toString()).catch(
+          (err) => {
+            ctx.log.error({ err, padId }, 'event handling failed');
+            send(client, { type: 'error', code: 'internal', message: 'Something went wrong' });
+          },
+        );
+      });
     });
     void this.sendRound(padId, client).catch((err) =>
       ctx.log.error({ err, padId }, 'sending the round failed'),

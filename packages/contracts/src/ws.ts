@@ -31,7 +31,9 @@ export const ServerEvent = z.discriminatedUnion('type', [
   }),
   z.object({ type: z.literal('pad.updated'), pad: Pad }),
   z.object({ type: z.literal('pad.problem'), pad: Pad, problem: ProblemDetail.nullable() }),
+  /** Someone new, or a member whose name changed. */
   z.object({ type: z.literal('member.joined'), member: PadMember }),
+  z.object({ type: z.literal('member.left'), userId: z.string() }),
   z.object({ type: z.literal('round.updated'), round: QuantRoundView }),
   z.object({ type: z.literal('error'), code: z.string(), message: z.string() }),
   z.object({ type: z.literal('pong') }),
