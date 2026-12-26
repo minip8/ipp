@@ -20,6 +20,7 @@ import {
   problemScaffold,
   QuantSecondOpinion,
   type QuizQuestion,
+  REPLY_FAILED,
   REPORT_DIMENSIONS,
   ReportAssessment,
   SolutionReview,
@@ -134,8 +135,7 @@ const CALLS = {
 const MAX_EVENTS = 300;
 
 const MESSAGES = {
-  replyFailed:
-    'Sorry, I lost my train of thought there for a second (connection hiccup). Could you say that again?',
+  replyFailed: REPLY_FAILED,
   refused: "Let's keep our focus on the problem. Where are you with it right now?",
   budget: (reason: string) =>
     `I've hit the AI usage limit (${reason}), so I'll stay quiet for now. The editor, runs and tests all keep working.`,

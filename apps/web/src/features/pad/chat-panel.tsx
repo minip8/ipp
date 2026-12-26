@@ -28,6 +28,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { CodeCopying } from '@/components/code-block';
 import { Markdown } from '@/components/markdown';
 import { Button } from '@/components/ui/button';
 import {
@@ -61,7 +62,7 @@ import { cn } from '@/lib/utils';
 import { ChatComposer, NewMessagesButton, useStickToBottom } from './chat-parts';
 import { questionNumber } from './questions';
 import { usePad } from './session';
-import { type ChatItem, chatItems, type PendingMessage } from './state';
+import { type ChatItem, chatItems, type PendingMessage, unansweredMessage } from './state';
 import { useVoice, type VoiceMode } from './voice/use-voice';
 
 export type ChatHandle = { focus(): void; toggleMic(): void };
@@ -236,7 +237,7 @@ function Thinking() {
   );
 }
 
-function Item({ item }: { item: ChatItem }) {
+function Item({ item, onSendAgain }: { item: ChatItem; onSendAgain?: () => void }) {
   const { me, retryPending } = usePad();
   const { Text, streamingText } = useContext(ChatCtx);
   if (item.kind === 'streaming')
@@ -272,7 +273,20 @@ function Item({ item }: { item: ChatItem }) {
       text={m.text}
       via={m.via}
       who={m.userId && m.userId !== me.id ? 'Collaborator' : undefined}
-      meta={formatTimeOfDay(m.createdAt)}
+      meta={
+        <>
+          {formatTimeOfDay(m.createdAt)}
+          {onSendAgain && (
+            <button
+              type="button"
+              onClick={onSendAgain}
+              className="touch-hit ml-1 inline-flex items-center gap-0.5 font-medium text-accent-text hover:underline"
+            >
+              <RotateCwIcon className="size-3" /> Send again
+            </button>
+          )}
+        </>
+      }
     />
   );
 }
@@ -554,6 +568,7 @@ export const ChatPanel = forwardRef<ChatHandle, ChatPanelProps>(function ChatPan
 
   const voice = useVoice({
     enabled: voiceOn,
+  const unanswered = readOnly || state.thinking ? null : unansweredMessage(items, state.me);
     messages: state.messages,
     round,
     onUtterance: (t) => sendChat(t, 'voice'),
@@ -734,21 +749,28 @@ export const ChatPanel = forwardRef<ChatHandle, ChatPanelProps>(function ChatPan
             </div>
           ) : (
             <ChatCtx.Provider value={ctx}>
-              <div className="space-y-4">
-                {items.map((it) => (
-                  <Item
-                    key={
-                      it.kind === 'message'
-                        ? it.message.id
-                        : it.kind === 'streaming'
-                          ? it.id
-                          : it.pending.localId
-                    }
-                    item={it}
-                  />
-                ))}
-                {state.thinking && Object.keys(state.streaming).length === 0 && <Thinking />}
-              </div>
+              <CodeCopying value={true}>
+                <div className="space-y-4">
+                  {items.map((it) => (
+                    <Item
+                      onSendAgain={
+                        it.kind === 'message' && it.message.id === unanswered?.id
+                          ? () => sendChat(unanswered.text)
+                          : undefined
+                      }
+                      key={
+                        it.kind === 'message'
+                          ? it.message.id
+                          : it.kind === 'streaming'
+                            ? it.id
+                            : it.pending.localId
+                      }
+                      item={it}
+                    />
+                  ))}
+                  {state.thinking && Object.keys(state.streaming).length === 0 && <Thinking />}
+                </div>
+              </CodeCopying>
             </ChatCtx.Provider>
           )}
         </div>

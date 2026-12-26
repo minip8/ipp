@@ -467,6 +467,15 @@
 .code-block pre {
   margin: 0;
 }
+/* The block around it has the frame already. */
+.prose-ipp .code-block pre {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: inherit;
+  line-height: inherit;
+  overflow: visible;
+}
 .code-block.with-line-numbers code {
   counter-reset: line;
   display: block;

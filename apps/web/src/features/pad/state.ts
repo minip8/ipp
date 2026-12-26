@@ -1,5 +1,6 @@
 import {
   effectiveModel,
+  isReplyFailed,
   type JudgeProgress,
   type Message,
   type Pad,
@@ -472,4 +473,12 @@ export function unsubmitted(
   const last = runs.findLast((r) => r.mode === 'submit' && !r.cancelled);
   if (!last) return 'never';
   return last.sourceHash && last.sourceHash !== sourceHash(code) ? 'changed' : null;
+}
+
+/** The reader's own last message, when all that came of it is that the reply failed. */
+export function unansweredMessage(items: readonly ChatItem[], me: string): Message | null {
+  const [last, reply] = items.slice(-2);
+  if (last?.kind !== 'message' || reply?.kind !== 'message') return null;
+  if (reply.message.role !== 'interviewer' || !isReplyFailed(reply.message.text)) return null;
+  return last.message.role === 'candidate' && last.message.userId === me ? last.message : null;
 }

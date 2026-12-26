@@ -62,3 +62,10 @@ export type ClientEvent = z.infer<typeof ClientEvent>;
 
 export const WsTicketRequest = z.object({ padId: Id });
 export const WsTicketResponse = z.object({ ticket: z.string(), expiresInSec: z.int() });
+
+/** What the interviewer says when its model gave no answer; the pad then offers to send again. */
+export const REPLY_FAILED =
+  'Sorry, I lost my train of thought there for a second (connection hiccup). Could you say that again?';
+export const GAME_REPLY_FAILED = REPLY_FAILED.replace('?', ', or post your market again?');
+export const isReplyFailed = (text: string): boolean =>
+  text === REPLY_FAILED || text === GAME_REPLY_FAILED;

@@ -36,6 +36,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   type AiProvider,
+  GAME_REPLY_FAILED,
   isPaused,
   type Message,
   type Pad,
@@ -117,8 +118,7 @@ export const QUANT_MESSAGES = {
     'That was the last question. Thanks for working through these with me; the written report has the full solutions and feedback.',
   refused: "Let's keep our focus on the question. Where are you with it right now?",
   gameNudge: "We're at the time I'd planned for this game. Give me one last market.",
-  gameReplyFailed:
-    'Sorry, I lost my train of thought there for a second (connection hiccup). Could you say that again, or post your market again?',
+  gameReplyFailed: GAME_REPLY_FAILED,
   technicalOpening:
     "Welcome. I'll ask you a few technical questions, one at a time, and each one will appear on your screen. Think out loud as you go, and use the scratchpad if it helps. Here's the first.",
   mixedOpening:
