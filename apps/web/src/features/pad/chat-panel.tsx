@@ -680,7 +680,7 @@ export const ChatPanel = forwardRef<ChatHandle, ChatPanelProps>(function ChatPan
       {voiceOn && <VoiceBar voice={voice} />}
 
       {!readOnly && available && quickReplies.length > 0 && (
-        <div className="-mb-1 flex shrink-0 gap-2 px-2.5 pt-1" data-testid="quick-replies">
+        <div className="flex shrink-0 gap-2 px-2.5 pt-1 pb-2" data-testid="quick-replies">
           {quickReplies.map((q) => (
             <Button
               key={q.label}
