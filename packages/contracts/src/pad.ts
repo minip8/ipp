@@ -290,7 +290,13 @@ export const TimelineEvent = z.object({
     z.object({ type: z.literal('paste'), chars: z.int() }),
     z.object({ type: z.literal('blur'), ms: z.int() }),
     z.object({ type: z.literal('joined'), userId: z.string() }),
-    z.object({ type: z.literal('problem'), problemSlug: Slug.nullable(), title: z.string() }),
+    z.object({
+      type: z.literal('problem'),
+      problemSlug: Slug.nullable(),
+      title: z.string(),
+      /** The problem left behind; absent on events from before it was recorded. */
+      from: Slug.nullable().optional(),
+    }),
     z.object({
       type: z.literal('question'),
       index: z.int().min(0),
@@ -363,7 +369,18 @@ export const Report = z.object({
   assessmentUnavailable: z
     .enum(['interviewer_off', 'no_key', 'key_rejected', 'failed', 'not_requested'])
     .nullable(),
+  /**
+   * `aiLimitReason` while a daily cap of the owner's keeps a missing assessment from being
+   * written; for the owner only. Not a value of `assessmentUnavailable`: a tab of an earlier
+   * build refuses a report with a value it does not know.
+   */
+  assessmentLimit: z.string().nullable().default(null),
   hostNotes: z.string().nullable().default(null),
+  /**
+   * Every problem of a hosted room that used more than one, in the order they came up; otherwise
+   * empty. `stats.accepted` is about the pad's last problem alone, the run counts about all.
+   */
+  problems: z.array(z.object({ slug: Slug, title: z.string(), solved: z.boolean() })).default([]),
   quant: QuantReport.nullable().default(null),
 });
 export type Report = z.infer<typeof Report>;

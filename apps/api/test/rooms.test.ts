@@ -13,7 +13,7 @@ import {
   SolutionReview,
   YDOC,
 } from '@ipp/contracts';
-import { padMembers, pads, runs, user } from '@ipp/db';
+import { padMembers, pads, problems, reports, runs, timelineEvents, user } from '@ipp/db';
 import { eq } from '@ipp/db/orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { WebSocket } from 'ws';
@@ -803,6 +803,90 @@ describe('host only', () => {
     });
     expect(fake.roomContexts.at(-1)?.hostNotes).toBe('Lean hire.');
     expect((await host.put(`/api/pads/${pad.id}/host/notes`, { notes: 'Hire.' })).status).toBe(200);
+  });
+
+  it('a room that used several problems keeps each one’s result apart', async () => {
+    const { host, hostId, pad } = await room({ problemSlug: 'two-sum' });
+    const { db } = h.api.ctx;
+    const [other] = (await host.get('/api/problems')).json.filter(
+      (p: { slug: string; languages: string[] }) =>
+        p.slug !== 'two-sum' && p.languages.includes('python'),
+    );
+    const [row] = await db.select().from(problems).where(eq(problems.slug, other.slug));
+    if (!row) throw new Error('no second problem');
+    const unrun = { ...row, slug: 'never-run', title: 'Never run' };
+    await db.insert(problems).values(unrun).onConflictDoNothing();
+    const submit = (problemSlug: string, verdict: string) =>
+      db.insert(runs).values({
+        padId: pad.id,
+        userId: hostId,
+        problemSlug,
+        mode: 'submit',
+        language: 'python',
+        source: '',
+        status: 'finished',
+        verdict,
+        deadlineAt: new Date(),
+      });
+    const move = async (problemSlug: string) =>
+      expect((await host.post(`/api/pads/${pad.id}/problem`, { problemSlug })).status).toBe(200);
+    await submit('two-sum', 'accepted');
+    await move(unrun.slug);
+    await move(other.slug);
+    await submit(other.slug, 'wrong_answer');
+    await host.post(`/api/pads/${pad.id}/end`);
+
+    const read = async () => Report.parse((await host.get(`/api/pads/${pad.id}/report`)).json);
+    const report = await read();
+    expect(report.stats).toMatchObject({ accepted: false, submissions: 2 });
+    expect(report.problems.map((p) => [p.slug, p.solved])).toEqual([
+      ['two-sum', true],
+      [unrun.slug, false],
+      [other.slug, false],
+    ]);
+    const listed = (await host.get('/api/pads')).json.find((p: { id: string }) => p.id === pad.id);
+    expect(listed.accepted).toBe(false);
+
+    // The clock started after the host had passed over a problem nobody ever ran.
+    const [, , last] = await db
+      .select({ at: timelineEvents.at })
+      .from(timelineEvents)
+      .where(eq(timelineEvents.padId, pad.id))
+      .orderBy(timelineEvents.at);
+    if (!last) throw new Error('no events');
+    await db
+      .update(pads)
+      .set({ startedAt: new Date(last.at.getTime() - 1) })
+      .where(eq(pads.id, pad.id));
+    expect((await read()).problems.map((p) => p.slug)).toEqual(['two-sum', other.slug]);
+
+    // A report stored by an earlier version called the room solved.
+    const stats = { ...report.stats, accepted: true };
+    await db.update(reports).set({ stats }).where(eq(reports.padId, pad.id));
+    expect((await read()).stats.accepted).toBe(false);
+    await db.delete(problems).where(eq(problems.slug, unrun.slug));
+  });
+
+  it('a submission from before runs named their problem still counts', async () => {
+    const host = new Client(h.base, nextIp());
+    const { id: userId } = await host.signUp('Early');
+    const pad = (await host.post('/api/pads', { problemSlug: 'two-sum', language: 'python' })).json;
+    await h.api.ctx.db.insert(runs).values({
+      padId: pad.id,
+      userId,
+      problemSlug: null,
+      mode: 'submit',
+      language: 'python',
+      source: '',
+      status: 'finished',
+      verdict: 'accepted',
+      deadlineAt: new Date(),
+    });
+    expect((await host.get('/api/pads')).json[0].accepted).toBe(true);
+    await host.post(`/api/pads/${pad.id}/end`);
+    const report = Report.parse((await host.get(`/api/pads/${pad.id}/report`)).json);
+    expect(report.stats.accepted).toBe(true);
+    expect(report.problems).toEqual([]);
   });
 
   it('deleting a room removes guests who are in no other room', async () => {

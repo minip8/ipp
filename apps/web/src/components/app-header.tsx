@@ -14,7 +14,7 @@ export function AppHeader() {
   const track = useTrack();
   const here = useUndecided() ? null : tabFromPath(pathname);
   return (
-    <header className="sticky top-0 z-40 border-b border-border bg-bg/90 pt-[env(safe-area-inset-top)] backdrop-blur-sm short-run:hidden">
+    <header className="sticky top-0 z-40 border-b border-border bg-bg/90 pt-[env(safe-area-inset-top)] backdrop-blur-sm short-run:hidden print:hidden">
       <div className="mx-auto flex h-13 max-w-6xl items-center gap-1.5 px-4 min-[400px]:gap-2.5 sm:gap-4 sm:px-6">
         <Logo wordmarkClassName="max-md:sr-only" />
         <TrackSwitch />

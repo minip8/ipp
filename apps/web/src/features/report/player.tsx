@@ -18,6 +18,7 @@ import {
   useState,
 } from 'react';
 import { CodeBlock } from '@/components/code-block';
+import { CopyButton } from '@/components/copy-button';
 import { LANG_LABEL, toneIcon } from '@/components/domain';
 import { EmptyState } from '@/components/states';
 import { Button } from '@/components/ui/button';
@@ -158,7 +159,6 @@ function Timeline({
   onSeek,
   histogram,
   items,
-  onKeyDown,
   whoSaid,
 }: {
   span: Span;
@@ -166,7 +166,6 @@ function Timeline({
   onSeek: (t: number) => void;
   histogram: number[];
   items: TranscriptItem[];
-  onKeyDown: (e: KeyboardEvent) => void;
   whoSaid?: (m: Message) => string;
 }) {
   const trackRef = useRef<HTMLDivElement>(null);
@@ -213,7 +212,6 @@ function Timeline({
         onPointerMove={onPointerMove}
         onPointerUp={stop}
         onPointerCancel={stop}
-        onKeyDown={onKeyDown}
         className="group relative mt-1 h-9 cursor-pointer touch-none rounded-md outline-offset-2 pointer-coarse:h-11"
       >
         <div
@@ -394,7 +392,10 @@ export function Player({
 
   const onKeyDown = (e: KeyboardEvent) => {
     const target = e.target as HTMLElement;
+    if (e.defaultPrevented) return;
     if (target.closest('button, input, textarea, [role="radio"]') && e.key === ' ') return;
+    // The arrows, Home and End move between a group's options, also where they stop at its end.
+    if (target.closest('[role="radio"]')) return;
     const big = 30_000;
     switch (e.key) {
       case ' ':
@@ -431,6 +432,17 @@ export function Player({
 
   const elapsed = (t - span.start) / 1000;
   const total = (span.end - span.start) / 1000;
+  const copy = (
+    <CopyButton
+      iconOnly
+      size="icon-sm"
+      variant="ghost"
+      className="print:hidden"
+      label={quant ? 'Copy the scratchpad' : view === 'notes' ? 'Copy the notes' : 'Copy the code'}
+      disabled={!code.trim()}
+      text={() => code}
+    />
+  );
 
   return (
     <section
@@ -438,43 +450,39 @@ export function Player({
       tabIndex={-1}
       aria-labelledby="playback-heading"
       onKeyDown={onKeyDown}
-      className="scroll-mt-20 outline-none overflow-hidden rounded-lg border border-border bg-surface"
+      className="scroll-mt-20 outline-none overflow-hidden rounded-lg border border-border bg-surface print:overflow-visible"
     >
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-2.5">
         <h2 id="playback-heading" className="text-sm font-semibold">
           Playback
         </h2>
-        <Legend room={detail.pad.kind === 'room'} quant={quant} />
+        <div className="print:hidden">
+          <Legend room={detail.pad.kind === 'room'} quant={quant} />
+        </div>
       </div>
 
       <div className="grid lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="min-w-0 border-border lg:col-start-1 lg:row-start-1 lg:border-r">
           {quant ? (
             <div className="flex min-h-11 items-center border-b border-border px-3 py-2 sm:px-4">
-              <h3 className="text-sm font-medium">Scratchpad</h3>
+              <h3 className="mr-auto text-sm font-medium">Scratchpad</h3>
+              {copy}
             </div>
           ) : (
-            <div className="flex min-h-11 flex-wrap items-center gap-x-4 gap-y-2 border-b border-border px-3 py-2 sm:px-4">
-              <div role="tablist" aria-label="Buffer" className="flex items-center gap-1">
-                {[...LANGUAGES, 'notes' as const].map((v) => (
-                  <button
-                    key={v}
-                    type="button"
-                    role="tab"
-                    aria-selected={view === v}
-                    onClick={() => {
-                      setFollow(false);
-                      setManualView(v);
-                    }}
-                    className={cn(
-                      'touch-hit h-7 rounded-md px-2.5 text-sm font-medium transition-colors',
-                      view === v ? 'bg-surface-3 text-fg' : 'text-fg-muted hover:text-fg',
-                    )}
-                  >
-                    {v === 'notes' ? 'Notes' : LANG_LABEL[v]}
-                  </button>
-                ))}
-              </div>
+            <div className="flex min-h-11 flex-wrap items-center gap-x-4 gap-y-2 border-b border-border px-3 py-2 sm:px-4 print:hidden">
+              <Segmented
+                aria-label="Buffer"
+                size="sm"
+                value={view}
+                onValueChange={(v) => {
+                  setFollow(false);
+                  setManualView(v);
+                }}
+                options={[...LANGUAGES, 'notes' as const].map((v) => ({
+                  value: v,
+                  label: v === 'notes' ? 'Notes' : LANG_LABEL[v],
+                }))}
+              />
               <label
                 className="ml-auto flex items-center gap-2 text-xs text-fg-muted"
                 htmlFor="follow-language"
@@ -489,10 +497,11 @@ export function Player({
                   }}
                 />
               </label>
+              {copy}
             </div>
           )}
           <div
-            className="stable-gutter h-[360px] overflow-auto bg-editor sm:h-[460px]"
+            className="stable-gutter h-[360px] overflow-auto bg-editor sm:h-[460px] print:h-auto print:overflow-visible print:[&_.line]:whitespace-pre-wrap print:[&_pre]:whitespace-pre-wrap"
             data-testid="playback-code"
           >
             {code.trim() ? (
@@ -535,7 +544,7 @@ export function Player({
           ) : (
             <ol
               aria-labelledby="transcript-heading"
-              className="h-[360px] space-y-2.5 overflow-y-auto py-3 pr-3 pl-6 sm:h-[460px]"
+              className="h-[360px] space-y-2.5 overflow-y-auto py-3 pr-3 pl-6 sm:h-[460px] print:h-auto print:overflow-visible"
             >
               {items.map((item, i) => (
                 <TranscriptRow
@@ -561,14 +570,13 @@ export function Player({
           )}
         </div>
 
-        <div className="order-2 border-t border-border bg-surface-2/40 px-3 pt-2 pb-3 lg:order-none lg:col-span-2 lg:row-start-2">
+        <div className="order-2 border-t border-border bg-surface-2/40 px-3 pt-2 pb-3 lg:order-none lg:col-span-2 lg:row-start-2 print:hidden">
           <Timeline
             span={span}
             t={t}
             onSeek={(x) => seek(x)}
             histogram={histogram}
             items={items}
-            onKeyDown={onKeyDown}
             whoSaid={names ? (m) => speaker(m, selfId, names) : undefined}
           />
           <div className="mt-2 flex flex-wrap items-center gap-2 px-2">

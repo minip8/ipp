@@ -9,7 +9,8 @@
  *                                   (the site reads `interview-history.ts` instead)
  *   GET  /api/interviews/:id                                               -> Interview
  *   POST /api/interviews/:id/next   end the stage under way and start the  -> InterviewStart
- *                                   one after it; after the last, end the
+ *                                   one after it (or `to`, skipping those
+ *                                   between); after the last, end the
  *                                   interview (`padId` null)
  *   POST /api/interviews/:id/end    end it now: the stage under way ends,  -> Interview
  *                                   the stages not started are skipped
@@ -30,8 +31,8 @@
  * `template_limit`). A plan is checked for its shape when saved, and against the content
  * (problems, topics) only when an interview is started from it.
  *
- * Accounts only, and only the owner. Every stage runs on the owner's AI key, so creating one
- * without a usable key is 409 `ai_key_missing`.
+ * Accounts only, and only the owner. Every stage runs on the owner's AI key, so starting an
+ * interview or its next stage without a usable key is 409 `ai_key_missing`, and nothing changes.
  *
  * A stage's pad is created when the stage starts: its clock starts then, and what it draws (a
  * random problem, the questions, the game) is chosen then, so nothing of a later stage exists
@@ -80,7 +81,7 @@ export type CreateInterviewRequest = z.infer<typeof CreateInterviewRequest>;
  *  upcoming  not started
  *  active    its pad is open
  *  done      its pad has ended
- *  skipped   never started: the interview ended before it
+ *  skipped   never started: passed over, or the interview ended before it
  */
 export const StageStatus = z.enum(['upcoming', 'active', 'done', 'skipped']);
 export type StageStatus = z.infer<typeof StageStatus>;
@@ -159,9 +160,13 @@ export type UpdateInterviewTemplateRequest = z.infer<typeof UpdateInterviewTempl
 export const DeleteInterviewTemplateResponse = z.object({ templateId: Id });
 export type DeleteInterviewTemplateResponse = z.infer<typeof DeleteInterviewTemplateResponse>;
 
-export const AdvanceInterviewRequest = z.object({
-  from: z.int().min(0),
-});
+export const AdvanceInterviewRequest = z
+  .object({
+    from: z.int().min(0),
+    /** The stage to start, the one after `from` if absent; one past the last ends the interview. */
+    to: z.int().min(1).max(INTERVIEW_STAGES_MAX).optional(),
+  })
+  .refine((r) => r.to === undefined || r.to > r.from, { message: 'A stage only follows another' });
 export type AdvanceInterviewRequest = z.infer<typeof AdvanceInterviewRequest>;
 
 export const InterviewStart = z.object({ interview: Interview, padId: Id.nullable() });

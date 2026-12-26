@@ -22,8 +22,10 @@ beforeAll(async () => {
   h = await startApi({ fake });
 });
 afterAll(async () => h?.stop());
+const written = new FakeInterviewer().assessment;
 beforeEach(() => {
   fake.usage = {};
+  fake.assessment = written;
 });
 
 let ip = 1;
@@ -176,6 +178,37 @@ describe('what a pad shows of its interviewer being over a limit', () => {
     expect((await detail(guest, room.id)).interviewerPaused).toBeNull();
     expect(ws.events.filter((e) => e.type === 'interviewer.status')).toEqual([]);
     ws.close();
+  });
+});
+
+describe('a report without an assessment', () => {
+  it('names the limit to the owner alone, and refuses to try until there is room again', async () => {
+    const { c, id, pad } = await setup('Reporter');
+    const friend = new Client(h.base, '100.72.9.1');
+    await friend.signUp('Friend');
+    const { shareToken } = (await c.get(`/api/pads/${pad.id}`)).json.pad;
+    await friend.post('/api/pads/join', { shareToken });
+    await c.put('/api/ai-limits', { ...none, messages: 1 });
+    await usage(id, { messages: 1 });
+    fake.assessment = null;
+    await c.post(`/api/pads/${pad.id}/end`);
+    const report = async (who: Client) => (await who.get(`/api/pads/${pad.id}/report`)).json;
+    await until(async () => (await report(c)).status === 'ready');
+    const mine = await report(c);
+    expect(mine).toMatchObject({
+      assessmentUnavailable: 'failed',
+      assessmentLimit: aiLimitReason('messages'),
+    });
+    expect((await report(friend)).assessmentLimit).toBeNull();
+
+    const ask = () => c.post(`/api/pads/${pad.id}/report/assessment`);
+    const refused = await ask();
+    expect(refused.status).toBe(409);
+    expect(refused.json.error.code).toBe('ai_limit_reached');
+    expect((await report(c)).status).toBe('ready');
+    await c.put('/api/ai-limits', { ...none, messages: 5 });
+    expect((await report(c)).assessmentLimit).toBeNull();
+    expect((await ask()).json.status).toBe('pending');
   });
 });
 

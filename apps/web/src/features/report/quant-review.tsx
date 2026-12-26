@@ -108,7 +108,7 @@ function GiveVerdict({ padId, index }: { padId: string; index: number }) {
   });
   return (
     <div
-      className="space-y-2 rounded-md border border-dashed border-border-strong px-4 py-3"
+      className="space-y-2 rounded-md border border-dashed border-border-strong px-4 py-3 print:hidden"
       data-testid="give-verdict"
     >
       <p className="text-sm text-fg-muted">
@@ -312,8 +312,11 @@ function QuestionReview({
       ) : (
         <p className="text-sm text-fg-muted">No verdict was written for this answer.</p>
       )}
-      {q.game && <GameReview game={q.game} />}
-      {(!q.own || q.solution) && <Solution q={q} />}
+      {/* A host may print the report for the candidate: fair values and solutions stay out of it. */}
+      <div className={cn('space-y-3', hosted && 'print:hidden')}>
+        {q.game && <GameReview game={q.game} />}
+        {(!q.own || q.solution) && <Solution q={q} />}
+      </div>
     </li>
   );
 }

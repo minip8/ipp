@@ -592,7 +592,7 @@ export function createInterviewer(
           at: t,
           text: `The candidate gave themselves more time: the session is now ${trigger.durationMin} min long.`,
         });
-          break;
+        break;
       case 'key_changed':
         rt.keyCheck = true;
         break;

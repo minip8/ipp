@@ -34,7 +34,7 @@ import { ROOM_NAME_MAX } from '@/features/room/logic';
 import { api } from '@/lib/api';
 import { plural } from '@/lib/format';
 import { isOpening, qk } from '@/lib/queries';
-import { AGAIN_PARAM } from '@/lib/track';
+import { ROOM_AGAIN_PARAM } from '@/lib/track';
 import { BankBrowser } from './bank-browser';
 import {
   addToQueue,
@@ -85,7 +85,7 @@ function usePublicBank() {
 
 /** The questions of an earlier interview, named in the address (`interviewsHref`), once. */
 function useAgain(onQuestions: (ids: string[]) => void) {
-  const padId = useSearchParams().get(AGAIN_PARAM);
+  const padId = useSearchParams().get(ROOM_AGAIN_PARAM);
   const host = useQuery({
     queryKey: [...qk.hostView(padId ?? ''), 'again'],
     queryFn: () => api.hostView(padId ?? ''),
@@ -99,7 +99,7 @@ function useAgain(onQuestions: (ids: string[]) => void) {
     onQuestions(questionsOf(round));
     // Gone from the address, or a refresh would undo what the host changes from here.
     const q = new URLSearchParams(window.location.search);
-    q.delete(AGAIN_PARAM);
+    q.delete(ROOM_AGAIN_PARAM);
     window.history.replaceState(null, '', `${window.location.pathname}?${q}`);
   }, [round, onQuestions]);
   return { loading: host.isLoading, error: padId === null ? null : host.error };

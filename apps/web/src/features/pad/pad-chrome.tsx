@@ -4,9 +4,10 @@ import { LockIcon } from 'lucide-react';
 import Link from 'next/link';
 import { Separator } from 'react-resizable-panels';
 import { soloDetail, soloHome } from '@/features/problem/logic';
+import { useNextProblems } from '@/features/report/practise-next';
 import { ReadFeedback } from '@/features/room/feedback';
 import { hostOf } from '@/features/room/logic';
-import { interviewsHref } from '@/lib/track';
+import { interviewsHref, problemHref } from '@/lib/track';
 import { cn } from '@/lib/utils';
 import { usePad } from './session';
 import { EndInterviewHere, NextStageButton, useStage } from './stage';
@@ -55,6 +56,22 @@ function CandidateNext() {
         </Link>
       )}
     </>
+  );
+}
+
+function NextProblem() {
+  const { state } = usePad();
+  const solved = state.runs.some((r) => r.mode === 'submit' && r.verdict === 'accepted');
+  const [next] = useNextProblems(state.problem, solved);
+  if (!next) return null;
+  return (
+    <Link
+      href={problemHref(next.slug)}
+      className="min-w-0 truncate font-medium text-accent-text hover:underline"
+      data-testid="next-problem"
+    >
+      Next: {next.title}
+    </Link>
   );
 }
 
@@ -117,6 +134,7 @@ export function EndedBanner() {
           {solo.label}
         </Link>
       )}
+      {solo && pad.state.role === 'owner' && <NextProblem />}
       {!pad.isRoom || pad.isHost ? report : <CandidateNext />}
     </div>
   );

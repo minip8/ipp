@@ -20,6 +20,7 @@ import {
   ownPick,
   type PadDetail,
   type PadFeedback,
+  type PadRole,
   type Playback,
   PoseOwnQuestionRequest,
   PoseQuantQuestionRequest,
@@ -59,6 +60,7 @@ import {
 import { and, arrayContains, asc, eq, type SQL, sql } from '@ipp/db/orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
+import { overDailyLimit } from '../ai/limits';
 import { padAssessmentOf } from '../assessments/service';
 import type { SessionUser } from '../auth';
 import type { Ctx } from '../context';
@@ -67,6 +69,7 @@ import { badRequest, conflict, forbidden, HttpError, notFound, rateLimited } fro
 import { padInterviewOf } from '../interviews/service';
 import { insertPad, insertQuantPad, padCreateLimit } from '../pads/create';
 import { padSummaries, recentPads } from '../pads/list';
+import { problemsUsed } from '../pads/problems-used';
 import type { PadRow } from '../pads/service';
 import {
   announceName,
@@ -458,21 +461,26 @@ export function padRoutes(ctx: Ctx) {
       : [];
     if (pad.problemSlug && !row) throw notFound('Problem');
     const roomCandidate = pad.kind === 'room' && role !== 'owner';
-    const [problem, members, msgs, runRows, key, round, interview, assessment, paused] = await Promise.all([
-      publicProblem(ctx, row ?? null),
-      padMembersOf(ctx, pad.id),
-      db.select().from(messages).where(eq(messages.padId, pad.id)).orderBy(asc(messages.createdAt)),
-      db.select().from(runs).where(eq(runs.padId, pad.id)).orderBy(asc(runs.createdAt)),
-      roomCandidate
-        ? ({ key: 'missing', model: null } as const)
-        : ctx.ai.padModel(pad.ownerId, pad.interviewer),
-      pad.format === 'quant'
-        ? roundView(ctx, pad.id, { bankIds: pad.status === 'ended' && !roomCandidate })
-        : null,
-      padInterviewOf(ctx, pad, user.id),
-      padAssessmentOf(ctx, pad, user.id),
-      pad.status === 'active' ? ctx.ai.pauseOf(pad) : null,
-    ]);
+    const [problem, members, msgs, runRows, key, round, interview, assessment, paused] =
+      await Promise.all([
+        publicProblem(ctx, row ?? null),
+        padMembersOf(ctx, pad.id),
+        db
+          .select()
+          .from(messages)
+          .where(eq(messages.padId, pad.id))
+          .orderBy(asc(messages.createdAt)),
+        db.select().from(runs).where(eq(runs.padId, pad.id)).orderBy(asc(runs.createdAt)),
+        roomCandidate
+          ? ({ key: 'missing', model: null } as const)
+          : ctx.ai.padModel(pad.ownerId, pad.interviewer),
+        pad.format === 'quant'
+          ? roundView(ctx, pad.id, { bankIds: pad.status === 'ended' && !roomCandidate })
+          : null,
+        padInterviewOf(ctx, pad, user.id),
+        padAssessmentOf(ctx, pad, user.id),
+        pad.status === 'active' ? ctx.ai.pauseOf(pad) : null,
+      ]);
     const detail: PadDetail = {
       pad: padView(pad, user.id),
       role,
@@ -858,10 +866,10 @@ export function padRoutes(ctx: Ctx) {
       if (!row) [row] = await db.select().from(reports).where(eq(reports.padId, pad.id));
     }
     if (!row) throw notFound('Report');
-    return c.json(await reportView(pad, row));
+    return c.json(await reportView(pad, row, role));
   });
 
-  async function reportView(pad: PadRow, row: ReportRow): Promise<Report> {
+  async function reportView(pad: PadRow, row: ReportRow, role: PadRole): Promise<Report> {
     let unavailable: Report['assessmentUnavailable'] = null;
     if (!row.assessment && row.status !== 'pending') {
       if (pad.kind === 'room' && row.status !== 'failed') unavailable = 'not_requested';
@@ -871,6 +879,10 @@ export function padRoutes(ctx: Ctx) {
         unavailable = key === 'active' ? 'failed' : key === 'missing' ? 'no_key' : 'key_rejected';
       }
     }
+    // Worked out afresh: a report stored before the problems were told apart counted them as one.
+    const used =
+      pad.kind === 'room' && pad.format === 'coding' ? await problemsUsed(ctx, pad) : null;
+    const couldBeWritten = unavailable === 'failed' || unavailable === 'not_requested';
     return {
       padId: pad.id,
       status: row.status,
@@ -878,10 +890,15 @@ export function padRoutes(ctx: Ctx) {
       stats:
         pad.format === 'quant'
           ? { ...row.stats, runs: null, submissions: null, accepted: null }
-          : row.stats,
+          : used
+            ? { ...row.stats, accepted: used.accepted }
+            : row.stats,
       assessment: row.assessment ?? null,
       assessmentUnavailable: unavailable,
+      assessmentLimit:
+        couldBeWritten && role === 'owner' ? await overDailyLimit(ctx, pad.ownerId) : null,
       hostNotes: pad.kind === 'room' ? pad.hostNotes : null,
+      problems: used?.problems ?? [],
       quant:
         pad.format === 'quant' && pad.status === 'ended' ? await quantReport(ctx, pad.id) : null,
     };
@@ -903,7 +920,7 @@ export function padRoutes(ctx: Ctx) {
       throw conflict('interviewer_off', 'The interviewer was off for this interview');
     const [row] = await db.select().from(reports).where(eq(reports.padId, pad.id));
     if (!row) throw notFound('Report');
-    if (row.assessment || row.status === 'pending') return c.json(await reportView(pad, row));
+    if (row.assessment || row.status === 'pending') return c.json(await reportView(pad, row, role));
     if (pad.kind === 'room' && pad.format === 'quant' && !(await quantRoomHasRecord(ctx, pad.id)))
       throw conflict(
         'nothing_to_assess',
@@ -911,6 +928,8 @@ export function padRoutes(ctx: Ctx) {
       );
     if ((await ctx.ai.keyState(user.id)) !== 'active')
       throw conflict('ai_key_missing', 'Add your AI API key first');
+    const over = await overDailyLimit(ctx, user.id);
+    if (over) throw conflict('ai_limit_reached', over);
     const wait = await ctx.limiter.hit([
       { key: `assess:u:${user.id}`, ...ctx.config.limits.assessmentRetry.userBurst },
     ]);
@@ -925,7 +944,7 @@ export function padRoutes(ctx: Ctx) {
         ctx.log.error({ err, padId: pad.id }, 'report generation failed'),
       );
     }
-    return c.json(await reportView(pad, pending ?? row));
+    return c.json(await reportView(pad, pending ?? row, role));
   });
 
   r.get('/pads/:id/playback', async (c) => {

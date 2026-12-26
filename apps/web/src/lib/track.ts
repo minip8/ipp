@@ -76,6 +76,8 @@ export const assessmentHref = (id: string) => `${ASSESSMENT_HREF}/${id}`;
 
 export const TOPICS_PARAM = 'topics';
 /** The quant room whose questions to line up again. */
+export const ROOM_AGAIN_PARAM = 'room';
+/** An interview's id: the builder opens with its plan. */
 export const AGAIN_PARAM = 'again';
 
 export function interviewsHref(
@@ -83,16 +85,19 @@ export function interviewsHref(
   opts: {
     problem?: string;
     topics?: readonly string[];
-    host?: boolean;
     again?: string;
+    host?: boolean;
+    /** Hosts another quant room with the questions of this one. */
+    room?: string;
     view?: 'history';
   } = {},
 ): string {
   const q = new URLSearchParams();
-  if (opts.host || opts.again) q.set('mode', 'host');
-  if (opts.again) q.set(AGAIN_PARAM, opts.again);
+  if (opts.host || opts.room) q.set('mode', 'host');
+  if (opts.room) q.set(ROOM_AGAIN_PARAM, opts.room);
   if (opts.problem) q.set('problem', opts.problem);
   if (opts.topics?.length) q.set(TOPICS_PARAM, opts.topics.join(','));
+  if (opts.again) q.set(AGAIN_PARAM, opts.again);
   if (opts.view) q.set('view', opts.view);
   return withQuery(tabHref(track, 'interviews'), q);
 }

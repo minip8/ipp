@@ -326,3 +326,74 @@ test.describe('the builder keeps what was chosen', () => {
     await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0);
   });
 });
+
+test('an earlier interview’s plan is used again, from its results and from its row', async ({
+  page,
+}) => {
+  const b = await setup(page, (b) => {
+    b.interviews.seed({
+      track: 'software',
+      title: 'My loop',
+      stages: [coding, { ...questions, topics: ['operating-systems'] }],
+      started: 2,
+      ended: true,
+      startedAt: ago(1),
+    });
+  });
+  const id = b.interviews.list[0]?.id;
+  await page.goto(`/interviews/${id}`);
+  await look(page, 'results-again');
+  await page.getByRole('link', { name: 'Use this plan again' }).click();
+  await expect(page).toHaveURL(new RegExp(`/software/interviews\\?again=${id}$`));
+  await expect(page.getByTestId('plan-stage')).toHaveCount(2);
+  await expect(page.getByTestId('preset-link')).toContainText('My loop');
+  await look(page, 'builder-again');
+  await page.getByRole('button', { name: 'Start the interview' }).click();
+  await expect(page).toHaveURL(/\/pads\/[0-9a-f-]{36}$/);
+  expect(b.interviews.list[0]).toMatchObject({ title: 'My loop', stages: [coding, {}] });
+
+  await page.goto('/software/interviews?view=history');
+  await page.getByRole('link', { name: 'Use this plan again: My loop' }).first().click();
+  await expect(page.getByTestId('preset-link')).toContainText('My loop');
+  await page.getByRole('button', { name: 'Remove stage 2' }).click();
+  await expect(page).toHaveURL(/\/software\/interviews$/);
+  await expect(page.getByTestId('plan-stage')).toHaveCount(1);
+});
+
+test('a stage whose problem is gone says so, and Start waits for another', async ({ page }) => {
+  await setup(page);
+  await page.goto('/software/interviews?problem=no-such-problem');
+  const gone = page.getByTestId('stage-withdrawn');
+  await expect(gone).toContainText('no longer available');
+  const start = page.getByRole('button', { name: 'Start the interview' });
+  await expect(start).toBeDisabled();
+  await look(page, 'builder-withdrawn');
+  await gone.getByRole('button', { name: 'Choose another' }).click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /Two Sum/ })
+    .first()
+    .click();
+  await expect(gone).toHaveCount(0);
+  await expect(page.getByTestId('stage-summary')).toContainText('Two Sum');
+  await expect(start).toBeEnabled();
+});
+
+test('many saved plans leave the plan in sight, in the order of their numbers', async ({
+  page,
+}) => {
+  await setup(page, (b) => {
+    for (let i = 30; i > 0; i--)
+      b.interviews.addTemplate({ name: `Plan ${i}`, track: 'software', stages: [coding, coding] });
+  });
+  await page.goto('/software/interviews');
+  const plans = page.getByTestId('saved-plan');
+  await expect(plans).toHaveCount(6);
+  await expect(plans.nth(1)).toContainText('Plan 2');
+  await look(page, 'builder-many');
+  await page.getByRole('button', { name: 'Show all 30' }).click();
+  await page.getByRole('radio', { name: /^Plan 30/ }).click();
+  await page.getByRole('button', { name: 'Show fewer' }).click();
+  await expect(plans).toHaveCount(6);
+  await expect(plans.last()).toContainText('Plan 30');
+});
