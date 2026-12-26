@@ -16,13 +16,13 @@ import { feedbackMarkdown } from './feedback';
 import { AcpModelClient } from './interviewer/acp-model';
 import { AGENTS, type AgentId, type AgentLaunch } from './interviewer/agents';
 import { explain } from './interviewer/trouble';
-import type { FromPanel, RunKind, ToPanel, Trouble } from './messages';
+import type { Clock, FromPanel, RunKind, ToPanel, Trouble } from './messages';
 import { MissingTool } from './missing';
 import type { BundledProblem } from './problem';
 import { aboutView, hiddenTest, type RunView, runView } from './results';
 import { RunCancelled, runTests } from './runner/run-tests';
 import type { SavedSessions, SessionState } from './saved-sessions';
-import { PracticeSession, RECENT_RUNS, type SessionEvent } from './session';
+import { PracticeSession, RECENT_RUNS, type SessionEvent, type Terms } from './session';
 import type { SyncState } from './site/site';
 import { movedPath } from './solutions';
 
@@ -41,6 +41,8 @@ export interface Host {
   sessions: SavedSessions;
   /** The user's own tools, as set. Empty: look for one. */
   tools(): { python: string; cpp: string; javaHome: string };
+  /** How new interviews are held, as set. */
+  terms(): Terms;
   /** For what is worth keeping between runs. */
   storage: string;
   launch(agent: AgentId): AgentLaunch;
@@ -307,6 +309,7 @@ export class Practice {
       agent: this.agent === 'none' ? null : AGENTS[this.agent].label,
       session: this.id,
       ended: session.ended,
+      clock: this.clock(),
     });
     for (const { id, role, text } of session.transcript)
       this.post({
@@ -319,7 +322,7 @@ export class Practice {
     else if (this.shown) this.post({ type: 'run', run: this.shown });
     if (this.saved) this.post(this.saved);
     if (this.trouble) this.post({ type: 'trouble', trouble: this.trouble });
-    if (this.finishing) this.post({ type: 'finishing' });
+    if (this.finishing) this.post({ type: 'finishing', clock: this.clock() });
     else if (session.assessment) this.post({ type: 'feedback', assessment: session.assessment });
   }
 
@@ -365,6 +368,16 @@ export class Practice {
     );
   }
 
+  private clock(): Clock {
+    const { startedAt, endedAt, durationMin } = this.session.pad;
+    const until = endedAt ? Date.parse(endedAt) : Date.now();
+    return {
+      elapsedMs: until - Date.parse(startedAt),
+      limitMin: durationMin,
+      running: !endedAt,
+    };
+  }
+
   private async confirmEnd(): Promise<boolean> {
     const { runs, pad } = this.session;
     const min = Math.floor((Date.now() - Date.parse(pad.startedAt)) / 60_000);
@@ -404,10 +417,10 @@ export class Practice {
     this.finishing = true;
     this.endStream();
     this.setTrouble(null);
-    this.post({ type: 'finishing' });
     let assessment = null;
     try {
       const work = this.session.finish();
+      this.post({ type: 'finishing', clock: this.clock() });
       this.host.changed();
       assessment = await work;
     } finally {
@@ -481,7 +494,7 @@ export class Practice {
         this.model && this.agent !== 'none'
           ? { model: this.model, provider: AGENTS[this.agent].provider }
           : null,
-      ...(restore ? { restore } : {}),
+      ...(restore ? { restore } : { terms: this.host.terms() }),
       readCode: () => {
         try {
           return this.readCode();
@@ -691,7 +704,7 @@ function page(webview: vscode.Webview, dist: vscode.Uri): string {
 <div id="split-problem" class="split" role="separator" tabindex="0" aria-orientation="horizontal" aria-label="Height of the problem" aria-controls="problem"></div>
 <section id="tests" aria-labelledby="tests-title">
 <h2 id="tests-title" class="unseen">Tests</h2>
-<div class="bar"><button id="samples">Run samples</button><button id="submit">Submit</button><button id="own" class="quiet" aria-expanded="false" aria-controls="custom">Custom test</button><button id="stop" class="quiet" hidden>Stop</button><button id="finish" class="quiet" hidden>Finish and get feedback</button></div>
+<div class="bar"><button id="samples">Run samples</button><button id="submit">Submit</button><button id="own" class="quiet" aria-expanded="false" aria-controls="custom">Custom test</button><button id="stop" class="quiet" hidden>Stop</button><span id="clock" role="timer"></span><button id="finish" class="quiet" hidden>Finish and get feedback</button></div>
 <form id="custom" hidden><label for="custom-input">Your own test, with values in JSON</label><textarea id="custom-input" rows="3" spellcheck="false"></textarea><p id="custom-error" role="alert"></p><button id="run-custom">Run this test</button></form>
 <div id="results"></div>
 <p id="saved"></p>

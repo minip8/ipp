@@ -4,6 +4,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import {
+  type InterviewerSettings,
   type JudgeResult,
   type Language,
   type Message,
@@ -36,11 +37,18 @@ export type SessionEvent =
 
 type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 
+export interface Terms extends Pick<InterviewerSettings, 'style' | 'proactivity'> {
+  /** Null: no limit. */
+  durationMin: number | null;
+}
+
 export interface SessionOptions {
   problem: BundledProblem;
   language: Language;
   /** Null: only the problem and its tests. */
   interviewer: { model: ModelClient; provider: 'anthropic' | 'openai' } | null;
+  /** For a new interview: a saved one keeps its own. */
+  terms?: Terms;
   readCode: () => string;
   /** An earlier session to carry on with. */
   restore?: Pick<SessionState, 'pad' | 'transcript' | 'runs' | 'notes' | 'assessment' | 'endCode'>;
@@ -78,11 +86,11 @@ export class PracticeSession {
       problemSlug: o.problem.slug,
       language: o.language,
       status: 'active',
-      durationMin: null,
+      durationMin: o.terms?.durationMin ?? null,
       interviewer: {
         enabled: o.interviewer !== null,
-        style: 'neutral',
-        proactivity: 'normal',
+        style: o.terms?.style ?? 'neutral',
+        proactivity: o.terms?.proactivity ?? 'normal',
         voice: false,
       },
       shareToken: null,

@@ -4,6 +4,7 @@ import { basename, join } from 'node:path';
 import {
   type EditorLibrary,
   groupTags,
+  InterviewerSettings,
   type Language,
   type Run,
   TOPIC_GROUPS,
@@ -26,7 +27,7 @@ import type { BundledProblem } from './problem';
 import { sweepRunDirs } from './runner/run-dirs';
 import { findMissing, removeToolchain } from './runner/toolchain';
 import { SavedSessions, type SessionState, withoutGap } from './saved-sessions';
-import { starterCode } from './session';
+import { starterCode, type Terms } from './session';
 import { SiteError, siteOrigin } from './site/client';
 import { Site, type SyncState } from './site/site';
 import { folderFrom, movedPath, Solutions } from './solutions';
@@ -174,6 +175,17 @@ class App implements Host {
       python: path('pythonPath'),
       cpp: path('cppCompiler'),
       javaHome: path('javaHome'),
+    };
+  }
+
+  terms(): Terms {
+    const config = vscode.workspace.getConfiguration('interviewpp');
+    const { style, proactivity } = InterviewerSettings.shape;
+    const minutes = Number(config.get('durationMinutes'));
+    return {
+      style: style.catch('neutral').parse(config.get('interviewer.style')),
+      proactivity: proactivity.catch('normal').parse(config.get('interviewer.proactivity')),
+      durationMin: minutes >= 1 ? Math.min(Math.round(minutes), 180) : null,
     };
   }
 

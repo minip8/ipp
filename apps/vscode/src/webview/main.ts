@@ -1,4 +1,4 @@
-import type { FromPanel, ToPanel } from '../messages';
+import type { Clock, FromPanel, ToPanel } from '../messages';
 import type { AboutView, RunView, TestView, Text } from '../results';
 
 /** Brings the panel back after a reload, with the heights the user gave its parts, in percent. */
@@ -309,6 +309,32 @@ function busy(running: boolean): void {
 }
 let wasBusy = false;
 
+let clock: { startedAt: number; limitMin: number | null; stoppedAt: number | null } | null = null;
+function setClock({ elapsedMs, limitMin, running }: Clock): void {
+  const startedAt = Date.now() - elapsedMs;
+  clock = { startedAt, limitMin, stoppedAt: running ? null : Date.now() };
+  showClock();
+}
+/** As the website's: what is left of the time, or without a limit how long it has been. */
+function showClock(): void {
+  if (!clock) return;
+  const { startedAt, limitMin, stoppedAt } = clock;
+  const elapsed = Math.max(0, ((stoppedAt ?? Date.now()) - startedAt) / 1000);
+  const left = limitMin === null ? null : limitMin * 60 - elapsed;
+  const sec = Math.round(Math.abs(left ?? elapsed));
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const hours = Math.floor(sec / 3600);
+  const min = Math.floor(sec / 60) % 60;
+  const text = `${hours ? `${hours}:${pad(min)}` : min}:${pad(sec % 60)}`;
+  const over = left !== null && left < 0;
+  const box = $('clock');
+  box.textContent = over ? `+${text}` : text;
+  box.title = left === null ? 'Time so far' : over ? 'Over time' : 'Time left';
+  box.ariaLabel = `${box.title}: ${text}`;
+  box.classList.toggle('late', stoppedAt === null && left !== null && left <= 5 * 60);
+}
+setInterval(showClock, 1000);
+
 /** The interview is over: what is left is its feedback, and going on to the next. */
 function end(hasFeedback: boolean): void {
   over = true;
@@ -344,6 +370,7 @@ window.addEventListener('message', (event: MessageEvent<ToPanel>) => {
       setDisabled('finish', false);
       finish.textContent = 'Finish and get feedback';
       if (m.ended) end(false);
+      setClock(m.clock);
       $('title').textContent = m.title;
       $('difficulty').textContent = m.difficulty;
       $('statement').innerHTML = m.statementHtml;
@@ -418,6 +445,7 @@ window.addEventListener('message', (event: MessageEvent<ToPanel>) => {
         );
       break;
     case 'finishing':
+      setClock(m.clock);
       for (const id of partial) drop(id);
       thinking.textContent = '';
       end(false);

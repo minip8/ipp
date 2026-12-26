@@ -212,6 +212,43 @@
           "default": "",
           "scope": "machine",
           "description": "The folder of the JDK (17 or later) for Java solutions. Empty: use JAVA_HOME, then the PATH."
+        },
+        "interviewpp.interviewer.style": {
+          "type": "string",
+          "enum": [
+            "supportive",
+            "neutral",
+            "tough"
+          ],
+          "enumDescriptions": [
+            "Encouraging, and quicker to help.",
+            "Matter-of-fact.",
+            "Sparing with help, and asks more."
+          ],
+          "default": "neutral",
+          "description": "How the interviewer behaves. For new interviews."
+        },
+        "interviewpp.interviewer.proactivity": {
+          "type": "string",
+          "enum": [
+            "low",
+            "normal",
+            "high"
+          ],
+          "enumDescriptions": [
+            "Mostly answers.",
+            "Asks when there is a reason to.",
+            "Follows closely, and speaks up often."
+          ],
+          "default": "normal",
+          "description": "How often the interviewer speaks without being asked. For new interviews."
+        },
+        "interviewpp.durationMinutes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 180,
+          "default": 0,
+          "description": "How long an interview lasts, in minutes. The interviewer keeps an eye on it, and the panel shows what is left. 0: no limit. For new interviews."
         }
       }
     }

@@ -179,8 +179,12 @@ button.link:hover:not([aria-disabled="true"]) {
   text-align: left;
   text-decoration: underline;
 }
-#finish {
+#clock {
+  font-variant-numeric: tabular-nums;
   margin-left: auto;
+}
+#clock.late {
+  font-weight: 600;
 }
 button[aria-disabled="true"] {
   opacity: 0.5;

@@ -2,6 +2,13 @@
 import type { Message, ReportAssessment } from '@ipp/contracts';
 import type { AboutView, RunView, TestView } from './results';
 
+export interface Clock {
+  /** When this was sent. The panel may be on another machine, with a clock of its own. */
+  elapsedMs: number;
+  limitMin: number | null;
+  running: boolean;
+}
+
 export type RunKind = 'samples' | 'submit' | 'custom';
 
 /** Why the interviewer said nothing, and what can be done about it. */
@@ -27,6 +34,7 @@ export type ToPanel =
       /** Kept by the webview, so VS Code can bring the panel back after a reload. */
       session: string;
       ended: boolean;
+      clock: Clock;
     }
   /** `old`: only shown again, not said now. */
   | {
@@ -48,7 +56,7 @@ export type ToPanel =
   | { type: 'customError'; text: string | null }
   | { type: 'revealed'; nth: number; test: TestView }
   | { type: 'saved'; text: string; signIn: boolean }
-  | { type: 'finishing' }
+  | { type: 'finishing'; clock: Clock }
   /** Null: it could not be written. */
   | { type: 'feedback'; assessment: ReportAssessment | null }
   | { type: 'focusInput' };
