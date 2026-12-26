@@ -206,7 +206,12 @@ export class PracticeSession {
   }
 
   pasted(chars: number): void {
-    this.interviewer?.handle(this.pad.id, { type: 'telemetry', kind: 'paste', chars });
+    this.interviewer?.handle(this.pad.id, {
+      type: 'telemetry',
+      kind: 'paste',
+      chars,
+      unsure: true,
+    });
   }
 
   runFinished(result: JudgeResult, mode: RunMode): Run {

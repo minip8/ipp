@@ -258,6 +258,21 @@
           "maximum": 180,
           "default": 0,
           "description": "How long an interview lasts, in minutes. The interviewer keeps an eye on it, and the panel shows what is left. 0: no limit. For new interviews."
+        },
+        "interviewpp.inlineSuggestions": {
+          "type": "string",
+          "enum": [
+            "ask",
+            "turnOff",
+            "leave"
+          ],
+          "enumDescriptions": [
+            "Ask when an interview starts.",
+            "Turn them off while you practise, and back on afterwards.",
+            "Leave them as they are."
+          ],
+          "default": "ask",
+          "description": "What to do about inline suggestions, such as Copilot's, while you practise. This changes `editor.inlineSuggest.enabled` for every window. Some editors have suggestions of their own that it does not reach."
         }
       }
     }

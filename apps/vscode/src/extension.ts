@@ -31,6 +31,7 @@ import { starterCode, type Terms } from './session';
 import { SiteError, siteOrigin } from './site/client';
 import { Site, type SyncState } from './site/site';
 import { folderFrom, movedPath, Solutions } from './solutions';
+import { Suggestions } from './suggestions';
 
 const LAST_AGENT = 'lastAgent';
 const LAST_LANGUAGE = 'lastLanguage';
@@ -45,8 +46,9 @@ export function activate(context: vscode.ExtensionContext): void {
   app.register();
 }
 
-export function deactivate(): void {
+export function deactivate(): Promise<void> | undefined {
   current?.practice?.stop();
+  return current?.settled();
 }
 let current: App | null = null;
 
@@ -74,6 +76,11 @@ class App implements Host {
   readonly sessions: SavedSessions;
   private readonly solutions: Solutions;
   private readonly site: Site;
+  private readonly suggestions: Suggestions;
+  /** One change of the user's settings after the other. */
+  private settling: Promise<void> = Promise.resolve();
+  /** The interview that suggestions were asked about or are off for. */
+  private quietFor: string | null = null;
   private starting = false;
   private signingIn = false;
   private readonly status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left);
@@ -86,6 +93,11 @@ class App implements Host {
     mkdirSync(storage, { recursive: true });
     this.sessions = new SavedSessions(join(storage, 'sessions'));
     this.solutions = new Solutions(join(storage, 'solutions'));
+    const inline = () => vscode.workspace.getConfiguration('editor.inlineSuggest');
+    this.suggestions = new Suggestions(join(storage, 'suggestions.json'), {
+      read: () => inline().inspect<boolean>('enabled')?.globalValue,
+      write: (value) => inline().update('enabled', value, vscode.ConfigurationTarget.Global),
+    });
     this.site = new Site({
       origin: () => siteOrigin(setting('site')),
       secrets: context.secrets,
@@ -166,6 +178,10 @@ class App implements Host {
     );
     this.status.name = 'interview++';
     this.status.command = 'interviewpp.back';
+    // A panel that comes back after a reload does so first.
+    setTimeout(() => {
+      if (!this.quietFor) this.settle(() => this.suggestions.restore());
+    }, 5000);
     void this.send();
   }
 
@@ -214,9 +230,61 @@ class App implements Host {
     this.changed();
   }
 
+  settled(): Promise<void> {
+    return this.settling;
+  }
+  private settle(run: () => Promise<void>): void {
+    this.settling = this.settling
+      .then(run)
+      .catch((err) => this.output.warn(`Inline suggestions: ${String(err)}`));
+  }
+
+  /** Copilot and the like would write the solution to a well-known problem. */
+  private async quieten(practice: Practice): Promise<void> {
+    // The interview before this one may still be giving them back.
+    await this.settled();
+    const shown = () =>
+      vscode.workspace
+        .getConfiguration('editor.inlineSuggest', vscode.Uri.file(practice.file))
+        .get<boolean>('enabled') === true;
+    const still = () => this.practice === practice && !practice.ended;
+    const config = vscode.workspace.getConfiguration('interviewpp');
+    const wanted = config.get<string>('inlineSuggestions');
+    if (wanted === 'leave' || !shown()) return;
+    if (wanted !== 'turnOff') {
+      const [once, always, never] = ['Turn off', 'Always turn off', 'Do not ask again'];
+      const picked = await vscode.window.showInformationMessage(
+        "interview++: inline suggestions, such as Copilot's, can write the solution for you. Turn them off while you practise? They come back afterwards.",
+        once as string,
+        always as string,
+        never as string,
+      );
+      if (picked === always || picked === never)
+        await config.update(
+          'inlineSuggestions',
+          picked === always ? 'turnOff' : 'leave',
+          vscode.ConfigurationTarget.Global,
+        );
+      if (picked !== once && picked !== always) return;
+    }
+    this.settle(async () => {
+      if (!still()) return;
+      await this.suggestions.off();
+      if (shown())
+        void vscode.window.showWarningMessage(
+          'interview++: inline suggestions are still on, because the settings of this folder or language say so.',
+        );
+    });
+  }
+
   /** What the `when` clauses in package.json look at. */
   changed(): void {
     const { practice } = this;
+    const open = practice && !practice.ended ? practice : null;
+    if (this.quietFor && this.quietFor !== open?.id) this.settle(() => this.suggestions.restore());
+    if (open && this.quietFor !== open.id)
+      void this.quieten(open).catch((err) => this.output.warn(String(err)));
+    this.quietFor = open?.id ?? null;
     const context = {
       open: practice !== null,
       running: practice?.busy ?? false,
@@ -494,6 +562,8 @@ class App implements Host {
     );
     if (picked !== remove) return;
     this.practice?.dispose();
+    // Before the note of what the setting was goes with the rest.
+    await this.settled();
     let told = true;
     await this.site.signOut().catch(() => {
       told = false;

@@ -553,14 +553,17 @@ export function createInterviewer(
       }
       case 'telemetry': {
         if (trigger.kind === 'paste' && (trigger.chars ?? 0) >= 100) {
+          const pasted = trigger.unsure
+            ? "pasted, or accepted from the editor's suggestions,"
+            : 'pasted';
           rt.events.push({
             at: t,
-            text: `The candidate pasted ${trigger.chars} characters into the editor.`,
+            text: `The candidate ${pasted} ${trigger.chars} characters into the editor.`,
           });
           if ((trigger.chars ?? 0) >= 200)
             void note(
               padId,
-              `[platform ${clockOf(rt, t)}] Candidate pasted ${trigger.chars} characters into the editor.`,
+              `[platform ${clockOf(rt, t)}] Candidate ${pasted} ${trigger.chars} characters into the editor.`,
             );
         } else if (trigger.kind === 'blur' && (trigger.ms ?? 0) >= 15_000) {
           rt.events.push({

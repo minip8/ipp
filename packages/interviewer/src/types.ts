@@ -43,7 +43,8 @@ export type Trigger =
   | { type: 'scratch_changed' }
   /** Full, unredacted run (the interviewer may reason about hidden-test outcomes but must not leak inputs). */
   | { type: 'run_finished'; run: Run; hiddenFailures: number }
-  | { type: 'telemetry'; kind: 'paste' | 'blur'; chars?: number; ms?: number }
+  /** `unsure`: the host cannot tell a paste from a completion the editor offered. */
+  | { type: 'telemetry'; kind: 'paste' | 'blur'; chars?: number; ms?: number; unsure?: boolean }
   | { type: 'language_changed'; language: Language }
   | { type: 'tick' }
   | { type: 'session_ended' };
