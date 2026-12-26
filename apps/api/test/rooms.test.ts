@@ -816,7 +816,19 @@ describe('host only', () => {
     if (!row) throw new Error('no second problem');
     const unrun = { ...row, slug: 'never-run', title: 'Never run' };
     await db.insert(problems).values(unrun).onConflictDoNothing();
-    const submit = (problemSlug: string, verdict: string) =>
+    // Without a result it would be a run that was stopped.
+    const result = (verdict: 'accepted' | 'wrong_answer') => ({
+      v: 1 as const,
+      runId: crypto.randomUUID(),
+      verdict,
+      compile: null,
+      file: null,
+      tests: [],
+      message: null,
+      timing: { queueMs: 0, totalMs: 0 },
+      sandbox: { runtime: '', image: '' },
+    });
+    const submit = (problemSlug: string, verdict: 'accepted' | 'wrong_answer') =>
       db.insert(runs).values({
         padId: pad.id,
         userId: hostId,
@@ -826,6 +838,7 @@ describe('host only', () => {
         source: '',
         status: 'finished',
         verdict,
+        result: result(verdict),
         deadlineAt: new Date(),
       });
     const move = async (problemSlug: string) =>
