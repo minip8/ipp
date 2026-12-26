@@ -144,18 +144,23 @@ type Options = {
   signal?: AbortSignal;
   /** Lets the request finish after the page is gone. */
   keepalive?: boolean;
+  onResponse?: (res: Response) => void;
 };
 
 /** Browsers refuse a keepalive request whose body is over 64 KiB. */
 const KEEPALIVE_MAX_BYTES = 60_000;
 
-export const sendRequest = (
+/** When a response was asked for and came. An early one was both long before the page asked. */
+const times = new WeakMap<Response, readonly [sentAt: number, gotAt: number]>();
+
+export const sendRequest = async (
   path: string,
   method: string,
   body?: string,
   { signal, keepalive }: Pick<Options, 'signal' | 'keepalive'> = {},
-) =>
-  fetch(`/api${path}`, {
+) => {
+  const sentAt = Date.now();
+  const res = await fetch(`/api${path}`, {
     method,
     signal,
     credentials: 'same-origin',
@@ -166,11 +171,14 @@ export const sendRequest = (
     body,
     ...(keepalive && new Blob([body ?? '']).size <= KEEPALIVE_MAX_BYTES ? { keepalive: true } : {}),
   });
+  times.set(res, [sentAt, Date.now()]);
+  return res;
+};
 
 async function request<S extends z.ZodType>(
   path: string,
   schema: S,
-  { method = 'GET', body, signal, keepalive }: Options = {},
+  { method = 'GET', body, signal, keepalive, onResponse }: Options = {},
 ): Promise<z.infer<S>> {
   let res: Response;
   const sent = body === undefined ? undefined : JSON.stringify(body);
@@ -181,6 +189,7 @@ async function request<S extends z.ZodType>(
     if (err instanceof DOMException && err.name === 'AbortError') throw err;
     throw new ApiRequestError(0, 'network', 'Could not reach the server. Check your connection.');
   }
+  onResponse?.(res);
   const text = await res.text();
   let json: unknown = null;
   if (text) {
@@ -284,9 +293,13 @@ export const api = {
   /** All of them, however old. */
   padsOnProblem: (slug: string) => request(`/pads${qs({ problem: slug })}`, z.array(PadSummary)),
   pad: async (id: string) => {
-    const sentAt = Date.now();
-    const detail = await request(`/pads/${id}`, PadDetail);
-    noteServerTime(detail.now, sentAt, Date.now());
+    let at: readonly [number, number] | undefined;
+    const detail = await request(`/pads/${id}`, PadDetail, {
+      onResponse: (res) => {
+        at = times.get(res);
+      },
+    });
+    if (at) noteServerTime(detail.now, ...at);
     return detail;
   },
   updatePad: (id: string, body: UpdatePadRequest) =>
