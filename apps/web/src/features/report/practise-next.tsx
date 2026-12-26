@@ -1,5 +1,5 @@
 'use client';
-import type { PadDetail, ProblemDetail, QuantReport, Report, Track } from '@ipp/contracts';
+import type { PadDetail, ProblemDetail, Report, Track } from '@ipp/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRightIcon, RotateCwIcon } from 'lucide-react';
 import Link from 'next/link';
@@ -42,41 +42,6 @@ function Row({ href, children, note }: { href: string; children: ReactNode; note
   );
 }
 
-const Note = ({ children }: { children: ReactNode }) => (
-  <span className="shrink-0 text-xs text-fg-muted">{children}</span>
-);
-
-function CodingRows({ problem, solved }: { problem: ProblemDetail; solved: boolean }) {
-  // Which topics they share is not said: an unsolved problem's topics are hidden by default.
-  const next = useNextProblems(problem, solved);
-  return (
-    <>
-      {!solved && <Row href={problemHref(problem.slug)}>Try it again on your own</Row>}
-      {next.map((p) => (
-        <Row
-          key={p.slug}
-          href={problemHref(p.slug)}
-          note={<DifficultyBadge difficulty={p.difficulty} />}
-        >
-          {p.title}
-        </Row>
-      ))}
-    </>
-  );
-}
-
-function QuantRows({ quant }: { quant: QuantReport }) {
-  return missedAreas(quant).map((a) => (
-    <Row
-      key={`${a.topic}/${a.subtopic}`}
-      href={bankHref(a.topic, DEFAULT_FILTERS, null, a.subtopic)}
-      note={<Note>{a.questions > 1 ? plural(a.questions, 'question') : a.topicTitle}</Note>}
-    >
-      {a.subtopic}
-    </Row>
-  ));
-}
-
 /** Where to go from a practice pad's report; nothing for a room, whose reader interviewed. */
 export function PractiseNext({
   pad,
@@ -87,23 +52,44 @@ export function PractiseNext({
   report: Report;
   track: Track;
 }) {
-  if (pad.pad.kind === 'room' || pad.role !== 'owner') return null;
+  const mine = pad.pad.kind !== 'room' && pad.role === 'owner';
+  const problem = mine ? pad.problem : null;
   const solved = report.stats.accepted === true;
+  // Which topics they share is not said: an unsolved problem's topics are hidden by default.
+  const problems = useNextProblems(problem, solved);
+  const again = problem !== null && !solved;
+  const areas = report.quant ? missedAreas(report.quant) : [];
   const alone = pad.interview?.total === 1 ? pad.interview.id : null;
-  const nothing =
-    !alone && (report.quant ? missedAreas(report.quant).length === 0 : pad.problem === null);
-  if (nothing) return null;
+  if (!mine || !(again || alone || problems.length > 0 || areas.length > 0)) return null;
   return (
     <Card aria-labelledby="next-heading" data-testid="practise-next" className="print:hidden">
       <CardHeader>
         <CardTitle id="next-heading">Practise next</CardTitle>
       </CardHeader>
       <ul className="divide-y divide-border">
-        {report.quant ? (
-          <QuantRows quant={report.quant} />
-        ) : (
-          pad.problem && <CodingRows problem={pad.problem} solved={solved} />
-        )}
+        {again && <Row href={problemHref(problem.slug)}>Try it again on your own</Row>}
+        {problems.map((p) => (
+          <Row
+            key={p.slug}
+            href={problemHref(p.slug)}
+            note={<DifficultyBadge difficulty={p.difficulty} />}
+          >
+            {p.title}
+          </Row>
+        ))}
+        {areas.map((a) => (
+          <Row
+            key={`${a.topic}/${a.subtopic}`}
+            href={bankHref(a.topic, DEFAULT_FILTERS, null, a.subtopic)}
+            note={
+              <span className="shrink-0 text-xs text-fg-muted">
+                {a.questions > 1 ? plural(a.questions, 'question') : a.topicTitle}
+              </span>
+            }
+          >
+            {a.subtopic}
+          </Row>
+        ))}
         {alone && (
           <Row
             href={interviewsHref(track, { again: alone })}
