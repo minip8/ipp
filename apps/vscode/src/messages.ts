@@ -28,7 +28,13 @@ export type ToPanel =
       session: string;
       ended: boolean;
     }
-  | { type: 'message'; message: Pick<Message, 'id' | 'role' | 'text'>; html: string }
+  /** `old`: only shown again, not said now. */
+  | {
+      type: 'message';
+      message: Pick<Message, 'id' | 'role' | 'text'>;
+      html: string;
+      old?: boolean;
+    }
   /** All that has arrived of a message so far. */
   | { type: 'stream'; id: string; html: string }
   | { type: 'discard'; id: string }

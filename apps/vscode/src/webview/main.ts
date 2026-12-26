@@ -76,6 +76,23 @@ const partial = new Set<string>();
 let agent: string | null = null;
 let over = false;
 
+/** Said once and whole. Reading out the parts as they change would repeat them again and again. */
+function announce(text: string): void {
+  const said = $('announce');
+  // What replaces another too soon is all that is heard.
+  while (said.childElementCount > 4) said.firstElementChild?.remove();
+  said.append(el('p', text));
+}
+
+/** Whatever has the focus may be replaced by `change`; the page's start is no place to go on from. */
+function keepFocus(within: HTMLElement, change: () => void, instead: HTMLElement): void {
+  const had = within.contains(document.activeElement);
+  change();
+  const now = document.activeElement as HTMLElement | null;
+  // What is hidden keeps the focus for a moment.
+  if (had && !(within.contains(now) && now?.offsetParent)) instead.focus();
+}
+
 function follow(change: () => void): void {
   const atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 60;
   change();
@@ -219,6 +236,8 @@ function showRevealed(nth: number, test: TestView): void {
         openCustom(true);
       }),
     );
+  shown.tabIndex = -1;
+  shown.focus({ preventScroll: true });
   shown.scrollIntoView({ block: 'nearest' });
   for (const chip of results.querySelectorAll('[id^=hidden-]'))
     chip.ariaPressed = String(chip.id === `hidden-${nth}`);
@@ -246,8 +265,19 @@ function showFeedback(a: NonNullable<Extract<ToPanel, { type: 'feedback' }>['ass
 }
 
 function showTrouble(t: Extract<ToPanel, { type: 'trouble' }>['trouble']): void {
-  trouble.hidden = !t;
-  if (!t) return;
+  if (!t) {
+    keepFocus(
+      trouble,
+      () => {
+        trouble.hidden = true;
+        trouble.replaceChildren();
+      },
+      over ? finish : input,
+    );
+    return;
+  }
+  trouble.hidden = false;
+  announce(t.text);
   const actions = [
     button('Try again', () => send({ type: 'retry' })),
     ...(t.other ? [button(`Continue with ${t.other}`, () => send({ type: 'switchAgent' }))] : []),
@@ -257,12 +287,27 @@ function showTrouble(t: Extract<ToPanel, { type: 'trouble' }>['trouble']): void 
   trouble.replaceChildren(verdict(false, t.text), bar(...actions));
 }
 
+/** Not `disabled`, which would drop the focus of whoever just pressed it. */
+const setDisabled = (id: string, disabled: boolean) => {
+  $(id).ariaDisabled = String(disabled);
+};
+const pressed = (id: string, run: () => void) => () => {
+  if ($(id).ariaDisabled !== 'true') run();
+};
+
 function busy(running: boolean): void {
-  $<HTMLButtonElement>('samples').disabled = running;
-  $<HTMLButtonElement>('submit').disabled = running;
-  $<HTMLButtonElement>('run-custom').disabled = running;
-  $('stop').hidden = !running;
+  for (const id of ['samples', 'submit', 'run-custom']) setDisabled(id, running);
+  keepFocus(
+    $('stop'),
+    () => {
+      $('stop').hidden = !running;
+    },
+    $('samples'),
+  );
+  if (running !== wasBusy && running) announce('Running the tests.');
+  wasBusy = running;
 }
+let wasBusy = false;
 
 /** The interview is over: what is left is its feedback, and going on to the next. */
 function end(hasFeedback: boolean): void {
@@ -271,7 +316,7 @@ function end(hasFeedback: boolean): void {
   form.hidden = true;
   next.hidden = false;
   finish.hidden = hasFeedback;
-  finish.disabled = false;
+  setDisabled('finish', false);
   finish.textContent = 'Get feedback';
 }
 
@@ -289,14 +334,14 @@ window.addEventListener('message', (event: MessageEvent<ToPanel>) => {
       results.replaceChildren();
       bubbles.clear();
       partial.clear();
-      thinking.hidden = true;
+      thinking.textContent = '';
       writing.hidden = true;
       showTrouble(null);
       busy(false);
       form.hidden = false;
       next.hidden = true;
       finish.hidden = agent === null;
-      finish.disabled = false;
+      setDisabled('finish', false);
       finish.textContent = 'Finish and get feedback';
       if (m.ended) end(false);
       $('title').textContent = m.title;
@@ -311,10 +356,11 @@ window.addEventListener('message', (event: MessageEvent<ToPanel>) => {
       follow(() => {
         bubble(m.message.id, m.message.role).innerHTML = m.html;
       });
+      if (!m.old && m.message.role === 'interviewer') announce(`Interviewer: ${m.message.text}`);
       break;
     case 'stream':
       partial.add(m.id);
-      thinking.hidden = true;
+      thinking.textContent = '';
       follow(() => {
         bubble(m.id, 'interviewer').innerHTML = m.html;
       });
@@ -323,22 +369,27 @@ window.addEventListener('message', (event: MessageEvent<ToPanel>) => {
       drop(m.id);
       break;
     case 'thinking':
-      thinking.textContent = `Interviewer (${agent}) is thinking…`;
-      thinking.hidden = !m.active;
+      thinking.textContent = m.active ? `Interviewer (${agent}) is thinking…` : '';
       break;
     case 'trouble':
       showTrouble(m.trouble);
       break;
     case 'running':
       busy(true);
-      results.replaceChildren(el('p', m.stage ?? `Running… ${m.done} of ${m.total}`));
+      keepFocus(
+        results,
+        () => results.replaceChildren(el('p', m.stage ?? `Running… ${m.done} of ${m.total}`)),
+        $('stop'),
+      );
       break;
     case 'run':
+      if (wasBusy) announce(m.run.title);
       busy(false);
-      showRun(m.run);
+      keepFocus(results, () => showRun(m.run), $('samples'));
       break;
     case 'runFailed':
       busy(false);
+      announce(m.text);
       results.replaceChildren(verdict(false, m.text));
       if (m.fixable)
         results.append(
@@ -358,6 +409,7 @@ window.addEventListener('message', (event: MessageEvent<ToPanel>) => {
       showRevealed(m.nth, m.test);
       break;
     case 'saved':
+      if (saved.textContent !== m.text) announce(m.text);
       saved.replaceChildren(m.text);
       if (m.signIn)
         saved.append(
@@ -367,16 +419,20 @@ window.addEventListener('message', (event: MessageEvent<ToPanel>) => {
       break;
     case 'finishing':
       for (const id of partial) drop(id);
-      thinking.hidden = true;
+      thinking.textContent = '';
       end(false);
       next.hidden = true;
-      finish.disabled = true;
+      setDisabled('finish', true);
+      announce('Writing your feedback. This can take a minute or two.');
       writing.hidden = false;
       break;
     case 'feedback':
       writing.hidden = true;
       end(m.assessment !== null);
-      if (m.assessment) showFeedback(m.assessment);
+      if (m.assessment) {
+        showFeedback(m.assessment);
+        announce('Your feedback is written.');
+      }
       break;
     case 'focusInput':
       input.focus();
@@ -385,15 +441,15 @@ window.addEventListener('message', (event: MessageEvent<ToPanel>) => {
 });
 
 next.append(bar(...nextSteps()));
-$('samples').onclick = () => send({ type: 'run', mode: 'samples' });
-$('submit').onclick = () => send({ type: 'run', mode: 'submit' });
+$('samples').onclick = pressed('samples', () => send({ type: 'run', mode: 'samples' }));
+$('submit').onclick = pressed('submit', () => send({ type: 'run', mode: 'submit' }));
 own.onclick = () => openCustom(custom.hidden);
 custom.onsubmit = (e) => {
   e.preventDefault();
-  runCustom();
+  if ($('run-custom').ariaDisabled !== 'true') runCustom();
 };
 $('stop').onclick = () => send({ type: 'stop' });
-finish.onclick = () => send({ type: 'finish' });
+finish.onclick = pressed('finish', () => send({ type: 'finish' }));
 const say = () => {
   const text = input.value.trim();
   if (!text) return;

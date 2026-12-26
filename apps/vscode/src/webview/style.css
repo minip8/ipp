@@ -145,7 +145,7 @@ button {
   padding: 0.25rem 0.75rem;
   cursor: pointer;
 }
-button:hover:enabled {
+button:hover:not([aria-disabled="true"]) {
   background: var(--vscode-button-hoverBackground);
 }
 button.quiet {
@@ -156,11 +156,11 @@ button.quiet {
   );
   color: var(--vscode-button-secondaryForeground);
 }
-button.quiet:hover:enabled {
+button.quiet:hover:not([aria-disabled="true"]) {
   background: var(--vscode-button-secondaryHoverBackground);
 }
 /* These themes give the hover backgrounds no colour of their own. */
-.vscode-high-contrast button:hover:enabled {
+.vscode-high-contrast button:hover:not([aria-disabled="true"]) {
   outline: 1px dashed var(--vscode-contrastActiveBorder);
   outline-offset: 1px;
 }
@@ -169,7 +169,7 @@ button[aria-pressed="true"] {
   box-shadow: inset 0 0 0 1px var(--vscode-focusBorder);
 }
 button.link,
-button.link:hover:enabled {
+button.link:hover:not([aria-disabled="true"]) {
   background: none;
   border: 0;
   color: var(--vscode-textLink-foreground);
@@ -182,7 +182,7 @@ button.link:hover:enabled {
 #finish {
   margin-left: auto;
 }
-button:disabled {
+button[aria-disabled="true"] {
   opacity: 0.5;
   cursor: default;
 }
@@ -216,11 +216,31 @@ textarea:focus-visible {
 .line {
   padding: 0.5rem 1rem;
 }
+#log:focus-visible,
+#revealed:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+}
 #trouble {
   border-top: 1px solid var(--vscode-panel-border, var(--vscode-contrastBorder));
 }
 #trouble .verdict {
   margin: 0 0 0.5rem;
+}
+form {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem;
+  border-top: 1px solid var(--vscode-panel-border, var(--vscode-contrastBorder));
+}
+textarea {
+  flex: 1;
+  resize: none;
+  font: inherit;
+  color: var(--vscode-input-foreground);
+  background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border, var(--vscode-contrastBorder, transparent));
+  padding: 0.4rem;
 }
 #custom {
   align-items: start;
@@ -240,21 +260,6 @@ textarea:focus-visible {
 #custom-error:empty {
   display: none;
 }
-form {
-  display: flex;
-  gap: 0.5rem;
-  padding: 0.5rem 1rem;
-  border-top: 1px solid var(--vscode-panel-border, var(--vscode-contrastBorder));
-}
-textarea {
-  flex: 1;
-  resize: none;
-  font: inherit;
-  color: var(--vscode-input-foreground);
-  background: var(--vscode-input-background);
-  border: 1px solid var(--vscode-input-border, var(--vscode-contrastBorder, transparent));
-  padding: 0.4rem;
-}
 ul {
   margin: 0.3rem 0;
   padding-left: 1.2rem;
@@ -267,6 +272,16 @@ form[hidden] {
   opacity: 0.85;
   margin: 0.4rem 0 0;
 }
-#saved:empty {
+#saved:empty,
+#thinking:empty {
   display: none;
+}
+/* Only for screen readers. */
+.unseen {
+  clip-path: inset(50%);
+  height: 1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
 }
