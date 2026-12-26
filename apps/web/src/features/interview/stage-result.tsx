@@ -259,7 +259,7 @@ export function StageResult({ view, names }: { view: InterviewStageView; names: 
               </Button>
             </div>
           ) : (
-            <p className="text-sm text-fg-muted">This stage was not taken.</p>
+            <p className="text-sm text-fg-muted">Not taken.</p>
           )}
         </div>
       )}
