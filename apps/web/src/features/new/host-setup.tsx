@@ -1,7 +1,7 @@
 'use client';
 import { LANGUAGES, type Language } from '@ipp/contracts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { ShuffleIcon, UsersIcon } from 'lucide-react';
+import { FileIcon, ShuffleIcon, UsersIcon } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { CategoryBadge, DifficultyBadge, LANG_LABEL } from '@/components/domain';
@@ -71,6 +71,12 @@ export function HostSetup({ header }: { header?: ReactNode }) {
   const blank = blankChosen && !current;
   const ready = Boolean(current) || blank;
 
+  const chooseBlank = () => {
+    setSelected(null);
+    setRolled(false);
+    setBlankChosen(true);
+  };
+
   const pickAtRandom = () => {
     const p = pickRandom(pool, selected);
     if (!p) return;
@@ -130,27 +136,48 @@ export function HostSetup({ header }: { header?: ReactNode }) {
           selected={selected}
           onSelect={(slug) => {
             setSelected(slug);
+            setBlankChosen(false);
             setRolled(false);
           }}
           leading={
-            <li>
-              <button
-                type="button"
-                onClick={pickAtRandom}
-                disabled={pool.length === 0}
-                className="flex w-full items-center gap-3 border-l-2 border-l-transparent px-4 py-3 text-left transition-colors hover:bg-surface-2 focus-visible:outline-offset-[-2px] disabled:opacity-50"
-              >
-                <span className="flex size-8 shrink-0 items-center justify-center rounded-md border border-border bg-surface-2 text-accent-text">
-                  <ShuffleIcon className="size-4" aria-hidden />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block font-medium">Pick a random problem</span>
-                  {randomUnavailable && (
-                    <span className="block text-xs text-fg-muted">{randomUnavailable}</span>
+            <>
+              <li>
+                <button
+                  type="button"
+                  onClick={pickAtRandom}
+                  disabled={pool.length === 0}
+                  className="flex w-full items-center gap-3 border-l-2 border-l-transparent px-4 py-3 text-left transition-colors hover:bg-surface-2 focus-visible:outline-offset-[-2px] disabled:opacity-50"
+                >
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-md border border-border bg-surface-2 text-accent-text">
+                    <ShuffleIcon className="size-4" aria-hidden />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-medium">Pick a random problem</span>
+                    {randomUnavailable && (
+                      <span className="block text-xs text-fg-muted">{randomUnavailable}</span>
+                    )}
+                  </span>
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  aria-pressed={blank}
+                  onClick={chooseBlank}
+                  className={cn(
+                    'flex w-full items-center gap-3 border-l-2 px-4 py-3 text-left transition-colors focus-visible:outline-offset-[-2px]',
+                    blank
+                      ? 'border-l-accent bg-accent-soft/40 hover:bg-accent-soft/50'
+                      : 'border-l-transparent hover:bg-surface-2',
                   )}
-                </span>
-              </button>
-            </li>
+                >
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-md border border-border bg-surface-2 text-accent-text">
+                    <FileIcon className="size-4" aria-hidden />
+                  </span>
+                  <span className="font-medium">Blank editor</span>
+                </button>
+              </li>
+            </>
           }
         />
 
@@ -199,7 +226,7 @@ export function HostSetup({ header }: { header?: ReactNode }) {
                   >
                     <ShuffleIcon /> Pick one at random
                   </Button>
-                  <Button size="sm" className="max-sm:h-10" onClick={() => setBlankChosen(true)}>
+                  <Button size="sm" className="max-sm:h-10" onClick={chooseBlank}>
                     Start with a blank editor
                   </Button>
                 </div>

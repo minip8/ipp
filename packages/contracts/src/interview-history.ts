@@ -148,9 +148,14 @@ export function historyRows(
   };
 }
 
-/** Coding problems solved across the rows, the stages of staged interviews included. */
+/**
+ * Coding problems the user solved across the rows, the stages of staged interviews included. In a
+ * room they hosted, the candidate did.
+ */
 export function solvedCount(rows: readonly HistoryRow[], pads: readonly PadSummary[]): number {
-  const accepted = new Set(pads.filter((p) => p.accepted).map((p) => p.id));
+  const accepted = new Set(
+    pads.filter((p) => p.accepted && !(p.kind === 'room' && p.role === 'owner')).map((p) => p.id),
+  );
   return rows
     .flatMap((r) => (r.kind === 'pad' ? [r.pad.id] : r.interview.stages.map((s) => s.pad?.id)))
     .filter((id) => id !== undefined && accepted.has(id)).length;
