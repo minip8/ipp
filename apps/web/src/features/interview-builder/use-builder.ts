@@ -25,6 +25,7 @@ export function useBuilder(track: Track, initial: () => Builder) {
   current.current = b;
   const seen = useRef(first.raw);
   const taken = useRef<Builder | null>(null);
+  const saved = useRef(first.b);
 
   const catchUp = useCallback((): Builder => {
     const x = current.current;
@@ -44,8 +45,11 @@ export function useBuilder(track: Track, initial: () => Builder) {
 
   useEffect(() => {
     // Writing back what was just read would make two tabs answer each other for ever.
-    if (b === taken.current || catchUp() !== b) return;
+    // Nor may a page that only opens write: another tab's edit reaches this one with a delay, and
+    // would be written over.
+    if (b === taken.current || catchUp() !== b || b === saved.current) return;
     saveBuilder(track, b);
+    saved.current = b;
     seen.current = storedBuilder(track);
   }, [track, b, catchUp]);
 
