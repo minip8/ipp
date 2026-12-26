@@ -6,7 +6,7 @@
  *
  * Editing the plan shown while anything but the draft is selected starts a draft from it; when a
  * draft already holds work that would be lost (it is no preset and no saved plan), the builder
- * asks first (`edit` says so). A link's preview (`?problem=`, `?topics=`, `?random=1`) is what
+ * asks first (`edit` says so). A link's preview (`?problem=`, `?topics=`, `?random=1`, `?again=`) is what
  * Start would run but is not the draft, and is never remembered: the URL brings it back.
  *
  * The selection and the draft are remembered per track in this browser (`StoredBuilder`, v2);
@@ -17,6 +17,7 @@ import {
   INTERVIEW_STAGES_MAX,
   INTERVIEW_TEMPLATE_NAME_MAX,
   INTERVIEW_TEMPLATES_MAX,
+  type Interview,
   InterviewStage,
   type InterviewTemplate,
   Language,
@@ -31,7 +32,7 @@ import { z } from 'zod';
 import { type Names, problemLabel, topicsLabel } from '@/features/interview/logic';
 import { ApiRequestError } from '@/lib/api';
 import { storage } from '@/lib/storage';
-import { TOPICS_PARAM } from '@/lib/track';
+import { AGAIN_PARAM, TOPICS_PARAM } from '@/lib/track';
 import {
   defaultPlan,
   interviewTitle,
@@ -58,7 +59,9 @@ export type Draft = {
 type LinkSource =
   | { kind: 'problem'; slug: string }
   | { kind: 'topics'; topics: string[] }
-  | { kind: 'random' };
+  | { kind: 'random' }
+  /** An earlier interview, taken again with its plan. */
+  | { kind: 'again'; id: string; title: string };
 export type Preview = { source: LinkSource; stages: InterviewStage[] };
 
 export type Builder = {
@@ -106,6 +109,7 @@ export function shownPlan(b: Builder, ctx: Ctx): Plan {
 }
 
 export function previewLabel(preview: Preview, names: Names): string {
+  if (preview.source.kind === 'again') return preview.source.title;
   const [stage] = preview.stages;
   if (stage?.kind === 'coding') return problemLabel(stage, names);
   if (stage?.kind === 'questions') return topicsLabel(stage.topics, names);
@@ -318,6 +322,8 @@ export function startPlan(b: Builder, ctx: Ctx, names: Names): { plan: Plan; tit
     return { plan, title: presetById(s.id)?.label ?? interviewTitle(plan, ctx.track, names) };
   if (s.kind === 'saved')
     return { plan, title: ctx.saved.find((t) => t.id === s.id)?.name ?? s.name };
+  if (s.kind === 'preview' && b.preview?.source.kind === 'again')
+    return { plan, title: b.preview.source.title };
   return { plan, title: interviewTitle(plan, ctx.track, names) };
 }
 
@@ -346,17 +352,24 @@ export function fitBuilder(
   };
 }
 
-export function fitProblems(
+/** The stages whose problem is no longer offered: an interview with one of them cannot start. */
+export function withdrawnStages(
   stages: readonly InterviewStage[],
   problems: readonly Pick<ProblemSummary, 'slug'>[],
-): InterviewStage[] {
+): number[] {
   const known = new Set(problems.map((p) => p.slug));
-  return stages.map((s) =>
-    s.kind === 'coding' && s.problemSlug && !known.has(s.problemSlug)
-      ? { kind: 'coding', language: s.language, durationMin: s.durationMin }
-      : s,
+  return stages.flatMap((s, i) =>
+    s.kind === 'coding' && s.problemSlug && !known.has(s.problemSlug) ? [i] : [],
   );
 }
+
+/** What the picker shows of many saved plans: the first few, and always the chosen one. */
+export function shownSaved(saved: readonly SavedPlan[], chosen: string | null): SavedPlan[] {
+  const chosenAt = saved.findIndex((t) => t.id === chosen);
+  if (chosenAt < SAVED_SHOWN) return saved.slice(0, SAVED_SHOWN);
+  return [...saved.slice(0, SAVED_SHOWN - 1), ...saved.slice(chosenAt, chosenAt + 1)];
+}
+export const SAVED_SHOWN = 6;
 
 export function dropEmptyPreview(b: Builder, topics: readonly { slug: string }[], track: Track) {
   const source = b.preview?.source;
@@ -374,12 +387,22 @@ const SLUG = /^[a-z0-9-]+$/;
 const LINK_PARAMS = [
   'preset',
   'path',
+  AGAIN_PARAM,
   'problem',
   TOPICS_PARAM,
   'random',
   'difficulty',
   'category',
 ] as const;
+
+/** The plan of an earlier interview, as `?again=` shows it once the interview has loaded. */
+export const againLink = (i: Pick<Interview, 'id' | 'title' | 'stages'>): Link => ({
+  kind: 'preview',
+  preview: {
+    source: { kind: 'again', id: i.id, title: i.title },
+    stages: i.stages.map((s) => s.stage),
+  },
+});
 
 type Link = { kind: 'preset'; id: string } | { kind: 'preview'; preview: Preview };
 

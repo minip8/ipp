@@ -71,15 +71,24 @@ export const problemHref = (slug: string) =>
   `${tabHref('software', 'practice')}/problems/${encodeURIComponent(slug)}`;
 
 export const TOPICS_PARAM = 'topics';
+/** An interview's id: the builder opens with its plan. */
+export const AGAIN_PARAM = 'again';
 
 export function interviewsHref(
   track: Track,
-  opts: { problem?: string; topics?: readonly string[]; host?: boolean; view?: 'history' } = {},
+  opts: {
+    problem?: string;
+    topics?: readonly string[];
+    again?: string;
+    host?: boolean;
+    view?: 'history';
+  } = {},
 ): string {
   const q = new URLSearchParams();
   if (opts.host) q.set('mode', 'host');
   if (opts.problem) q.set('problem', opts.problem);
   if (opts.topics?.length) q.set(TOPICS_PARAM, opts.topics.join(','));
+  if (opts.again) q.set(AGAIN_PARAM, opts.again);
   if (opts.view) q.set('view', opts.view);
   return withQuery(tabHref(track, 'interviews'), q);
 }

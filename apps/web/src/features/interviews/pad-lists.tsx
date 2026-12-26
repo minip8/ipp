@@ -17,6 +17,7 @@ import {
   HistoryIcon,
   LayersIcon,
   PlayIcon,
+  RotateCwIcon,
   UsersIcon,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -27,6 +28,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
 import { Spinner } from '@/components/ui/spinner';
+import { Tooltip } from '@/components/ui/tooltip';
 import { DeletePadButton } from '@/features/delete-pad/delete-pad-dialog';
 import { type DeleteTarget, interviewTarget } from '@/features/delete-pad/logic';
 import {
@@ -41,7 +43,7 @@ import { STAGE_ICON } from '@/features/interview/stage-icon';
 import { RecommendationBadge } from '@/features/report/scorecard';
 import { roomNote } from '@/features/room/logic';
 import { formatDateTime, formatDuration, formatRelative } from '@/lib/format';
-import { problemHref } from '@/lib/track';
+import { interviewsHref, problemHref } from '@/lib/track';
 import { cn } from '@/lib/utils';
 import { canEnd, EndRowDialog, isSoloRow } from './end-row-dialog';
 import { canOpenReport, padName, rowLength, rowPending } from './logic';
@@ -202,6 +204,7 @@ type RowView = {
   href: string;
   problem: { href: string; label: string } | null;
   report: { href: string; label: string } | null;
+  again: { href: string; label: string } | null;
   target: DeleteTarget;
   tag: (className?: string) => ReactNode;
   outcome: ReactNode;
@@ -218,6 +221,11 @@ function lengthLabel(row: HistoryRow): string | null {
   return length ? formatDuration(length) : null;
 }
 
+const againLink = (i: Interview, name: string) => ({
+  href: interviewsHref(i.track, { again: i.id }),
+  label: `Use this plan again: ${name}`,
+});
+
 function rowView(row: HistoryRow): RowView {
   if (row.kind === 'interview') {
     const i = row.interview;
@@ -228,6 +236,7 @@ function rowView(row: HistoryRow): RowView {
       href: `/interviews/${i.id}`,
       problem: null,
       report: { href: `/interviews/${i.id}`, label: `Results of ${i.title}` },
+      again: againLink(i, i.title),
       target: interviewTarget(i),
       tag: (className) => <StageKinds interview={i} className={className} />,
       outcome: <RowOutcome row={row} />,
@@ -248,6 +257,7 @@ function rowView(row: HistoryRow): RowView {
     report: canOpenReport(p)
       ? { href: `/pads/${p.id}/report`, label: `Report for ${padName(p)}` }
       : null,
+    again: row.kind === 'single' ? againLink(row.interview, padName(p)) : null,
     target: row.kind === 'single' ? interviewTarget(row.interview) : deleteTarget(p),
     tag: (className) =>
       row.kind === 'single' ? (
@@ -447,6 +457,13 @@ function HistoryCards({
                   </Link>
                 </Button>
               )}
+              {v.again && (
+                <Button asChild variant="ghost" size="icon" className="size-10 [&_svg]:size-[18px]">
+                  <Link href={v.again.href} aria-label={v.again.label}>
+                    <RotateCwIcon />
+                  </Link>
+                </Button>
+              )}
               <DeletePadButton
                 target={v.target}
                 onClick={() => onDelete(v.target)}
@@ -541,6 +558,15 @@ function HistoryTable({
                           </span>
                         </Link>
                       </Button>
+                    )}
+                    {v.again && (
+                      <Tooltip label="Use this plan again">
+                        <Button asChild variant="ghost" size="icon-xs">
+                          <Link href={v.again.href} aria-label={v.again.label}>
+                            <RotateCwIcon />
+                          </Link>
+                        </Button>
+                      </Tooltip>
                     )}
                     <DeletePadButton target={v.target} onClick={() => onDelete(v.target)} />
                   </div>

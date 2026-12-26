@@ -1,13 +1,13 @@
 'use client';
 import { type InterviewPreset, type InterviewStage, presetStages } from '@ipp/contracts';
 import { MoreHorizontalIcon, PencilIcon, Trash2Icon } from 'lucide-react';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@/components/ui/menu';
 import { RadioCard, RadioRoot } from '@/components/ui/radio-cards';
 import { planTotal } from '@/features/interview/logic';
 import { cn } from '@/lib/utils';
-import { type SavedPlan, type Selection, stageKinds } from './selection';
+import { SAVED_SHOWN, type SavedPlan, type Selection, shownSaved, stageKinds } from './selection';
 
 const CARD = 'h-full px-3 py-2.5 max-sm:px-2.5';
 
@@ -74,13 +74,14 @@ export function PresetPicker({
 }: {
   presets: InterviewPreset[];
   saved: readonly SavedPlan[];
-  preview: { label: string; stages: InterviewStage[] } | null;
+  preview: { label: string; stages: InterviewStage[]; again: boolean } | null;
   draft: InterviewStage[] | null;
   value: Selection;
   onChoose: (s: Selection) => void;
   onRename: (t: SavedPlan) => void;
   onDelete: (t: SavedPlan) => void;
 }) {
+  const [all, setAll] = useState(false);
   const choose = (v: string) => {
     if (v === 'custom' || v === 'preview') return onChoose({ kind: v });
     const [kind, id] = [v.slice(0, v.indexOf(':')), v.slice(v.indexOf(':') + 1)];
@@ -101,7 +102,9 @@ export function PresetPicker({
         <RadioCard value="preview" className={CARD} data-testid="preset-link">
           <span className="block truncate text-sm font-medium">{preview.label}</span>
           <span className="mt-0.5 line-clamp-2 block text-xs text-fg-muted max-sm:hidden">
-            From the link you followed. Change it to make it your own.
+            {preview.again
+              ? 'The plan of an earlier interview. Start it again, or change it first.'
+              : 'From the link you followed. Change it to make it your own.'}
           </span>
           <Total stages={preview.stages} />
         </RadioCard>
@@ -129,7 +132,7 @@ export function PresetPicker({
           Your interviews
         </p>
       )}
-      {saved.map((t) => (
+      {(all ? saved : shownSaved(saved, value.kind === 'saved' ? value.id : null)).map((t) => (
         <div key={t.id} className="relative" data-testid="saved-plan">
           <RadioCard
             value={selectionValue({ kind: 'saved', id: t.id, name: t.name, stages: t.stages })}
@@ -144,6 +147,17 @@ export function PresetPicker({
           <PlanMenu plan={t} onRename={onRename} onDelete={onDelete} />
         </div>
       ))}
+      {saved.length > SAVED_SHOWN && (
+        <Button
+          variant="ghost"
+          size="sm"
+          className="col-span-full justify-self-start max-sm:h-10"
+          aria-expanded={all}
+          onClick={() => setAll(!all)}
+        >
+          {all ? 'Show fewer' : `Show all ${saved.length}`}
+        </Button>
+      )}
       <RadioCard
         value="custom"
         className={cn(CARD, !draft && 'border-dashed')}

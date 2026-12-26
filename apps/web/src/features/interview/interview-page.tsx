@@ -13,6 +13,7 @@ import {
   FileQuestionIcon,
   FlagIcon,
   PlayIcon,
+  RotateCwIcon,
   Trash2Icon,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -375,9 +376,18 @@ export function InterviewPage({ id }: { id: string }) {
                 )}
               </p>
             </div>
-            <Button variant="danger-ghost" size="sm" onClick={() => setConfirming(true)}>
-              <Trash2Icon /> Delete interview
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="danger-ghost" size="sm" onClick={() => setConfirming(true)}>
+                <Trash2Icon /> Delete interview
+              </Button>
+              {q.data.status === 'ended' && (
+                <Button asChild size="sm">
+                  <Link href={interviewsHref(q.data.track, { again: q.data.id })}>
+                    <RotateCwIcon /> Use this plan again
+                  </Link>
+                </Button>
+              )}
+            </div>
           </header>
 
           <Hub interview={q.data} />

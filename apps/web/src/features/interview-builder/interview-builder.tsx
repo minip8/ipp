@@ -47,6 +47,7 @@ import { ApiRequestError, api } from '@/lib/api';
 import { useFitBelow, useOnScreen } from '@/lib/layout-hooks';
 import { loadStartPrefs, saveStartPrefs } from '@/lib/prefs';
 import { hasNothingToShow, isOpening, qk, useAiKey, useMe } from '@/lib/queries';
+import { AGAIN_PARAM } from '@/lib/track';
 import { cn } from '@/lib/utils';
 import { ConfirmDialog } from './confirm-dialog';
 import {
@@ -69,6 +70,7 @@ import {
   afterDelete,
   afterRename,
   afterSave,
+  againLink,
   applyLink,
   type Builder,
   type Ctx,
@@ -77,7 +79,6 @@ import {
   dropEmptyPreview,
   edit,
   fitBuilder,
-  fitProblems,
   linkFromParams,
   linkKey,
   loadBuilder,
@@ -92,6 +93,7 @@ import {
   shownPlan,
   startPlan,
   suggestedName,
+  withdrawnStages,
   withoutLink,
 } from './selection';
 import { StageCard } from './stage-card';
@@ -116,7 +118,9 @@ function dropLink() {
 }
 
 const byName = (list: InterviewTemplate[]) =>
-  [...list].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+  [...list].sort((a, b) =>
+    a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true }),
+  );
 
 type StageControl = 'edit' | 'up' | 'down';
 /** The first of `controls` that can be used, on the stage at `index`. */
@@ -172,12 +176,11 @@ export function InterviewBuilder({ track, header }: { track: Track; header?: Rea
   );
   const saved = useMemo<SavedPlan[]>(
     () =>
-      (templates.data ?? [])
+      byName(templates.data ?? [])
         .filter((t) => t.track === track)
         .map((t) => {
           let stages = t.stages;
-          if (problems.data)
-            stages = fitLanguages(fitProblems(stages, problems.data), problems.data);
+          if (problems.data) stages = fitLanguages(stages, problems.data);
           if (topics.data) stages = fitTopics(stages, topics.data, fallbackTopics);
           return { id: t.id, name: t.name, stages };
         }),
@@ -216,7 +219,31 @@ export function InterviewBuilder({ track, header }: { track: Track; header?: Rea
     setExpanded(null);
   }, [link, track, b.language, setB]);
 
+  const againId = params.get(AGAIN_PARAM);
+  const again = useQuery({
+    queryKey: qk.interview(againId ?? ''),
+    queryFn: () => api.interview(againId ?? ''),
+    enabled: againId !== null,
+  });
+  // Once for each time the link is followed: a later refetch must not take back a choice.
+  const appliedAgain = useRef<string | null>(null);
+  useEffect(() => {
+    if (againId === null) appliedAgain.current = null;
+    if (againId === null || !again.data || appliedAgain.current === againId) return;
+    appliedAgain.current = againId;
+    const earlier = again.data;
+    // The lists may have loaded before it, and what fits a plan to them runs only when they do.
+    setB((x) =>
+      fitBuilder(applyLink(x, againLink(earlier)), (stages) => {
+        const fitted = problems.data ? fitLanguages(stages, problems.data) : stages;
+        return topics.data ? fitTopics(fitted, topics.data, fallbackTopics) : fitted;
+      }),
+    );
+    setExpanded(null);
+  }, [againId, again.data, problems.data, topics.data, fallbackTopics, setB]);
+
   const plan = shownPlan(b, ctx);
+  const withdrawn = problems.data ? withdrawnStages(plan.stages, problems.data) : [];
   const total = planTotal(plan.stages);
   const offer = account ? saveOffer(b, ctx) : null;
 
@@ -400,11 +427,22 @@ export function InterviewBuilder({ track, header }: { track: Track; header?: Rea
               Your saved interviews could not be loaded.
             </LoadErrorLine>
           )}
+          {againId !== null && hasNothingToShow(again) && (
+            <LoadErrorLine className="mb-2" onRetry={() => again.refetch()}>
+              The plan of that interview could not be loaded.
+            </LoadErrorLine>
+          )}
           <PresetPicker
             presets={presets}
             saved={saved}
             preview={
-              b.preview ? { label: previewLabel(b.preview, names), stages: b.preview.stages } : null
+              b.preview
+                ? {
+                    label: previewLabel(b.preview, names),
+                    stages: b.preview.stages,
+                    again: b.preview.source.kind === 'again',
+                  }
+                : null
             }
             draft={b.draft?.stages ?? null}
             value={b.selection}
@@ -463,9 +501,16 @@ export function InterviewBuilder({ track, header }: { track: Track; header?: Rea
                 count={plan.stages.length}
                 track={track}
                 names={names}
+                withdrawn={withdrawn.includes(i)}
                 expanded={expanded === i}
                 onExpandedChange={(open) => setExpanded(open ? i : null)}
-                onChange={(s) => change(replaceStage(plan.stages, i, s))}
+                onChange={(s) =>
+                  change(
+                    replaceStage(plan.stages, i, s),
+                    // The button that led here goes with the notice.
+                    withdrawn.includes(i) ? { focus: { index: i, controls: ['edit'] } } : {},
+                  )
+                }
                 onLanguage={(l) => setB((x) => ({ ...x, language: l }))}
                 onMove={(by) => move(i, by)}
                 onRemove={() => remove(i)}
@@ -563,11 +608,22 @@ export function InterviewBuilder({ track, header }: { track: Track; header?: Rea
               <span>{startError(start.error)}</span>
             </p>
           )}
+          {withdrawn.length > 0 && (
+            <p className="flex items-start gap-2 text-sm text-warn-text" data-testid="withdrawn">
+              <AlertTriangleIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
+              <span>
+                {withdrawn.length === 1
+                  ? `The problem of stage ${(withdrawn[0] ?? 0) + 1} is`
+                  : `The problems of stages ${withdrawn.map((i) => i + 1).join(', ')} are`}{' '}
+                no longer available. Choose another to start.
+              </span>
+            </p>
+          )}
           <Button
             variant="primary"
             size="lg"
             className="w-full"
-            disabled={isOpening(start) || wait > 0}
+            disabled={isOpening(start) || wait > 0 || withdrawn.length > 0 || again.isLoading}
             onClick={begin}
           >
             {isOpening(start) ? <Spinner /> : <PlayIcon />}

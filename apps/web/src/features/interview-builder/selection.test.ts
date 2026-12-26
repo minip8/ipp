@@ -1,6 +1,7 @@
 import { type InterviewStage, presetById, presetStages } from '@ipp/contracts';
 import { describe, expect, it } from 'vitest';
 import {
+  againLink,
   applyLink,
   type Builder,
   type Ctx,
@@ -13,8 +14,11 @@ import {
   parseStoredBuilder,
   type SavedPlan,
   shownPlan,
+  shownSaved,
+  startPlan,
   takeDraft,
   toStored,
+  withdrawnStages,
 } from './selection';
 
 const game: InterviewStage = { kind: 'game', durationMin: 15 };
@@ -152,5 +156,53 @@ describe('a draft stored by another tab', () => {
     const shown = choose(withWork(), { kind: 'custom' }, quant);
     expect(takeDraft(shown, mineIsOld)).toBe(shown);
     expect(takeDraft(shown, withWork())).toBe(shown);
+  });
+});
+
+describe('an earlier interview’s plan', () => {
+  it('is shown and started under its name, and leaves the draft and what is stored alone', () => {
+    const b = withWork();
+    const stages = [questions, game];
+    const link = againLink({
+      id: 'i1',
+      title: 'My loop',
+      stages: stages.map((stage, index) => ({
+        index,
+        stage,
+        status: 'done' as const,
+        pad: null,
+        result: null,
+      })),
+    });
+    const next = applyLink(b, link);
+    const names = { problem: () => undefined, topic: () => undefined };
+    expect(startPlan(next, quant, names)).toEqual({
+      plan: { preset: null, stages },
+      title: 'My loop',
+    });
+    expect(toStored(next)).toEqual(toStored(b));
+    expect(edit(next, [game], quant).ask).toBe(true);
+  });
+});
+
+describe('problems and saved plans that are many or gone', () => {
+  it('finds the stages whose problem is no longer offered', () => {
+    const coding = (problemSlug?: string): InterviewStage => ({
+      kind: 'coding',
+      language: 'cpp',
+      durationMin: 45,
+      ...(problemSlug ? { problemSlug } : {}),
+    });
+    const stages = [coding('gone'), game, coding(), coding('two-sum')];
+    expect(withdrawnStages(stages, [{ slug: 'two-sum' }])).toEqual([0]);
+  });
+
+  it('never hides the chosen plan', () => {
+    const many = Array.from({ length: 9 }, (_, i) => ({ ...mine, id: `t${i}` }));
+    const ids = (chosen: string | null) => shownSaved(many, chosen).map((t) => t.id);
+    expect(ids(null)).toEqual(['t0', 't1', 't2', 't3', 't4', 't5']);
+    expect(ids('t2')).toEqual(ids(null));
+    expect(ids('t8')).toEqual(['t0', 't1', 't2', 't3', 't4', 't8']);
+    expect(shownSaved(many.slice(0, 6), 't5')).toHaveLength(6);
   });
 });
