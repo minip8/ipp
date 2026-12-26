@@ -348,7 +348,8 @@ export function StageCard({
   withdrawn: boolean;
   expanded: boolean;
   onExpandedChange: (open: boolean) => void;
-  onChange: (s: InterviewStage) => void;
+  /** `refocus`: the control used goes with the change, so the focus needs another place. */
+  onChange: (s: InterviewStage, refocus?: boolean) => void;
   onLanguage: (l: Language) => void;
   onMove: (by: -1 | 1) => void;
   onRemove: () => void;
@@ -466,7 +467,7 @@ export function StageCard({
             number={number}
             open={choosing}
             onOpenChange={setChoosing}
-            onChange={onChange}
+            onChange={(s) => onChange(s, true)}
           />
         </div>
       )}
@@ -481,7 +482,7 @@ export function StageCard({
             <CodingEditor
               stage={stage}
               number={number}
-              onChange={onChange}
+              onChange={(s) => onChange(s)}
               onLanguage={onLanguage}
             />
           ) : stage.kind === 'questions' ? (

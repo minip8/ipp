@@ -504,11 +504,10 @@ export function InterviewBuilder({ track, header }: { track: Track; header?: Rea
                 withdrawn={withdrawn.includes(i)}
                 expanded={expanded === i}
                 onExpandedChange={(open) => setExpanded(open ? i : null)}
-                onChange={(s) =>
+                onChange={(s, refocus) =>
                   change(
                     replaceStage(plan.stages, i, s),
-                    // The button that led here goes with the notice.
-                    withdrawn.includes(i) ? { focus: { index: i, controls: ['edit'] } } : {},
+                    refocus ? { focus: { index: i, controls: ['edit'] } } : {},
                   )
                 }
                 onLanguage={(l) => setB((x) => ({ ...x, language: l }))}
