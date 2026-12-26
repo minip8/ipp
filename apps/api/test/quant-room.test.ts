@@ -516,6 +516,7 @@ describe("the host's view and queue", () => {
     expect(await code('POST', 'hint', { index: 0, rung: -1 })).toEqual([400, 'validation_error']);
     expect(await code('POST', 'follow-up', { index: 0 })).toEqual([200, undefined]);
     expect(await code('POST', 'follow-up', { index: 0 })).toEqual([409, 'follow_up_used']);
+    expect(await code('POST', 'follow-up', { index: 0, asked: false })).toEqual([200, undefined]);
     expect(await code('PUT', 'verdict', { index: 0, verdict: { score: 1, summary: '' } })).toEqual([
       409,
       'not_closed',

@@ -536,6 +536,14 @@ test.describe('the host’s desk', () => {
       { index: 0, rung: 1 },
       { index: 0, rung: 0 },
     ]);
+    await open.getByRole('button', { name: 'Undo the last hint' }).click();
+    await expect(open.getByTestId('hints-recorded')).toHaveText('1 hint given');
+    await open.getByRole('button', { name: 'Undo the last hint' }).click();
+    await expect(open.getByTestId('record-hint')).toBeVisible();
+    await expect(open.getByRole('button', { name: 'Undo the last hint' })).toHaveCount(0);
+    await open.getByTestId('record-follow-up').click();
+    await open.getByRole('button', { name: 'Undo the follow-up' }).click();
+    await expect(open.getByTestId('follow-up-asked')).toHaveCount(0);
     backend.fail(/\/host\/round\/follow-up$/, 409, {
       error: { code: 'pad_ended', message: 'This interview has ended' },
     });

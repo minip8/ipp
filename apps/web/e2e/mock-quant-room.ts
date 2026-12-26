@@ -37,6 +37,7 @@ import {
   SetQuantVerdictRequest,
   type TimelineEvent,
   UpdatePadRequest,
+  UndoQuantHintRequest,
   UpdateQuantQueueRequest,
   YDOC,
 } from '@ipp/contracts';
@@ -761,11 +762,17 @@ export class MockQuantRooms {
       if (!active) return refused('ended');
       return this.step(r, { type: 'host_hint', index: req.index, rung: req.rung });
     }
+    if (rest === '/host/round/hint/undo' && method === 'POST') {
+      const req = parse<UndoQuantHintRequest>(UndoQuantHintRequest);
+      if (!req) return invalid();
+      if (!active) return refused('ended');
+      return this.step(r, { type: 'host_undo_hint', index: req.index, given: req.given });
+    }
     if (rest === '/host/round/follow-up' && method === 'POST') {
       const req = parse<RecordQuantFollowUpRequest>(RecordQuantFollowUpRequest);
       if (!req) return invalid();
       if (!active) return refused('ended');
-      return this.step(r, { type: 'host_follow_up', index: req.index });
+      return this.step(r, { type: 'host_follow_up', index: req.index, asked: req.asked });
     }
     if (rest === '/host/round/close' && method === 'POST') {
       const req = parse<CloseQuantQuestionRequest>(CloseQuantQuestionRequest);

@@ -170,7 +170,17 @@ export const RecordQuantHintRequest = z.object({
 });
 export type RecordQuantHintRequest = z.infer<typeof RecordQuantHintRequest>;
 
-export const RecordQuantFollowUpRequest = z.object({ index: z.int().min(0) });
+export const UndoQuantHintRequest = z.object({
+  index: z.int().min(0),
+  /** How many hints the desk showed; any other number now, and nothing is taken back. */
+  given: z.int().min(1),
+});
+export type UndoQuantHintRequest = z.infer<typeof UndoQuantHintRequest>;
+
+export const RecordQuantFollowUpRequest = z.object({
+  index: z.int().min(0),
+  asked: z.boolean().default(true),
+});
 export type RecordQuantFollowUpRequest = z.infer<typeof RecordQuantFollowUpRequest>;
 
 export const HostVerdictInput = z.object({

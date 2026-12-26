@@ -610,7 +610,10 @@ export type QuantQuoteStep = {
  *  host_hint     the host gave a hint on the open question `index`: `rung` is the next authored
  *                rung (1-based) or 0 for one in their own words. Bookkeeping only: the host says
  *                the hint themselves.
- *  host_follow_up  the host asked the open question's follow-up (once per question).
+ *  host_undo_hint  takes back the last hint recorded on the open question. `given` is how many the
+ *                host saw, so a second tap or a second desk cannot take back another (`stale`).
+ *  host_follow_up  the host asked the open question's follow-up (once per question); `asked` false
+ *                takes it back.
  *  host_close    closes the open question `index` (by `interviewer`), with the host's verdict or
  *                none; no question is open afterwards (phase `finished`) until the next `pose`.
  *  host_verdict  sets or replaces the host's verdict on closed question `index`; once the pad has
@@ -621,7 +624,8 @@ export type QuantQuoteStep = {
 export type QuantHostStep =
   | { type: 'pose'; pick: QuantPick }
   | { type: 'host_hint'; index: number; rung: number }
-  | { type: 'host_follow_up'; index: number }
+  | { type: 'host_undo_hint'; index: number; given: number }
+  | { type: 'host_follow_up'; index: number; asked?: boolean }
   | { type: 'host_close'; index: number; verdict: QuantVerdict | null }
   | { type: 'host_verdict'; index: number; verdict: QuantVerdict }
   | { type: 'queue'; questionIds: readonly string[] };
@@ -629,6 +633,7 @@ export type QuantHostStep =
 const HOST_STEPS: ReadonlySet<string> = new Set([
   'pose',
   'host_hint',
+  'host_undo_hint',
   'host_follow_up',
   'host_close',
   'host_verdict',
@@ -667,7 +672,7 @@ export type QuantRoundStep = QuantStep | QuantEndStep | QuantQuoteStep | QuantHo
  * `follow_up_used`, `not_closed`, `has_verdict` and `invalid` as above:
  *  wrong_mode      an AI step on a hosted round, or a host step on an AI round
  *  already_posed   `pose` of a question this round already posed, or one in a `queue`
- *  not_open        `host_hint`, `host_follow_up` or `host_close` while no question is open
+ *  not_open        `host_hint`, `host_undo_hint`, `host_follow_up` or `host_close` while no question is open
  *  hint_limit      `QUANT_HOSTED_HINTS_MAX` hints are already recorded on the question
  *  question_limit  `QUANT_HOSTED_QUESTIONS_MAX` questions were already posed
  *  queue_limit     a `queue` longer than `QUANT_QUEUE_MAX`
@@ -1072,11 +1077,20 @@ function advanceHosted(
       break;
     }
 
+    case 'host_undo_hint': {
+      const refused = notOpen(step.index);
+      if (refused || !open) return refuse(refused ?? 'not_open');
+      if (step.given < 1 || open.hintRungs.length !== step.given) return refuse('stale');
+      open.hintRungs.pop();
+      break;
+    }
+
     case 'host_follow_up': {
       const refused = notOpen(step.index);
       if (refused || !open) return refuse(refused ?? 'not_open');
-      if (open.followUpAsked) return refuse('follow_up_used');
-      open.followUpAsked = true;
+      const asked = step.asked ?? true;
+      if (open.followUpAsked === asked) return refuse(asked ? 'follow_up_used' : 'stale');
+      open.followUpAsked = asked;
       break;
     }
 

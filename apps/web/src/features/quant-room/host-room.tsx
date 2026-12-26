@@ -51,7 +51,9 @@ type HostRoom = {
   requestPose: (questionId: string) => void;
   pose: (questionId: string) => Promise<boolean>;
   hint: (index: number, rung: number) => Promise<boolean>;
-  followUp: (index: number) => Promise<boolean>;
+  /** Takes back the last of the `given` hints this desk shows. */
+  undoHint: (index: number, given: number) => Promise<boolean>;
+  followUp: (index: number, asked: boolean) => Promise<boolean>;
   /** Closes with the draft's verdict; a note without a score is moved to "My notes" first. */
   close: (index: number, failure?: string) => Promise<boolean>;
   verdict: (index: number, d: VerdictDraft) => Promise<boolean>;
@@ -192,8 +194,14 @@ export function HostRoomProvider({
       },
       hint: (index, rung) =>
         run('hint', () => api.recordHint(padId, index, rung), 'Could not record the hint'),
-      followUp: (index) =>
-        run('follow-up', () => api.recordFollowUp(padId, index), 'Could not record the follow-up'),
+      undoHint: (index, given) =>
+        run('hint', () => api.undoHint(padId, index, given), 'Could not take the hint back'),
+      followUp: (index, asked) =>
+        run(
+          'follow-up',
+          () => api.recordFollowUp(padId, index, asked),
+          asked ? 'Could not record the follow-up' : 'Could not take the follow-up back',
+        ),
       close,
       verdict: async (index, d) => {
         const v = verdictOf(d);

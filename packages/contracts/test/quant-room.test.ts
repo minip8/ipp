@@ -172,6 +172,28 @@ describe('a hosted round', () => {
     expect(QuantRoundView.parse(view)).toEqual(view);
   });
 
+  it('takes back one hint or the follow-up, only of the open question, and only what the desk showed', () => {
+    const r = hosted();
+    const undo = (index: number, given: number) =>
+      ({ type: 'host_undo_hint', index, given }) as const;
+    r.apply(pose(1), 0);
+    expect(r.refuse(undo(0, 1), 1)).toBe('stale');
+    r.apply(hint(0, 1), 1);
+    r.apply(hint(0, 0), 2);
+    r.apply(undo(0, 2), 3);
+    // The same tap again, or another desk's.
+    expect(r.refuse(undo(0, 2), 3)).toBe('stale');
+    expect(r.state.questions[0]?.hintRungs).toEqual([1]);
+    r.apply(followUp(0), 4);
+    r.apply({ ...followUp(0), asked: false }, 5);
+    expect(r.refuse({ ...followUp(0), asked: false }, 5)).toBe('stale');
+    r.apply(followUp(0), 6);
+    r.apply(closeQ(0), 7);
+    expect(r.refuse(undo(0, 1), 8)).toBe('not_open');
+    r.apply(pose(2), 9);
+    expect(r.refuse(undo(0, 1), 10)).toBe('wrong_index');
+  });
+
   it('never throws, and keeps its invariants, for any sequence of host steps', () => {
     const accepted = new Set<string>();
     const refusals = new Set<string>();
@@ -190,7 +212,9 @@ describe('a hosted round', () => {
           roll < 0.25
             ? pose(k)
             : roll < 0.45
-              ? hint(idx, Math.floor(rand() * 4) - 1)
+              ? rand() < 0.7
+                ? hint(idx, Math.floor(rand() * 4) - 1)
+                : { type: 'host_undo_hint', index: idx, given: Math.floor(rand() * 3) }
               : roll < 0.55
                 ? followUp(idx)
                 : roll < 0.7

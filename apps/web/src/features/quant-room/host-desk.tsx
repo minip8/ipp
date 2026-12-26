@@ -23,6 +23,7 @@ import {
   PlayIcon,
   RotateCwIcon,
   SendIcon,
+  Undo2Icon,
   XIcon,
 } from 'lucide-react';
 import { useState } from 'react';
@@ -109,6 +110,23 @@ function OpenTimer({ q }: { q: HostRoundQuestion }) {
   );
 }
 
+function Undo({ label, onUndo }: { label: string; onUndo: () => void }) {
+  const room = useHostRoom();
+  if (room.ended) return null;
+  return (
+    <Button
+      size="xs"
+      variant="ghost"
+      className="-my-1 max-lg:h-9"
+      disabled={room.busy !== null}
+      onClick={onUndo}
+      aria-label={label}
+    >
+      <Undo2Icon /> Undo
+    </Button>
+  );
+}
+
 function HintLadder({ q }: { q: HostRoundQuestion }) {
   const room = useHostRoom();
   const ladder = q.material?.hints ?? [];
@@ -121,8 +139,16 @@ function HintLadder({ q }: { q: HostRoundQuestion }) {
         <SectionTitle>
           <span id="desk-hints">Hints</span>
         </SectionTitle>
-        <span className="text-2xs text-fg-subtle tabular" data-testid="hints-recorded">
-          {plural(q.hintRungs.length, 'hint')} given
+        <span className="flex items-center gap-1 text-2xs text-fg-subtle">
+          <span className="tabular" data-testid="hints-recorded">
+            {plural(q.hintRungs.length, 'hint')} given
+          </span>
+          {q.hintRungs.length > 0 && (
+            <Undo
+              label="Undo the last hint"
+              onUndo={() => void room.undoHint(q.index, q.hintRungs.length)}
+            />
+          )}
         </span>
       </div>
       {rungs.length > 0 ? (
@@ -217,6 +243,7 @@ function FollowUps({ q }: { q: HostRoundQuestion }) {
           data-testid="follow-up-asked"
         >
           <CircleCheckIcon className="size-3.5" aria-hidden /> Follow-up asked
+          <Undo label="Undo the follow-up" onUndo={() => void room.followUp(q.index, false)} />
         </p>
       ) : (
         <Button
@@ -224,7 +251,7 @@ function FollowUps({ q }: { q: HostRoundQuestion }) {
           variant="ghost"
           className="mt-1 -ml-2 max-lg:h-9"
           disabled={room.ended || room.busy !== null}
-          onClick={() => void room.followUp(q.index)}
+          onClick={() => void room.followUp(q.index, true)}
           data-testid="record-follow-up"
         >
           <MessageCircleQuestionIcon /> I asked {list.length ? 'a follow-up' : 'one of my own'}

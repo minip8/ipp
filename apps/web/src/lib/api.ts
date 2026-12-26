@@ -331,10 +331,15 @@ export const api = {
       method: 'POST',
       body: { index, rung },
     }),
-  recordFollowUp: (id: string, index: number) =>
+  undoHint: (id: string, index: number, given: number) =>
+    request(`/pads/${id}/host/round/hint/undo`, HostRoundView, {
+      method: 'POST',
+      body: { index, given },
+    }),
+  recordFollowUp: (id: string, index: number, asked: boolean) =>
     request(`/pads/${id}/host/round/follow-up`, HostRoundView, {
       method: 'POST',
-      body: { index },
+      body: { index, asked },
     }),
   closeQuestion: (id: string, index: number, verdict: HostVerdictInput | null) =>
     request(`/pads/${id}/host/round/close`, HostRoundView, {

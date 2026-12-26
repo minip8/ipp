@@ -37,6 +37,7 @@ import {
   SetQuantVerdictRequest,
   UpdateHostNotesRequest,
   UpdatePadRequest,
+  UndoQuantHintRequest,
   UpdateQuantQueueRequest,
 } from '@ipp/contracts';
 import {
@@ -564,12 +565,20 @@ export function padRoutes(ctx: Ctx) {
     return c.json(await hostStep(pad, user.id, { type: 'host_hint', index, rung }));
   });
 
-  r.post('/pads/:id/host/round/follow-up', async (c) => {
+  r.post('/pads/:id/host/round/hint/undo', async (c) => {
     const { pad, user } = await quantRoomForHost(c);
-    const { index } = await parseBody(c, RecordQuantFollowUpRequest);
+    const { index, given } = await parseBody(c, UndoQuantHintRequest);
     if (pad.status !== 'active') throw hostRefused('ended');
     await hostEventLimit(user.id);
-    return c.json(await hostStep(pad, user.id, { type: 'host_follow_up', index }));
+    return c.json(await hostStep(pad, user.id, { type: 'host_undo_hint', index, given }));
+  });
+
+  r.post('/pads/:id/host/round/follow-up', async (c) => {
+    const { pad, user } = await quantRoomForHost(c);
+    const { index, asked } = await parseBody(c, RecordQuantFollowUpRequest);
+    if (pad.status !== 'active') throw hostRefused('ended');
+    await hostEventLimit(user.id);
+    return c.json(await hostStep(pad, user.id, { type: 'host_follow_up', index, asked }));
   });
 
   r.post('/pads/:id/host/round/close', async (c) => {
