@@ -121,7 +121,7 @@ test.describe('a pad whose connection drops', () => {
     for (const ws of backend.sockets) await ws.close({ code: 1006 });
     await expect(page.getByText('Not sent')).toBeVisible({ timeout: 15_000 });
     backend.deaf = false;
-    await page.getByRole('button', { name: 'Retry', exact: true }).click();
+    await page.getByRole('button', { name: 'Try again', exact: true }).click();
     await expect(page.getByText('Not sent')).toHaveCount(0);
     await expect(page.getByText('Sending…')).toHaveCount(0);
     await expect(page.getByText('Can you hear me?')).toHaveCount(1);

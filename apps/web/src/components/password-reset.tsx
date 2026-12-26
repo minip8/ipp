@@ -6,17 +6,18 @@ import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { ApiRequestError } from '@/lib/api';
 import { auth, authErrorField, typedEmail, withNext } from '@/lib/auth';
+import { useHydrated } from '@/lib/hydration';
 import { hasNothingToShow, useConfig } from '@/lib/queries';
 import { AuthShell } from './auth-shell';
 import { ErrorState, InlineError, useRetryCountdown } from './states';
 import { Button } from './ui/button';
 import { FieldHint, Input, Label } from './ui/input';
-import { Spinner } from './ui/spinner';
 
 const LINK = 'font-medium text-accent-text hover:underline';
 const TEXT = 'mt-2 text-sm text-fg-muted';
 
 export function ForgotPassword() {
+  const hydrated = useHydrated();
   const signIn = withNext('/sign-in', useSearchParams().get('next'));
   const config = useConfig();
   const [email, setEmail] = useState(typedEmail.get);
@@ -57,6 +58,7 @@ export function ForgotPassword() {
     <AuthShell title="Forgot your password?">
       <p className={TEXT}>Enter your email and we will send you a link to choose a new one.</p>
       <form
+        method="post"
         className="mt-6 space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
@@ -85,10 +87,12 @@ export function ForgotPassword() {
           type="submit"
           variant="primary"
           size="lg"
-          className="w-full"
-          disabled={ask.isPending || config.isPending || wait > 0}
+          className="w-full disabled:opacity-100"
+          disabled={!hydrated}
+          pending={ask.isPending}
+          aria-disabled={config.isPending || wait > 0}
         >
-          {ask.isPending && <Spinner />} Send the link
+          Send the link
         </Button>
       </form>
       {back}
@@ -97,6 +101,7 @@ export function ForgotPassword() {
 }
 
 export function ResetPassword() {
+  const hydrated = useHydrated();
   const token = useSearchParams().get('token') ?? '';
   const qc = useQueryClient();
   const [password, setPassword] = useState('');
@@ -136,6 +141,7 @@ export function ResetPassword() {
   return (
     <AuthShell title="Choose a new password">
       <form
+        method="post"
         className="mt-6 space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
@@ -155,21 +161,27 @@ export function ResetPassword() {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             aria-invalid={authErrorField(reset.error) === 'password' || undefined}
-            aria-describedby="password-hint"
+            aria-describedby={
+              authErrorField(reset.error) === 'password'
+                ? 'password-hint reset-error'
+                : 'password-hint'
+            }
           />
           <FieldHint id="password-hint">
             At least {PASSWORD_MIN} characters. Your other devices will be signed out.
           </FieldHint>
         </div>
-        <InlineError error={reset.error} />
+        <InlineError id="reset-error" error={reset.error} />
         <Button
           type="submit"
           variant="primary"
           size="lg"
-          className="w-full"
-          disabled={reset.isPending || wait > 0}
+          className="w-full disabled:opacity-100"
+          disabled={!hydrated}
+          pending={reset.isPending}
+          aria-disabled={wait > 0}
         >
-          {reset.isPending && <Spinner />} Change password
+          Change password
         </Button>
       </form>
     </AuthShell>

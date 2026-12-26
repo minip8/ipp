@@ -29,7 +29,6 @@ import {
 import { Kbd } from '@/components/ui/kbd';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Segmented } from '@/components/ui/segmented';
-import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
 import { soloDetail } from '@/features/problem/logic';
 import { isHosted, roundProgress } from '@/features/quant-pad/logic';
@@ -343,7 +342,7 @@ function NewLink() {
         <Button
           size="xs"
           className="max-lg:h-9"
-          disabled={busy}
+          pending={busy}
           onClick={async () => {
             setBusy(true);
             const ok = await replaceInvite();
@@ -354,13 +353,13 @@ function NewLink() {
             }
           }}
         >
-          {busy && <Spinner />} Replace the link
+          Replace the link
         </Button>
         <Button
           size="xs"
           variant="ghost"
           className="max-lg:h-9"
-          disabled={busy}
+          aria-disabled={busy}
           onClick={() => setAsking(false)}
         >
           Cancel
@@ -416,7 +415,7 @@ function LinkField({
           value={url}
           onFocus={(e) => e.target.select()}
           aria-describedby={failed ? `${id}-hint` : undefined}
-          className="h-8 min-w-0 flex-1 rounded-md border border-border-strong bg-surface-2 px-2 font-mono text-xs text-fg-muted outline-none focus-visible:border-accent max-lg:h-10 max-lg:text-base"
+          className="h-8 min-w-0 flex-1 rounded-md border border-control bg-surface-2 px-2 font-mono text-xs text-fg-muted outline-none focus-visible:border-accent max-lg:h-10 max-lg:text-base"
         />
         <Button
           size="sm"
@@ -460,14 +459,14 @@ function ObserverLink() {
         <Button
           size="sm"
           className="mt-2 max-lg:h-10"
-          disabled={busy}
+          pending={busy}
           onClick={async () => {
             setBusy(true);
             await inviteObservers();
             setBusy(false);
           }}
         >
-          {busy ? <Spinner /> : <EyeIcon />} Get an observer link
+          <EyeIcon /> Get an observer link
         </Button>
       )}
     </div>
@@ -723,12 +722,13 @@ export function EndDialog({
           {first?.form}
         </DialogBody>
         <DialogFooter>
-          <Button variant="ghost" disabled={busy} onClick={() => onOpenChange(false)}>
+          <Button variant="ghost" aria-disabled={busy} onClick={() => onOpenChange(false)}>
             Keep going
           </Button>
           {left && onSubmit && (
             <Button
-              disabled={busy || Boolean(running)}
+              aria-disabled={busy}
+              disabled={Boolean(running)}
               onClick={() => {
                 onOpenChange(false);
                 onSubmit();
@@ -739,7 +739,8 @@ export function EndDialog({
           )}
           <Button
             variant="primary"
-            disabled={busy || disabled}
+            pending={busy}
+            disabled={disabled}
             className={cn(busy && 'cursor-wait')}
             onClick={async () => {
               setBusy(true);
@@ -753,7 +754,6 @@ export function EndDialog({
               }
             }}
           >
-            {busy && <Spinner />}
             {stage?.hasNext
               ? 'End stage'
               : stage

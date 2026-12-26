@@ -2,7 +2,6 @@
 import type { AnswerFeedback, QuizBankItem, QuizBankQuestion, QuizResponse } from '@ipp/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  ArrowLeftIcon,
   ArrowRightIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -16,7 +15,9 @@ import {
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { BackLink, NAV_LINK } from '@/components/back-link';
 import { MathMarkdown } from '@/components/math-markdown';
+import { RelativeTime } from '@/components/relative-time';
 import { EmptyState, ErrorState, InlineError, useRetryCountdown } from '@/components/states';
 import { StatusIcon } from '@/components/status-icon';
 import { Button } from '@/components/ui/button';
@@ -29,13 +30,12 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Spinner } from '@/components/ui/spinner';
 import { AiKeyPrompt } from '@/features/ai-key/ai-key-prompt';
 import { Note } from '@/features/marks/note';
 import { StarButton } from '@/features/marks/star-button';
 import { useMarks } from '@/features/marks/use-marks';
-import { ApiRequestError, api } from '@/lib/api';
-import { formatRelative, humanize, plural } from '@/lib/format';
+import { ApiRequestError, api, retryLabel } from '@/lib/api';
+import { humanize, plural } from '@/lib/format';
 import { usePageTitle } from '@/lib/page-title';
 import { hasNothingToShow, qk, useAiKey, useMe } from '@/lib/queries';
 import { useSearchText } from '@/lib/search-text';
@@ -91,9 +91,6 @@ interface Local {
 }
 
 const SIDE_BY_SIDE = '(min-width: 1024px)';
-
-const backLink =
-  'inline-flex min-w-0 items-center gap-1 text-sm text-fg-muted hover:text-fg max-sm:min-h-10';
 
 function OverviewSkeleton() {
   return (
@@ -311,17 +308,18 @@ export function QuestionBank({ topic }: { topic: string }) {
       <div className="flex min-h-7 shrink-0 items-center gap-3">
         {loaded && view !== 'overview' ? (
           <>
-            <a
+            <BackLink
+              as="a"
               href={bankHref(topic, filters)}
               onClick={(e) => {
                 if (!isPlainClick(e)) return;
                 e.preventDefault();
                 toOverview();
               }}
-              className={cn(backLink, 'shrink-0', view === 'question' && 'hidden lg:inline-flex')}
+              className={cn('shrink-0', view === 'question' && 'hidden lg:inline-flex')}
             >
-              <ArrowLeftIcon className="size-3.5" /> All subtopics
-            </a>
+              All subtopics
+            </BackLink>
             {view === 'question' && subtopic !== null && (
               <a
                 href={bankHref(topic, filters, null, subtopic)}
@@ -330,7 +328,7 @@ export function QuestionBank({ topic }: { topic: string }) {
                   e.preventDefault();
                   navigate({ question: null, subtopic }, 'replace');
                 }}
-                className={cn(backLink, 'lg:hidden')}
+                className={cn(NAV_LINK, 'lg:hidden')}
               >
                 <ListIcon className="size-3.5 shrink-0" />
                 <span className="truncate">{subtopic}</span>
@@ -341,9 +339,7 @@ export function QuestionBank({ topic }: { topic: string }) {
             </h1>
           </>
         ) : (
-          <Link href={practiceHref(track)} className={backLink}>
-            <ArrowLeftIcon className="size-3.5" /> Practice
-          </Link>
+          <BackLink href={practiceHref(track)}>Practice</BackLink>
         )}
         <span
           className={cn(
@@ -368,13 +364,16 @@ export function QuestionBank({ topic }: { topic: string }) {
                 missed any time.
               </p>
             </div>
-            <div className="flex items-center gap-2 max-sm:w-full">
+            <div className="flex flex-wrap items-center gap-2 max-sm:w-full">
               {pickable.length > 1 && (
                 <Select
                   value={topic}
                   onValueChange={(t) => router.push(bankHref(t, { ...filters, status: 'all' }))}
                 >
-                  <SelectTrigger className="max-sm:h-10 max-sm:flex-1 sm:w-48" aria-label="Topic">
+                  <SelectTrigger
+                    className="max-sm:h-10 max-sm:w-auto max-sm:min-w-32 max-sm:flex-1 sm:w-48"
+                    aria-label="Topic"
+                  >
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -774,11 +773,9 @@ function QuestionPane({
   let primaryLabel = 'Submit answer';
   if (settled) primaryLabel = next ? 'Next question' : practise ? 'Next open question' : 'All done';
   else if (locked) primaryLabel = 'Grade to continue';
+  const primaryHeld = submit.isPending || wait > 0;
   const primaryDisabled =
-    submit.isPending ||
-    wait > 0 ||
-    waitingForPrior ||
-    (settled ? !forward : locked || (!response && !unsendable));
+    primaryHeld || waitingForPrior || (settled ? !forward : locked || (!response && !unsendable));
 
   return (
     <article aria-labelledby={`bank-q-${q.id}`}>
@@ -814,7 +811,7 @@ function QuestionPane({
           {STATUS_LABEL[item.status]}
           {item.answeredAt && item.status !== 'unanswered' && (
             <span className="hidden text-fg-subtle sm:inline">
-              · {formatRelative(item.answeredAt)}
+              · <RelativeTime iso={item.answeredAt} />
             </span>
           )}
         </span>
@@ -882,7 +879,7 @@ function QuestionPane({
           <div ref={feedbackRef} className="mt-5 space-y-2 max-lg:scroll-mb-24">
             {!local.feedback && item.answeredAt && (
               <p className="text-xs text-fg-muted">
-                Your previous answer, {formatRelative(item.answeredAt)}.
+                Your previous answer, <RelativeTime iso={item.answeredAt} />.
               </p>
             )}
             <FeedbackPanel
@@ -915,7 +912,7 @@ function QuestionPane({
                 size="sm"
                 className="max-sm:h-10 max-sm:px-3"
                 onClick={again}
-                disabled={submit.isPending}
+                aria-disabled={submit.isPending}
               >
                 <RotateCcwIcon /> Answer again
               </Button>
@@ -952,11 +949,12 @@ function QuestionPane({
               variant="primary"
               className="ml-auto md:ml-2 max-sm:h-10 max-sm:flex-1"
               onClick={primary}
-              disabled={primaryDisabled}
+              pending={submit.isPending && grading === null}
+              aria-disabled={primaryHeld}
+              disabled={primaryDisabled && !primaryHeld}
               data-testid="bank-primary"
             >
-              {submit.isPending && grading === null && <Spinner />}
-              {wait > 0 ? `Try again in ${wait}s` : primaryLabel}
+              {wait > 0 ? retryLabel(wait) : primaryLabel}
               {!submit.isPending && wait === 0 && (settled ? Boolean(forward) : true) && (
                 <ArrowRightIcon />
               )}

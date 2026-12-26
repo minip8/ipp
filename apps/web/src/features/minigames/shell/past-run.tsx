@@ -1,7 +1,7 @@
 'use client';
 import type { UseQueryResult } from '@tanstack/react-query';
-import { ChevronLeftIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { BackLink } from '@/components/back-link';
 import { ErrorState } from '@/components/states';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -23,13 +23,9 @@ export function RunDate({ at }: { at: string }) {
 
 export function BackToSetup({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <RunLink
-      href={href}
-      className="-ml-1 inline-flex items-center gap-0.5 rounded-sm text-sm text-fg-muted transition-colors hover:text-fg"
-    >
-      <ChevronLeftIcon className="size-4" aria-hidden />
+    <BackLink as={RunLink} href={href}>
       {children}
-    </RunLink>
+    </BackLink>
   );
 }
 

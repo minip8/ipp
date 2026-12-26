@@ -9,7 +9,6 @@ import { InlineError, LoadErrorLine } from '@/components/states';
 import { PROBLEM_STATUS_LABEL, ProblemStatusIcon } from '@/components/status-icon';
 import { Button } from '@/components/ui/button';
 import { Segmented } from '@/components/ui/segmented';
-import { Spinner } from '@/components/ui/spinner';
 import { effectiveLanguage } from '@/features/new/logic';
 import { api } from '@/lib/api';
 import { formatRelative } from '@/lib/format';
@@ -118,10 +117,11 @@ export function SolveActions({ problem, solve }: { problem: ProblemSummary; solv
         variant={unfinished ? 'secondary' : 'primary'}
         size="lg"
         className="w-full"
-        disabled={solve.disabled}
+        pending={busy}
+        disabled={solve.disabled && !busy}
         onClick={solve.start}
       >
-        {busy ? <Spinner /> : <PencilLineIcon />}
+        <PencilLineIcon />
         {unfinished ? 'Start fresh' : 'Solve on your own'}
       </Button>
       <Segmented
@@ -156,7 +156,7 @@ export function SolveActions({ problem, solve }: { problem: ProblemSummary; solv
 export function SolveBar({ title, solve }: { title: string; solve: Solve }) {
   return (
     <div
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/95 px-4 pt-2 pb-[calc(0.5rem_+_env(safe-area-inset-bottom))] backdrop-blur-sm lg:hidden"
+      className="bottom-bar fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/95 px-4 pt-2 pb-[calc(0.5rem_+_env(safe-area-inset-bottom))] backdrop-blur-sm lg:hidden"
       data-testid="solve-bar"
     >
       <div className="mx-auto max-w-6xl space-y-2">
@@ -170,8 +170,14 @@ export function SolveBar({ title, solve }: { title: string; solve: Solve }) {
               </Link>
             </Button>
           ) : (
-            <Button size="lg" variant="primary" disabled={solve.disabled} onClick={solve.start}>
-              {solve.busy ? <Spinner /> : <PencilLineIcon />} Solve
+            <Button
+              size="lg"
+              variant="primary"
+              pending={solve.busy}
+              disabled={solve.disabled && !solve.busy}
+              onClick={solve.start}
+            >
+              <PencilLineIcon /> Solve
               {solve.clock !== null && ` in ${solve.clock} min`}
             </Button>
           )}

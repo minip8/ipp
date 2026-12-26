@@ -11,7 +11,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { ApiRequestError } from '@/lib/api';
+import { ApiRequestError, retryLabel } from '@/lib/api';
 import {
   auth,
   authErrorField,
@@ -21,13 +21,13 @@ import {
   typedEmail,
   withNext,
 } from '@/lib/auth';
+import { useHydrated } from '@/lib/hydration';
 import { hasNothingToShow, qk, useConfig, useMe } from '@/lib/queries';
 import { AuthShell } from './auth-shell';
 import { InlineError, useRetryCountdown } from './states';
 import { Button } from './ui/button';
 import { FieldHint, Input, Label } from './ui/input';
 import { Skeleton } from './ui/skeleton';
-import { Spinner } from './ui/spinner';
 
 function GitHubIcon() {
   return (
@@ -68,12 +68,16 @@ const PROVIDERS: { id: Provider; label: string; icon: () => ReactNode }[] = [
   { id: 'github', label: 'GitHub', icon: GitHubIcon },
 ];
 
+const ERROR_ID = 'auth-error';
+
 export function AuthForm({ mode }: { mode: 'sign-in' | 'sign-up' }) {
   const router = useRouter();
   const search = useSearchParams();
   const rawNext = search.get('next');
   const next = safeNext(rawNext);
   const qc = useQueryClient();
+  // Until then the browser itself would send the form, by default with the password in the address.
+  const hydrated = useHydrated();
   const config = useConfig();
   const [name, setName] = useState('');
   const [email, setEmail] = useState(typedEmail.get);
@@ -97,6 +101,7 @@ export function AuthForm({ mode }: { mode: 'sign-in' | 'sign-up' }) {
   // What was typed, or filled in by a password manager, before React took over the server's HTML:
   // it is in the fields but not in the state, and the next render would empty them.
   const form = useRef<HTMLFormElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
   useLayoutEffect(() => {
     const typed = (field: string) => {
       const input = form.current?.elements.namedItem(field);
@@ -145,6 +150,7 @@ export function AuthForm({ mode }: { mode: 'sign-in' | 'sign-up' }) {
     } catch (err) {
       setError(err);
       setBusy(false);
+      if (err instanceof ApiRequestError && err.isUnauthorized) passwordRef.current?.focus();
     }
   }
 
@@ -179,10 +185,11 @@ export function AuthForm({ mode }: { mode: 'sign-in' | 'sign-up' }) {
                   key={id}
                   size="lg"
                   className="w-full"
-                  disabled={busy || leaving !== null}
+                  pending={leaving === id}
+                  aria-disabled={busy || leaving !== null}
                   onClick={() => onSocial(id)}
                 >
-                  {leaving === id ? <Spinner /> : <Icon />} Continue with {label}
+                  <Icon /> Continue with {label}
                 </Button>
               ))
             )}
@@ -196,6 +203,7 @@ export function AuthForm({ mode }: { mode: 'sign-in' | 'sign-up' }) {
 
       <form
         ref={form}
+        method="post"
         onSubmit={onSubmit}
         className={config.isSuccess && social.length === 0 ? 'mt-6 space-y-4' : 'space-y-4'}
         noValidate={false}
@@ -214,6 +222,7 @@ export function AuthForm({ mode }: { mode: 'sign-in' | 'sign-up' }) {
               onChange={(e) => setName(e.target.value)}
               maxLength={80}
               aria-invalid={wrong === 'name' || undefined}
+              aria-describedby={wrong === 'name' ? ERROR_ID : undefined}
             />
           </div>
         )}
@@ -233,6 +242,7 @@ export function AuthForm({ mode }: { mode: 'sign-in' | 'sign-up' }) {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             aria-invalid={wrong === 'email' || undefined}
+            aria-describedby={wrong === 'email' ? ERROR_ID : undefined}
           />
         </div>
         <div className="space-y-1.5">
@@ -250,6 +260,7 @@ export function AuthForm({ mode }: { mode: 'sign-in' | 'sign-up' }) {
           </div>
           <Input
             id="password"
+            ref={passwordRef}
             name="password"
             type="password"
             autoComplete={isSignUp ? 'new-password' : 'current-password'}
@@ -262,13 +273,16 @@ export function AuthForm({ mode }: { mode: 'sign-in' | 'sign-up' }) {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             aria-invalid={wrong === 'password' || undefined}
-            aria-describedby={isSignUp ? 'password-hint' : undefined}
+            aria-describedby={
+              wrong === 'password' ? ERROR_ID : isSignUp ? 'password-hint' : undefined
+            }
           />
           {isSignUp && (
             <FieldHint id="password-hint">At least {PASSWORD_MIN} characters.</FieldHint>
           )}
         </div>
         <InlineError
+          id={ERROR_ID}
           error={
             exists
               ? new Error('You already have an account with this email.')
@@ -294,11 +308,12 @@ export function AuthForm({ mode }: { mode: 'sign-in' | 'sign-up' }) {
           type="submit"
           variant="primary"
           size="lg"
-          className="w-full"
-          disabled={busy || leaving !== null || wait > 0}
+          className="w-full disabled:opacity-100"
+          disabled={!hydrated}
+          pending={busy}
+          aria-disabled={leaving !== null || wait > 0}
         >
-          {busy && <Spinner />}
-          {wait > 0 ? `Try again in ${wait}s` : isSignUp ? 'Create account' : 'Sign in'}
+          {wait > 0 ? retryLabel(wait) : isSignUp ? 'Create account' : 'Sign in'}
         </Button>
       </form>
 

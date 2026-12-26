@@ -8,21 +8,22 @@ import {
   type Language,
 } from '@ipp/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeftIcon, ArrowRightIcon, TimerIcon } from 'lucide-react';
+import { ArrowRightIcon, TimerIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { BackLink } from '@/components/back-link';
 import { LANG_LABEL } from '@/components/domain';
 import { TAB_PAGE } from '@/components/page-header';
+import { RelativeTime } from '@/components/relative-time';
 import { ErrorState, InlineError, useRetryCountdown } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/input';
 import { Segmented } from '@/components/ui/segmented';
-import { Spinner } from '@/components/ui/spinner';
-import { api } from '@/lib/api';
-import { formatRelative, plural } from '@/lib/format';
+import { api, retryLabel } from '@/lib/api';
+import { plural } from '@/lib/format';
 import { loadStartPrefs, saveStartPrefs } from '@/lib/prefs';
 import { hasNothingToShow, isOpening, qk } from '@/lib/queries';
 import { assessmentHref, libraryHref } from '@/lib/track';
@@ -64,12 +65,7 @@ export function AssessmentSetup() {
   const wait = useRetryCountdown(start.error);
   return (
     <div className={TAB_PAGE}>
-      <Link
-        href={libraryHref()}
-        className="inline-flex items-center gap-1 text-sm text-fg-muted hover:text-fg"
-      >
-        <ArrowLeftIcon className="size-3.5 shrink-0" aria-hidden /> Problems
-      </Link>
+      <BackLink href={libraryHref()}>Problems</BackLink>
       <h1 className="mt-2 text-xl font-semibold tracking-tight">Mock assessment</h1>
       <p className="mt-1 max-w-2xl text-sm text-fg-muted">
         Problems drawn at random under one clock, without an interviewer. Take them in any order and
@@ -143,11 +139,12 @@ export function AssessmentSetup() {
               variant="primary"
               size="lg"
               className="w-full"
-              disabled={isOpening(start) || wait > 0}
+              pending={isOpening(start)}
+              aria-disabled={wait > 0}
               onClick={() => start.mutate()}
             >
-              {isOpening(start) ? <Spinner /> : <TimerIcon />}
-              {wait > 0 ? `Try again in ${wait}s` : 'Start the clock'}
+              <TimerIcon />
+              {wait > 0 ? retryLabel(wait) : 'Start the clock'}
             </Button>
             <p className="mt-2 text-center text-xs text-fg-muted">
               Problems you have not solved come first.
@@ -190,7 +187,7 @@ function PastAssessments() {
                   </span>
                   <span className="mt-0.5 block text-xs text-fg-muted">
                     {plural(a.problems.length, 'problem')} in {a.durationMin} min ·{' '}
-                    {formatRelative(a.startedAt)}
+                    <RelativeTime iso={a.startedAt} />
                   </span>
                 </span>
                 {a.status === 'active' ? (

@@ -136,10 +136,9 @@ export function ProblemBadges({
             <button
               type="button"
               onClick={() => setShowTopics(true)}
-              title="Topics can give away the intended approach"
               className="inline-flex h-5 items-center gap-1 rounded-[4px] px-1.5 text-2xs text-fg-subtle transition-colors hover:bg-surface-3 hover:text-fg"
             >
-              <EyeIcon className="size-3" aria-hidden /> Show topics
+              <EyeIcon className="size-3" aria-hidden /> Show topics (they hint at the approach)
             </button>
           )}
     </div>

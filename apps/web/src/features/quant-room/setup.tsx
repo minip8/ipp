@@ -406,17 +406,18 @@ export function QuantRoomSetup({
             </ul>
           </div>
         </div>
-        <div className="sticky bottom-0 space-y-2 rounded-b-lg border-t border-border bg-surface p-4 pb-[calc(1rem_+_env(safe-area-inset-bottom))] lg:pb-4">
+        <div className="bottom-bar sticky bottom-0 space-y-2 rounded-b-lg border-t border-border bg-surface p-4 pb-[calc(1rem_+_env(safe-area-inset-bottom))] lg:pb-4">
           <InlineError error={create.error} />
           <Button
             variant="primary"
             size="lg"
             className="w-full"
             onClick={() => create.mutate()}
-            disabled={isOpening(create) || again.loading}
+            pending={isOpening(create)}
+            disabled={again.loading}
             data-testid="create-quant-room"
           >
-            {isOpening(create) ? <Spinner /> : <UsersIcon />}
+            <UsersIcon />
             {queued.length ? 'Create room' : 'Create an empty room'}
           </Button>
           {queued.length > 0 && (

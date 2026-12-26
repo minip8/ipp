@@ -2,7 +2,6 @@
 import type { Assessment, AssessmentOutcome } from '@ipp/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  ArrowLeftIcon,
   ArrowRightIcon,
   BookOpenIcon,
   CircleCheckIcon,
@@ -13,17 +12,18 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { BackLink } from '@/components/back-link';
 import { DifficultyBadge } from '@/components/domain';
 import { TAB_PAGE } from '@/components/page-header';
+import { RelativeTime } from '@/components/relative-time';
 import { EmptyState, ErrorState, InlineError } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Spinner } from '@/components/ui/spinner';
 import { ConfirmDialog } from '@/features/interview-builder/confirm-dialog';
 import { timerView } from '@/features/pad/timer';
 import { ApiRequestError, api } from '@/lib/api';
-import { formatDuration, formatRelative, plural } from '@/lib/format';
+import { formatDuration, plural } from '@/lib/format';
 import { hasNothingToShow, qk } from '@/lib/queries';
 import { ASSESSMENT_HREF, problemHref } from '@/lib/track';
 import { cn } from '@/lib/utils';
@@ -45,12 +45,7 @@ export function AssessmentPage({ id }: { id: string }) {
   });
   return (
     <div className={TAB_PAGE}>
-      <Link
-        href={ASSESSMENT_HREF}
-        className="inline-flex items-center gap-1 text-sm text-fg-muted hover:text-fg"
-      >
-        <ArrowLeftIcon className="size-3.5 shrink-0" aria-hidden /> Mock assessments
-      </Link>
+      <BackLink href={ASSESSMENT_HREF}>Mock assessments</BackLink>
       {q.isPending ? (
         <div role="status" aria-busy="true" aria-label="Loading the assessment" className="mt-3">
           <Skeleton className="h-7 w-64" />
@@ -102,7 +97,7 @@ function Results({ a }: { a: Assessment }) {
           <h1 className="text-xl font-semibold tracking-tight">Mock assessment</h1>
           <p className="mt-1 text-sm text-fg-muted">
             {plural(a.problems.length, 'problem')} in {a.durationMin} min, started{' '}
-            {formatRelative(a.startedAt)}
+            <RelativeTime iso={a.startedAt} />
           </p>
         </div>
         {active ? (
@@ -170,10 +165,10 @@ function Results({ a }: { a: Assessment }) {
           <InlineError error={end.error} />
           <Button
             className="max-sm:h-10 max-sm:w-full"
-            disabled={end.isPending}
+            pending={end.isPending}
             onClick={() => setConfirming(true)}
           >
-            {end.isPending ? <Spinner /> : <FlagIcon />} Finish the assessment
+            <FlagIcon /> Finish the assessment
           </Button>
         </div>
       )}

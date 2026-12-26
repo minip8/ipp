@@ -277,7 +277,7 @@ function Typed({ state, dispatch }: { state: RunState; dispatch: React.Dispatch<
               dispatch({ type: 'skip', now: now() });
             }
           }}
-          className="h-12 min-w-0 flex-1 rounded-md border border-border-strong bg-surface px-3 text-center text-2xl font-medium tabular text-fg outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/40"
+          className="h-12 min-w-0 flex-1 rounded-md border border-control bg-surface px-3 text-center text-2xl font-medium tabular text-fg outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/40"
           data-testid="seq-input"
         />
         <Button type="submit" variant="primary" className="h-12 shrink-0" data-testid="seq-submit">

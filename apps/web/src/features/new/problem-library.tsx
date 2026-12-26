@@ -637,14 +637,14 @@ export function ProblemLibrary({
                   onCheckedChange={(v) => lib.setIncludeSimilar(v === true)}
                 />
                 <label htmlFor="include-similar" className="text-sm text-fg-muted select-none">
-                  Include similar
+                  Include similar public problems
                 </label>
               </div>
             )}
             {lib.known && (
               <Segmented<StatusFilter>
                 aria-label="Status"
-                className={cn('max-sm:flex max-sm:w-full', TOUCH_SEGMENTS)}
+                className={cn('max-sm:flex max-sm:w-full max-[24rem]:[&>*]:px-1', TOUCH_SEGMENTS)}
                 value={lib.status}
                 onValueChange={lib.setStatus}
                 options={[

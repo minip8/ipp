@@ -3,12 +3,12 @@ import type { ConnectedEditor } from '@ipp/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CodeXmlIcon } from 'lucide-react';
 import { toast } from 'sonner';
+import { RelativeTime } from '@/components/relative-time';
 import { EmptyState, ErrorState, InlineError } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { api } from '@/lib/api';
-import { formatRelative } from '@/lib/format';
 import { MARKETPLACE, OPEN_VSX } from '@/lib/links';
 import { hasNothingToShow, qk } from '@/lib/queries';
 
@@ -68,14 +68,14 @@ export function ConnectedEditors() {
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">{e.label}</span>
                   <span className="mt-0.5 block text-xs text-fg-muted">
-                    Connected {formatRelative(e.createdAt)} · last used{' '}
-                    {formatRelative(e.lastUsedAt)}
+                    Connected <RelativeTime iso={e.createdAt} /> · last used{' '}
+                    <RelativeTime iso={e.lastUsedAt} />
                   </span>
                 </span>
                 <Button
                   size="sm"
                   aria-label={`Disconnect ${e.label}`}
-                  disabled={disconnect.isPending}
+                  aria-disabled={disconnect.isPending}
                   onClick={() => disconnect.mutate(e)}
                 >
                   Disconnect

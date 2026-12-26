@@ -3,11 +3,11 @@ import { useQuery } from '@tanstack/react-query';
 import { ArrowRightIcon } from 'lucide-react';
 import Link from 'next/link';
 import { LANG_LABEL } from '@/components/domain';
+import { RelativeTime } from '@/components/relative-time';
 import { ErrorState } from '@/components/states';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
 import { PadOutcome } from '@/features/interviews/pad-lists';
 import { api } from '@/lib/api';
-import { formatRelative } from '@/lib/format';
 import { hasNothingToShow, qk } from '@/lib/queries';
 import { attemptLabel } from './logic';
 
@@ -36,7 +36,7 @@ export function Attempts({ slug }: { slug: string }) {
                 <span className="min-w-0 flex-1">
                   <span className="block font-medium">{attemptLabel(p)}</span>
                   <span className="mt-0.5 block text-xs text-fg-muted">
-                    {LANG_LABEL[p.language]} · {formatRelative(p.startedAt)}
+                    {LANG_LABEL[p.language]} · <RelativeTime iso={p.startedAt} />
                   </span>
                 </span>
                 {p.status === 'active' ? (

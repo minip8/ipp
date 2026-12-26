@@ -13,7 +13,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Spinner } from '@/components/ui/spinner';
 import { endingSummary } from '@/features/interview/logic';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queries';
@@ -72,11 +71,10 @@ export function EndRowDialog({ row, onClose }: { row: HistoryRow | null; onClose
             </DialogBody>
           )}
           <DialogFooter>
-            <Button variant="ghost" disabled={end.isPending} onClick={close}>
+            <Button variant="ghost" aria-disabled={end.isPending} onClick={close}>
               Keep it open
             </Button>
-            <Button variant="primary" disabled={end.isPending} onClick={() => end.mutate(row)}>
-              {end.isPending && <Spinner />}
+            <Button variant="primary" pending={end.isPending} onClick={() => end.mutate(row)}>
               {solo ? 'Finish' : 'End interview'}
             </Button>
           </DialogFooter>

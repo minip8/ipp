@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useState } from 'react';
 import { cleanGuestName } from '@/features/room/logic';
-import { ApiRequestError, api } from '@/lib/api';
+import { ApiRequestError, api, retryLabel } from '@/lib/api';
 import { hasNothingToShow, qk, useMe } from '@/lib/queries';
 import type { Me } from '@/lib/schemas';
 import { tabHref } from '@/lib/track';
@@ -140,10 +140,10 @@ function JoinRoom({ token, invite, me }: { token: string; invite: InviteInfo; me
         <Button
           className="mt-6 w-full"
           size="lg"
-          disabled={join.isPending}
+          pending={join.isPending}
           onClick={() => join.mutate()}
         >
-          {join.isPending && <Spinner />} Try again
+          Try again
         </Button>
       </Shell>
     );
@@ -211,11 +211,12 @@ function JoinRoom({ token, invite, me }: { token: string; invite: InviteInfo; me
           variant="primary"
           size="lg"
           className="w-full"
-          disabled={!valid || join.isPending || wait > 0}
+          pending={join.isPending}
+          aria-disabled={wait > 0}
+          disabled={!valid}
         >
-          {join.isPending ? <Spinner /> : null}
           {wait > 0
-            ? `Try again in ${wait}s`
+            ? retryLabel(wait)
             : invite.observer
               ? 'Join as an observer'
               : 'Join the interview'}

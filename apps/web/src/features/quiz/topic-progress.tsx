@@ -10,6 +10,7 @@ function ProgressBar({ value, className }: { value: number; className?: string }
       aria-hidden
     >
       <span
+        data-bar
         className="block h-full rounded-full bg-accent"
         style={{ width: `${Math.round(Math.min(1, value) * 100)}%` }}
       />

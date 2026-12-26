@@ -4,6 +4,7 @@ import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
 import { ArrowRightIcon, HistoryIcon, PlayIcon, SearchXIcon, Trash2Icon } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
+import { RelativeTime } from '@/components/relative-time';
 import { EmptyState, ErrorState, InlineError } from '@/components/states';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -16,7 +17,6 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Spinner } from '@/components/ui/spinner';
 import {
   ConfirmDeleteDialog,
   DeleteRowButton,
@@ -29,7 +29,7 @@ import {
   clearQuizHistoryCopy,
 } from '@/features/delete-history/logic';
 import { api } from '@/lib/api';
-import { formatPercent, formatRelative, humanize, plural } from '@/lib/format';
+import { formatPercent, humanize, plural } from '@/lib/format';
 import { hasNothingToShow, qk } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 import { MODE_LABEL } from './logic';
@@ -71,7 +71,7 @@ export function ContinueQuiz({ track, topics }: { track: Track; topics: QuizTopi
           Continue: {titlesOf(a, topics)} {MODE_LABEL[a.mode].toLowerCase()}
         </p>
         <p className="mt-0.5 text-sm text-fg-muted">
-          {progressOf(a)} · started {formatRelative(a.startedAt)}
+          {progressOf(a)} · started <RelativeTime iso={a.startedAt} />
           {a.timeLimitSec !== null && ' · the clock is running'}
         </p>
       </div>
@@ -196,7 +196,9 @@ export function QuizHistory({ track, topics }: { track: Track; topics: QuizTopic
                           : plural(a.questionCount, 'question')}
                       </span>
                       <span aria-hidden>·</span>
-                      <span>{formatRelative(a.startedAt)}</span>
+                      <span>
+                        <RelativeTime iso={a.startedAt} />
+                      </span>
                     </span>
                   </span>
                   {a.status === 'active' ? (
@@ -234,10 +236,9 @@ export function QuizHistory({ track, topics }: { track: Track; topics: QuizTopic
           <Button
             size="sm"
             className="max-sm:h-10 max-sm:w-full"
-            disabled={history.isFetchingNextPage}
+            pending={history.isFetchingNextPage}
             onClick={() => history.fetchNextPage()}
           >
-            {history.isFetchingNextPage && <Spinner />}
             Show older quizzes
           </Button>
         </div>

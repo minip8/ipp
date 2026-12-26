@@ -10,7 +10,6 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Spinner } from '@/components/ui/spinner';
 import { Avatar } from '@/components/user-menu';
 import { type Person, peopleOf } from '@/features/room/logic';
 import { cn } from '@/lib/utils';
@@ -39,12 +38,12 @@ function RemoveDialog({ person, onClose }: { person: Person | null; onClose: () 
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
-          <Button variant="ghost" disabled={busy} onClick={onClose}>
+          <Button variant="ghost" aria-disabled={busy} onClick={onClose}>
             Cancel
           </Button>
           <Button
             variant="danger"
-            disabled={busy}
+            pending={busy}
             onClick={async () => {
               if (!person) return;
               setBusy(true);
@@ -53,7 +52,7 @@ function RemoveDialog({ person, onClose }: { person: Person | null; onClose: () 
               if (ok) onClose();
             }}
           >
-            {busy && <Spinner />} Remove
+            Remove
           </Button>
         </DialogFooter>
       </DialogContent>

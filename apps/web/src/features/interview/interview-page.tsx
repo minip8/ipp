@@ -8,7 +8,6 @@ import {
 } from '@ipp/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  ArrowLeftIcon,
   ArrowRightIcon,
   FileQuestionIcon,
   FlagIcon,
@@ -19,6 +18,7 @@ import {
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { BackLink } from '@/components/back-link';
 import { EmptyState, ErrorState } from '@/components/states';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -33,13 +33,12 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Spinner } from '@/components/ui/spinner';
 import { DeletePadDialog } from '@/features/delete-pad/delete-pad-dialog';
 import { interviewTarget } from '@/features/delete-pad/logic';
-import { startError } from '@/features/interview-builder/logic';
+import { StartError } from '@/features/interview-builder/start-error';
 import { RecommendationBadge, RecommendationScale } from '@/features/report/scorecard';
 import { ApiRequestError, api } from '@/lib/api';
-import { plural } from '@/lib/format';
+import { LOCALE, plural } from '@/lib/format';
 import { usePageTitle } from '@/lib/page-title';
 import { hasNothingToShow, qk } from '@/lib/queries';
 import { interviewsHref } from '@/lib/track';
@@ -59,7 +58,7 @@ import { StageResult } from './stage-result';
 import { useStageNames } from './use-names';
 
 function formatDate(iso: string) {
-  return new Date(iso).toLocaleString(undefined, {
+  return new Date(iso).toLocaleString(LOCALE, {
     weekday: 'short',
     month: 'short',
     day: 'numeric',
@@ -147,11 +146,11 @@ function Hub({ interview }: { interview: Interview }) {
               <Button
                 variant="primary"
                 className="max-w-full max-sm:h-10 max-sm:flex-1"
-                disabled={opening}
+                pending={opening}
                 onClick={() => advance.mutate({ from: action.from, to: upNext.index })}
                 data-testid="start-next-stage"
               >
-                {opening ? <Spinner /> : <ArrowRightIcon />}
+                <ArrowRightIcon />
                 <span className="truncate">
                   Start stage {upNext.index + 1}: {stageSummary(upNext.stage, names)}
                 </span>
@@ -204,16 +203,15 @@ function EndDialog({
         {end.isError && (
           <DialogBody>
             <p role="alert" className="text-sm text-bad-text">
-              {startError(end.error)}
+              <StartError error={end.error} />
             </p>
           </DialogBody>
         )}
         <DialogFooter>
-          <Button variant="ghost" disabled={end.isPending} onClick={() => onOpenChange(false)}>
+          <Button variant="ghost" aria-disabled={end.isPending} onClick={() => onOpenChange(false)}>
             Keep going
           </Button>
-          <Button variant="primary" disabled={end.isPending} onClick={() => end.mutate()}>
-            {end.isPending && <Spinner />}
+          <Button variant="primary" pending={end.isPending} onClick={() => end.mutate()}>
             End interview
           </Button>
         </DialogFooter>
@@ -302,14 +300,7 @@ export function InterviewPage({ id }: { id: string }) {
   });
   usePageTitle(q.data?.title);
   const track = q.data?.track ?? remembered;
-  const back = (
-    <Link
-      href={interviewsHref(track)}
-      className="inline-flex items-center gap-1 text-sm text-fg-muted hover:text-fg"
-    >
-      <ArrowLeftIcon className="size-3.5" aria-hidden /> Interviews
-    </Link>
-  );
+  const back = <BackLink href={interviewsHref(track)}>Interviews</BackLink>;
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 pb-[calc(2rem_+_env(safe-area-inset-bottom))] sm:px-6">

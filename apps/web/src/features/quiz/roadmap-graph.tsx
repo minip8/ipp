@@ -71,6 +71,7 @@ export function NodeBar({
       className={cn('relative block h-1 overflow-hidden rounded-full bg-surface-3', className)}
     >
       <span
+        data-bar="rest"
         className={cn(
           'absolute inset-y-0 left-0 rounded-full',
           complete ? 'bg-ok/35' : 'bg-accent/30',
@@ -78,6 +79,7 @@ export function NodeBar({
         style={{ width: pct(answered) }}
       />
       <span
+        data-bar
         className={cn('absolute inset-y-0 left-0 rounded-full', complete ? 'bg-ok' : 'bg-accent')}
         style={{ width: pct(correct) }}
       />

@@ -58,7 +58,7 @@ test('a run the server refuses offers no retry and does not wait', async ({ page
   await answerOne(page, 3);
   await stop(page);
   await expect(page.getByTestId('mg-save')).toContainText('could not be saved');
-  await expect(page.getByRole('button', { name: 'Retry' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Change mode' }).first().click();
   await expect(page.getByTestId('mg-best')).toBeVisible();
   await expect(page.getByTestId('unsaved-runs')).toHaveCount(0);

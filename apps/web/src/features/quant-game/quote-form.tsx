@@ -5,7 +5,6 @@ import { type FormEvent, type KeyboardEvent, useEffect, useId, useRef, useState 
 import { Button } from '@/components/ui/button';
 import { Input, Label } from '@/components/ui/input';
 import { Kbd } from '@/components/ui/kbd';
-import { Spinner } from '@/components/ui/spinner';
 import { usePad } from '@/features/pad/session';
 import { cn } from '@/lib/utils';
 import {
@@ -172,10 +171,10 @@ export function QuoteForm({ index, game }: { index: number; game: QuantGameView 
             variant="primary"
             size="sm"
             className="ml-auto max-lg:h-10 max-lg:px-4"
-            disabled={pending}
+            pending={pending}
             data-testid="quote-submit"
           >
-            {pending ? <Spinner /> : <SendIcon />}
+            <SendIcon />
             Post market
             <Kbd
               keys="Enter"

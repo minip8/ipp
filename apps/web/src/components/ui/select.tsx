@@ -16,7 +16,7 @@ export function SelectTrigger({
   return (
     <S.Trigger
       className={cn(
-        'inline-flex h-8 w-full items-center justify-between gap-2 rounded-md border border-border-strong bg-surface px-2.5 text-sm text-fg outline-none hover:bg-surface-2 focus-visible:border-accent focus-visible:ring-3 focus-visible:ring-accent/20 data-[placeholder]:text-fg-subtle [&>span]:truncate',
+        'inline-flex h-8 w-full items-center justify-between gap-2 rounded-md border border-control bg-surface px-2.5 text-sm text-fg outline-none hover:bg-surface-2 focus-visible:border-accent focus-visible:ring-3 focus-visible:ring-accent/20 data-[placeholder]:text-fg-subtle [&>span]:truncate',
         className,
       )}
       {...props}

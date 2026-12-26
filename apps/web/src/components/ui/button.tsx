@@ -2,9 +2,10 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { Slot } from 'radix-ui';
 import type * as React from 'react';
 import { cn } from '@/lib/utils';
+import { Spinner } from './spinner';
 
 const buttonVariants = cva(
-  'inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium transition-[background-color,border-color,color,box-shadow] duration-100 select-none disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
+  'inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium transition-[background-color,border-color,color,box-shadow] duration-100 select-none disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 aria-busy:[&>svg:not(:first-child)]:hidden [&_svg]:pointer-events-none [&_svg]:shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
   {
     variants: {
       variant: {
@@ -33,16 +34,49 @@ const buttonVariants = cva(
 );
 
 type ButtonProps = React.ComponentProps<'button'> &
-  VariantProps<typeof buttonVariants> & { asChild?: boolean };
+  VariantProps<typeof buttonVariants> & {
+    asChild?: boolean;
+    /** Its request is running: a spinner takes the place of the icon and clicks do nothing. */
+    pending?: boolean;
+  };
 
-export function Button({ className, variant, size, asChild, type, ...props }: ButtonProps) {
-  const Comp = asChild ? Slot.Root : 'button';
+/**
+ * `disabled` takes the focus away from a button that has it, and a keyboard user back to the top of
+ * the page. So where pressing the button is what stops it from working for a while (a running
+ * request, a rate limit), use `pending` or `aria-disabled`, which keep the focus and do nothing.
+ */
+export function Button({
+  className,
+  variant,
+  size,
+  asChild,
+  type,
+  pending = false,
+  onClick,
+  children,
+  ...props
+}: ButtonProps) {
+  const classes = cn(buttonVariants({ variant, size }), className);
+  if (asChild)
+    return (
+      <Slot.Root data-slot="button" className={classes} onClick={onClick} {...props}>
+        {children}
+      </Slot.Root>
+    );
+  const inert = pending || props['aria-disabled'] === true || props['aria-disabled'] === 'true';
   return (
-    <Comp
+    <button
       data-slot="button"
-      type={asChild ? undefined : (type ?? 'button')}
-      className={cn(buttonVariants({ variant, size }), className)}
+      type={type ?? 'button'}
+      className={classes}
       {...props}
-    />
+      aria-disabled={inert || undefined}
+      aria-busy={pending || undefined}
+      // Prevented, not only ignored: a submit button's form must not be sent by Enter either.
+      onClick={inert ? (e) => e.preventDefault() : onClick}
+    >
+      {pending && <Spinner />}
+      {children}
+    </button>
   );
 }

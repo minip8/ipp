@@ -4,7 +4,7 @@ import { HistoryIcon } from 'lucide-react';
 import { InlineError, useRetryCountdown } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Spinner } from '@/components/ui/spinner';
+import { retryLabel } from '@/lib/api';
 import { isOpening } from '@/lib/queries';
 import { useOpenAttempt } from './start';
 
@@ -27,11 +27,12 @@ export function ReviewQueue({ track, topics }: { track: Track; topics: QuizTopic
         </div>
         <Button
           className="max-sm:h-10 max-sm:w-full"
-          disabled={isOpening(start) || wait > 0}
+          pending={isOpening(start)}
+          aria-disabled={wait > 0}
           onClick={() => start.mutate({ review: track })}
         >
-          {isOpening(start) ? <Spinner /> : <HistoryIcon />}
-          {wait > 0 ? `Try again in ${wait}s` : 'Start review'}
+          <HistoryIcon />
+          {wait > 0 ? retryLabel(wait) : 'Start review'}
         </Button>
       </div>
       <InlineError error={start.error} className="mt-3" />

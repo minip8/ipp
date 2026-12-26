@@ -18,9 +18,11 @@
   --surface-3: oklch(0.948 0.005 260);
   --border: oklch(0.915 0.006 260);
   --border-strong: oklch(0.86 0.008 260);
+  /* The edge of a field, checkbox, radio or switch: 3:1 on every surface (WCAG 1.4.11). */
+  --control-border: oklch(0.62 0.012 262);
   --fg: oklch(0.22 0.014 262);
   --fg-muted: oklch(0.46 0.014 262);
-  --fg-subtle: oklch(0.6 0.012 262);
+  --fg-subtle: oklch(0.53 0.012 262);
   --accent: oklch(0.53 0.17 256);
   --accent-hover: oklch(0.48 0.17 256);
   --accent-fg: oklch(0.99 0.005 256);
@@ -35,7 +37,7 @@
   --warn: oklch(0.7 0.14 70);
   --warn-soft: oklch(0.965 0.04 80);
   --warn-text: oklch(0.5 0.11 60);
-  --proactive: oklch(0.55 0.12 200);
+  --proactive: oklch(0.51 0.12 200);
   --proactive-soft: oklch(0.96 0.02 200);
   --shadow: 0 1px 2px oklch(0.2 0.02 260 / 0.06), 0 4px 16px oklch(0.2 0.02 260 / 0.06);
   --shadow-lg: 0 2px 6px oklch(0.2 0.02 260 / 0.08), 0 16px 48px oklch(0.2 0.02 260 / 0.14);
@@ -52,9 +54,10 @@
     --surface-3: oklch(0.25 0.009 262);
     --border: oklch(0.28 0.009 262);
     --border-strong: oklch(0.34 0.01 262);
+    --control-border: oklch(0.57 0.01 262);
     --fg: oklch(0.93 0.006 262);
     --fg-muted: oklch(0.72 0.01 262);
-    --fg-subtle: oklch(0.58 0.01 262);
+    --fg-subtle: oklch(0.68 0.01 262);
     --accent: oklch(0.68 0.15 254);
     --accent-hover: oklch(0.73 0.14 254);
     --accent-fg: oklch(0.17 0.02 256);
@@ -85,6 +88,7 @@
   --color-surface-3: var(--surface-3);
   --color-border: var(--border);
   --color-border-strong: var(--border-strong);
+  --color-control: var(--control-border);
   --color-fg: var(--fg);
   --color-fg-muted: var(--fg-muted);
   --color-fg-subtle: var(--fg-subtle);
@@ -329,6 +333,59 @@
     select
   ):not(.monaco-editor *, .excalidraw *) {
     font-size: 16px;
+  }
+}
+
+/*
+ * Forced colours (Windows High Contrast) remove backgrounds and shadows, and with them every sign
+ * of what is selected. Unlayered, so that it beats the utilities. Fills of bars carry `data-bar`
+ * ("rest" for a second part of the same bar).
+ */
+@media (forced-colors: active) {
+  [data-state="on"],
+  header [aria-current],
+  [role="tab"][aria-selected="true"]:not([data-state]),
+  [aria-pressed="true"],
+  [role="switch"][data-state="checked"] {
+    &,
+    & * {
+      forced-color-adjust: none;
+      color: HighlightText;
+      background-color: Highlight;
+    }
+  }
+  [role="switch"] > span {
+    forced-color-adjust: none;
+    background-color: ButtonText;
+  }
+  [role="switch"][data-state="checked"] > span {
+    background-color: HighlightText;
+  }
+  [role="tab"][data-state="active"]::after {
+    forced-color-adjust: none;
+    background-color: Highlight;
+  }
+  [role="radio"][aria-checked="true"],
+  [role="checkbox"][aria-checked="true"] {
+    border-color: Highlight;
+  }
+  [data-bar] {
+    forced-color-adjust: none;
+    background-color: Highlight;
+  }
+  [data-bar="rest"] {
+    background-color: GrayText;
+  }
+  /* The fields' own focus style is a shadow. */
+  :focus-visible {
+    outline: 2px solid Highlight;
+  }
+}
+
+/* On a short window (high zoom) a bar kept at the bottom would leave too little to read. */
+@media (max-height: 22.5rem) {
+  .bottom-bar {
+    position: static;
   }
 }
 

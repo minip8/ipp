@@ -13,6 +13,7 @@ import {
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
+import { BackLink } from '@/components/back-link';
 import { MathMarkdown } from '@/components/math-markdown';
 import { ErrorState, InlineError, useRetryCountdown } from '@/components/states';
 import { Badge } from '@/components/ui/badge';
@@ -28,13 +29,12 @@ import {
 } from '@/components/ui/dialog';
 import { Kbd } from '@/components/ui/kbd';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Spinner } from '@/components/ui/spinner';
 import { AiKeyPrompt } from '@/features/ai-key/ai-key-prompt';
 import { rejectedTitle } from '@/features/ai-key/logic';
 import { DeleteAttemptButton } from '@/features/delete-history/delete-attempt-button';
 import { Note } from '@/features/marks/note';
 import { StarButton } from '@/features/marks/star-button';
-import { ApiRequestError, api, errorMessage } from '@/lib/api';
+import { ApiRequestError, api, errorMessage, retryLabel } from '@/lib/api';
 import { plural } from '@/lib/format';
 import { usePageTitle } from '@/lib/page-title';
 import { hasNothingToShow, qk, useAiKey, useMe } from '@/lib/queries';
@@ -494,10 +494,10 @@ function QuizFlow({ attempt, userId }: { attempt: TimedQuizAttempt; userId: stri
         ? 'Save answer'
         : 'Save and next';
   else primaryLabel = 'Submit answer';
+  const primaryPending = (submit.isPending && grading === null) || finish.isPending;
+  const primaryHeld = submit.isPending || finish.isPending || submitWait > 0;
   const primaryDisabled =
-    submit.isPending ||
-    finish.isPending ||
-    submitWait > 0 ||
+    primaryHeld ||
     (!settled && (locked || (!response && !unsendable) || (exam && savedSame && last)));
 
   const markedNumbers = qs.flatMap((qq, i) => (marked.has(qq.id) ? [i + 1] : []));
@@ -505,13 +505,7 @@ function QuizFlow({ attempt, userId }: { attempt: TimedQuizAttempt; userId: stri
   return (
     <div className={cn('mx-auto max-w-3xl px-4 py-6 sm:px-6 max-sm:pt-3', PHONE_FIT)}>
       <div className="flex items-center gap-3">
-        <Link
-          href={back.href}
-          className="inline-flex min-w-0 items-center gap-1 text-sm text-fg-muted hover:text-fg max-sm:min-h-10"
-        >
-          <ArrowLeftIcon className="size-3.5 shrink-0" />
-          <span className="truncate">{back.label}</span>
-        </Link>
+        <BackLink href={back.href}>{back.label}</BackLink>
         <span className="shrink-0 text-xs text-fg-subtle">
           {autosave.isPending ? 'Saving…' : leftUnsaved > 0 ? null : 'Progress is saved'}
         </span>
@@ -732,15 +726,13 @@ function QuizFlow({ attempt, userId }: { attempt: TimedQuizAttempt; userId: stri
             variant="primary"
             className="ml-auto md:ml-2 max-sm:h-10 max-sm:flex-1"
             onClick={primary}
-            disabled={primaryDisabled}
+            pending={primaryPending}
+            aria-disabled={primaryHeld}
+            disabled={primaryDisabled && !primaryHeld}
             data-testid="quiz-primary"
           >
-            {(submit.isPending && grading === null) || finish.isPending ? (
-              <Spinner />
-            ) : savedSame ? (
-              <CheckIcon />
-            ) : null}
-            {submitWait > 0 ? `Try again in ${submitWait}s` : primaryLabel}
+            {savedSame && <CheckIcon />}
+            {submitWait > 0 ? retryLabel(submitWait) : primaryLabel}
             {!submit.isPending && !finish.isPending && !savedSame && submitWait === 0 && (
               <ArrowRightIcon />
             )}
@@ -785,10 +777,9 @@ function QuizFlow({ attempt, userId }: { attempt: TimedQuizAttempt; userId: stri
             </Button>
             <Button
               variant="primary"
-              disabled={finish.isPending}
+              pending={finish.isPending}
               onClick={() => finish.mutate(undefined, { onSuccess: () => setConfirmOpen(false) })}
             >
-              {finish.isPending && <Spinner />}
               Finish quiz
             </Button>
           </DialogFooter>

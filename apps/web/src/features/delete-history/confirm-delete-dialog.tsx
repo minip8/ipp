@@ -13,7 +13,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Spinner } from '@/components/ui/spinner';
 import { Tooltip } from '@/components/ui/tooltip';
 import { errorMessage } from '@/lib/api';
 import { cn } from '@/lib/utils';
@@ -76,16 +75,16 @@ export function ConfirmDeleteDialog({
             )}
           </DialogBody>
           <DialogFooter>
-            <Button variant="ghost" disabled={busy} onClick={onClose}>
+            <Button variant="ghost" aria-disabled={busy} onClick={onClose}>
               Cancel
             </Button>
             <Button
               variant="danger"
-              disabled={busy}
+              pending={busy}
               className={cn(busy && 'cursor-wait')}
               onClick={() => del.mutate()}
             >
-              {busy ? <Spinner /> : <Trash2Icon />}
+              <Trash2Icon />
               {busy ? copy.pending : del.isError ? 'Try again' : copy.confirm}
             </Button>
           </DialogFooter>

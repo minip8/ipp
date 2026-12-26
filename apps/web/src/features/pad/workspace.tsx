@@ -623,68 +623,70 @@ export function Workspace() {
         compact={compact}
       />
 
-      <EndedBanner />
-      <InviteBanner />
-      <RoomAnnouncements />
-      <ClockNews onEnd={() => setDialog('end')} />
+      <main className="flex min-h-0 flex-1 flex-col">
+        <EndedBanner />
+        <InviteBanner />
+        <RoomAnnouncements />
+        <ClockNews onEnd={() => setDialog('end')} />
 
-      {desktop ? (
-        <Group
-          orientation="horizontal"
-          id="ipp-pad-main"
-          className="min-h-0 flex-1"
-          defaultLayout={mainLayout.defaultLayout}
-          onLayoutChanged={mainLayout.onLayoutChanged}
-        >
-          <Panel id="problem" defaultSize="25%" minSize="200px" {...problemPanel.props}>
-            <PortalSlot node={problemNode} className="h-full" />
-          </Panel>
-          <ResizeHandle />
-          {/* The least the toolbar fits in without its labels: Submit must never be clipped. */}
-          <Panel id="center" minSize="490px" defaultSize="50%">
-            <Group
-              orientation="vertical"
-              id="ipp-pad-center"
-              defaultLayout={centerLayout.defaultLayout}
-              onLayoutChanged={centerLayout.onLayoutChanged}
-            >
-              <Panel id="editor" minSize="120px" defaultSize="64%">
-                <PortalSlot node={editorNode} className="h-full" />
-              </Panel>
-              <ResizeHandle vertical />
-              <Panel
-                id="console"
-                panelRef={consolePanel}
-                defaultSize="36%"
-                minSize="120px"
-                collapsible
-                collapsedSize={36}
+        {desktop ? (
+          <Group
+            orientation="horizontal"
+            id="ipp-pad-main"
+            className="min-h-0 flex-1"
+            defaultLayout={mainLayout.defaultLayout}
+            onLayoutChanged={mainLayout.onLayoutChanged}
+          >
+            <Panel id="problem" defaultSize="25%" minSize="200px" {...problemPanel.props}>
+              <PortalSlot node={problemNode} className="h-full" />
+            </Panel>
+            <ResizeHandle />
+            {/* The least the toolbar fits in without its labels: Submit must never be clipped. */}
+            <Panel id="center" minSize="490px" defaultSize="50%">
+              <Group
+                orientation="vertical"
+                id="ipp-pad-center"
+                defaultLayout={centerLayout.defaultLayout}
+                onLayoutChanged={centerLayout.onLayoutChanged}
               >
-                <PortalSlot node={consoleNode} className="h-full" />
-              </Panel>
-            </Group>
-          </Panel>
-          <ResizeHandle />
-          <Panel id="chat" defaultSize="25%" minSize="260px" {...chatPanel.props}>
-            <PortalSlot node={chatNode} className="h-full" />
-          </Panel>
-        </Group>
-      ) : (
-        <div className="relative min-h-0 flex-1" data-testid="pad-panes">
-          {PANES.map((p) => (
-            <div
-              key={p}
-              id={`pane-${p}`}
-              role="tabpanel"
-              aria-labelledby={`pane-tab-${p}`}
-              hidden={pane !== p}
-              className="absolute inset-0"
-            >
-              <PortalSlot node={nodes[p]} className="h-full" />
-            </div>
-          ))}
-        </div>
-      )}
+                <Panel id="editor" minSize="120px" defaultSize="64%">
+                  <PortalSlot node={editorNode} className="h-full" />
+                </Panel>
+                <ResizeHandle vertical />
+                <Panel
+                  id="console"
+                  panelRef={consolePanel}
+                  defaultSize="36%"
+                  minSize="120px"
+                  collapsible
+                  collapsedSize={36}
+                >
+                  <PortalSlot node={consoleNode} className="h-full" />
+                </Panel>
+              </Group>
+            </Panel>
+            <ResizeHandle />
+            <Panel id="chat" defaultSize="25%" minSize="260px" {...chatPanel.props}>
+              <PortalSlot node={chatNode} className="h-full" />
+            </Panel>
+          </Group>
+        ) : (
+          <div className="relative min-h-0 flex-1" data-testid="pad-panes">
+            {PANES.map((p) => (
+              <div
+                key={p}
+                id={`pane-${p}`}
+                role="tabpanel"
+                aria-labelledby={`pane-tab-${p}`}
+                hidden={pane !== p}
+                className="absolute inset-0"
+              >
+                <PortalSlot node={nodes[p]} className="h-full" />
+              </div>
+            ))}
+          </div>
+        )}
+      </main>
       {desktop ? (
         <StatusBar cursor={cursor} />
       ) : (

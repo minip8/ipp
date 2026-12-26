@@ -6,8 +6,7 @@ import Link from 'next/link';
 import { InlineError, useRetryCountdown } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Spinner } from '@/components/ui/spinner';
-import { api } from '@/lib/api';
+import { api, retryLabel } from '@/lib/api';
 import { formatPercent } from '@/lib/format';
 import { isOpening, qk } from '@/lib/queries';
 import { roadmapHref, topicsOf } from '@/lib/track';
@@ -47,7 +46,8 @@ export function WeakestAreas({ track }: { track: Track }) {
         </div>
         <Button
           className="max-sm:h-10 max-sm:w-full"
-          disabled={isOpening(start) || wait > 0}
+          pending={isOpening(start)}
+          aria-disabled={wait > 0}
           onClick={() =>
             start.mutate({
               topics: [...new Set(areas.map((a) => a.topic))],
@@ -58,8 +58,8 @@ export function WeakestAreas({ track }: { track: Track }) {
             })
           }
         >
-          {isOpening(start) ? <Spinner /> : <PlayIcon />}
-          {wait > 0 ? `Try again in ${wait}s` : 'Practise these'}
+          <PlayIcon />
+          {wait > 0 ? retryLabel(wait) : 'Practise these'}
         </Button>
       </div>
       <InlineError error={start.error} className="mt-3" />

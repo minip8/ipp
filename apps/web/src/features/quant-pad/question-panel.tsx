@@ -21,7 +21,6 @@ import { MathMarkdown } from '@/components/math-markdown';
 import { SourceLink } from '@/components/source-link';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Spinner } from '@/components/ui/spinner';
 import { usePad } from '@/features/pad/session';
 import { EndInterviewHere, NextStageButton, useStage } from '@/features/pad/stage';
 import { useNow } from '@/features/pad/top-bar';
@@ -100,6 +99,7 @@ function ClockBar({ q }: { q: QuantQuestionView }) {
       </div>
       <div className="h-1 overflow-hidden rounded-full bg-surface-3" aria-hidden>
         <div
+          data-bar
           className={cn(
             'h-full rounded-full transition-[width] duration-1000 ease-linear',
             c.over ? 'bg-fg-subtle/50' : 'bg-accent/70',
@@ -211,8 +211,8 @@ function AfterRound({ onEnd, ending, className }: EndProps & { className?: strin
   if (state.role !== 'owner') return null;
   if (stage?.hasNext) return <NextStageButton />;
   return (
-    <Button variant="primary" size="sm" className={className} onClick={onEnd} disabled={ending}>
-      {ending ? <Spinner /> : <FlagIcon />}{' '}
+    <Button variant="primary" size="sm" className={className} onClick={onEnd} pending={ending}>
+      <FlagIcon />
       {stage ? 'End and see the results' : 'End and see the report'}
     </Button>
   );
@@ -254,7 +254,7 @@ function Finished({ onEnd, ending }: EndProps) {
         {ended
           ? 'The report has a score for each answer, with the solutions.'
           : owner
-            ? 'That was the last question. End the pad for the report: a score for each answer, with the solutions.'
+            ? 'That was the last question. End the interview for the report: a score for each answer, with the solutions.'
             : 'That was the last question. The pad’s owner ends it to get the report.'}
       </p>
       <AfterRound onEnd={onEnd} ending={ending} className="mt-3 max-lg:h-10" />

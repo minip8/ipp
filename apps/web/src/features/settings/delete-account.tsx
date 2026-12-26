@@ -16,7 +16,6 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input, Label } from '@/components/ui/input';
-import { Spinner } from '@/components/ui/spinner';
 import { ApiRequestError, api, errorMessage } from '@/lib/api';
 import { withNext } from '@/lib/auth';
 import { useLeave, useSignOut } from '@/lib/use-sign-out';
@@ -100,9 +99,11 @@ function Confirm({ hasPassword, onCancel }: { hasPassword: boolean; onCancel: ()
         <Button
           type="submit"
           variant="danger"
-          disabled={!ready || remove.isPending || remove.isSuccess || wait > 0}
+          pending={remove.isPending}
+          aria-disabled={remove.isSuccess || wait > 0}
+          disabled={!ready}
         >
-          {remove.isPending && <Spinner />} Delete account
+          Delete account
         </Button>
       </DialogFooter>
     </form>

@@ -9,11 +9,10 @@ import { InlineError } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { FieldHint, Input, Label } from '@/components/ui/input';
 import { Segmented } from '@/components/ui/segmented';
-import { Spinner } from '@/components/ui/spinner';
 import { ROOM_NAME_MAX } from '@/features/room/logic';
 import { FollowNote, useFollowedRoom } from '@/features/room/next-room';
 import { api } from '@/lib/api';
-import { useFitBelow, useOnScreen } from '@/lib/layout-hooks';
+import { scrollBehavior, useFitBelow, useOnScreen } from '@/lib/layout-hooks';
 import { loadStartPrefs, type StartPrefs, saveStartPrefs } from '@/lib/prefs';
 import { isOpening, qk } from '@/lib/queries';
 import { cn } from '@/lib/utils';
@@ -331,17 +330,18 @@ export function HostSetup({ header }: { header?: ReactNode }) {
               </ul>
             </div>
           </div>
-          <div className="sticky bottom-0 z-10 space-y-2 rounded-b-lg border-t border-border bg-surface p-4 pb-[calc(1rem_+_env(safe-area-inset-bottom))] lg:pb-4">
+          <div className="bottom-bar sticky bottom-0 z-10 space-y-2 rounded-b-lg border-t border-border bg-surface p-4 pb-[calc(1rem_+_env(safe-area-inset-bottom))] lg:pb-4">
             <InlineError error={start.error} />
             <Button
               variant="primary"
               size="lg"
               className="w-full"
               onClick={() => start.mutate()}
-              disabled={isOpening(start) || !ready}
+              pending={isOpening(start)}
+              disabled={!ready}
               aria-describedby={ready ? undefined : 'start-hint'}
             >
-              {isOpening(start) ? <Spinner /> : <UsersIcon />}
+              <UsersIcon />
               Create room
             </Button>
             {!ready && (
@@ -355,7 +355,7 @@ export function HostSetup({ header }: { header?: ReactNode }) {
 
       <div
         className={cn(
-          'fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/95 px-4 pt-2 pb-[calc(0.5rem_+_env(safe-area-inset-bottom))] backdrop-blur-sm lg:hidden',
+          'bottom-bar fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/95 px-4 pt-2 pb-[calc(0.5rem_+_env(safe-area-inset-bottom))] backdrop-blur-sm lg:hidden',
           setupOnScreen && 'hidden',
         )}
       >
@@ -370,7 +370,9 @@ export function HostSetup({ header }: { header?: ReactNode }) {
             size="lg"
             variant="primary"
             onClick={() =>
-              document.getElementById('interview-setup')?.scrollIntoView({ behavior: 'smooth' })
+              document
+                .getElementById('interview-setup')
+                ?.scrollIntoView({ behavior: scrollBehavior() })
             }
           >
             Set up interview

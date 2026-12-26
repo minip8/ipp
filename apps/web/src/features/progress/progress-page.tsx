@@ -13,12 +13,12 @@ import {
 import Link from 'next/link';
 import { Fragment, useMemo, useState } from 'react';
 import { PageHeader, TAB_PAGE } from '@/components/page-header';
+import { RelativeTime } from '@/components/relative-time';
 import { EmptyState, ErrorState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { api } from '@/lib/api';
-import { formatRelative } from '@/lib/format';
 import { hasNothingToShow, qk } from '@/lib/queries';
 import { practiceHref } from '@/lib/track';
 import { useTrack } from '@/lib/track-hooks';
@@ -202,7 +202,9 @@ function Recent({ items }: { items: ProgressItem[] }) {
                     <span className="block truncate font-medium">{title}</span>
                     <span className="mt-0.5 block truncate text-xs text-fg-muted">{detail}</span>
                   </span>
-                  <span className="shrink-0 text-xs text-fg-muted">{formatRelative(item.at)}</span>
+                  <span className="shrink-0 text-xs text-fg-muted">
+                    <RelativeTime iso={item.at} />
+                  </span>
                 </Link>
               </li>
             );

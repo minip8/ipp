@@ -12,6 +12,7 @@ import { LandingActions, LandingHeader } from '@/components/landing-nav';
 import { SiteFooter } from '@/components/site-footer';
 import { PadPreview, QuantPreview } from '@/features/landing/previews';
 import { MARKETPLACE, OPEN_VSX } from '@/lib/links';
+import { hasSessionCookie } from '@/lib/session-cookie';
 
 const FEATURES = [
   {
@@ -27,7 +28,7 @@ const FEATURES = [
   {
     icon: FlaskConicalIcon,
     title: 'A report after every interview',
-    body: 'Scores for problem solving, coding, communication, testing and complexity, each with the reasons behind it. You can replay the whole session too.',
+    body: 'Scores for problem solving, coding, communication, testing and complexity, each with the reasons behind it. You can replay the whole interview too.',
   },
   {
     icon: SigmaIcon,
@@ -48,10 +49,11 @@ const FEATURES = [
 
 const LINK = 'font-medium text-accent-text underline-offset-2 hover:underline';
 
-export default function LandingPage() {
+export default async function LandingPage() {
+  const returning = await hasSessionCookie();
   return (
     <div className="min-h-dvh bg-bg">
-      <LandingHeader />
+      <LandingHeader returning={returning} />
 
       <main>
         <section className="mx-auto max-w-6xl px-4 pt-14 pb-16 sm:px-6 sm:pt-20">
@@ -65,7 +67,7 @@ export default function LandingPage() {
               statistics with your answers checked, or sit a timed interview in which the same
               interviewer asks open questions and talks them through with you.
             </p>
-            <LandingActions />
+            <LandingActions returning={returning} />
           </div>
           <div className="mt-14 grid gap-6 xl:grid-cols-2">
             <figure className="flex min-w-0 flex-col gap-2.5">

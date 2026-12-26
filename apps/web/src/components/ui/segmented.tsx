@@ -1,6 +1,7 @@
 'use client';
 import { ToggleGroup } from 'radix-ui';
 import type * as React from 'react';
+import { useId } from 'react';
 import { cn } from '@/lib/utils';
 
 export function Segmented<T extends string>({
@@ -9,6 +10,7 @@ export function Segmented<T extends string>({
   options,
   className,
   size = 'md',
+  showHint = false,
   'aria-label': ariaLabel,
 }: {
   value: T;
@@ -16,14 +18,19 @@ export function Segmented<T extends string>({
   options: { value: T; label: React.ReactNode; hint?: string }[];
   className?: string;
   size?: 'sm' | 'md';
+  /** The chosen option's hint under the control, for hints that say what the label does not. */
+  showHint?: boolean;
   'aria-label': string;
 }) {
-  return (
+  const id = useId();
+  const hint = showHint && options.find((o) => o.value === value)?.hint;
+  const group = (
     <ToggleGroup.Root
       type="single"
       value={value}
       onValueChange={(v) => v && onValueChange(v as T)}
       aria-label={ariaLabel}
+      aria-describedby={hint ? id : undefined}
       className={cn(
         'inline-flex rounded-md border border-border-strong bg-surface-2 p-0.5',
         className,
@@ -43,5 +50,16 @@ export function Segmented<T extends string>({
         </ToggleGroup.Item>
       ))}
     </ToggleGroup.Root>
+  );
+  if (!showHint) return group;
+  return (
+    <div className="min-w-0">
+      {group}
+      {hint && (
+        <p id={id} className="mt-1 text-xs text-fg-muted">
+          {hint}
+        </p>
+      )}
+    </div>
   );
 }

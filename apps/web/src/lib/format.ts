@@ -27,18 +27,29 @@ export function formatMs(ms: number): string {
   return `${(ms / 1000).toFixed(ms < 10_000 ? 2 : 1)} s`;
 }
 
-const rtf =
-  typeof Intl !== 'undefined' ? new Intl.RelativeTimeFormat('en', { numeric: 'auto' }) : null;
+/** Of every date in the interface, whose words are English whatever the browser's language. */
+export const LOCALE = 'en-GB';
 
+const rtf = new Intl.RelativeTimeFormat(LOCALE, { numeric: 'auto' });
+
+const dayNumber = (t: number) => {
+  const d = new Date(t);
+  return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86_400_000;
+};
+
+/** The unit is chosen after rounding ("1 hour ago", never "60 minutes"), days by the calendar. */
 export function formatRelative(iso: string, now = Date.now()): string {
-  const diff = (new Date(iso).getTime() - now) / 1000;
-  const abs = Math.abs(diff);
-  if (!rtf) return new Date(iso).toLocaleString();
-  if (abs < 45) return 'just now';
-  if (abs < 3600) return rtf.format(Math.round(diff / 60), 'minute');
-  if (abs < 86400) return rtf.format(Math.round(diff / 3600), 'hour');
-  if (abs < 86400 * 7) return rtf.format(Math.round(diff / 86400), 'day');
-  return new Date(iso).toLocaleDateString(undefined, {
+  const then = new Date(iso).getTime();
+  const sec = Math.abs(then - now) / 1000;
+  const sign = then < now ? -1 : 1;
+  if (sec < 45) return 'just now';
+  const minutes = Math.round(sec / 60);
+  if (minutes < 60) return rtf.format(sign * minutes, 'minute');
+  const hours = Math.round(sec / 3600);
+  const days = dayNumber(then) - dayNumber(now);
+  if (hours < 24 || days === 0) return rtf.format(sign * Math.min(hours, 23), 'hour');
+  if (Math.abs(days) < 7) return rtf.format(days, 'day');
+  return new Date(iso).toLocaleDateString(LOCALE, {
     month: 'short',
     day: 'numeric',
     year: 'numeric',
@@ -46,11 +57,11 @@ export function formatRelative(iso: string, now = Date.now()): string {
 }
 
 export function formatTimeOfDay(iso: string): string {
-  return new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+  return new Date(iso).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
 }
 
 export function formatDateTime(iso: string): string {
-  return new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+  return new Date(iso).toLocaleString(LOCALE, { dateStyle: 'medium', timeStyle: 'short' });
 }
 
 /** The time of day, with the date unless that is today. */
@@ -61,7 +72,7 @@ export function formatSince(iso: string, now = Date.now()): string {
 }
 
 export function formatPercent(v: number | null | undefined): string {
-  if (v === null || v === undefined) return '—';
+  if (v === null || v === undefined) return '–';
   return `${Math.round(v * 100)}%`;
 }
 

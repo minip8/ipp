@@ -45,6 +45,7 @@ export function InterviewerOptions({
         </Label>
         <Segmented
           aria-label="Interviewer style"
+          showHint
           size="sm"
           className={cn('flex w-full', TOUCH_SEGMENTS_SM)}
           value={value.style}

@@ -20,6 +20,19 @@ the contracts' schemas.
 - In the interview builder only the user's own edit may replace the custom draft, after a confirmation
   when it would lose work.
 
+- A button that its own press stops for a while takes `pending` or `aria-disabled`, not `disabled`, which
+  loses the keyboard's place. Dialogs give the focus back by themselves (`components/ui/dialog.tsx`).
+- `text-fg-subtle` is the faintest text allowed (4.5:1) and `border-control` the faintest edge of a control
+  (3:1). `border-border-strong` meets neither. A bar's fill needs `data-bar` to show in forced colours.
+
+## Words
+
+- **Interview**: the event, for the candidate and the host. **Pad**: only the shared workspace. Never "session".
+  A problem solved alone is an **attempt**.
+- British spelling: **practice** is the noun and the tab, **practise** the verb.
+- **Try again** after a failure, **Clear history** for deleting a whole history, "–" for a value that is not there.
+- Dates go through `lib/format.ts`; one that says how long ago is a `RelativeTime`.
+
 ## Games
 
 Assessment games are **minigames** in the code; `QuantGame` is the market-making game, a different

@@ -25,8 +25,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Spinner } from '@/components/ui/spinner';
-import { errorMessage, formatRetry } from '@/lib/api';
+import { errorMessage, retryLabel } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import {
   consoleUrl,
@@ -99,7 +98,7 @@ function SavedKey({
         <Button
           size="sm"
           variant="danger-ghost"
-          disabled={remove.isPending}
+          pending={remove.isPending}
           onClick={() =>
             remove.mutate(undefined, {
               onSuccess: () => toast.success('API key removed'),
@@ -108,7 +107,7 @@ function SavedKey({
             })
           }
         >
-          {remove.isPending ? <Spinner /> : <Trash2Icon />} Remove
+          <Trash2Icon /> Remove
         </Button>
       </div>
     </div>
@@ -267,7 +266,7 @@ export function AiKeyForm({
             autoFocus={autoFocus}
             aria-invalid={shownError ? true : undefined}
             aria-describedby={`${id}-hint${shownError ? ` ${id}-error` : ''}`}
-            disabled={save.isPending}
+            readOnly={save.isPending}
             onChange={(e) => {
               setValue(e.target.value);
               if (save.error) save.reset();
@@ -345,13 +344,9 @@ export function AiKeyForm({
             Cancel
           </Button>
         )}
-        <Button type="submit" variant="primary" disabled={save.isPending || wait > 0}>
-          {save.isPending ? <Spinner /> : <KeyRoundIcon />}
-          {save.isPending
-            ? 'Checking…'
-            : wait > 0
-              ? `Try again in ${formatRetry(wait)}`
-              : submitLabel}
+        <Button type="submit" variant="primary" pending={save.isPending} aria-disabled={wait > 0}>
+          <KeyRoundIcon />
+          {save.isPending ? 'Checking…' : wait > 0 ? retryLabel(wait) : submitLabel}
         </Button>
       </div>
     </form>

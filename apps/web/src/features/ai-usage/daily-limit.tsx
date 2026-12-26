@@ -10,8 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
 import { FieldHint, Input, Label } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Spinner } from '@/components/ui/spinner';
-import { api, errorMessage, formatRetry } from '@/lib/api';
+import { api, errorMessage, retryLabel } from '@/lib/api';
 import { hasNothingToShow, qk, useAiKey } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 import {
@@ -44,6 +43,7 @@ function UsageBar({ share }: { share: number }) {
   return (
     <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-3" aria-hidden>
       <div
+        data-bar
         className={cn(
           'h-full rounded-full',
           share >= 1 ? 'bg-bad' : share >= 0.8 ? 'bg-warn' : 'bg-accent',
@@ -315,21 +315,27 @@ function LimitsEditor({
         </p>
       ) : null}
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="submit" variant="primary" disabled={busy || wait > 0}>
-          {save.isPending ? <Spinner /> : <SaveIcon />}
-          {wait > 0 ? `Try again in ${formatRetry(wait)}` : 'Save limits'}
+        <Button
+          type="submit"
+          variant="primary"
+          pending={save.isPending}
+          aria-disabled={busy || wait > 0}
+        >
+          <SaveIcon />
+          {wait > 0 ? retryLabel(wait) : 'Save limits'}
         </Button>
         {status.limits && (
           <Button
             variant="ghost"
-            disabled={busy || wait > 0}
+            pending={reset.isPending}
+            aria-disabled={busy || wait > 0}
             onClick={() =>
               reset.mutate(undefined, {
                 onSuccess: () => toast.success('Back to the default limits'),
               })
             }
           >
-            {reset.isPending ? <Spinner /> : <RotateCcwIcon />}
+            <RotateCcwIcon />
             Use the defaults
           </Button>
         )}

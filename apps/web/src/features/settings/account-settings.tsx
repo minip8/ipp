@@ -15,7 +15,6 @@ import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
 import { FieldHint, Input, Label } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Spinner } from '@/components/ui/spinner';
 import { ApiRequestError, api } from '@/lib/api';
 import { auth, authErrorField } from '@/lib/auth';
 import { hasNothingToShow, qk, useConfig, useMe } from '@/lib/queries';
@@ -71,9 +70,11 @@ function Profile({ me, methods }: { me: Me; methods: SignInMethod[] }) {
             <Button
               type="submit"
               className="h-9"
-              disabled={!next || next === me.name || save.isPending || wait > 0}
+              pending={save.isPending}
+              aria-disabled={wait > 0 || next === me.name}
+              disabled={!next}
             >
-              {save.isPending && <Spinner />} Save
+              Save
             </Button>
           </div>
           <FieldHint id="account-name-hint">
@@ -140,6 +141,7 @@ function Password({ email }: { email: string }) {
             value={current}
             onChange={(e) => setCurrent(e.target.value)}
             aria-invalid={wrong || undefined}
+            aria-describedby={wrong ? 'password-error' : undefined}
           />
         </div>
         <div className="space-y-1.5">
@@ -160,10 +162,11 @@ function Password({ email }: { email: string }) {
           </FieldHint>
         </div>
         <InlineError
+          id="password-error"
           error={wrong ? new Error('That is not your current password.') : change.error}
         />
-        <Button type="submit" disabled={change.isPending || wait > 0}>
-          {change.isPending && <Spinner />} Change password
+        <Button type="submit" pending={change.isPending} aria-disabled={wait > 0}>
+          Change password
         </Button>
       </form>
     </Card>
@@ -190,8 +193,8 @@ function Devices() {
           .
         </p>
         <InlineError error={others.error} />
-        <Button disabled={others.isPending || wait > 0} onClick={() => others.mutate()}>
-          {others.isPending && <Spinner />} Sign out other devices
+        <Button pending={others.isPending} aria-disabled={wait > 0} onClick={() => others.mutate()}>
+          Sign out other devices
         </Button>
       </div>
     </Card>

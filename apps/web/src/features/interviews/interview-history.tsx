@@ -15,7 +15,6 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Spinner } from '@/components/ui/spinner';
 import type { DeleteTarget } from '@/features/delete-pad/logic';
 import { api } from '@/lib/api';
 import { hasNothingToShow, qk } from '@/lib/queries';
@@ -226,10 +225,9 @@ export function InterviewHistory({
                 <Button
                   size="sm"
                   className="max-sm:h-10 max-sm:w-full"
-                  disabled={history.isFetchingNextPage}
+                  pending={history.isFetchingNextPage}
                   onClick={() => history.fetchNextPage()}
                 >
-                  {history.isFetchingNextPage && <Spinner />}
                   Show more
                 </Button>
                 <p className="text-xs text-fg-subtle tabular">

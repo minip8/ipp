@@ -17,7 +17,6 @@ import { InlineError } from '@/components/states';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
-import { Spinner } from '@/components/ui/spinner';
 import {
   EMPTY_VERDICT,
   hintsSummary,
@@ -124,11 +123,12 @@ function GiveVerdict({ padId, index }: { padId: string; index: number }) {
       <Button
         size="sm"
         variant="primary"
-        disabled={draft.score === null || save.isPending}
+        pending={save.isPending}
+        disabled={draft.score === null}
         onClick={() => save.mutate()}
         data-testid="save-report-verdict"
       >
-        {save.isPending ? <Spinner /> : <CheckIcon />} Save verdict
+        <CheckIcon /> Save verdict
       </Button>
     </div>
   );

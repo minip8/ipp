@@ -31,7 +31,7 @@ import {
 import { Spinner } from '@/components/ui/spinner';
 import { AiKeyPrompt } from '@/features/ai-key/ai-key-prompt';
 import { OnlyYou } from '@/features/room/host-tools';
-import { api } from '@/lib/api';
+import { api, retryLabel } from '@/lib/api';
 import { formatTimeOfDay } from '@/lib/format';
 import { qk, useAiKey } from '@/lib/queries';
 import { useHostRoom } from './host-room';
@@ -223,19 +223,21 @@ export function QuantSecondOpinionPanel() {
           onChange={(e) => setQuestion(e.target.value)}
           disabled={noKey}
           placeholder="Anything specific to check? (optional)"
-          className="h-8 w-full rounded-md border border-border-strong bg-surface px-2.5 text-[13.5px] outline-none placeholder:text-fg-subtle focus-visible:border-accent focus-visible:ring-3 focus-visible:ring-accent/20 disabled:opacity-60 max-lg:h-10 max-lg:text-base"
+          className="h-8 w-full rounded-md border border-control bg-surface px-2.5 text-[13.5px] outline-none placeholder:text-fg-subtle focus-visible:border-accent focus-visible:ring-3 focus-visible:ring-accent/20 disabled:opacity-60 max-lg:h-10 max-lg:text-base"
         />
         <Button
           type="submit"
           variant="primary"
           size="sm"
           className="w-full max-lg:h-10"
-          disabled={ask.isPending || wait > 0 || noKey || index === null}
+          pending={ask.isPending}
+          aria-disabled={wait > 0}
+          disabled={noKey || index === null}
           data-testid="review-button"
         >
-          {ask.isPending ? <Spinner /> : <SparklesIcon />}
+          <SparklesIcon />
           {wait > 0
-            ? `Try again in ${wait}s`
+            ? retryLabel(wait)
             : index === null
               ? 'No question asked yet'
               : question.trim()

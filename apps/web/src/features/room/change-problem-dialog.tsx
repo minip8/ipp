@@ -24,7 +24,6 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Spinner } from '@/components/ui/spinner';
 import {
   type DifficultyFilter,
   effectiveLanguage,
@@ -181,7 +180,7 @@ function ChangeProblem({ onClose }: { onClose: () => void }) {
                 go(order.includes(choice) && choice !== BLANK ? choice : (order[1] ?? BLANK));
               }}
               placeholder="Search problems"
-              className="h-8 w-full rounded-md border border-border-strong bg-surface pr-2.5 pl-8 text-sm outline-none placeholder:text-fg-subtle focus-visible:border-accent focus-visible:ring-3 focus-visible:ring-accent/20 max-lg:h-10 max-lg:text-base"
+              className="h-8 w-full rounded-md border border-control bg-surface pr-2.5 pl-8 text-sm outline-none placeholder:text-fg-subtle focus-visible:border-accent focus-visible:ring-3 focus-visible:ring-accent/20 max-lg:h-10 max-lg:text-base"
             />
           </div>
           <Segmented
@@ -293,15 +292,15 @@ function ChangeProblem({ onClose }: { onClose: () => void }) {
             This switches the room to {LANG_LABEL[language]}.
           </p>
         )}
-        <Button variant="ghost" onClick={onClose} disabled={busy}>
+        <Button variant="ghost" onClick={onClose} aria-disabled={busy}>
           Cancel
         </Button>
         <Button
           variant="primary"
           onClick={() => void confirm()}
-          disabled={busy || choice === current}
+          pending={busy}
+          disabled={choice === current}
         >
-          {busy && <Spinner />}
           Change problem
         </Button>
       </DialogFooter>
