@@ -16,9 +16,9 @@ because Zed's extensions cannot show one. Users run `npx interviewpp@latest`. Ru
 The first version has to be published by hand, because npm trusts a workflow only for a package that exists:
 
 1. `pnpm --filter interviewpp run package`, then in `apps/companion` `npm login` and
-   `npm publish ./interviewpp.tgz --access public`. If npm then shows only `0.0.0-stage`, the version is staged and
-   waits for approval: on npmjs.com under Staged Packages, or `npm stage list interviewpp` and
-   `npm stage approve <id>`.
+   `npm publish ./interviewpp.tgz --access public`. npm first shows a placeholder,
+   `0.0.0-stage`, while it processes the version. If that stays, look under Staged Packages on npmjs.com whether it
+   waits for approval.
 2. On npmjs.com, in the package's settings, add a trusted publisher: GitHub Actions, repository `minip8/ipp`,
    workflow `release-companion.yml`, no environment. Under allowed actions choose `npm publish` too: without it
    the workflow may only stage a version.
