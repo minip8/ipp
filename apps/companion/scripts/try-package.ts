@@ -23,6 +23,7 @@ const env = {
   USERPROFILE: home,
   LOCALAPPDATA: join(home, 'local'),
   XDG_DATA_HOME: join(home, 'share'),
+  XDG_CONFIG_HOME: join(home, '.config'),
 };
 /** Without the keychain in the account's own home macOS asks about it, over the window. A CI machine is ours. */
 const OWN_HOME = process.platform === 'darwin' && process.env.CI !== undefined;
