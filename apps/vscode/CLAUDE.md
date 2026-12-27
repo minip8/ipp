@@ -32,6 +32,7 @@ Signed out it has one bundled problem; signed in, the site's.
 - `src/site` talks to `/api/ext/*` and imports no `vscode`, so its tests run the real code. The token
   goes only to the site it was made for. Runs wait in an outbox per account until the site has them.
 - State on disk is shared by every open window: write with `writeJson`, and re-read instead of caching.
+- `apps/companion` imports the files here that do not import `vscode`: keep them so, and run its typecheck too.
 
 - `pnpm run package` makes the file for the Marketplace, with nothing from `node_modules` outside
   `dist`.

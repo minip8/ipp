@@ -1,0 +1,58 @@
+/* The names VS Code gives its colours, which the panel's own style uses. */
+:root {
+  color-scheme: light dark;
+  --vscode-font-family: system-ui, sans-serif;
+  --vscode-font-size: 14px;
+  --vscode-editor-font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --vscode-foreground: light-dark(#242529, #dce0e5);
+  --vscode-editor-foreground: light-dark(#242529, #dce0e5);
+  --vscode-focusBorder: light-dark(#3a66d6, #74ade8);
+  --vscode-textLink-foreground: light-dark(#2f59c4, #74ade8);
+  --vscode-panel-border: light-dark(#c9c9ca, #464b57);
+  --vscode-textCodeBlock-background: light-dark(#ebebec, #21252b);
+  --vscode-button-background: light-dark(#3a66d6, #3f6fb0);
+  --vscode-button-hoverBackground: light-dark(#2f59c4, #4a7cc0);
+  --vscode-button-foreground: #fff;
+  --vscode-button-secondaryBackground: light-dark(#e2e2e4, #3b414d);
+  --vscode-button-secondaryHoverBackground: light-dark(#d4d4d7, #4a5160);
+  --vscode-button-secondaryForeground: light-dark(#242529, #dce0e5);
+  --vscode-input-background: light-dark(#fff, #21252b);
+  --vscode-input-foreground: light-dark(#242529, #dce0e5);
+  --vscode-input-border: light-dark(#c9c9ca, #464b57);
+  --vscode-testing-iconPassed: light-dark(#2d7d3a, #a1c181);
+  --vscode-testing-iconFailed: light-dark(#c4322c, #e06c75);
+}
+body {
+  background: light-dark(#fafafa, #282c33);
+}
+main {
+  height: calc(100vh - 2rem);
+}
+#save-line {
+  align-items: center;
+  border-top: 1px solid var(--vscode-panel-border);
+  box-sizing: border-box;
+  display: flex;
+  font-size: 12px;
+  height: 2rem;
+  overflow: hidden;
+  padding: 0 1rem;
+  white-space: nowrap;
+}
+#saved-at {
+  margin-left: auto;
+  padding-left: 1rem;
+}
+#notice {
+  background: light-dark(#fff, #3b414d);
+  border: 1px solid var(--vscode-focusBorder);
+  border-radius: 4px;
+  bottom: 2.75rem;
+  left: 1rem;
+  padding: 0.6rem 0.8rem;
+  position: fixed;
+  right: 1rem;
+}
+#notice[hidden] {
+  display: none;
+}

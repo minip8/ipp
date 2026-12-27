@@ -1,0 +1,26 @@
+{
+  "name": "@ipp/companion",
+  "version": "0.0.0",
+  "private": true,
+  "bin": {
+    "interviewpp": "./dist/main.js"
+  },
+  "scripts": {
+    "bundle": "tsx scripts/bundle.ts",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p src/window",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@ipp/contracts": "workspace:*",
+    "markdown-it": "^14.1.0"
+  },
+  "devDependencies": {
+    "@ipp/content": "workspace:*",
+    "@types/markdown-it": "^14.1.2",
+    "@types/node": "^24.19.2",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.7"
+  }
+}
