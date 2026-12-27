@@ -4,7 +4,7 @@
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { loadProblem } from '@ipp/content';
@@ -76,7 +76,19 @@ async function solves(): Promise<void> {
   console.log('solves the bundled problem, and ends with its window');
 }
 
+/** A Chrome that was never used asks about itself first, and only then opens what it was given. */
+function chromeWasUsed(): void {
+  // On macOS it goes by the account and not by HOME: that is the user's own, unless this is CI.
+  const homes = process.env.CI ? [home, homedir()] : [home];
+  for (const h of homes)
+    for (const profile of ['.config/google-chrome', 'Library/Application Support/Google/Chrome']) {
+      mkdirSync(join(h, profile), { recursive: true });
+      writeFileSync(join(h, profile, 'First Run'), '');
+    }
+}
+
 async function opens(): Promise<void> {
+  chromeWasUsed();
   const { child, link } = start();
   await link;
   const log = () => readFileSync(join(storage, 'log.txt'), 'utf8');

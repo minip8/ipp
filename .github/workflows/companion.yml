@@ -39,6 +39,14 @@ jobs:
       - run: pnpm --filter interviewpp run package
       - run: pnpm --filter interviewpp test
       - run: ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} pnpm --filter interviewpp run try-package --window
+      # What was on the screen instead of the window.
+      - if: failure() && runner.os == 'macOS'
+        run: screencapture -x "$RUNNER_TEMP/screen.png"; ps -axo command | grep -i "[c]hrome" | cut -c1-200 | head -5
+      - if: failure() && runner.os == 'macOS'
+        uses: actions/upload-artifact@v7
+        with:
+          name: screen
+          path: ${{ runner.temp }}/screen.png
       # For release-companion.yml, which publishes what was tested.
       - if: runner.os == 'Linux'
         uses: actions/upload-artifact@v7
