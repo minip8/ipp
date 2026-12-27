@@ -20,6 +20,8 @@ How the website side works:
   40 MB, so the planned 200 MB limit waits until there is something to limit.
 - **Runs** go to `local_runs` with their code. The verdict is the user's word: there is no leaderboard.
   The conversation stays on the machine.
+- **From a website attempt**: when the user has changed code in a solo pad, starting that problem offers it in a
+  new file. The other way is "Continue here" on a run on the website. Nothing is kept in step after that.
 - **C++ and Java** compile with the user's tools. The first run builds the judge's driver, which takes
   some seconds and, for C++, about 160 MB. Java solutions get a folder each (`two-sum/Main.java`).
   Unlike the judge, a crash ends the run, and the user's `main` has to compile.

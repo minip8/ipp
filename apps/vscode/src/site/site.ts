@@ -6,6 +6,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import {
   CAPS,
   ClaimEditorTokenResponse,
+  EditorAttempts,
   EditorLibrary,
   EditorProblem,
   EditorProblemResponse,
@@ -218,6 +219,26 @@ export class Site {
       if (!cached || fresh || (err instanceof SiteError && err.code === 'in_interview')) throw err;
       this.o.log(`Using the saved copy of ${slug}: ${(err as Error).message}`);
       return withoutSolutions(cached.problem);
+    }
+  }
+
+  /** The user's code on the website. It is only an offer, so without an answer there is none. */
+  async attempts(slug: string): Promise<EditorAttempts['attempts']> {
+    try {
+      const account = await this.account();
+      if (!account?.token) return [];
+      const { attempts } = await this.authorised(account, (token) =>
+        siteRequest(
+          account.site,
+          `/problems/${encodeURIComponent(slug)}/attempts`,
+          EditorAttempts,
+          { token, timeoutMs: 4000 },
+        ),
+      );
+      return attempts;
+    } catch (err) {
+      this.o.log(`No website attempt at ${slug}: ${(err as Error).message}`);
+      return [];
     }
   }
 
