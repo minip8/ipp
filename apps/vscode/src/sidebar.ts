@@ -1,6 +1,7 @@
 /** The view in the activity bar: interviews to go on with, and the site's problems by topic. */
+
+import { type Entry, topics } from '@ipp/practice/library';
 import * as vscode from 'vscode';
-import { type Entry, topics } from './library';
 
 export interface SidebarData {
   /** Newest first. */

@@ -9,7 +9,7 @@ import {
   type Run,
   TOPIC_GROUPS,
 } from '@ipp/contracts';
-import * as vscode from 'vscode';
+import type { Interviewer, InterviewStart } from '@ipp/practice/interview';
 import {
   AGENTS,
   type AgentId,
@@ -18,22 +18,24 @@ import {
   agentMissing,
   findBinary,
   launchSpec,
-} from './interviewer/agents';
-import { LANGUAGE, runsHere } from './languages';
-import { ago, entries } from './library';
+  withWhom,
+} from '@ipp/practice/interviewer/agents';
+import { LANGUAGE, runsHere } from '@ipp/practice/languages';
+import { ago, entries } from '@ipp/practice/library';
+import { MissingTool } from '@ipp/practice/missing';
+import type { BundledProblem } from '@ipp/practice/problem';
+import { sweepRunDirs } from '@ipp/practice/runner/run-dirs';
+import { findMissing, removeToolchain } from '@ipp/practice/runner/toolchain';
+import { SavedSessions, type SessionState, withoutGap } from '@ipp/practice/saved-sessions';
+import { fromWebsite, type LogLevel, starterCode, type Terms } from '@ipp/practice/session';
+import { SiteError, siteOrigin } from '@ipp/practice/site/client';
+import { localRun, Site, type SyncState } from '@ipp/practice/site/site';
+import { folderFrom, movedPath, Solutions, sameCode } from '@ipp/practice/solutions';
+import * as vscode from 'vscode';
 import { problemInLink } from './link';
-import { MissingTool } from './missing';
 import { FIRST_VIEW, type Picked, problemList } from './pick-problem';
-import { type Host, type Interviewer, Practice, type PracticeStart, VIEW } from './practice';
-import type { BundledProblem } from './problem';
-import { sweepRunDirs } from './runner/run-dirs';
-import { findMissing, removeToolchain } from './runner/toolchain';
-import { SavedSessions, type SessionState, withoutGap } from './saved-sessions';
-import { fromWebsite, starterCode, type Terms } from './session';
+import { type Host, Practice, VIEW } from './practice';
 import { Sidebar } from './sidebar';
-import { SiteError, siteOrigin } from './site/client';
-import { Site, type SyncState } from './site/site';
-import { folderFrom, movedPath, Solutions } from './solutions';
 import {
   type Ask,
   alone,
@@ -88,6 +90,7 @@ class App implements Host {
   readonly problems = vscode.languages.createDiagnosticCollection('interview++');
   readonly extensionUri: vscode.Uri;
   readonly storage: string;
+  readonly drivers: string;
   readonly sessions: SavedSessions;
   private readonly solutions: Solutions;
   private readonly site: Site;
@@ -113,6 +116,7 @@ class App implements Host {
     this.extensionUri = context.extensionUri;
     const storage = context.globalStorageUri.fsPath;
     this.storage = storage;
+    this.drivers = join(context.extensionPath, 'dist', 'drivers');
     mkdirSync(storage, { recursive: true });
     this.sessions = new SavedSessions(join(storage, 'sessions'));
     this.solutions = new Solutions(join(storage, 'solutions'));
@@ -256,6 +260,14 @@ class App implements Host {
       claude: setting('claudePath'),
       codex: setting('codexPath'),
     };
+  }
+
+  log(level: LogLevel, line: string): void {
+    this.output[level](line);
+  }
+
+  showLog(): void {
+    this.output.show();
   }
 
   launch(agent: AgentId) {
@@ -405,21 +417,10 @@ class App implements Host {
   }
 
   async record(run: Run, source: string): Promise<SyncState> {
-    if (!run.problemSlug || !run.verdict || (run.mode !== 'samples' && run.mode !== 'submit'))
-      return { state: 'refused', reason: 'this kind of run is not kept' };
+    const local = localRun(run, source);
+    if (!local) return { state: 'refused', reason: 'this kind of run is not kept' };
     try {
-      const sent = await this.site.record({
-        id: run.id,
-        problemSlug: run.problemSlug,
-        mode: run.mode,
-        language: run.language,
-        verdict: run.verdict,
-        passed: run.passed,
-        total: run.total,
-        timeMs: Math.max(0, ...run.tests.map((t) => t.timeMs)),
-        ranAt: run.createdAt,
-        source,
-      });
+      const sent = await this.site.record(local);
       if (sent.state === 'saved' && run.mode === 'submit' && run.verdict === 'accepted')
         this.refreshLibrary(true).catch((err) => this.output.info(String(err)));
       return sent;
@@ -715,7 +716,7 @@ class App implements Host {
     });
   }
 
-  private async open(start: PracticeStart): Promise<void> {
+  private async open(start: InterviewStart): Promise<void> {
     // The file of an interview that is over may be gone.
     if (!start.restore || existsSync(start.file))
       await vscode.window.showTextDocument(vscode.Uri.file(start.file), {
@@ -1232,22 +1233,5 @@ class App implements Host {
         () => this.site.problem(slug),
       ),
     );
-  }
-}
-
-const withWhom = (agent: Interviewer) =>
-  agent === 'none' ? 'no interviewer' : `with ${AGENTS[agent].label}`;
-
-/** Whether the file already holds this code, as after "Continue here" on the website. */
-function sameCode(file: string, code: string): boolean {
-  const plain = (s: string) =>
-    s
-      .replace(/^\uFEFF/, '')
-      .replace(/\r\n?/g, '\n')
-      .trimEnd();
-  try {
-    return plain(readFileSync(file, 'utf8')) === plain(code);
-  } catch {
-    return false;
   }
 }

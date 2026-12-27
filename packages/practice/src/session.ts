@@ -35,7 +35,7 @@ export type SessionEvent =
   | { type: 'thinking'; active: boolean }
   | { type: 'failed'; error: ModelError };
 
-type LogLevel = 'debug' | 'info' | 'warn' | 'error';
+export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 
 export interface Terms extends Pick<InterviewerSettings, 'style' | 'proactivity'> {
   /** Null: no limit. */

@@ -12,6 +12,7 @@ import {
   EditorProblemResponse,
   EditorUser,
   type RecordLocalRunRequest,
+  type Run,
   StartEditorConnectResponse,
 } from '@ipp/contracts';
 import { z } from 'zod';
@@ -34,9 +35,27 @@ const CachedProblem = z.object({ version: z.string(), problem: EditorProblem });
 const Done = z.object({ ok: z.literal(true) });
 
 export interface Secrets {
-  get(key: string): Thenable<string | undefined>;
-  store(key: string, value: string): Thenable<void>;
-  delete(key: string): Thenable<void>;
+  get(key: string): PromiseLike<string | undefined>;
+  store(key: string, value: string): PromiseLike<void>;
+  delete(key: string): PromiseLike<void>;
+}
+
+/** As the website takes it, or null: it keeps only runs of a problem's own tests. */
+export function localRun(run: Run, source: string): RecordLocalRunRequest | null {
+  if (!run.problemSlug || !run.verdict || (run.mode !== 'samples' && run.mode !== 'submit'))
+    return null;
+  return {
+    id: run.id,
+    problemSlug: run.problemSlug,
+    mode: run.mode,
+    language: run.language,
+    verdict: run.verdict,
+    passed: run.passed,
+    total: run.total,
+    timeMs: Math.max(0, ...run.tests.map((t) => t.timeMs)),
+    ranAt: run.createdAt,
+    source,
+  };
 }
 
 export type SyncState =

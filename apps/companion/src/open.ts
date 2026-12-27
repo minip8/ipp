@@ -2,7 +2,7 @@
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { delimiter, join } from 'node:path';
+import { delimiter, join, sep } from 'node:path';
 
 const WSL = process.platform === 'linux' && process.env.WSL_DISTRO_NAME !== undefined;
 const SIZE = '--window-size=560,1000';
@@ -71,13 +71,14 @@ export const findZed = (): string | null =>
     : (onPath('zed', 'zeditor') ??
       firstOf('/usr/local/bin/zed', join(homedir(), '.local/bin/zed')));
 
-/** With its folder, so that Zed uses the window that has it, and the folder's settings. */
+/** With the folder it is in, so that Zed uses the window that has it, and the folder's settings. */
 export function openInZed(
   zed: string,
-  folder: string,
+  folder: string | null,
   file: string,
   at: { line: number; column: number } | null,
   failed: (why: string) => void,
 ): void {
-  run(zed, [folder, at ? `${file}:${at.line}:${at.column}` : file], failed);
+  const inside = folder !== null && file.startsWith(join(folder, sep));
+  run(zed, [...(inside ? [folder] : []), at ? `${file}:${at.line}:${at.column}` : file], failed);
 }

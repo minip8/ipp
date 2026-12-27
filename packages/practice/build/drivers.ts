@@ -1,8 +1,8 @@
 import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
-const vscode = join(__dirname, '..');
-const judge = join(vscode, '../../infra/sandbox');
+const root = join(__dirname, '..');
+const judge = join(root, '../../infra/sandbox');
 
 /**
  * What the judge's drivers need to run outside its Linux containers. Made here and not in the judge's
@@ -52,7 +52,7 @@ inline Json::~Json() = default;
 };
 
 export function copyDrivers(to: string): void {
-  cpSync(join(vscode, 'runner'), to, { recursive: true });
+  cpSync(join(root, 'runner'), to, { recursive: true });
   for (const name of [
     'python/driver.py',
     'cpp/support.h',

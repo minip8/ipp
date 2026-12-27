@@ -1,33 +1,42 @@
-/** Stands in for VS Code around the panel, whose script comes after this one. */
+/** Stands in for VS Code around the panel, whose script comes after this one, and has the other screens. */
 import type { FromWindow, ToWindow } from '../messages';
+import { notice, send, stayConnected } from './connection';
+import { $ } from './dom';
+import { showHome } from './home';
+import { showSettings } from './settings';
+import { showSetup } from './setup';
 
-const KEY = 'key';
-const RETRY_MS = 1000;
-const $ = (id: string) => document.getElementById(id) as HTMLElement;
-const title = document.title;
-let gone = false;
+type View = 'home' | 'setup' | 'settings' | 'practice';
+const VIEW = 'view';
+/** There is an interview to go back to. */
+let open = false;
 
-/** One after the other, so that they arrive in the order they were sent. */
-let sending: Promise<unknown> = Promise.resolve();
-function send(m: FromWindow): void {
-  sending = sending
-    .then(() =>
-      fetch('/panel', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${sessionStorage.getItem(KEY)}` },
-        body: JSON.stringify(m),
-      }),
-    )
-    .catch(() => notice('interview++ did not get that. Is it still running in the terminal?'));
+function show(view: View): void {
+  document.body.dataset.view = view;
+  sessionStorage.setItem(VIEW, view);
+  $('w-to-practice').hidden = !open || view === 'practice';
+  $('w-to-home').ariaCurrent = view === 'home' ? 'page' : null;
+  $('w-to-settings').ariaCurrent = view === 'settings' ? 'page' : null;
+  if (view !== 'practice') document.title = 'interview++';
 }
-
-let hiding: ReturnType<typeof setTimeout> | undefined;
-function notice(text: string, stay = false): void {
-  $('notice').textContent = text;
-  $('notice').hidden = !text;
-  clearTimeout(hiding);
-  if (!stay) hiding = setTimeout(() => notice('', true), 10_000);
-}
+const go = {
+  home: () => {
+    show('home');
+    void showHome(go);
+  },
+  settings: () => {
+    show('settings');
+    void showSettings(() => (open ? go.practice() : go.home()));
+  },
+  setup: (slug: string) => {
+    show('setup');
+    void showSetup(slug, go);
+  },
+  practice: () => {
+    show('practice');
+    document.title = $('title').textContent || 'interview++';
+  },
+};
 
 Object.assign(window, {
   acquireVsCodeApi: () => ({
@@ -38,13 +47,30 @@ Object.assign(window, {
   }),
 });
 
+const mark = () => {
+  if (!document.title.startsWith('● ')) document.title = `● ${document.title}`;
+};
+
+/** The messages name VS Code's settings. */
+const OURS: Record<string, string> = {
+  pythonPath: 'Python',
+  cppCompiler: 'C++ compiler',
+  javaHome: 'JDK folder',
+  claudePath: 'Claude Code',
+  codexPath: 'Codex',
+};
+const ours = (text: string) =>
+  text.replace(/interviewpp\.(\w+)/g, (all, name) =>
+    OURS[name] ? `"${OURS[name]}" in Settings` : all,
+  );
+
 function receive(m: ToWindow): void {
   switch (m.type) {
     case 'notice':
-      notice(m.text);
+      notice(ours(m.text));
       return;
-    case 'confirmFinish':
-      if (confirm(m.text)) send({ type: 'finish', sure: true });
+    case 'confirm':
+      send({ type: 'answer', id: m.id, yes: confirm(m.text) });
       return;
     case 'copy':
       navigator.clipboard.writeText(m.text).then(
@@ -52,67 +78,44 @@ function receive(m: ToWindow): void {
         () => notice('The browser did not allow copying.'),
       );
       return;
-    case 'savedAt':
-      $('saved-at').textContent = `Last saved ${new Date(m.at).toLocaleTimeString()}.`;
+    case 'openPage':
+      window.open(m.url, '_blank', 'noopener');
       return;
+    case 'savedAt':
+      $('saved-at').textContent = m.at ? `Last saved ${new Date(m.at).toLocaleTimeString()}.` : '';
+      return;
+    case 'show':
+      go[m.view]();
+      return;
+    case 'homeChanged':
+      if (document.body.dataset.view === 'home') void showHome(go);
+      return;
+    case 'runFailed':
+      m = { ...m, text: ours(m.text) };
+      break;
     case 'init':
-      document.title = m.title;
+      open = true;
+      show(document.body.dataset.view as View);
       break;
     case 'message':
-      if (m.message.role === 'interviewer' && !m.old && !document.hasFocus())
-        document.title = `● ${document.title.replace(/^● /, '')}`;
+      if (m.message.role !== 'interviewer' || m.old) break;
+      if (!document.hasFocus()) mark();
+      else if (document.body.dataset.view !== 'practice') notice('The interviewer wrote to you.');
       break;
   }
   window.dispatchEvent(new MessageEvent('message', { data: m }));
+  if (m.type === 'init' && document.body.dataset.view === 'practice') document.title = m.title;
 }
 
-async function key(): Promise<string | null> {
-  const code = location.hash.slice(1);
-  if (code) {
-    history.replaceState(null, '', '/');
-    const r = await fetch('/open', { method: 'POST', body: code });
-    if (r.ok) sessionStorage.setItem(KEY, await r.text());
-  }
-  return sessionStorage.getItem(KEY);
-}
-
-/** Until the connection ends. */
-async function listen(): Promise<void> {
-  const k = await key();
-  const r = k && (await fetch('/events', { headers: { Authorization: `Bearer ${k}` } }));
-  if (!r || r.status === 401) {
-    gone = true;
-    notice('This link has been used already. Start interview++ again to get a new window.', true);
-    return;
-  }
-  if (!r.ok || !r.body) return;
-  notice('', true);
-  send({ type: 'ready' });
-  const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
-  let rest = '';
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) return;
-    const lines = (rest + value).split('\n');
-    rest = lines.pop() ?? '';
-    for (const line of lines) receive(JSON.parse(line));
-  }
-}
-
-async function stayConnected(): Promise<void> {
-  while (!gone) {
-    await listen().catch(() => {});
-    if (gone) return;
-    notice('interview++ has stopped. Start it again in the terminal to continue.', true);
-    await new Promise((r) => setTimeout(r, RETRY_MS));
-  }
-}
-
+$('w-to-home').onclick = go.home;
+$('w-to-settings').onclick = go.settings;
+$('w-to-practice').onclick = go.practice;
 window.addEventListener('focus', () => {
-  document.title = document.title.replace(/^● /, '') || title;
+  document.title = document.title.replace(/^● /, '');
 });
 window.addEventListener('keydown', (e) => {
-  if (e.code !== 'Quote' || !(e.ctrlKey || e.metaKey)) return;
+  if (e.code !== 'Quote' || !(e.ctrlKey || e.metaKey) || document.body.dataset.view !== 'practice')
+    return;
   e.preventDefault();
   $(e.shiftKey ? 'submit' : 'samples').click();
 });
@@ -124,4 +127,12 @@ window.addEventListener('click', (e) => {
   if (/^https?:/.test(link.href)) window.open(link.href, '_blank', 'noopener');
 });
 // After the panel's own script, which has to be listening.
-window.addEventListener('DOMContentLoaded', () => void stayConnected());
+window.addEventListener('DOMContentLoaded', () => {
+  const last = sessionStorage.getItem(VIEW);
+  void stayConnected(() => {
+    send({ type: 'ready' });
+    if (last === 'practice') go.practice();
+    else if (last === 'settings') go.settings();
+    else go.home();
+  }, receive);
+});

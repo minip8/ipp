@@ -7,12 +7,18 @@ let server: WindowServer;
 let origin: string;
 let code: string;
 let got: FromWindow[];
+let asked: string[];
 
 beforeEach(async () => {
   got = [];
+  asked = [];
   server = await serveWindow({
     assets: { '/': { type: 'text/html', body: 'page' } },
     onMessage: (m) => got.push(m),
+    onAsk: async (name) => {
+      asked.push(name);
+      return null;
+    },
     onWindows: () => {},
   });
   [origin, code] = server.link.split('/#') as [string, string];
@@ -52,8 +58,10 @@ it('does nothing without the key', async () => {
   for (const headers of tries) {
     expect((await ask('POST', '/panel', headers, RUN)).status).toBe(401);
     expect((await ask('GET', '/events', headers)).status).toBe(401);
+    expect((await ask('POST', '/ask/home', headers, 'null')).status).toBe(401);
   }
   expect(got).toEqual([]);
+  expect(asked).toEqual([]);
 });
 
 it('refuses other websites, even with the key', async () => {
@@ -68,7 +76,9 @@ it('refuses other websites, even with the key', async () => {
   ];
   for (const other of others) {
     expect((await ask('POST', '/panel', { Authorization, ...other }, RUN)).status).toBe(403);
+    expect((await ask('POST', '/ask/home', { Authorization, ...other }, 'null')).status).toBe(403);
     expect((await ask('GET', '/', other)).status).toBe(403);
   }
   expect(got).toEqual([]);
+  expect(asked).toEqual([]);
 });

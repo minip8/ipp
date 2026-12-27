@@ -24,9 +24,193 @@
 }
 body {
   background: light-dark(#fafafa, #282c33);
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
 }
-main {
-  height: calc(100vh - 2rem);
+main,
+.w-view {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+body:not([data-view="practice"]) :is(main, #save-line),
+body:not([data-view="home"]) #w-home,
+body:not([data-view="setup"]) #w-setup,
+body:not([data-view="settings"]) #w-settings {
+  display: none;
+}
+#w-top {
+  align-items: center;
+  border-bottom: 1px solid var(--vscode-panel-border);
+  box-sizing: border-box;
+  display: flex;
+  gap: 0.5rem;
+  flex: none;
+  height: 2.5rem;
+  padding: 0 1rem;
+}
+#w-top b {
+  margin-right: auto;
+}
+.w-folder > button {
+  margin: 0.4rem 0;
+}
+#w-top button {
+  padding: 0.1rem 0.6rem;
+}
+#w-top button[aria-current] {
+  border-color: var(--vscode-focusBorder);
+}
+.w-view {
+  box-sizing: border-box;
+  overflow: auto;
+  padding: 0.75rem 1rem 2rem;
+}
+.w-view h2 {
+  font-size: 1.05em;
+  margin: 1.25rem 0 0.4rem;
+}
+.w-view form {
+  border: 0;
+  display: block;
+  padding: 0;
+}
+.w-view input:is([type="text"], [type="search"], [type="number"]),
+.w-view select {
+  background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border);
+  border-radius: 2px;
+  box-sizing: border-box;
+  color: var(--vscode-input-foreground);
+  font: inherit;
+  padding: 0.3rem 0.4rem;
+}
+.w-view :is(input, select, summary):focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+}
+#w-query {
+  margin-bottom: 0.5rem;
+  width: 100%;
+}
+.w-card {
+  border: 1px solid var(--vscode-panel-border);
+  border-radius: 4px;
+  margin: 0.5rem 0;
+  padding: 0.6rem 0.8rem;
+}
+.w-card p {
+  margin: 0 0 0.6rem;
+}
+.w-account {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+}
+button.w-row,
+button.w-row:hover:not([aria-disabled="true"]) {
+  align-items: baseline;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--vscode-panel-border);
+  border-radius: 0;
+  color: inherit;
+  display: flex;
+  gap: 0.75rem;
+  justify-content: space-between;
+  padding: 0.45rem 0.25rem;
+  text-align: left;
+  width: 100%;
+}
+button.w-row:hover:not([aria-disabled="true"]) {
+  background: var(--vscode-button-secondaryBackground);
+}
+.w-row small {
+  flex: none;
+  max-width: 60%;
+  text-align: right;
+}
+.w-view small,
+.w-hint {
+  opacity: 0.8;
+}
+.w-mark {
+  display: inline-block;
+  width: 1.2rem;
+}
+.w-hint {
+  font-size: 0.92em;
+  margin: 0.4rem 0;
+}
+.w-hint:empty,
+.w-error:empty {
+  display: none;
+}
+.w-error {
+  color: var(--vscode-testing-iconFailed);
+  margin: 0.25rem 0;
+}
+fieldset {
+  border: 0;
+  margin: 1rem 0;
+  padding: 0;
+}
+legend {
+  font-weight: 600;
+  margin-bottom: 0.25rem;
+  padding: 0;
+}
+.w-choice {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+  padding: 0.2rem 0;
+}
+.w-choice label {
+  display: flex;
+  gap: 0.5rem;
+}
+.w-choice small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.w-choice label:has(:disabled) {
+  opacity: 0.6;
+}
+.w-check {
+  align-items: center;
+  display: flex;
+  gap: 0.35rem;
+}
+form > .bar {
+  margin-top: 1rem;
+}
+form .w-field {
+  display: grid;
+  gap: 0.2rem;
+  margin-top: 0.6rem;
+}
+.bar .w-field {
+  align-items: center;
+  display: flex;
+  gap: 0.35rem;
+}
+.w-folders {
+  border: 1px solid var(--vscode-panel-border);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  max-height: 12rem;
+  overflow: auto;
+  padding: 0.5rem;
+}
+details {
+  margin-top: 1.25rem;
+}
+summary {
+  cursor: pointer;
+  font-weight: 600;
 }
 #save-line {
   align-items: center;
@@ -34,6 +218,7 @@ main {
   box-sizing: border-box;
   display: flex;
   font-size: 12px;
+  flex: none;
   height: 2rem;
   overflow: hidden;
   padding: 0 1rem;
@@ -43,16 +228,15 @@ main {
   margin-left: auto;
   padding-left: 1rem;
 }
+/* In a row of its own, so that it never covers a button. */
 #notice {
-  background: light-dark(#fff, #3b414d);
-  border: 1px solid var(--vscode-focusBorder);
-  border-radius: 4px;
-  bottom: 2.75rem;
-  left: 1rem;
-  padding: 0.6rem 0.8rem;
-  position: fixed;
-  right: 1rem;
+  background: light-dark(#e4ebfb, #333c4d);
+  border-bottom: 1px solid var(--vscode-focusBorder);
+  flex: none;
+  padding: 0.5rem 1rem;
 }
-#notice[hidden] {
+#notice[hidden],
+.w-view [hidden],
+#w-top [hidden] {
   display: none;
 }

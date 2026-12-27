@@ -8,12 +8,12 @@ import { mkdtempSync, readdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { AcpModelClient, SignInRequired } from '@ipp/practice/interviewer/acp-model';
+import { findBinary, launchSpec } from '@ipp/practice/interviewer/agents';
+import { withoutSolutions } from '@ipp/practice/problem';
+import { runTests } from '@ipp/practice/runner/run-tests';
+import { starterCode } from '@ipp/practice/session';
 import * as vscode from 'vscode';
-import { AcpModelClient, SignInRequired } from '../../src/interviewer/acp-model';
-import { findBinary, launchSpec } from '../../src/interviewer/agents';
-import { withoutSolutions } from '../../src/problem';
-import { runTests } from '../../src/runner/run-tests';
-import { starterCode } from '../../src/session';
 
 // biome-ignore lint/suspicious/noExplicitAny: the bundled problem, whose shape the bundler checks
 declare const PROBLEM: any;

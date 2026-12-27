@@ -13,7 +13,7 @@ import { runTests } from '../src/runner/run-tests';
 import { PracticeSession, starterCode } from '../src/session';
 
 const agent = (process.argv[2] ?? 'claude') as AgentId;
-const root = join(__dirname, '..');
+const root = process.env.IPP_ROOT ?? join(__dirname, '../../../apps/vscode');
 const storage = process.env.IPP_STORAGE ?? join(homedir(), '.cache/interviewpp-try');
 const problem = withoutSolutions(loadProblem('top-k-frequent-words'));
 let code = starterCode(problem, 'python');

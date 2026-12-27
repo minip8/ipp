@@ -50,6 +50,8 @@ async function read(req: IncomingMessage): Promise<string> {
 export async function serveWindow(o: {
   assets: Record<string, Asset>;
   onMessage: (m: FromWindow) => void;
+  /** What it throws is shown to the user. */
+  onAsk: (name: string, question: unknown) => Promise<unknown>;
   /** How many windows are connected now. */
   onWindows: (count: number) => void;
 }): Promise<WindowServer> {
@@ -90,6 +92,16 @@ export async function serveWindow(o: {
       const m = JSON.parse(await read(req));
       end(204);
       o.onMessage(m);
+      return;
+    }
+    if (req.method === 'POST' && req.url?.startsWith('/ask/')) {
+      const question = JSON.parse(await read(req));
+      try {
+        const answer = await o.onAsk(req.url.slice('/ask/'.length), question);
+        end(200, JSON.stringify(answer), 'application/json');
+      } catch (err) {
+        end(500, (err as Error).message);
+      }
       return;
     }
     end(404);
