@@ -16,6 +16,8 @@ export type ToWindow =
   /** When the solution was last saved. */
   | { type: 'savedAt'; at: number }
   | { type: 'show'; view: 'home' | 'settings' }
+  /** This problem was asked for in the terminal. */
+  | { type: 'choose'; slug: string }
   /** What the start screen shows has changed. */
   | { type: 'homeChanged' };
 
@@ -101,7 +103,7 @@ export interface Asks {
   ];
   open: [{ id: string }, null];
   folder: [{ path: string }, Folder];
-  settings: [null, { form: SettingsForm; folder: string }];
+  settings: [null, { form: SettingsForm; folder: string; version: string }];
   /** The answer has what is wrong with which field. */
   saveSettings: [
     { form: SettingsForm; folder: FolderChoice | null },

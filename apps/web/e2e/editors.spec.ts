@@ -168,3 +168,19 @@ test('the problem page opens the problem in an editor', async ({ page }) => {
   );
   await shoot(page, 'open-in-editor');
 });
+
+test('for Zed there is a command, with the problem in it where there is one', async ({ page }) => {
+  await setup(page);
+  await page.goto('/software/practice/problems/two-sum');
+  const other = page.getByRole('button', { name: 'Open in another editor' });
+  await other.click();
+  await page.getByRole('menuitem', { name: 'Zed' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText('npx interviewpp@latest two-sum', { exact: true })).toBeVisible();
+  await shoot(page, 'open-in-zed');
+  await page.keyboard.press('Escape');
+  await expect(other).toBeFocused();
+  await page.goto('/settings/editors');
+  await page.getByRole('button', { name: 'For Zed' }).click();
+  await expect(dialog.getByText('npx interviewpp@latest', { exact: true })).toBeVisible();
+});

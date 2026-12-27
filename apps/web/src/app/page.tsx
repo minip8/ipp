@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { LandingActions, LandingHeader } from '@/components/landing-nav';
 import { SiteFooter } from '@/components/site-footer';
+import { ZedLink } from '@/features/editors/zed';
 import { PadPreview, QuantPreview } from '@/features/landing/previews';
 import { MARKETPLACE, OPEN_VSX } from '@/lib/links';
 import { hasSessionCookie } from '@/lib/session-cookie';
@@ -101,13 +102,12 @@ export default async function LandingPage() {
                 <CodeXmlIcon className="size-5 text-accent-text" aria-hidden /> In your own editor
               </h2>
               <p className="mt-1.5 max-w-3xl text-sm leading-relaxed text-fg-muted">
-                The interview++ extension opens the same coding problems in your editor, runs the
-                tests on your machine and interviews you on your Claude or ChatGPT subscription. Get
-                it for{' '}
+                Solve the same coding problems in your editor, with the tests on your machine and an
+                interviewer on your Claude or ChatGPT subscription. Get interview++ for{' '}
                 <a href={MARKETPLACE} target="_blank" rel="noreferrer" className={LINK}>
                   VS Code
-                </a>{' '}
-                or{' '}
+                </a>
+                , <ZedLink className={LINK} /> or{' '}
                 <a href={OPEN_VSX} target="_blank" rel="noreferrer" className={LINK}>
                   other editors
                 </a>

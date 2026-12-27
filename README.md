@@ -19,7 +19,8 @@ interviewer that speaks up on its own, quant question banks, fundamentals quizze
 | `packages/content` | Coding problems, quiz questions, games |
 
 [Architecture and security](docs/ARCHITECTURE.md) · [Deployment](docs/DEPLOY.md) ·
-[Judge](apps/judge/README.md) · each package's rules are in its `CLAUDE.md`
+[Judge](apps/judge/README.md) ·
+[VS Code extension](docs/VSCODE.md) · [Beside Zed](docs/COMPANION.md) · each package's rules are in its `CLAUDE.md`
 
 ## Running locally
 

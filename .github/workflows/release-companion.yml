@@ -1,0 +1,88 @@
+# Publishes the window beside Zed to npm as `interviewpp`: Actions > release-companion > Run workflow, or
+# `gh workflow run release-companion.yml`. How to prepare one is in docs/COMPANION.md.
+#
+# No token is stored: npm trusts this repository and this file's name, so renaming the file stops
+# publishing until npm is told.
+name: release-companion
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: release-companion
+
+jobs:
+  version:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.read.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: the version is new, and the changelog is about it
+        id: read
+        working-directory: apps/companion
+        run: |
+          version=$(jq -r .version package.json)
+          if git ls-remote --exit-code --tags origin "refs/tags/interviewpp-v$version" > /dev/null; then
+            echo "::error::$version was released already. Raise the version in apps/companion/package.json."
+            exit 1
+          fi
+          latest=$(grep -m1 '^## ' CHANGELOG.md)
+          if [ "$latest" != "## $version" ]; then
+            echo "::error::CHANGELOG.md starts with '$latest', not '## $version'."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  test:
+    needs: version
+    uses: ./.github/workflows/companion.yml
+
+  # The runner and the agents, which are most of the package.
+  test-practice:
+    needs: version
+    uses: ./.github/workflows/vscode.yml
+
+  publish:
+    needs: [version, test, test-practice]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      # The file that was tested, not another build of it.
+      - uses: actions/download-artifact@v8
+        with:
+          name: companion
+      # Trusted publishing needs npm 11.5.1 or later.
+      - run: npm install -g npm@latest
+      - run: npm publish ./interviewpp.tgz --access public
+
+  record:
+    needs: [version, publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: companion
+      - name: tag and release notes
+        run: |
+          awk '/^## /{n++; next} n==1' apps/companion/CHANGELOG.md > notes.md
+          gh release create "interviewpp-v$VERSION" interviewpp.tgz \
+            --target "$GITHUB_SHA" --title "Beside Zed $VERSION" --notes-file notes.md --latest=false

@@ -59,8 +59,9 @@ export async function showSettings(done: () => void): Promise<void> {
   const view = $('w-settings');
   let form: SettingsForm;
   let current: string;
+  let version: string;
   try {
-    ({ form, folder: current } = await ask('settings'));
+    ({ form, folder: current, version } = await ask('settings'));
   } catch (err) {
     notice((err as Error).message);
     return;
@@ -136,6 +137,7 @@ export async function showSettings(done: () => void): Promise<void> {
       ),
       h('pre', { textContent: '"autosave": { "after_delay": { "milliseconds": 1000 } }' }),
       h('div', { className: 'bar' }, h('button', { type: 'submit', textContent: 'Save' })),
+      h('p', { className: 'w-hint', textContent: `interview++ ${version}` }),
     ),
   );
 }

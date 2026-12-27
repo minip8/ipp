@@ -4,17 +4,53 @@ import { ask, notice, send } from './connection';
 import { $, h, quiet, radios } from './dom';
 import { folderField } from './folder';
 
-export async function showSetup(
-  slug: string,
-  go: { home(): void; practice(): void; settings(): void },
-): Promise<void> {
+interface Go {
+  home(): void;
+  practice(): void;
+  settings(): void;
+}
+
+/** The problem that could not be loaded. */
+let refused: string | null = null;
+export function retrySetup(go: Go): void {
+  if (refused) void showSetup(refused, go);
+}
+
+export async function showSetup(slug: string, go: Go): Promise<void> {
+  refused = null;
   const view = $('w-setup');
   view.replaceChildren(h('p', { textContent: 'Loading the problem…' }));
   let s: Setup;
   try {
     s = await ask('setup', { slug });
   } catch (err) {
-    view.replaceChildren(h('p', { textContent: (err as Error).message }), quiet('Back', go.home));
+    refused = slug;
+    const { account, signingIn } = await ask('home').catch(() => ({
+      account: { signedIn: true },
+      signingIn: null,
+    }));
+    view.replaceChildren(
+      h('p', {
+        textContent: signingIn
+          ? `Signing in. Check that the website shows ${signingIn.code}.`
+          : account?.signedIn
+            ? (err as Error).message
+            : 'Sign in to open this problem.',
+      }),
+      h(
+        'div',
+        { className: 'bar' },
+        account?.signedIn || signingIn
+          ? null
+          : h('button', {
+              type: 'button',
+              textContent: 'Sign in',
+              onclick: () => void ask('signIn').catch((e) => notice(e.message)),
+            }),
+        account?.signedIn ? quiet('Try again', () => void showSetup(slug, go)) : null,
+        quiet('Back', go.home),
+      ),
+    );
     return;
   }
   let { language, agent } = s;

@@ -71,7 +71,7 @@ export async function siteRequest<S extends z.ZodType>(
     if (parsed.success) return parsed.data;
     throw new SiteError(
       'refused',
-      'The website sent something this version does not understand. Update the extension.',
+      'The website sent something this version does not understand. Update interview++.',
       'bad_response',
     );
   }

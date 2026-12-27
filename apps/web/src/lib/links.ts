@@ -4,4 +4,6 @@ export const MARKETPLACE = `https://marketplace.visualstudio.com/items?itemName=
 export const OPEN_VSX = `https://open-vsx.org/extension/${EXTENSION.replace('.', '/')}`;
 
 export const SOURCE = 'https://github.com/minip8/ipp';
+/** Practising beside Zed, or any editor without the extension. */
+export const COMPANION = `${SOURCE}/tree/main/apps/companion#readme`;
 export const ISSUES = `${SOURCE}/issues`;

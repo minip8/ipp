@@ -4,7 +4,7 @@ import { notice, send, stayConnected } from './connection';
 import { $ } from './dom';
 import { showHome } from './home';
 import { showSettings } from './settings';
-import { showSetup } from './setup';
+import { retrySetup, showSetup } from './setup';
 
 type View = 'home' | 'setup' | 'settings' | 'practice';
 const VIEW = 'view';
@@ -87,8 +87,13 @@ function receive(m: ToWindow): void {
     case 'show':
       go[m.view]();
       return;
+    case 'choose':
+      go.setup(m.slug);
+      return;
     case 'homeChanged':
       if (document.body.dataset.view === 'home') void showHome(go);
+      // Signed in for a problem that needed it.
+      if (document.body.dataset.view === 'setup') retrySetup(go);
       return;
     case 'runFailed':
       m = { ...m, text: ours(m.text) };
