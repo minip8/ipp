@@ -34,11 +34,19 @@ How the website side works:
 
 ## Next
 
-Publishing: `pnpm run package`, then upload the file to the Marketplace, or
-`vsce publish --packagePath interview-plus-plus.vsix` with a token. It is 1.6 MB and is tested as
-installed, on macOS and Windows too. Google's Antigravity IDE and the other editors made from VS Code
-install from [Open VSX](https://open-vsx.org/extension/minip8/interview-plus-plus-vscode) instead, which has
-0.1.1 too: publish each release there as well, with `npx ovsx publish interview-plus-plus.vsix` and a token.
+Publishing is one button: `release-extension` under Actions, or `gh workflow run release-extension.yml`.
+
+1. In a pull request, raise `version` in `apps/vscode/package.json` and give the changelog's first heading
+   the same number. Merging it publishes nothing.
+2. Run the workflow on `main`. It tests on Linux, macOS and Windows, publishes the package it tested to the
+   Marketplace and [Open VSX](https://open-vsx.org/extension/minip8/interview-plus-plus-vscode) (which
+   Antigravity, Cursor and the other editors made from VS Code install from), then makes the tag
+   `vscode-v<version>` and a release with the changelog. If one store fails, choose "Re-run failed jobs".
+
+A published version cannot be replaced, only followed by another. Neither store needs a token: each has a
+trusted publisher, set once by hand, for repository `minip8/ipp` and workflow `release-extension.yml`, at the
+[Marketplace](https://marketplace.visualstudio.com/manage/publishers/minip8) ("Trusted Publishing") and at
+[Open VSX](https://open-vsx.org/user-settings/trusted-publishers). No environment is set in either.
 
 Release 0.1.1 before the website's "Open in VS Code" button: 0.1.0 ignores its links.
 

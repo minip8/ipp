@@ -1,0 +1,90 @@
+# Publishes the VS Code extension to the Marketplace and Open VSX: Actions > release-extension > Run
+# workflow, or `gh workflow run release-extension.yml`. How to prepare one is in docs/VSCODE.md.
+#
+# No token is stored: each store trusts this repository and this file's name, so renaming the file
+# stops publishing until both are told. Only this file may ask for `id-token: write`.
+name: release-extension
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: release-extension
+
+jobs:
+  version:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.read.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: the version is new, and the changelog is about it
+        id: read
+        working-directory: apps/vscode
+        run: |
+          version=$(jq -r .version package.json)
+          if git ls-remote --exit-code --tags origin "refs/tags/vscode-v$version" > /dev/null; then
+            echo "::error::$version was released already. Raise the version in apps/vscode/package.json."
+            exit 1
+          fi
+          latest=$(grep -m1 '^## ' CHANGELOG.md)
+          if [ "$latest" != "## $version" ]; then
+            echo "::error::CHANGELOG.md starts with '$latest', not '## $version'."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  test:
+    needs: version
+    uses: ./.github/workflows/vscode.yml
+
+  publish:
+    needs: [version, test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: pnpm install --frozen-lockfile --ignore-scripts --filter interview-plus-plus-vscode
+      # The file that was tested, not another build of it.
+      - uses: actions/download-artifact@v8
+        with:
+          name: extension
+          path: apps/vscode
+      # `--skip-duplicate`: when only the second store fails, "Re-run failed jobs" goes on from there.
+      - name: Marketplace
+        working-directory: apps/vscode
+        run: pnpm exec vsce publish --oidc --skip-duplicate --packagePath interview-plus-plus.vsix
+      - name: Open VSX
+        working-directory: apps/vscode
+        run: pnpm exec ovsx publish --trusted-publishing --skip-duplicate --packagePath interview-plus-plus.vsix
+
+  record:
+    needs: [version, publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: extension
+      - name: tag and release notes
+        run: |
+          awk '/^## /{n++; next} n==1' apps/vscode/CHANGELOG.md > notes.md
+          gh release create "vscode-v$VERSION" interview-plus-plus.vsix \
+            --target "$GITHUB_SHA" --title "VS Code extension $VERSION" --notes-file notes.md

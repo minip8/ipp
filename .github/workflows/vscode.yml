@@ -7,6 +7,7 @@ on:
     paths: [apps/vscode/**, infra/sandbox/**, packages/interviewer/**, .github/workflows/vscode.yml]
   pull_request:
     paths: [apps/vscode/**, infra/sandbox/**, packages/interviewer/**, .github/workflows/vscode.yml]
+  workflow_call:
   workflow_dispatch:
     inputs:
       nth:
@@ -46,6 +47,14 @@ jobs:
       # One file at a time: they measure time, and these machines are small.
       - run: pnpm --filter interview-plus-plus-vscode exec vitest run --testTimeout=120000 --no-file-parallelism
       - run: ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} pnpm --filter interview-plus-plus-vscode test-in-vscode
+      # For release-extension.yml, which publishes what was tested.
+      - if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v7
+        with:
+          name: extension
+          path: apps/vscode/interview-plus-plus.vsix
+          if-no-files-found: error
+          retention-days: 7
       - name: reference solutions
         if: success() || failure()
         run: |

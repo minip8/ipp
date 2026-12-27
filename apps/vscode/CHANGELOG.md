@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
 - **No interviewer**: solve problems on your own, without Claude Code or Codex.
 - **Past interviews** opens your last 20 interviews, with their feedback. It can still be written for one

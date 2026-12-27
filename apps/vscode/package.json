@@ -2,7 +2,7 @@
   "name": "interview-plus-plus-vscode",
   "displayName": "interview++",
   "description": "Practise coding interviews in your own editor: tests run on your machine, and an AI interviewer on your own Claude or ChatGPT subscription.",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "publisher": "minip8",
   "private": true,
   "engines": {
@@ -458,6 +458,7 @@
     "@vscode/test-electron": "^4.0.0",
     "@vscode/vsce": "^4.1.1",
     "esbuild": "^0.28.2",
+    "ovsx": "1.5.0",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3",
     "vitest": "^3.2.7"
