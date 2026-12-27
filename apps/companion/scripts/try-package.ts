@@ -24,15 +24,17 @@ const env = {
   LOCALAPPDATA: join(home, 'local'),
   XDG_DATA_HOME: join(home, 'share'),
 };
+/** Without the keychain in the account's own home macOS asks about it, over the window. A CI machine is ours. */
+const OWN_HOME = process.platform === 'darwin' && process.env.CI !== undefined;
 const storage =
   process.platform === 'darwin'
-    ? join(home, 'Library', 'Application Support', 'interviewpp')
+    ? join(OWN_HOME ? homedir() : home, 'Library', 'Application Support', 'interviewpp')
     : join(home, WINDOWS ? 'local' : 'share', 'interviewpp');
 
-function start(...args: string[]) {
+function start(args: string[], environment: NodeJS.ProcessEnv = env) {
   const main = join(dir, 'node_modules', 'interviewpp', 'dist', 'main.js');
   const child = spawn(process.execPath, [main, ...args], {
-    env,
+    env: environment,
     stdio: ['ignore', 'pipe', 'inherit'],
   });
   const exited = new Promise<number | null>((resolve) => child.on('exit', resolve));
@@ -49,7 +51,7 @@ function start(...args: string[]) {
 }
 
 async function solves(): Promise<void> {
-  const { exited, link } = start('--no-open', slug);
+  const { exited, link } = start(['--no-open', slug]);
   const browser = await chromium.launch(
     process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : { channel: 'chrome' },
   );
@@ -78,18 +80,16 @@ async function solves(): Promise<void> {
 
 /** A Chrome that was never used asks about itself first, and only then opens what it was given. */
 function chromeWasUsed(): void {
-  // On macOS it goes by the account and not by HOME: that is the user's own, unless this is CI.
-  const homes = process.env.CI ? [home, homedir()] : [home];
-  for (const h of homes)
-    for (const profile of ['.config/google-chrome', 'Library/Application Support/Google/Chrome']) {
-      mkdirSync(join(h, profile), { recursive: true });
-      writeFileSync(join(h, profile, 'First Run'), '');
-    }
+  const h = OWN_HOME ? homedir() : home;
+  for (const profile of ['.config/google-chrome', 'Library/Application Support/Google/Chrome']) {
+    mkdirSync(join(h, profile), { recursive: true });
+    writeFileSync(join(h, profile, 'First Run'), '');
+  }
 }
 
 async function opens(): Promise<void> {
   chromeWasUsed();
-  const { child, link } = start();
+  const { child, link } = start([], OWN_HOME ? process.env : env);
   await link;
   const log = () => readFileSync(join(storage, 'log.txt'), 'utf8');
   for (let i = 0; i < 120 && !log().includes('windows: 1'); i++) await sleep(500);
