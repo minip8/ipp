@@ -434,25 +434,18 @@
   },
   "scripts": {
     "bundle": "tsx scripts/bundle.ts",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p src/webview",
+    "typecheck": "tsc --noEmit",
     "test": "vitest run --testTimeout=30000",
-    "try-interviewer": "tsx scripts/try-interviewer.ts",
-    "check-solutions": "tsx scripts/check-solutions.ts",
     "test-in-vscode": "tsx scripts/test-in-vscode.ts",
     "package": "tsx scripts/bundle.ts --release && vsce package --no-dependencies --baseContentUrl https://github.com/minip8/ipp/blob/HEAD/apps/vscode --baseImagesUrl https://github.com/minip8/ipp/raw/HEAD/apps/vscode --out interview-plus-plus.vsix"
   },
   "dependencies": {
-    "@agentclientprotocol/claude-agent-acp": "0.119.2",
-    "@agentclientprotocol/codex-acp": "2.17.0",
-    "@agentclientprotocol/sdk": "~2.15.0",
     "@ipp/contracts": "workspace:*",
-    "@ipp/interviewer": "workspace:*",
-    "markdown-it": "^14.1.0",
+    "@ipp/practice": "workspace:*",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@ipp/content": "workspace:*",
-    "@types/markdown-it": "^14.1.2",
     "@types/node": "^24.19.2",
     "@types/vscode": "~1.100.0",
     "@vscode/test-electron": "^4.0.0",

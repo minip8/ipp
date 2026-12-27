@@ -56,6 +56,9 @@ export const AGENTS: Record<AgentId, AgentInfo> = {
   },
 };
 
+export const withWhom = (agent: AgentId | 'none') =>
+  agent === 'none' ? 'no interviewer' : `with ${AGENTS[agent].label}`;
+
 /**
  * No API keys: with one set, the agent would quietly bill it instead of using the subscription.
  * No CLAUDECODE-style variables either, which change behaviour when VS Code was started from one.

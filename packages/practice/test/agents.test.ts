@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ModelRequest } from '@ipp/interviewer';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { bundleAgents } from '../scripts/agents';
+import { bundleAgents } from '../build/agents';
 import { AcpModelClient } from '../src/interviewer/acp-model';
 import {
   type AgentId,

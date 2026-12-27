@@ -2,7 +2,7 @@
  * Which file holds the user's solution to a problem. The extension remembers the files it made or was
  * told to use, so a file that merely has the right name is never taken for one.
  */
-import { lstatSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { lstatSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 import type { Language } from '@ipp/contracts';
 import { z } from 'zod';
@@ -84,5 +84,19 @@ export class Solutions {
       const now = path && movedPath(path, from, to);
       if (now) writeJson(file, { path: now });
     }
+  }
+}
+
+/** Whether the file already holds this code, as after "Continue here" on the website. */
+export function sameCode(file: string, code: string): boolean {
+  const plain = (s: string) =>
+    s
+      .replace(/^\uFEFF/, '')
+      .replace(/\r\n?/g, '\n')
+      .trimEnd();
+  try {
+    return plain(readFileSync(file, 'utf8')) === plain(code);
+  } catch {
+    return false;
   }
 }

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { loadProblem } from '@ipp/content';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { copyDrivers } from '../scripts/drivers';
+import { copyDrivers } from '../build/drivers';
 import { processesOf } from '../src/runner/processes';
 import { createRunDir, sweepRunDirs } from '../src/runner/run-dirs';
 import { RunCancelled, type RunRequest, runTests } from '../src/runner/run-tests';
@@ -197,7 +197,7 @@ describe('clean-up after a crash', () => {
     writeFileSync(
       script,
       `import { runTests } from ${JSON.stringify(pathToFileURL(join(__dirname, '../src/runner/run-tests.ts')))};
-import { loadProblem } from ${JSON.stringify(pathToFileURL(join(__dirname, '../../../packages/content/src/index.ts')))};
+import { loadProblem } from ${JSON.stringify(pathToFileURL(join(__dirname, '../../content/src/index.ts')))};
 const problem = loadProblem('top-k-frequent-words');
 setTimeout(() => process.kill(process.pid, 'SIGKILL'), 1500);
 void runTests({ problem, language: 'python', cpp: '', javaHome: '', storage: ${JSON.stringify(join(base, 'storage'))}, tests: problem.tests, python: '', assets: ${JSON.stringify(assets)},

@@ -1,7 +1,15 @@
 /** The list of the site's problems. It opens with what is on disk and is brought up to date in place. */
 import { type Difficulty, type EditorLibrary, LANGUAGE_LABELS } from '@ipp/contracts';
+import {
+  type Entry,
+  entries,
+  type Filter,
+  NO_FILTER,
+  savedFirst,
+  search,
+  topics,
+} from '@ipp/practice/library';
 import * as vscode from 'vscode';
-import { type Entry, entries, type Filter, NO_FILTER, savedFirst, search, topics } from './library';
 import { type Show, show } from './steps';
 
 /** Kept while the window is open. Topics can give away the approach, so they start hidden. */

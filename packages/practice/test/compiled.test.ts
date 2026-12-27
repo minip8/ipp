@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { loadProblem } from '@ipp/content';
 import type { Language } from '@ipp/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { copyDrivers } from '../scripts/drivers';
+import { copyDrivers } from '../build/drivers';
 import { cppUnit } from '../src/runner/cpp';
 import { javaUnit } from '../src/runner/java';
 import { RunCancelled, type RunRequest, runTests } from '../src/runner/run-tests';

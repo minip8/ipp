@@ -2,7 +2,8 @@
 
 Solo coding practice in the user's own editor: tests and interviewer run on their machine, on their
 own Claude or ChatGPT subscription. The website supplies problems and keeps history. Rooms, quant
-and the website's own judge stay as they are. Rules for the code are in `apps/vscode/CLAUDE.md`.
+and the website's own judge stay as they are. Rules for the code are in `apps/vscode/CLAUDE.md`
+and `packages/practice/CLAUDE.md`.
 
 ## Status (2026-12-24)
 

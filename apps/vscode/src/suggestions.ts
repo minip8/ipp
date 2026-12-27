@@ -5,8 +5,8 @@
  */
 import { existsSync, rmSync } from 'node:fs';
 import { uptime } from 'node:os';
+import { readJson, writeJson } from '@ipp/practice/files';
 import { z } from 'zod';
-import { readJson, writeJson } from './files';
 
 export interface SuggestionSetting {
   /** What the user's own settings say; undefined when they say nothing. */

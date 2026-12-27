@@ -1,5 +1,5 @@
-import type { Clock, FromPanel, ToPanel } from '../messages';
-import type { AboutView, RunView, TestView, Text } from '../results';
+import type { Clock, FromPanel, ToPanel } from '../src/messages';
+import type { AboutView, RunView, TestView, Text } from '../src/results';
 
 /** Brings the panel back after a reload, with the heights the user gave its parts, in percent. */
 interface Kept {
@@ -354,6 +354,12 @@ window.addEventListener('message', (event: MessageEvent<ToPanel>) => {
     case 'init':
       agent = m.agent;
       over = m.ended;
+      if (m.session !== session) {
+        customInput.value = '';
+        openCustom(false);
+      }
+      $('custom-error').textContent = '';
+      saved.replaceChildren();
       session = m.session;
       keep();
       document.body.classList.toggle('solo', agent === null);

@@ -4,9 +4,23 @@ name: vscode
 on:
   push:
     branches: [main]
-    paths: [apps/vscode/**, infra/sandbox/**, packages/interviewer/**, .github/workflows/vscode.yml]
+    paths:
+      [
+        apps/vscode/**,
+        packages/practice/**,
+        infra/sandbox/**,
+        packages/interviewer/**,
+        .github/workflows/vscode.yml,
+      ]
   pull_request:
-    paths: [apps/vscode/**, infra/sandbox/**, packages/interviewer/**, .github/workflows/vscode.yml]
+    paths:
+      [
+        apps/vscode/**,
+        packages/practice/**,
+        infra/sandbox/**,
+        packages/interviewer/**,
+        .github/workflows/vscode.yml,
+      ]
   workflow_call:
   workflow_dispatch:
     inputs:
@@ -41,11 +55,11 @@ jobs:
           distribution: temurin
           java-version: 25
       - run: pnpm install --frozen-lockfile
-      # test/agents.test.ts looks at what these really send; it needs no login.
+      # packages/practice/test/agents.test.ts looks at what these really send; it needs no login.
       - run: npm install -g @anthropic-ai/claude-code @openai/codex
       - run: pnpm --filter interview-plus-plus-vscode run package
       # One file at a time: they measure time, and these machines are small.
-      - run: pnpm --filter interview-plus-plus-vscode exec vitest run --testTimeout=120000 --no-file-parallelism
+      - run: pnpm --filter interview-plus-plus-vscode --filter @ipp/practice --workspace-concurrency=1 exec vitest run --testTimeout=120000 --no-file-parallelism
       - run: ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} pnpm --filter interview-plus-plus-vscode test-in-vscode
       # For release-extension.yml, which publishes what was tested.
       - if: runner.os == 'Linux'
@@ -58,7 +72,7 @@ jobs:
       - name: reference solutions
         if: success() || failure()
         run: |
-          cd apps/vscode
+          cd packages/practice
           status=0
           for language in python cpp java; do
             pnpm check-solutions $language ${{ inputs.nth || 10 }} || status=1
