@@ -31,11 +31,31 @@ test('invites, pads and the app stay out of search results, the public pages do 
     await page.goto(path);
     expect(await meta(page, 'robots'), path).toContain('noindex');
   }
-  for (const path of ['/', '/try']) {
+  for (const path of ['/', '/try', '/privacy']) {
     await page.goto(path);
     await expect(page.locator('meta[name="robots"]'), path).toHaveCount(0);
   }
   expect((await page.request.get('/robots.txt')).ok()).toBe(true);
+});
+
+test('the privacy page is found from the home page and from sign-up, without an account', async ({
+  page,
+}) => {
+  await setup(page, (b) => {
+    b.signedIn = false;
+  });
+  for (const [path, link] of [
+    ['/', 'Privacy'],
+    ['/sign-up', 'What we store and how to delete it'],
+  ] as const) {
+    await page.goto(path);
+    await page.getByRole('link', { name: link }).click();
+    await expect(page.getByRole('heading', { name: 'Privacy', level: 1 })).toBeVisible();
+  }
+  await page.setViewportSize({ width: 320, height: 700 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  );
 });
 
 test('a tab is named after its page, also after going from one to the next', async ({ page }) => {
