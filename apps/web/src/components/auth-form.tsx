@@ -323,6 +323,14 @@ export function AuthForm({ mode }: { mode: 'sign-in' | 'sign-up' }) {
         </p>
       )}
 
+      {isSignUp && (
+        <p className="mt-6 text-sm text-fg-muted">
+          <Link className={LINK} href="/privacy">
+            What we store and how to delete it
+          </Link>
+        </p>
+      )}
+
       <p className="mt-6 text-sm text-fg-muted">
         {isSignUp ? 'Already have an account? ' : 'New here? '}
         <Link
