@@ -1,6 +1,6 @@
 /** Between choosing a problem and its interview: the language, the file and the interviewer. */
 import type { How, Setup } from '../messages';
-import { ask, notice } from './connection';
+import { ask, notice, send } from './connection';
 import { $, h, quiet, radios } from './dom';
 import { folderField } from './folder';
 
@@ -45,7 +45,7 @@ export async function showSetup(
               h(
                 'div',
                 { className: 'bar' },
-                quiet('How to install', () => window.open(l.missing?.help, '_blank', 'noopener')),
+                quiet('How to install', () => send({ type: 'link', url: l.missing?.help ?? '' })),
                 quiet('It is somewhere else', go.settings),
                 quiet('Look again', () => void showSetup(slug, go)),
               ),
@@ -79,7 +79,7 @@ export async function showSetup(
       ...(a.help
         ? {
             disabled: true,
-            extra: quiet('How to install', () => window.open(a.help ?? '', '_blank', 'noopener')),
+            extra: quiet('How to install', () => send({ type: 'link', url: a.help ?? '' })),
           }
         : {}),
     })),

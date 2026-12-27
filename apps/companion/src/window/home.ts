@@ -2,7 +2,7 @@
 import type { Difficulty } from '@ipp/contracts';
 import { type Filter, NO_FILTER, savedFirst, search, topics } from '@ipp/practice/library';
 import type { Home, Past, Row } from '../messages';
-import { ask, notice } from './connection';
+import { ask, notice, send } from './connection';
 import { $, h, quiet, select } from './dom';
 
 export interface Go {
@@ -36,7 +36,7 @@ function account({ account, signingIn }: Home, go: Go): HTMLElement {
       h(
         'div',
         { className: 'bar' },
-        quiet('Open the website again', () => window.open(signingIn.url, '_blank', 'noopener')),
+        quiet('Open the website again', () => send({ type: 'link', url: signingIn.url })),
         quiet('Cancel', () => act(ask('cancelSignIn'), go)),
       ),
     );

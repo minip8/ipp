@@ -11,6 +11,7 @@ export type ToWindow =
   /** Answered with `answer`. */
   | { type: 'confirm'; id: number; text: string }
   | { type: 'copy'; text: string }
+  /** Only when the program was told to open nothing itself. */
   | { type: 'openPage'; url: string }
   /** When the solution was last saved. */
   | { type: 'savedAt'; at: number }
@@ -18,7 +19,11 @@ export type ToWindow =
   /** What the start screen shows has changed. */
   | { type: 'homeChanged' };
 
-export type FromWindow = FromPanel | { type: 'answer'; id: number; yes: boolean };
+export type FromWindow =
+  | FromPanel
+  | { type: 'answer'; id: number; yes: boolean }
+  /** A link was followed. */
+  | { type: 'link'; url: string };
 
 export type Row = Entry & {
   /** Its tests work on this system. */

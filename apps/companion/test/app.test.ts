@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { look, use } from '../src/folders';
+import { webAddress } from '../src/open';
 import { SettingsFile } from '../src/settings';
 
 let dir: string;
@@ -50,4 +51,17 @@ it('loses only the setting that is damaged', () => {
     minutes: 0,
     language: 'java',
   });
+});
+
+it('has the system open web pages only', () => {
+  expect(webAddress('https://example.com/a?b=c&d')).toBe('https://example.com/a?b=c&d');
+  for (const other of [
+    'file:///C:/Windows/System32/calc.exe',
+    'C:\\Windows\\System32\\calc.exe',
+    'javascript:alert(1)',
+    'ms-settings:',
+    '--version',
+    '',
+  ])
+    expect(webAddress(other)).toBeNull();
 });

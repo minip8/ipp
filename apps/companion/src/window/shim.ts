@@ -124,7 +124,7 @@ window.addEventListener('click', (e) => {
   const link = (e.target as Element).closest('a');
   if (!link) return;
   e.preventDefault();
-  if (/^https?:/.test(link.href)) window.open(link.href, '_blank', 'noopener');
+  send({ type: 'link', url: link.href });
 });
 // After the panel's own script, which has to be listening.
 window.addEventListener('DOMContentLoaded', () => {

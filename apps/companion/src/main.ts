@@ -94,7 +94,7 @@ async function main(): Promise<void> {
     logFile,
     send: (m) => server.send(m),
     log,
-    editor: !o['no-open'],
+    opens: !o['no-open'],
   });
 
   async function windowClosed(): Promise<void> {

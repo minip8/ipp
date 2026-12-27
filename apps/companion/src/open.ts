@@ -51,11 +51,22 @@ function run(command: string, args: string[], failed: (why: string) => void): vo
   child.unref();
 }
 
-/** In the browser the user has set as theirs. */
+/** What the system may be asked to open: it would start a program or a file just as readily. */
+export function webAddress(text: string): string | null {
+  const url = URL.canParse(text) ? new URL(text) : null;
+  return url && ['https:', 'http:'].includes(url.protocol) ? url.href : null;
+}
+
+/**
+ * In the user's own browser, as a link in any program: a tab where they have it open. From the page itself
+ * it would be a new window of the browser that shows the page, which need not be theirs.
+ */
 export function openPage(url: string, failed: (why: string) => void): void {
-  if (process.platform === 'win32') run('explorer.exe', [url], failed);
-  else if (process.platform === 'darwin') run('open', [url], failed);
-  else run(WSL ? 'explorer.exe' : 'xdg-open', [url], failed);
+  // Not explorer.exe, which opens a folder for some addresses with a query.
+  const windows = firstOf('/mnt/c/Windows/System32/rundll32.exe') ?? 'rundll32.exe';
+  if (process.platform === 'win32' || WSL)
+    run(windows, ['url.dll,FileProtocolHandler', url], failed);
+  else run(process.platform === 'darwin' ? 'open' : 'xdg-open', [url], failed);
 }
 
 export function openWindow(url: string, failed: (why: string) => void): void {

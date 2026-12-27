@@ -27,7 +27,7 @@ import { Solutions, sameCode } from '@ipp/practice/solutions';
 import { z } from 'zod';
 import * as folders from './folders';
 import type { Asks, FromWindow, Home, How, Setup, ToWindow } from './messages';
-import { findZed, openInZed } from './open';
+import { findZed, openInZed, openPage, webAddress } from './open';
 import { WindowPlace } from './place';
 import { defaultFolder, fullPath, Settings, SettingsFile, TOOLS, wrongPath } from './settings';
 
@@ -42,8 +42,8 @@ export interface AppOptions {
   logFile: string;
   send: (m: ToWindow) => void;
   log: (level: LogLevel, line: string) => void;
-  /** `--no-open`: do not start Zed. */
-  editor: boolean;
+  /** False with `--no-open`: start neither Zed nor a browser. */
+  opens: boolean;
 }
 
 /** No keychain to be had from here: as the agents do on Linux, in a file only the user can read. */
@@ -108,6 +108,10 @@ export class App implements InterviewHost, Handlers {
   async receive(m: FromWindow): Promise<void> {
     if (m.type === 'answer') {
       this.questions.get(m.id)?.(m.yes);
+      return;
+    }
+    if (m.type === 'link') {
+      this.openLink(m.url);
       return;
     }
     await this.opened?.interview.receive(m);
@@ -403,7 +407,7 @@ export class App implements InterviewHost, Handlers {
   }
 
   private inEditor(file: string, at: { line: number; column: number } | null): void {
-    if (!this.o.editor) return;
+    if (!this.o.opens) return;
     const { zed: set, folder } = this.settingsFile.read();
     const failed = (why: string) => {
       this.o.log('warn', `Zed: ${why}`);
@@ -412,6 +416,13 @@ export class App implements InterviewHost, Handlers {
     const zed = set ? fullPath(set) : findZed();
     if (zed) openInZed(zed, folder, file, at, failed);
     else failed('not found');
+  }
+
+  private openLink(link: string): void {
+    const url = webAddress(link);
+    if (!url) return;
+    if (this.o.opens) openPage(url, (why) => this.notice(`Open ${url} in your browser (${why}).`));
+    else this.o.send({ type: 'openPage', url });
   }
 
   private notice(text: string): void {
@@ -454,7 +465,7 @@ export class App implements InterviewHost, Handlers {
 
   async signIn(): Promise<null> {
     if (this.signing) {
-      if (this.signing.url) this.o.send({ type: 'openPage', url: this.signing.url });
+      if (this.signing.url) this.openLink(this.signing.url);
       return null;
     }
     const stop = new AbortController();
@@ -468,7 +479,7 @@ export class App implements InterviewHost, Handlers {
         (code, url) => {
           if (stop.signal.aborted) return;
           Object.assign(signing, { code, url });
-          this.o.send({ type: 'openPage', url });
+          this.openLink(url);
           changed();
         },
         stop.signal,
@@ -580,14 +591,13 @@ export class App implements InterviewHost, Handlers {
   }
 
   async fix(missing: MissingTool, how: 'install' | 'settings'): Promise<void> {
-    if (how === 'install') this.o.send({ type: 'openPage', url: missing.help });
+    if (how === 'install') this.openLink(missing.help);
     else this.o.send({ type: 'show', view: 'settings' });
   }
 
   async next(what: 'choose' | 'again' | 'site', slug: string): Promise<void> {
     if (what === 'choose') this.o.send({ type: 'show', view: 'home' });
-    else if (what === 'site')
-      this.o.send({ type: 'openPage', url: `${this.o.site}/software/practice/problems/${slug}` });
+    else if (what === 'site') this.openLink(`${this.o.site}/software/practice/problems/${slug}`);
     else
       await this.oneAtATime(async () => {
         const open = this.opened?.interview;
