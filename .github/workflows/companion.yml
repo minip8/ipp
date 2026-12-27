@@ -1,0 +1,57 @@
+# The window beside Zed (apps/companion), installed from its package on Linux, macOS and Windows.
+# Its runner and agents are tested by vscode.yml.
+name: companion
+
+on:
+  push:
+    branches: [main]
+    paths:
+      [apps/companion/**, packages/practice/**, infra/sandbox/**, .github/workflows/companion.yml]
+  pull_request:
+    paths:
+      [apps/companion/**, packages/practice/**, infra/sandbox/**, .github/workflows/companion.yml]
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: window on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter interviewpp run package
+      - run: pnpm --filter interviewpp test
+      - run: ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} pnpm --filter interviewpp run try-package --window
+      # What was on the screen instead of the window.
+      - if: failure() && runner.os == 'macOS'
+        run: screencapture -x "$RUNNER_TEMP/screen.png"; ps -axo command | grep -i "[c]hrome" | cut -c1-200 | head -5
+      - if: failure() && runner.os == 'macOS'
+        uses: actions/upload-artifact@v7
+        with:
+          name: screen
+          path: ${{ runner.temp }}/screen.png
+      # For release-companion.yml, which publishes what was tested.
+      - if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v7
+        with:
+          name: companion
+          path: apps/companion/interviewpp.tgz
+          if-no-files-found: error
+          retention-days: 7

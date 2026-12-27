@@ -1,26 +1,54 @@
 {
-  "name": "@ipp/companion",
-  "version": "0.0.0",
-  "private": true,
-  "bin": {
-    "interviewpp": "./dist/main.js"
+  "name": "interviewpp",
+  "version": "0.1.0",
+  "description": "Practise coding interviews beside Zed or any other editor: tests run on your machine, and an AI interviewer on your own Claude or ChatGPT subscription.",
+  "keywords": [
+    "interview",
+    "zed",
+    "leetcode",
+    "coding interview",
+    "practice",
+    "algorithms"
+  ],
+  "homepage": "https://ipp.minip8.com",
+  "bugs": {
+    "url": "https://github.com/minip8/ipp/issues"
   },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/minip8/ipp.git",
+    "directory": "apps/companion"
+  },
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "interviewpp": "dist/main.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
   "scripts": {
     "bundle": "tsx scripts/bundle.ts",
+    "package": "tsx scripts/bundle.ts --release && pnpm pack --out interviewpp.tgz",
     "typecheck": "tsc --noEmit && tsc --noEmit -p src/window",
-    "test": "vitest run"
-  },
-  "dependencies": {
-    "@ipp/contracts": "workspace:*",
-    "@ipp/practice": "workspace:*",
-    "zod": "^4.6.7"
+    "test": "vitest run",
+    "try-package": "tsx scripts/try-package.ts"
   },
   "devDependencies": {
     "@ipp/content": "workspace:*",
+    "@ipp/contracts": "workspace:*",
+    "@ipp/practice": "workspace:*",
     "@types/node": "^24.19.2",
     "esbuild": "^0.28.2",
+    "playwright-core": "1.65.1",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3",
-    "vitest": "^3.2.7"
+    "vitest": "^3.2.7",
+    "zod": "^4.6.7"
   }
 }

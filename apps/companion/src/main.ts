@@ -2,6 +2,7 @@ import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
+import { Slug } from '@ipp/contracts';
 import { sweepRunDirs } from '@ipp/practice/runner/run-dirs';
 import type { LogLevel } from '@ipp/practice/session';
 import { siteOrigin } from '@ipp/practice/site/client';
@@ -11,10 +12,14 @@ import { type Asset, serveWindow } from './server';
 
 /** A reload takes less. */
 const CLOSED_MS = 5000;
+declare const VERSION: string;
 const HELP = `interview++ in a window beside your editor. Everything is chosen in the window.
+
+  interviewpp [problem]   problem: open this one, by its name on the website, such as two-sum
 
   --no-open      only print the link; do not open the window or Zed
   --site <url>   the website your account is on, default: https://ipp.minip8.com
+  --version
 `;
 
 const root = resolve(__dirname, '..');
@@ -42,10 +47,15 @@ function assets(): Record<string, Asset> {
 }
 
 async function main(): Promise<void> {
-  const { values: o } = parseArgs({
+  const {
+    values: o,
+    positionals: [problem],
+  } = parseArgs({
+    allowPositionals: true,
     options: {
       site: { type: 'string', default: 'https://ipp.minip8.com' },
       'no-open': { type: 'boolean', default: false },
+      version: { type: 'boolean', short: 'v', default: false },
       help: { type: 'boolean', short: 'h', default: false },
     },
   });
@@ -53,6 +63,12 @@ async function main(): Promise<void> {
     console.log(HELP);
     return;
   }
+  if (o.version) {
+    console.log(VERSION);
+    return;
+  }
+  if (problem !== undefined && !Slug.safeParse(problem).success)
+    throw new Error(`"${problem}" is not the name of a problem. An example is two-sum.`);
   const storage = storageDir();
   mkdirSync(storage, { recursive: true, mode: 0o700 });
   const logFile = join(storage, 'log.txt');
@@ -82,6 +98,7 @@ async function main(): Promise<void> {
     onWindows: (count) => {
       windows = count;
       clearTimeout(closing);
+      log('info', `windows: ${count}`);
       if (count > 0) return;
       app.dropQuestions();
       closing = setTimeout(() => void windowClosed(), CLOSED_MS);
@@ -90,6 +107,8 @@ async function main(): Promise<void> {
   const app = new App({
     site: siteOrigin(o.site),
     root,
+    version: VERSION,
+    problem: problem ?? null,
     storage,
     logFile,
     send: (m) => server.send(m),

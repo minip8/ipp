@@ -38,6 +38,9 @@ export interface AppOptions {
   site: string;
   /** This program's own folder. */
   root: string;
+  version: string;
+  /** To begin with, by its slug. */
+  problem: string | null;
   storage: string;
   logFile: string;
   send: (m: ToWindow) => void;
@@ -86,10 +89,12 @@ export class App implements InterviewHost, Handlers {
   private readonly questions = new Map<number, (yes: boolean) => void>();
   private asked = 0;
   private readonly timer: NodeJS.Timeout;
+  private first: string | null;
 
   constructor(private readonly o: AppOptions) {
     const { storage, root } = o;
     this.storage = storage;
+    this.first = o.problem;
     this.drivers = join(root, 'dist', 'drivers');
     this.sessions = new SavedSessions(join(storage, 'sessions'));
     this.solutions = new Solutions(join(storage, 'solutions'));
@@ -115,7 +120,11 @@ export class App implements InterviewHost, Handlers {
       return;
     }
     await this.opened?.interview.receive(m);
-    if (m.type === 'ready') this.opened?.place.showSaved();
+    if (m.type !== 'ready') return;
+    this.opened?.place.showSaved();
+    const slug = this.first;
+    this.first = null;
+    if (slug) this.o.send({ type: 'choose', slug });
   }
 
   /** Only what is meant to be asked: `name` comes from the window. */
@@ -437,7 +446,7 @@ export class App implements InterviewHost, Handlers {
 
   async settings(): Promise<Asks['settings'][1]> {
     const { last: _, folder, ...form } = this.settingsFile.read();
-    return { form, folder: folder ?? defaultFolder() };
+    return { form, folder: folder ?? defaultFolder(), version: this.o.version };
   }
 
   async saveSettings({ form, folder }: Asks['saveSettings'][0]): Promise<Asks['saveSettings'][1]> {

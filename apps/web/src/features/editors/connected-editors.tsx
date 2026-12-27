@@ -2,6 +2,7 @@
 import type { ConnectedEditor } from '@ipp/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CodeXmlIcon } from 'lucide-react';
+import { useState } from 'react';
 import { toast } from 'sonner';
 import { RelativeTime } from '@/components/relative-time';
 import { EmptyState, ErrorState, InlineError } from '@/components/states';
@@ -11,9 +12,11 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { api } from '@/lib/api';
 import { MARKETPLACE, OPEN_VSX } from '@/lib/links';
 import { hasNothingToShow, qk } from '@/lib/queries';
+import { ZedDialog } from './zed';
 
 export function ConnectedEditors() {
   const qc = useQueryClient();
+  const [zed, setZed] = useState(false);
   const editors = useQuery({ queryKey: qk.editors, queryFn: api.editors });
   const disconnect = useMutation({
     mutationFn: (e: ConnectedEditor) => api.disconnectEditor(e.id),
@@ -55,11 +58,16 @@ export function ConnectedEditors() {
                     For other editors
                   </a>
                 </Button>
+                <Button size="sm" className="max-sm:h-10" onClick={() => setZed(true)}>
+                  For Zed
+                </Button>
+                <ZedDialog open={zed} onOpenChange={setZed} />
               </div>
             }
           >
             The interview++ extension opens this site’s problems in your editor and runs the tests
-            on your machine. With it installed, run “interview++: Sign in to the website”.
+            on your machine. With it installed, run “interview++: Sign in to the website”. For Zed
+            there is a window beside it.
           </EmptyState>
         ) : (
           <ul className="divide-y divide-border">

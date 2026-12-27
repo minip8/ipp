@@ -12,6 +12,7 @@ import { useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { CategoryBadge, DifficultyBadge } from '@/components/domain';
 import { Button } from '@/components/ui/button';
+import { ZedLink } from '@/features/editors/zed';
 import { StarButton } from '@/features/marks/star-button';
 import { pickToPractise } from '@/features/new/logic';
 import {
@@ -162,11 +163,11 @@ export function ProblemsView() {
                 <ShuffleIcon /> Pick for me
               </Button>
               <p className="mt-3 text-fg-muted max-md:hidden" data-testid="get-extension">
-                To solve them in your own editor, get the interview++ extension for{' '}
+                To solve them in your own editor, get interview++ for{' '}
                 <a href={MARKETPLACE} target="_blank" rel="noreferrer" className={LINK}>
                   VS Code
-                </a>{' '}
-                or{' '}
+                </a>
+                , <ZedLink className={LINK} /> or{' '}
                 <a href={OPEN_VSX} target="_blank" rel="noreferrer" className={LINK}>
                   other editors
                 </a>
