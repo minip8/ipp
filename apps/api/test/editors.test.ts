@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import {
   type ClaimEditorTokenResponse,
+  EditorAttempts,
   EditorProblemResponse,
   LocalRunDay,
   ProblemProgress,
   type StartEditorConnectResponse,
 } from '@ipp/contracts';
-import { padUpdates, problems } from '@ipp/db';
+import { messages, pads, padUpdates, problems } from '@ipp/db';
 import { eq } from '@ipp/db/orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
@@ -294,5 +295,43 @@ describe('continuing a run on the website', () => {
     await db.update(problems).set({ active: true }).where(eq(problems.slug, SLUG));
     expect(res.status).toBe(404);
     expect(await padsOf(c)).toEqual([]);
+  });
+});
+
+describe('the code of website attempts', () => {
+  const attemptsOf = async (token: string) => {
+    const res = await ext('GET', `/ext/problems/${SLUG}/attempts`, token);
+    expect(res.status, res.text).toBe(200);
+    return EditorAttempts.parse(res.json).attempts;
+  };
+  /** A solo pad with this code in it. */
+  const attempt = async (c: Client, token: string, source: string) => {
+    const mine = run({ source });
+    await ext('POST', '/ext/runs', token, mine);
+    return (await c.post(`/api/local-runs/${mine.id}/continue`)).json.id as string;
+  };
+
+  it('is the newest of each language, without starter code, and only their own', async () => {
+    const a = await account('Rae');
+    const b = await account('Sol');
+    const token = await connect(a.c);
+    expect(await attemptsOf(token)).toEqual([]);
+    await attempt(a.c, token, 'first = 1\n');
+    await attempt(a.c, token, 'second = 2\n');
+    expect(await attemptsOf(token)).toMatchObject([{ language: 'python', source: 'second = 2\n' }]);
+    expect(await attemptsOf(await connect(b.c))).toEqual([]);
+    expect((await a.c.get(`/api/ext/problems/${SLUG}/attempts`)).status).toBe(401);
+  });
+
+  it('is never that of an interview or a room', async () => {
+    const { c } = await account('Tam');
+    const token = await connect(c);
+    const spoken = await attempt(c, token, 'in_an_interview = 1\n');
+    await h.api.ctx.db
+      .insert(messages)
+      .values({ padId: spoken, role: 'interviewer', kind: 'chat', text: 'Hello' });
+    const room = await attempt(c, token, 'in_a_room = 1\n');
+    await h.api.ctx.db.update(pads).set({ kind: 'room' }).where(eq(pads.id, room));
+    expect(await attemptsOf(token)).toEqual([]);
   });
 });

@@ -68,6 +68,12 @@ export const EditorProblemResponse = z.object({
 });
 export type EditorProblemResponse = z.infer<typeof EditorProblemResponse>;
 
+/** Code of the user's own solo attempts on the website: the newest of each language they changed. */
+export const EditorAttempts = z.object({
+  attempts: z.array(z.object({ language: Language, source: z.string(), editedAt: IsoDate })),
+});
+export type EditorAttempts = z.infer<typeof EditorAttempts>;
+
 /** A run on the user's own machine. The verdict is their word: nothing is ranked by it. */
 const localRunFields = {
   /** Made by the editor, so sending a run again never counts it twice. */

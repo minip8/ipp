@@ -29,7 +29,7 @@ import type { BundledProblem } from './problem';
 import { sweepRunDirs } from './runner/run-dirs';
 import { findMissing, removeToolchain } from './runner/toolchain';
 import { SavedSessions, type SessionState, withoutGap } from './saved-sessions';
-import { starterCode, type Terms } from './session';
+import { fromWebsite, starterCode, type Terms } from './session';
 import { Sidebar } from './sidebar';
 import { SiteError, siteOrigin } from './site/client';
 import { Site, type SyncState } from './site/site';
@@ -67,7 +67,7 @@ export function deactivate(): Promise<void> | undefined {
 }
 let current: App | null = null;
 
-type How = 'continue' | 'keep' | 'fresh';
+type How = 'continue' | 'keep' | 'fresh' | 'website';
 type Chosen = { problem: BundledProblem } | { session: string };
 
 async function choose<T>(
@@ -855,11 +855,15 @@ class App implements Host {
 
   /** From a problem to its interview. Nothing is made or changed before the last answer. */
   private async practise(first: (ask: Ask) => Promise<Chosen>): Promise<void> {
+    const asked = new Map<string, ReturnType<Site['attempts']>>();
     const go = await inSteps<() => Promise<void>>(async (ask) => {
       const chosen = await first(ask);
       if ('session' in chosen) return () => this.openPast(chosen.session);
       const { problem } = chosen;
       const { slug } = problem;
+      // Asked for before the language is chosen, so that it is seldom waited for.
+      const attempts = asked.get(slug) ?? this.site.attempts(slug);
+      asked.set(slug, attempts);
       const language = await this.askLanguage(ask, problem);
       const earlier = this.sessions
         .unfinished()
@@ -869,9 +873,13 @@ class App implements Host {
             s.pad.language === language &&
             this.practice?.id !== s.pad.id,
         );
-      const hasCode = this.solutions.current(slug, language) !== null;
+      const mine = this.solutions.current(slug, language);
+      const hasCode = mine !== null;
+      const website = (await attempts).find((a) => a.language === language);
+      const websiteCode = website && fromWebsite(website.source);
+      const offered = websiteCode && !(mine && sameCode(mine, websiteCode)) ? website : undefined;
       let how: How = 'keep';
-      if (earlier || hasCode)
+      if (earlier || hasCode || offered)
         how = await ask(
           this.setAgent() ? 0 : 1,
           `${problem.title} in ${LANGUAGE[language].label}`,
@@ -889,11 +897,22 @@ class App implements Host {
               ...(hasCode
                 ? [{ label: 'Start again, with the code you have', value: 'keep' as const }]
                 : []),
-              {
-                label: 'Start again, in a new file',
-                description: hasCode ? 'your earlier file is kept' : '',
-                value: 'fresh' as const,
-              },
+              ...(offered
+                ? [
+                    {
+                      label: 'Start from your website attempt',
+                      description: `in a new file · ${ago(Date.parse(offered.editedAt))}`,
+                      value: 'website' as const,
+                    },
+                  ]
+                : []),
+              earlier || hasCode
+                ? {
+                    label: 'Start again, in a new file',
+                    description: hasCode ? 'your earlier file is kept' : '',
+                    value: 'fresh' as const,
+                  }
+                : { label: 'Start from the beginning', value: 'keep' as const },
             ],
             'You have worked on this before',
           ),
@@ -902,7 +921,8 @@ class App implements Host {
       const agent =
         this.setAgent() ??
         (await ask(0, 'Who interviews you?', this.pickInterviewer(['claude', 'codex', 'none'])));
-      return () => this.begin(problem, language, how === 'fresh', agent);
+      const code = how === 'website' ? websiteCode : undefined;
+      return () => this.begin(problem, language, how === 'fresh', agent, code);
     });
     await go?.();
   }
@@ -989,8 +1009,9 @@ class App implements Host {
     language: Language,
     fresh: boolean,
     agent: Interviewer,
+    code?: string,
   ): Promise<void> {
-    const file = await this.solutionFile(problem, language, fresh);
+    const file = await this.solutionFile(problem, language, fresh, code);
     if (file) await this.open({ problem, language, agent, file });
   }
 
@@ -1107,13 +1128,16 @@ class App implements Host {
     problem: BundledProblem,
     language: Language,
     fresh: boolean,
+    /** To start from, always in a new file. */
+    code?: string,
   ): Promise<string | undefined> {
     const { slug } = problem;
+    const makeNew = fresh || code !== undefined;
     const known = this.solutions.current(slug, language);
-    if (known && !fresh) return known;
+    if (known && !makeNew) return known;
     const folder = await this.solutionsFolder();
     if (!folder) return undefined;
-    const unknown = fresh ? null : this.solutions.unknownFile(folder, slug, language);
+    const unknown = makeNew ? null : this.solutions.unknownFile(folder, slug, language);
     if (unknown) {
       const picked = await choose<'use' | 'new'>(
         [
@@ -1132,7 +1156,7 @@ class App implements Host {
         return unknown;
       }
     }
-    return this.solutions.create(folder, slug, language, starterCode(problem, language));
+    return this.solutions.create(folder, slug, language, code ?? starterCode(problem, language));
   }
 
   private async solutionsFolder(): Promise<string | undefined> {
@@ -1213,3 +1237,17 @@ class App implements Host {
 
 const withWhom = (agent: Interviewer) =>
   agent === 'none' ? 'no interviewer' : `with ${AGENTS[agent].label}`;
+
+/** Whether the file already holds this code, as after "Continue here" on the website. */
+function sameCode(file: string, code: string): boolean {
+  const plain = (s: string) =>
+    s
+      .replace(/^\uFEFF/, '')
+      .replace(/\r\n?/g, '\n')
+      .trimEnd();
+  try {
+    return plain(readFileSync(file, 'utf8')) === plain(code);
+  } catch {
+    return false;
+  }
+}

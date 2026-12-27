@@ -117,6 +117,7 @@ It runs tests and the interviewer on the user's machine (`docs/VSCODE.md`), and 
   it dies after 90 unused days, and its owner can revoke it.
 - An account approves an editor by comparing a short code. The short code cannot collect the token; the
   long one never leaves the editor. Both last 10 minutes and work once.
+- It reads the code of its owner's solo attempts, never an interview or a room: the page that connects it says so.
 - It downloads hidden tests, harnesses and interviewer notes, so any account can read those. Reference
   solutions are removed by the contract (`EditorProblem`).
 - Runs it reports are the user's word, like the results marked in the browser; ids are unique per user, so a resend or

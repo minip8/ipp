@@ -262,6 +262,21 @@ describe('problems', () => {
   });
 });
 
+it('offers no website attempt when the site cannot say, instead of failing the start', async () => {
+  answer = () => [200, { attempts: [] }];
+  expect(await window().attempts('two-sum')).toEqual([]);
+  signedIn('ann');
+  for (const status of [404, 401, 503]) {
+    answer = () => no(status, 'no');
+    signedIn('ann');
+    expect(await window().attempts('two-sum')).toEqual([]);
+  }
+  const mine = { language: 'python', source: 'mine', editedAt: new Date().toISOString() };
+  signedIn('ann');
+  answer = () => [200, { attempts: [mine] }];
+  expect(await window().attempts('two-sum')).toEqual([mine]);
+});
+
 it('shows an account only its own list from this machine', async () => {
   signedIn('ann');
   answer = () => [200, { problems: [], progress: [] }];

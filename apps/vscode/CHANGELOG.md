@@ -9,6 +9,7 @@
 - The list of problems opens at once and finds several words together, such as "medium graph". It can be narrowed
   to unsolved ones, a difficulty or a topic, and marks what works offline. Topics are hidden unless you show them.
 - Settings for the language and interviewer to use every time, and a way back while choosing.
+- **Start from your website attempt**: the code you began on the website, in a new file here.
 - **Custom tests**: run your solution on input of your own.
 - Compile errors are marked in the editor, and places in your solution are links.
 - Interviewer style, how often it speaks, and a **time limit**, with a clock in the panel.

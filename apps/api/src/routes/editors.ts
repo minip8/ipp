@@ -8,6 +8,7 @@ import {
   ClaimEditorTokenRequest,
   type ConnectedEditor,
   DecideEditorConnectRequest,
+  type EditorAttempts,
   type EditorConnectInfo,
   type EditorLibrary,
   EditorProblem,
@@ -18,11 +19,20 @@ import {
   type LocalRunDay,
   LocalRunDaysQuery,
   type LocalRunDetail,
+  problemScaffold,
   RecordLocalRunRequest,
   Slug,
   StartEditorConnectRequest,
 } from '@ipp/contracts';
-import { editorTokens, localRuns, padMembers, pads, problems, problemTests } from '@ipp/db';
+import {
+  editorTokens,
+  localRuns,
+  padDocs,
+  padMembers,
+  pads,
+  problems,
+  problemTests,
+} from '@ipp/db';
 import { and, asc, desc, eq, getTableColumns, gt, ne, sql } from '@ipp/db/orm';
 import { Hono } from 'hono';
 import type { Ctx } from '../context';
@@ -44,11 +54,15 @@ import {
   unauthorized,
 } from '../http/errors';
 import { insertPad, padCreateLimit } from '../pads/create';
+import { soloPad } from '../pads/list';
 import { assertLanguageOffered } from '../pads/service';
 import { problemProgress } from '../problems/progress';
 import { INTERVIEW_GUARD_HOURS } from '../quant/guard';
 import { seedWithCode } from '../realtime/collab';
 import { padView, problemSummary } from '../views';
+
+/** Reading a pad's document is work, and what was tried long ago is not looked for. */
+const ATTEMPTS_READ = 5;
 
 const UUID = /^[0-9a-f-]{36}$/i;
 
@@ -175,6 +189,44 @@ export function editorRoutes(ctx: Ctx) {
       version,
       problem: c.req.query('have') === version ? null : problem,
     };
+    return c.json(out);
+  });
+
+  // Only solo attempts: the page that connects an editor says it cannot open interviews.
+  r.get('/ext/problems/:slug/attempts', async (c) => {
+    const { userId } = await requireEditor(c);
+    await readLimit(userId);
+    const slug = c.req.param('slug');
+    if (!Slug.safeParse(slug).success) throw notFound('Problem');
+    const [problem] = await db
+      .select()
+      .from(problems)
+      .where(and(eq(problems.slug, slug), eq(problems.active, true)));
+    if (!problem) throw notFound('Problem');
+    await refuseDuringInterviewOn(userId, slug);
+    const editedAt = sql`coalesce(${padDocs.updatedAt}, ${pads.startedAt})`.mapWith(
+      padDocs.updatedAt,
+    );
+    const recent = await db
+      .select({ id: pads.id, editedAt })
+      .from(pads)
+      .leftJoin(padDocs, eq(padDocs.padId, pads.id))
+      .where(and(eq(pads.ownerId, userId), eq(pads.problemSlug, slug), soloPad(ctx)))
+      .orderBy(desc(editedAt))
+      .limit(ATTEMPTS_READ);
+    const out: EditorAttempts = { attempts: [] };
+    const missing = new Set(problem.languages);
+    for (const pad of recent) {
+      if (missing.size === 0) break;
+      const { code } = await ctx.collab.readTexts(pad.id);
+      for (const language of missing) {
+        const source = code[language];
+        if (!source.trim() || source === problemScaffold(problem, language)) continue;
+        if (Buffer.byteLength(source, 'utf8') > CAPS.sourceBytes) continue;
+        out.attempts.push({ language, source, editedAt: pad.editedAt.toISOString() });
+        missing.delete(language);
+      }
+    }
     return c.json(out);
   });
 

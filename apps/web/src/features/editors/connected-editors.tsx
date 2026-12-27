@@ -28,8 +28,8 @@ export function ConnectedEditors() {
     <div>
       <h2 className="sr-only">Connected editors</h2>
       <p className="text-sm text-fg-muted">
-        Editors that download problems and save your runs to this account. One that is not used for
-        90 days is disconnected.
+        Editors that download problems, read your attempts at them and save your runs to this
+        account. One that is not used for 90 days is disconnected.
       </p>
       <InlineError error={disconnect.error} className="mt-4" />
       <Card className="mt-6">

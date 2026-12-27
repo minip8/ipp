@@ -84,8 +84,8 @@ export function ConnectEditor({ code }: { code: string }) {
         </p>
         <p className="text-sm text-fg-muted">
           It will be able to download problems with their hidden tests, see which problems you have
-          solved, and save the code you run. It cannot open your interviews, your AI key or your
-          settings.
+          solved, read the code of your attempts at them, and save the code you run. It cannot open
+          your interviews, your AI key or your settings.
         </p>
         <p className="text-sm text-fg-muted">
           If you did not start this in your own editor just now, choose Refuse.
