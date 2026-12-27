@@ -75,14 +75,24 @@ export function openWindow(url: string, failed: (why: string) => void): void {
   else openPage(url, failed);
 }
 
-export const findZed = (): string | null =>
+const lookForZed = (): string | null =>
   process.platform === 'win32'
     ? (onPath('zed.exe') ??
       firstOf(join(process.env.LOCALAPPDATA ?? '', 'Programs', 'Zed', 'bin', 'zed.exe')))
     : (onPath('zed', 'zeditor') ??
       firstOf('/usr/local/bin/zed', join(homedir(), '.local/bin/zed')));
 
-/** With the folder it is in, so that Zed uses the window that has it, and the folder's settings. */
+let zedPath: string | null = null;
+/** Looked for once: in WSL the PATH has the folders of Windows, which are slow to search. */
+export function findZed(): string | null {
+  zedPath ??= lookForZed();
+  return zedPath;
+}
+
+/**
+ * With the folder it is in, so that Zed opens that and takes the folder's settings. Not to go to a line: Zed
+ * finds the window that has the file, and in WSL each path costs it another start of `wsl.exe`.
+ */
 export function openInZed(
   zed: string,
   folder: string | null,
@@ -90,6 +100,10 @@ export function openInZed(
   at: { line: number; column: number } | null,
   failed: (why: string) => void,
 ): void {
+  if (at) {
+    run(zed, [`${file}:${at.line}:${at.column}`], failed);
+    return;
+  }
   const inside = folder !== null && file.startsWith(join(folder, sep));
-  run(zed, [...(inside ? [folder] : []), at ? `${file}:${at.line}:${at.column}` : file], failed);
+  run(zed, [...(inside ? [folder] : []), file], failed);
 }
