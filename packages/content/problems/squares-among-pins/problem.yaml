@@ -1,0 +1,18 @@
+slug: squares-among-pins
+title: Squares Among the Pins
+difficulty: medium
+category: dsa
+tags: [geometry, hash-table, counting]
+companies:
+  - { company: hrt, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: countSquares
+      params:
+        - { name: pins, type: { array: { array: int } } }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Hudson River Trading online assessments (count the squares, at any rotation, whose corners are all given points); Quant Blueprint, QuantVault

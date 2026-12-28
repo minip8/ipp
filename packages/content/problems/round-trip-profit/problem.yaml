@@ -1,0 +1,19 @@
+slug: round-trip-profit
+title: Round-Trip Profit
+difficulty: hard
+category: dsa
+tags: [graph, bellman-ford, shortest-path, trading]
+companies:
+  - { company: citadel-securities, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: profitableLoop
+      params:
+        - { name: n, type: int }
+        - { name: offers, type: { array: { array: int } } }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Citadel Securities interviews (find a sequence of currency conversions that ends with more than it started with); PracHub, Quant Blueprint

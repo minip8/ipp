@@ -1,0 +1,19 @@
+slug: squash-insert-patches
+title: Squash Two Insert Patches
+difficulty: medium
+category: dsa
+tags: [two-pointers, merge, array]
+companies:
+  - { company: jane-street, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: squash
+      params:
+        - { name: first, type: { array: { array: int } } }
+        - { name: second, type: { array: { array: int } } }
+      returns: { array: { array: int } }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Jane Street interviews (combine two insertion diffs into one in linear time); PracHub, 1point3acres
