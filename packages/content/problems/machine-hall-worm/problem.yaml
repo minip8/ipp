@@ -1,0 +1,21 @@
+slug: machine-hall-worm
+title: Worm in the Machine Hall
+difficulty: medium
+category: implementation
+tags: [simulation, matrix]
+companies:
+  - { company: openai, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: fewestCrashes
+      params:
+        - { name: hall, type: { array: string } }
+        - { name: spread, type: int }
+        - { name: crash, type: int }
+        - { name: repair, type: int }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in OpenAI interviews (an infection on a grid with recovery, death and one cleared line, in stages); PracHub, Aced, 1point3acres

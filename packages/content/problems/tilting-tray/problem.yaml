@@ -1,0 +1,21 @@
+slug: tilting-tray
+title: Marble on a Tilting Tray
+difficulty: medium
+category: implementation
+tags: [simulation, matrix]
+companies:
+  - { company: hrt, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: restingCell
+      params:
+        - { name: tray, type: { array: string } }
+        - { name: start, type: { array: int } }
+        - { name: tilts, type: { array: { array: int } } }
+        - { name: end, type: int }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Hudson River Trading interviews (a ball in a maze that is tilted at given times); PracHub

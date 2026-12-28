@@ -1,0 +1,19 @@
+slug: first-fully-linked
+title: First Time Fully Linked
+difficulty: medium
+category: dsa
+tags: [graph, union-find, bfs, sorting]
+companies:
+  - { company: google, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: firstLinked
+      params:
+        - { name: n, type: int }
+        - { name: log, type: { array: { array: int } } }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Google interviews (the earliest time a whole group is connected, then with connections that can be removed); LeetCode, PracHub
