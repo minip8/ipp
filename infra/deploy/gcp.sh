@@ -5,8 +5,9 @@
 #   infra/deploy/gcp.sh network        VPC, firewall rules, NAT, static IP (prints the IP for DNS)
 #   infra/deploy/gcp.sh vms            ipp-app (public 80/443) and ipp-judge (no public address)
 #   infra/deploy/gcp.sh push           copy this repository to both VMs (no .env, no build output)
-#   infra/deploy/gcp.sh deploy HOST    update the app VM: copy the repository, then build, migrate,
-#                                      seed and restart there (setup-app.sh). Not the judge VM.
+#   infra/deploy/gcp.sh deploy HOST    update the app VM: copy the repository, then pull the images
+#                                      IPP_IMAGES and IPP_TAG name (or build them there), migrate,
+#                                      seed and restart (setup-app.sh). Not the judge VM.
 #   infra/deploy/gcp.sh ci-identity OWNER/REPO
 #                                      one-time: let that GitHub repository's deploy workflow run
 #                                      `deploy` (docs/DEPLOY.md "Deploying from GitHub")
@@ -28,19 +29,37 @@ MACHINE_JUDGE=${MACHINE_JUDGE:-e2-standard-2}
 IMAGE=(--image-family=ubuntu-2404-lts-amd64 --image-project=ubuntu-os-cloud)
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 
-# Unpacks a tarball of the repository into /opt/ipp-src on one VM. Files are added and replaced;
-# nothing is removed (infra/deploy/.env.prod lives there) except the paths listed in `removed`,
-# when given: one path per line, relative to the repository. Only a regular file or a link at
-# such a path is removed, before unpacking.
+# Unpacks a tarball of the repository into /opt/ipp-src on one VM. Files are added and replaced,
+# never removed.
 push_to() {
-  local vm=$1 tarball=$2 removed=${3:-}
-  gcloud compute scp --quiet --zone "$ZONE" --tunnel-through-iap "$tarball" "$vm:/tmp/ipp.tgz"
-  if [ -n "$removed" ]; then
-    gcloud compute scp --quiet --zone "$ZONE" --tunnel-through-iap "$removed" "$vm:/tmp/ipp-removed.txt"
-  fi
+  local vm=$1 tarball=$2
   gcloud compute ssh "$vm" --quiet --zone "$ZONE" --tunnel-through-iap --command \
-    'sudo mkdir -p /opt/ipp-src && cd /opt/ipp-src && if [ -f /tmp/ipp-removed.txt ]; then while IFS= read -r p; do if [ -f "$p" ] || [ -L "$p" ]; then sudo rm -f -- "$p" && echo "removed $p (no longer in the repository)"; fi; done < /tmp/ipp-removed.txt; rm -f /tmp/ipp-removed.txt; fi && sudo tar -xzf /tmp/ipp.tgz -C /opt/ipp-src && sudo chown -R "$USER" /opt/ipp-src && rm /tmp/ipp.tgz'
+    'sudo mkdir -p /opt/ipp-src && sudo tar -xzf - -C /opt/ipp-src && sudo chown -R "$USER" /opt/ipp-src' < "$tarball"
 }
+
+# What `deploy` runs on the app VM, given the hostname; standard input is the tar `deploy` makes.
+# Unpacks the repository over the last copy (infra/deploy/.env.prod lives there), after taking away
+# the paths in removed.txt: only a regular file or a link at such a path. Then setup-app.sh.
+#
+# All in one connection, because each takes about ten seconds to open.
+# shellcheck disable=SC2016 # expanded on the VM
+ON_APP_VM='
+set -euo pipefail
+in=$(mktemp -d)
+trap "rm -rf $in" EXIT
+tar -xf - -C "$in"
+sudo mkdir -p /opt/ipp-src
+cd /opt/ipp-src
+while IFS= read -r p; do
+  if [ -f "$p" ] || [ -L "$p" ]; then sudo rm -f -- "$p"; echo "removed $p (no longer in the repository)"; fi
+done < "$in/removed.txt"
+sudo tar -xzf "$in/ipp.tgz" -C /opt/ipp-src
+sudo chown -R "$USER" /opt/ipp-src
+. "$in/images.env"
+export IPP_IMAGES IPP_TAG IPP_REGISTRY_USER
+# This output may be a CI log, so without the Redis URL for the judge.
+IPP_NO_SECRET_OUTPUT=1 infra/deploy/setup-app.sh "$1" < "$in/registry-password"
+'
 
 # Every path this commit's history once had and the commit no longer has, one per line: what a
 # copy unpacked over an older one still holds and should not. Never an env file, and nothing that
@@ -101,6 +120,7 @@ case "${1:-}" in
     fi
     echo "Deploying $(git -C "$ROOT" log -1 --format='%h %s') to $APP ($host)"
     tmp=$(mktemp -d)
+    trap 'rm -rf "$tmp"' EXIT
     git -C "$ROOT" archive --format=tar.gz -o "$tmp/ipp.tgz" HEAD
     # The VM's copy is unpacked over the last one, so a file deleted from the repository would
     # stay there and still be built: a deleted page stays a route, and one that imports something
@@ -109,12 +129,15 @@ case "${1:-}" in
       echo "warning: shallow clone; files deleted before its history began stay on the VM." >&2
     fi
     removed_paths > "$tmp/removed.txt"
-    push_to "$APP" "$tmp/ipp.tgz" "$tmp/removed.txt"
-    rm -rf "$tmp"
-    # IPP_NO_SECRET_OUTPUT: setup-app.sh does not print the judge's Redis URL (this output may be a CI log).
-    gcloud compute ssh "$APP" --quiet --zone "$ZONE" --tunnel-through-iap \
-      --ssh-flag=-o --ssh-flag=ServerAliveInterval=30 --command \
-      "cd /opt/ipp-src && IPP_NO_SECRET_OUTPUT=1 infra/deploy/setup-app.sh '$host'"
+    # The images to pull (setup-app.sh); with none named the VM builds them. The password goes in a
+    # file, never on a command line.
+    printf '%s=%q\n' IPP_IMAGES "${IPP_IMAGES:-}" IPP_TAG "${IPP_TAG:-}" \
+      IPP_REGISTRY_USER "${IPP_REGISTRY_USER:-}" > "$tmp/images.env"
+    (umask 077 && printf '%s' "${IPP_REGISTRY_PASSWORD:-}" > "$tmp/registry-password")
+    tar -C "$tmp" -cf - ipp.tgz removed.txt images.env registry-password \
+      | gcloud compute ssh "$APP" --quiet --zone "$ZONE" --tunnel-through-iap \
+        --ssh-flag=-o --ssh-flag=ServerAliveInterval=30 --command \
+        "bash -c $(printf '%q' "$ON_APP_VM") deploy '$host'"
     ;;
   ci-identity)
     repo=${2:?usage: gcp.sh ci-identity <owner/repo>}
@@ -204,5 +227,5 @@ EOF
     gcloud compute addresses delete ipp-app-ip --region "$REGION" --quiet
     gcloud compute networks delete "$NET" --quiet
     ;;
-  *) sed -n '2,18p' "$0"; exit 1 ;;
+  *) sed -n '2,19p' "$0"; exit 1 ;;
 esac

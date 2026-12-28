@@ -21,6 +21,9 @@ const env = Env.parse(process.env);
 const config: NextConfig = {
   reactStrictMode: true,
   distDir: process.env.NEXT_DIST_DIR ?? '.next',
+  // For the image (infra/deploy/Dockerfile): only the files the server loads. `next start` cannot run it.
+  output: process.env.NEXT_STANDALONE ? 'standalone' : undefined,
+  outputFileTracingRoot: join(import.meta.dirname, '..', '..'),
   transpilePackages: ['@ipp/contracts'],
   env: { NEXT_PUBLIC_WS_URL: env.NEXT_PUBLIC_WS_URL },
   poweredByHeader: false,

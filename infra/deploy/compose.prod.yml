@@ -3,8 +3,7 @@
 #
 #   cd infra/deploy && cp env.prod.example .env.prod   # fill it in
 #   docker compose --env-file .env.prod -f compose.prod.yml build
-#   docker compose --env-file .env.prod -f compose.prod.yml run --rm tools pnpm db:migrate
-#   docker compose --env-file .env.prod -f compose.prod.yml run --rm tools pnpm db:seed
+#   docker compose --env-file .env.prod -f compose.prod.yml run --rm tools
 #   docker compose --env-file .env.prod -f compose.prod.yml up -d
 name: ipp-prod
 
@@ -60,6 +59,7 @@ services:
       args:
         API_INTERNAL_URL: http://172.28.0.4:4000
         NEXT_PUBLIC_WS_URL: wss://${SITE_HOST}
+    image: ipp-web:prod
     restart: unless-stopped
     environment:
       # For the address of the image in link previews.
@@ -75,6 +75,8 @@ services:
       target: api
     image: ipp-api:prod
     restart: unless-stopped
+    # It saves the open documents as it stops, and gives up by itself after 15 s.
+    stop_grace_period: 20s
     environment:
       <<: *app-env
       LSP_SOCKET: /run/ipp-lsp/lsp.sock
@@ -93,6 +95,7 @@ services:
       context: ../..
       dockerfile: infra/deploy/Dockerfile
       target: lsp
+    image: ipp-lsp:prod
     restart: unless-stopped
     init: true
     user: "0:1000"
@@ -106,14 +109,14 @@ services:
     cap_drop: [ALL]
     cap_add: [SETUID, SETGID, KILL]
     security_opt: ["no-new-privileges:true"]
-    # The host has 8 GB for everything, and builds the images too: this goes first when it runs out.
+    # The host has 8 GB for everything: this goes first when it runs out.
     mem_limit: 2g
     memswap_limit: 2g
     oom_score_adj: 800
     cpus: 1.0
     pids_limit: 512
 
-  # One-off commands (migrations, seeding) in the API image, without the API's fixed address.
+  # Migrates and seeds, in the API image but without the API's fixed address.
   tools:
     image: ipp-api:prod
     profiles: [tools]
@@ -121,7 +124,11 @@ services:
     networks: [app]
     depends_on:
       postgres: { condition: service_healthy }
-    command: ["pnpm", "db:migrate"]
+    working_dir: /app/packages/db
+    command:
+      - sh
+      - -c
+      - node --import tsx src/cli/migrate.ts && exec node --import tsx src/cli/seed.ts
 
   postgres:
     image: postgres:17-alpine
