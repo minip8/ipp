@@ -1,0 +1,21 @@
+slug: multi-key-limiter
+title: Limits on Several Keys at Once
+difficulty: medium
+category: implementation
+tags: [design, queue, hash-table]
+companies:
+  - { company: roblox, round: interview, match: reported }
+signature:
+  className: MultiLimiter
+  kind: design
+  ctorParams:
+    - { name: limits, type: { array: { array: int } } }
+  methods:
+    - name: allow
+      params:
+        - { name: time, type: int }
+        - { name: keys, type: { array: int } }
+      returns: bool
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Roblox interviews (rate limits on several request fields at once); FastPrep, PracHub

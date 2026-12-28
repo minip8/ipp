@@ -1,0 +1,20 @@
+slug: courier-pay
+title: Courier Pay
+difficulty: medium
+category: implementation
+tags: [simulation, sorting, sweep-line, intervals]
+companies:
+  - { company: doordash, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: totalPay
+      params:
+        - { name: orders, type: { array: { array: int } } }
+        - { name: busy, type: { array: { array: int } } }
+        - { name: rate, type: int }
+      returns: long
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in DoorDash interviews (a courier's pay from order events, with peak hours and waiting time); LeetCode, 1point3acres, FastPrep, PracHub

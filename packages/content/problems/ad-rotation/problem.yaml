@@ -1,0 +1,22 @@
+slug: ad-rotation
+title: Ad Rotation
+difficulty: medium
+category: data-structure
+tags: [design, heap]
+companies:
+  - { company: google, round: interview, match: reported }
+signature:
+  className: AdRotation
+  kind: design
+  methods:
+    - name: add
+      params:
+        - { name: adId, type: int }
+        - { name: score, type: int }
+      returns: void
+    - name: next
+      params: []
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Google interviews (serve the best-scoring ad, never the same one twice in a row); PracHub, LeetCode

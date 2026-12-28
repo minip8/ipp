@@ -1,0 +1,23 @@
+slug: template-expansion
+title: Nested Template Expansion
+difficulty: medium
+category: implementation
+tags: [string, parsing, hash-table, dfs, memoization]
+companies:
+  - { company: google, round: interview, match: reported }
+signature:
+  className: Templates
+  kind: design
+  methods:
+    - name: set
+      params:
+        - { name: name, type: string }
+        - { name: value, type: string }
+      returns: void
+    - name: expand
+      params:
+        - { name: text, type: string }
+      returns: string
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Google interviews (a variable store whose values refer to other variables); PracHub

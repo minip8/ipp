@@ -1,0 +1,18 @@
+slug: rental-fleet
+title: Smallest Rental Fleet
+difficulty: medium
+category: dsa
+tags: [heap, intervals, sorting]
+companies:
+  - { company: google, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: assignCars
+      params:
+        - { name: rentals, type: { array: { array: int } } }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Google interviews (fewest rental cars, with the car each booking gets); PracHub, FastPrep, Hello Interview
