@@ -1,0 +1,39 @@
+slug: shared-render-hours
+title: Shared Render Hours
+difficulty: medium
+category: implementation
+tags: [design, simulation, queue]
+companies:
+  - { company: jump, round: oa, match: reported }
+signature:
+  className: RenderHours
+  kind: design
+  ctorParams:
+    - { name: teams, type: int }
+  methods:
+    - name: request
+      params:
+        - { name: id, type: int }
+        - { name: team, type: int }
+        - { name: hours, type: int }
+      returns: bool
+    - name: giveBack
+      params:
+        - { name: team, type: int }
+        - { name: hours, type: int }
+      returns: bool
+    - name: settle
+      params:
+        - { name: price, type: int }
+      returns: { array: { array: long } }
+    - name: lots
+      params:
+        - { name: team, type: int }
+      returns: { array: { array: int } }
+    - name: average
+      params:
+        - { name: team, type: int }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Jump Trading online assessments (teams share a storage pool, and capacity keeps the price it was bought at); PracHub

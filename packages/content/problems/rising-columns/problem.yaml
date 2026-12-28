@@ -1,0 +1,19 @@
+slug: rising-columns
+title: Rising Columns
+difficulty: medium
+category: implementation
+tags: [simulation, hash-table, matrix]
+companies:
+  - { company: jane-street, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: firstLine
+      params:
+        - { name: k, type: int }
+        - { name: moves, type: { array: int } }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Jane Street interviews (connect-k where a new piece enters at the bottom and lifts its column); PracHub, QuantVault, Taro

@@ -1,0 +1,19 @@
+slug: turncoat-tiles
+title: Turncoat Tiles
+difficulty: medium
+category: implementation
+tags: [simulation, matrix]
+companies:
+  - { company: hrt, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: countTiles
+      params:
+        - { name: n, type: int }
+        - { name: moves, type: { array: { array: int } } }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Hudson River Trading online assessments (simulate Reversi moves and count both colours); PracHub, Quant Blueprint, QuantVault

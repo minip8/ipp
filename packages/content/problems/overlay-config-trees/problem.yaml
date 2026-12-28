@@ -1,0 +1,20 @@
+slug: overlay-config-trees
+title: Overlay Two Config Trees
+difficulty: medium
+category: implementation
+tags: [dfs, hash-table, stack]
+companies:
+  - { company: hrt, round: oa, match: reported }
+  - { company: linkedin, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: overlay
+      params:
+        - { name: base, type: { array: { array: int } } }
+        - { name: patch, type: { array: { array: int } } }
+      returns: { array: { array: int } }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Hudson River Trading online assessments and LinkedIn interviews (merge two trees whose nodes have a key, a value and ordered children); PracHub, FastPrep, Quant Blueprint

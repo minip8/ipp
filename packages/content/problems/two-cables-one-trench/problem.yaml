@@ -1,0 +1,22 @@
+slug: two-cables-one-trench
+title: Two Cables, One Trench
+difficulty: medium
+category: dsa
+tags: [graph, bfs, shortest-path]
+companies:
+  - { company: google, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: fewestStreets
+      params:
+        - { name: n, type: int }
+        - { name: streets, type: { array: { array: int } } }
+        - { name: a, type: int }
+        - { name: b, type: int }
+        - { name: hub, type: int }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Google interviews (two people travel to one place and pay once for the roads they share); LeetCode, FastPrep, Glassdoor

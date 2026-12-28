@@ -1,0 +1,33 @@
+slug: expiring-cache
+title: Small Cache with Lifetimes
+difficulty: medium
+category: data-structure
+tags: [design, hash-table, linked-list, heap]
+companies:
+  - { company: netflix, round: interview, match: reported }
+  - { company: linkedin, round: interview, match: similar }
+signature:
+  className: ExpiringCache
+  kind: design
+  ctorParams:
+    - { name: capacity, type: int }
+  methods:
+    - name: set
+      params:
+        - { name: time, type: int }
+        - { name: key, type: int }
+        - { name: value, type: int }
+        - { name: ttl, type: int }
+      returns: int
+    - name: get
+      params:
+        - { name: time, type: int }
+        - { name: key, type: int }
+      returns: int
+    - name: size
+      params:
+        - { name: time, type: int }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Netflix interviews (a cache with a lifetime per entry and a size limit) and LinkedIn interviews (a recency cache with expiry); 1point3acres, Exponent, FastPrep, PracHub, LeetCode

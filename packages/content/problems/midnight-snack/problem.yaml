@@ -1,0 +1,22 @@
+slug: midnight-snack
+title: Midnight Snack
+difficulty: medium
+category: implementation
+tags: [simulation, math]
+companies:
+  - { company: hrt, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: arrivals
+      params:
+        - { name: children, type: { array: int } }
+        - { name: parent, type: int }
+        - { name: turns, type: { array: int } }
+        - { name: kitchen, type: int }
+        - { name: seconds, type: int }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Hudson River Trading interviews (players on a line who freeze while a walking watcher faces them); PracHub, 1point3acres

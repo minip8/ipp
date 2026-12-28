@@ -1,0 +1,18 @@
+slug: radar-dodge
+title: Keep Away from the Radar
+difficulty: medium
+category: dsa
+tags: [bfs, graph, matrix, binary-search, heap]
+companies:
+  - { company: google, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: safestRoute
+      params:
+        - { name: sea, type: { array: string } }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Google interviews (a grid path that stays as far as possible from a cat); LeetCode, PracHub

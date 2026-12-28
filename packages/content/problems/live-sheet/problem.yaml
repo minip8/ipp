@@ -1,0 +1,29 @@
+slug: live-sheet
+title: Spreadsheet with Fast Reads
+difficulty: hard
+category: implementation
+tags: [design, graph, topological-sort, dfs, hash-table]
+companies:
+  - { company: openai, round: interview, match: reported }
+  - { company: jane-street, round: interview, match: reported }
+signature:
+  className: Sheet
+  kind: design
+  methods:
+    - name: setNumber
+      params:
+        - { name: cell, type: string }
+        - { name: value, type: int }
+      returns: void
+    - name: setFormula
+      params:
+        - { name: cell, type: string }
+        - { name: terms, type: { array: string } }
+      returns: bool
+    - name: get
+      params:
+        - { name: cell, type: string }
+      returns: long
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in OpenAI interviews (a spreadsheet with formulas, constant-time reads and circular references) and Jane Street interviews (a spreadsheet library with get, set and formulas); Hello Interview, igotanoffer, Glassdoor

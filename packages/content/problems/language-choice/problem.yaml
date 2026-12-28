@@ -1,0 +1,19 @@
+slug: language-choice
+title: Which Languages to Offer
+difficulty: medium
+category: implementation
+tags: [parsing, string, sorting, hash-table]
+companies:
+  - { company: stripe, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: rankLanguages
+      params:
+        - { name: wishes, type: string }
+        - { name: supported, type: { array: string } }
+      returns: { array: string }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Stripe interviews (matching a client's language header with the supported languages, in four parts); 1point3acres, GitHub

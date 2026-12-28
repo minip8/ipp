@@ -1,0 +1,18 @@
+slug: base-four-zeros-and-ones
+title: Zeros and Ones in Base Four
+difficulty: medium
+category: dsa
+tags: [math, bit-manipulation]
+companies:
+  - { company: hrt, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: countBelow
+      params:
+        - { name: limits, type: { array: long } }
+      returns: { array: long }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Hudson River Trading online assessments (count the numbers below n whose base-4 digits are only 0 and 1); PracHub, Quant Blueprint, QuantVault

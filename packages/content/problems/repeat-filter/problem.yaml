@@ -1,0 +1,25 @@
+slug: repeat-filter
+title: Drop Every Repeated Alert
+difficulty: hard
+category: implementation
+tags: [design, hash-table, heap, ordered-set, sliding-window]
+companies:
+  - { company: google, round: interview, match: reported }
+signature:
+  className: RepeatFilter
+  kind: design
+  ctorParams:
+    - { name: window, type: int }
+    - { name: delay, type: int }
+  methods:
+    - name: receive
+      params:
+        - { name: time, type: int }
+        - { name: text, type: string }
+      returns: { array: string }
+    - name: close
+      params: []
+      returns: { array: string }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Google interviews (a log de-duplicator that drops every copy, with late messages); LeetCode, PracHub
