@@ -41,5 +41,6 @@ to leak. `next` is a compare-and-swap on `current`. A stage's pad is deleted onl
 
 They use the real Postgres and Redis and create their own database (`API_TEST_DATABASE_URL`, default
 `ipp_test`; `API_TEST_REDIS_URL`, default DB 15), which setup **truncates**: two runs at once need
-different URLs, and never point them at the dev database `ipp`.
+different URLs, and never point them at the dev database `ipp`. Files run in four processes: the others
+use `ipp_test_w2` to `_w4` and the three Redis databases below (`test/helpers/env.ts`).
 `quant-round-real.test.ts` runs the real interviewer with only the model scripted.
