@@ -1,0 +1,19 @@
+slug: drone-distances
+title: Drones by Distance
+difficulty: medium
+category: dsa
+tags: [matrix, dynamic-programming]
+companies:
+  - { company: uber, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: findDrones
+      params:
+        - { name: grid, type: { array: string } }
+        - { name: query, type: { array: int } }
+      returns: { list: { list: int } }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Uber interviews (find the robots whose four distances to a blocker match); LeetCode, 1point3acres, PracHub, FastPrep

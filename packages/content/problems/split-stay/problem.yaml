@@ -1,0 +1,20 @@
+slug: split-stay
+title: Split Stay
+difficulty: medium
+category: implementation
+tags: [array, hash-table, intervals]
+companies:
+  - { company: airbnb, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: splitStays
+      params:
+        - { name: freeNights, type: { array: { array: int } } }
+        - { name: first, type: int }
+        - { name: last, type: int }
+      returns: { list: { list: int } }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Airbnb interviews (cover one trip with two listings); PracHub, Hello Interview, 1point3acres

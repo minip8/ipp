@@ -1,0 +1,20 @@
+slug: follow-the-links
+title: Change Directory Through Links
+difficulty: medium
+category: implementation
+tags: [string, parsing, stack, hash-table]
+companies:
+  - { company: openai, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: changeDirectory
+      params:
+        - { name: current, type: string }
+        - { name: target, type: string }
+        - { name: links, type: { array: { array: string } } }
+      returns: string
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in OpenAI interviews (resolve a cd command, then with symbolic links); Hello Interview, 1point3acres

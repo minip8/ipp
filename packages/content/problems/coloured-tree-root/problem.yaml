@@ -1,0 +1,19 @@
+slug: coloured-tree-root
+title: Rooting a Coloured Tree
+difficulty: medium
+category: dsa
+tags: [graph, dfs]
+companies:
+  - { company: google, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: findRoot
+      params:
+        - { name: colours, type: { array: int } }
+        - { name: edges, type: { array: { array: int } } }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Google interviews (choose a root that makes an undirected tree a binary tree whose level colours cycle); PracHub, LeetCode
