@@ -1,14 +1,15 @@
 # Checks every push and pull request; a push to main that passes is deployed to the app VM.
 #
-# The deploy job runs `infra/deploy/gcp.sh deploy`: it copies this commit to the app VM over an
-# IAP SSH tunnel and runs setup-app.sh there (build, migrate, seed, restart). The judge VM is not
-# touched; update it by hand (docs/DEPLOY.md "Updating") when crates/, apps/judge or
-# infra/sandbox change.
+# On main the images are built here, beside the checks, and pushed to ghcr.io/<owner>/<repo>-api,
+# -web and -lsp under the commit's hash. The deploy job runs `infra/deploy/gcp.sh deploy`: it copies
+# this commit to the app VM over an IAP SSH tunnel and runs setup-app.sh there (pull, migrate, seed,
+# restart). The judge VM is not touched; update it by hand (docs/DEPLOY.md "Updating") when crates/,
+# apps/judge or infra/sandbox change.
 #
 # Authentication is Workload Identity Federation: no key is stored in the repository. One-time
 # setup: `infra/deploy/gcp.sh ci-identity <owner/repo>`, then set the variables it prints
 # (docs/DEPLOY.md "Deploying from GitHub"). Until GCP_WORKLOAD_IDENTITY_PROVIDER is set the
-# deploy job is skipped.
+# images and deploy jobs are skipped.
 #
 #   variables  GCP_PROJECT_ID                  project of the VMs
 #              GCP_WORKLOAD_IDENTITY_PROVIDER  the provider's full resource name
@@ -26,11 +27,40 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request stops the checks of the last one. Runs on main are never stopped.
+concurrency:
+  group: deploy-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
-  check:
-    name: typecheck, lint, tests
+  static:
+    name: typecheck, lint
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: pnpm lint
+      - run: pnpm typecheck
+
+  # `--only` in both: turbo would typecheck first, which the job above does.
+  test:
+    name: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      # The extension and what it runs on have their own workflow (vscode.yml): the website does not
+      # depend on them.
+      - run: >-
+          pnpm exec turbo run test --only --filter=!@ipp/api --filter=!@ipp/db
+          --filter=!interview-plus-plus-vscode --filter=!@ipp/practice
+
+  test-stores:
+    name: tests with Postgres and Redis
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     services:
       # Same images and credentials as docker-compose.yml; the tests create their own databases.
       postgres:
@@ -41,40 +71,69 @@ jobs:
           POSTGRES_DB: ipp
         ports: ["5432:5432"]
         options: >-
-          --health-cmd "pg_isready -U ipp" --health-interval 5s --health-timeout 5s --health-retries 10
+          --health-cmd "pg_isready -U ipp" --health-interval 2s --health-timeout 5s --health-retries 20
       redis:
         image: redis:8-alpine
         ports: ["6379:6379"]
         options: >-
-          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 10
+          --health-cmd "redis-cli ping" --health-interval 2s --health-timeout 5s --health-retries 20
     steps:
       - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm typecheck
-      - run: pnpm lint
-      # The extension and what it runs on have their own workflow (vscode.yml): the website does not
-      # depend on them.
-      - run: pnpm test --filter=!interview-plus-plus-vscode --filter=!@ipp/practice
+      - uses: ./.github/actions/setup
+      - run: pnpm exec turbo run test --only --filter=@ipp/api --filter=@ipp/db
 
-  deploy:
-    name: deploy the app VM
-    needs: check
+  images:
+    name: ${{ matrix.target }} image
     if: >-
       github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
       && vars.GCP_WORKLOAD_IDENTITY_PROVIDER != ''
     runs-on: ubuntu-latest
-    timeout-minutes: 45
-    # One deploy at a time, in order; a running deploy is never cancelled half way.
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        target: [api, web, lsp]
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}-${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: infra/deploy/Dockerfile
+          target: ${{ matrix.target }}
+          # API_INTERNAL_URL is the API's address in compose.prod.yml. Only `web` reads these.
+          build-args: |
+            API_INTERNAL_URL=http://172.28.0.4:4000
+            NEXT_PUBLIC_WS_URL=wss://${{ vars.IPP_SITE_HOST }}
+          push: true
+          tags: ${{ env.IMAGE }}:${{ github.sha }}
+          # Without this an unchanged image gets a new digest, and its container a restart.
+          provenance: false
+          cache-from: type=registry,ref=${{ env.IMAGE }}:buildcache
+          cache-to: type=registry,ref=${{ env.IMAGE }}:buildcache,mode=max
+
+  deploy:
+    name: deploy the app VM
+    needs: [static, test, test-stores, images]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # One deploy at a time; a running deploy is never cancelled half way.
     concurrency:
       group: deploy-app
       cancel-in-progress: false
     permissions:
       contents: read
+      packages: read
+      actions: read
       id-token: write # the OIDC token Workload Identity Federation exchanges
     steps:
       # The whole history: gcp.sh lists the files it ever deleted, to remove them from the VM.
@@ -87,8 +146,28 @@ jobs:
           workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
       - uses: google-github-actions/setup-gcloud@v3
+      # Of two merges close together the later may be ready first, and this one would undo it.
+      # Re-running an old run's deploy job by hand does go back to it.
+      - name: Is a newer commit live already?
+        id: newer
+        if: github.run_attempt == 1
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          live=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/deploy.yml/runs?branch=main&status=success&per_page=20" \
+            --jq '[.workflow_runs[] | select(.event != "pull_request") | .run_number] | max // 0')
+          if [ "$live" -gt "$GITHUB_RUN_NUMBER" ]; then
+            echo "::notice::Not deployed: run $live, of a newer commit, was already."
+            echo "live=true" >> "$GITHUB_OUTPUT"
+          fi
       - name: Copy this commit to the app VM and run setup-app.sh there
+        if: steps.newer.outputs.live != 'true'
         env:
           CLOUDSDK_COMPUTE_ZONE: ${{ vars.IPP_ZONE }}
           IPP_SITE_HOST: ${{ vars.IPP_SITE_HOST }}
+          IPP_IMAGES: ghcr.io/${{ github.repository }}
+          IPP_TAG: ${{ github.sha }}
+          # Good for this job only.
+          IPP_REGISTRY_USER: ${{ github.actor }}
+          IPP_REGISTRY_PASSWORD: ${{ github.token }}
         run: infra/deploy/gcp.sh deploy "$IPP_SITE_HOST"

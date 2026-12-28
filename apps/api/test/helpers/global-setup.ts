@@ -12,16 +12,20 @@ import {
   runMigrations,
 } from '@ipp/db';
 import { sql } from '@ipp/db/orm';
-import { TEST_DATABASE_URL } from './env';
+import { databaseUrlOf, WORKERS } from './env';
 import { QUIZ_FIXTURE, QUIZ_TOPIC } from './fixtures';
 
 const require = createRequire(import.meta.url);
 const fixturesDir = join(dirname(require.resolve('@ipp/contracts/fixtures/problem-two-sum.json')));
 
 export default async function setup() {
-  await ensureDatabase(TEST_DATABASE_URL);
-  await runMigrations(TEST_DATABASE_URL);
-  const h = createDb(TEST_DATABASE_URL, { max: 1 });
+  await Promise.all(Array.from({ length: WORKERS }, (_, i) => prepare(databaseUrlOf(i + 1))));
+}
+
+async function prepare(url: string) {
+  await ensureDatabase(url);
+  await runMigrations(url);
+  const h = createDb(url, { max: 1 });
   try {
     await h.db.execute(
       sql`truncate "user", problems, problem_tests, quiz_topics, quiz_questions cascade`,

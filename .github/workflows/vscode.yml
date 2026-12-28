@@ -33,44 +33,47 @@ permissions:
 
 jobs:
   test:
-    name: ${{ matrix.os }}
+    name: ${{ matrix.part }} on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
+        part: [tests, in VS Code, reference solutions]
     defaults:
       run:
         shell: bash
     steps:
       - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: pnpm
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 25
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup
+
       # packages/practice/test/agents.test.ts looks at what these really send; it needs no login.
-      - run: npm install -g @anthropic-ai/claude-code @openai/codex
-      - run: pnpm --filter interview-plus-plus-vscode run package
+      - if: matrix.part != 'reference solutions'
+        run: npm install -g @anthropic-ai/claude-code @openai/codex
+      - if: matrix.part != 'reference solutions'
+        run: pnpm --filter interview-plus-plus-vscode run package
+
       # One file at a time: they measure time, and these machines are small.
-      - run: pnpm --filter interview-plus-plus-vscode --filter @ipp/practice --workspace-concurrency=1 exec vitest run --testTimeout=120000 --no-file-parallelism
-      - run: ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} pnpm --filter interview-plus-plus-vscode test-in-vscode
+      - if: matrix.part == 'tests'
+        run: pnpm --filter interview-plus-plus-vscode --filter @ipp/practice --workspace-concurrency=1 exec vitest run --testTimeout=120000 --no-file-parallelism
+
+      - if: matrix.part == 'in VS Code'
+        run: ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} pnpm --filter interview-plus-plus-vscode test-in-vscode
       # For release-extension.yml, which publishes what was tested.
-      - if: runner.os == 'Linux'
+      - if: matrix.part == 'in VS Code' && runner.os == 'Linux'
         uses: actions/upload-artifact@v7
         with:
           name: extension
           path: apps/vscode/interview-plus-plus.vsix
           if-no-files-found: error
           retention-days: 7
-      - name: reference solutions
-        if: success() || failure()
+
+      - if: matrix.part == 'reference solutions'
         run: |
           cd packages/practice
           status=0

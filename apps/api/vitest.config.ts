@@ -1,11 +1,11 @@
 import { defineConfig } from 'vitest/config';
+import { WORKERS } from './test/helpers/env';
 
 export default defineConfig({
   test: {
     globalSetup: ['./test/helpers/global-setup.ts'],
-    fileParallelism: false,
     pool: 'forks',
-    poolOptions: { forks: { singleFork: true } },
+    poolOptions: { forks: { minForks: 1, maxForks: WORKERS } },
     testTimeout: 30_000,
     hookTimeout: 60_000,
   },

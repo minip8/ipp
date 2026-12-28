@@ -73,7 +73,7 @@ Use `gcp.sh unlock` temporarily when the judge VM needs the internet (rebuilding
    - For local development add `http://localhost:3000` and
      `http://localhost:3000/api/auth/callback/google`.
 3. Put the client ID and secret in `.env.prod` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`
-   and re-run `setup-app.sh`. The button appears when both are set.
+   and restart ("Updating"). The button appears when both are set.
 
 A Google sign-in whose email already has a password account is refused rather than merged
 (emails are not verified, so merging would let someone pre-register another person's address).
@@ -88,7 +88,7 @@ Without this there is no "Forgot password?", and someone who forgets their passw
 2. Add your sending domain there and create the DNS records it asks for (SPF and DKIM). Mail from a
    domain that is not verified is refused or lands in spam.
 3. Create an API key that may only send.
-4. Put these in `.env.prod` and re-run `setup-app.sh`:
+4. Put these in `.env.prod` and restart ("Updating"):
 
    ```sh
    MAIL_API_KEY=<the key>
@@ -126,6 +126,17 @@ REAL_API=1 REAL_BASE_URL=https://interview.example.com pnpm --filter @ipp/web ex
 infra/deploy/gcp.sh deploy <hostname>   # app host: copy the checked-out commit, build, migrate, seed, restart
 ```
 
+This builds the images on the app host, which takes it ten minutes and slows the site. GitHub deploys
+faster because it builds them itself ("Deploying from GitHub"). To send a commit it has built, name
+the images: `IPP_IMAGES=ghcr.io/<owner>/<repo> IPP_TAG=<full commit hash>`, and while the packages are
+private `IPP_REGISTRY_USER` and `IPP_REGISTRY_PASSWORD` (a token that may read packages).
+
+After a change to `.env.prod` alone, nothing needs building:
+
+```sh
+cd /opt/ipp-src/infra/deploy && sudo docker compose --env-file .env.prod -f compose.prod.yml up -d
+```
+
 `deploy` ships the commit that is checked out (`git archive HEAD`), not the working tree, and
 does not touch the judge host. Update that by hand when `crates/`, `apps/judge` or
 `infra/sandbox` change:
@@ -148,8 +159,15 @@ there.
 ## Deploying from GitHub
 
 `.github/workflows/deploy.yml` runs the checks (typecheck, lint, tests) on every push and pull
-request, and on a push to `main` that passes runs `gcp.sh deploy` against the app host. It signs
-in with Workload Identity Federation, so the repository holds no key.
+request. On a push to `main` it also builds the three images beside the checks and pushes them to
+`ghcr.io/<owner>/<repo>-api`, `-web` and `-lsp`, tagged with the commit's hash; when everything has
+passed it runs `gcp.sh deploy` against the app host, which only pulls them. It signs in to Google
+with Workload Identity Federation and to the registry with the job's own token, so the repository
+holds no key and the host keeps none.
+
+Of two merges close together, the one that is ready last does not undo a newer one that is live
+already. **To roll back**, re-run the deploy job of an older run (Actions > deploy > the run > deploy
+the app VM > Re-run). The database is not rolled back: migrations only go forward.
 
 One-time setup, from a machine where `gcloud` is signed in as a project owner and its
 project/zone are the ones the VMs are in:
