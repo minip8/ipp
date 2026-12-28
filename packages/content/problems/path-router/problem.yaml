@@ -1,0 +1,23 @@
+slug: path-router
+title: Routes with Placeholders
+difficulty: medium
+category: implementation
+tags: [design, trie, backtracking, string, parsing]
+companies:
+  - { company: google, round: interview, match: reported }
+signature:
+  className: Router
+  kind: design
+  methods:
+    - name: add
+      params:
+        - { name: pattern, type: string }
+        - { name: handler, type: string }
+      returns: bool
+    - name: find
+      params:
+        - { name: path, type: string }
+      returns: { array: string }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Google interviews (register and look up URL patterns with named parameters); PracHub

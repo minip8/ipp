@@ -1,0 +1,36 @@
+slug: batched-undo
+title: Undo for a Drawing Canvas
+difficulty: medium
+category: implementation
+tags: [design, stack, hash-table]
+companies:
+  - { company: figma, round: interview, match: reported }
+signature:
+  className: Canvas
+  kind: design
+  methods:
+    - name: apply
+      params:
+        - { name: layer, type: string }
+        - { name: property, type: string }
+        - { name: value, type: int }
+      returns: void
+    - name: commit
+      params: []
+      returns: bool
+    - name: undo
+      params: []
+      returns: bool
+    - name: redo
+      params: []
+      returns: bool
+    - name: describe
+      params:
+        - { name: layer, type: string }
+      returns: { array: string }
+    - name: layerCount
+      params: []
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Figma interviews (layer properties with undo, batches and redo); 1point3acres, PracHub

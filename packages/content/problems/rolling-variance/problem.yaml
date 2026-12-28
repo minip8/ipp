@@ -1,0 +1,21 @@
+slug: rolling-variance
+title: Rolling Mean and Spread
+difficulty: medium
+category: implementation
+tags: [design, sliding-window, queue, math]
+companies:
+  - { company: citadel-securities, round: interview, match: reported }
+  - { company: jump, round: interview, match: similar }
+signature:
+  className: RollingStats
+  kind: design
+  ctorParams:
+    - { name: window, type: int }
+  methods:
+    - name: add
+      params:
+        - { name: value, type: int }
+      returns: { array: long }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Citadel Securities interviews (mean and variance of the last values of a stream in constant time) and Jump Trading interviews (the mean only); QuantBlueprint, QuantVault, PracHub

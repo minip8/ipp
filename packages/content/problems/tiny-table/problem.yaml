@@ -1,0 +1,28 @@
+slug: tiny-table
+title: A Table in Memory
+difficulty: medium
+category: implementation
+tags: [design, hash-table, sorting]
+companies:
+  - { company: openai, round: interview, match: reported }
+signature:
+  className: Table
+  kind: design
+  ctorParams:
+    - { name: columns, type: { array: string } }
+  methods:
+    - name: set
+      params:
+        - { name: row, type: int }
+        - { name: column, type: string }
+        - { name: value, type: string }
+      returns: void
+    - name: select
+      params:
+        - { name: conditions, type: { array: { array: string } } }
+        - { name: orderBy, type: string }
+        - { name: descending, type: bool }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in OpenAI interviews (an in-memory table with conditions and ordering); 1point3acres, PracHub, Hello Interview
