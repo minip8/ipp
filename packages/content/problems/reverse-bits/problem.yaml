@@ -3,6 +3,10 @@ title: Reverse Bits
 difficulty: easy
 category: dsa
 tags: [bit-manipulation]
+companies:
+  - { company: nvidia, round: interview, match: similar }
+  - { company: qualcomm, round: interview, match: similar }
+  - { company: intel, round: interview, match: similar }
 signature:
   className: Solution
   kind: function
@@ -13,5 +17,5 @@ signature:
       returns: long
 limits: { timeMs: 1000, memoryMb: 256 }
 source:
-  name: Classic interview problem (Blind 75; LeetCode 190); bit tricks are a staple of low-latency C++ screens
+  name: Classic interview problem (Blind 75; LeetCode 190); bit tricks are a staple of low-latency C++ screens; candidate reports on Taro, Glassdoor
   url: https://leetcode.com/problems/reverse-bits/

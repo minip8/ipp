@@ -4,6 +4,8 @@ difficulty: medium
 category: data-structure
 languages: [cpp]
 tags: [design, string, memory-management, move-semantics]
+companies:
+  - { company: nvidia, round: interview, match: similar }
 signature:
   className: StringHarness
   kind: design
@@ -140,5 +142,5 @@ signature:
       returns: { list: string }
 limits: { timeMs: 1000, memoryMb: 256 }
 source:
-  name: Classic C++ systems interview question (implement std::string with a heap buffer)
+  name: Classic C++ systems interview question (implement std::string with a heap buffer); candidate reports on PracHub
   url: https://en.cppreference.com/w/cpp/string/basic_string

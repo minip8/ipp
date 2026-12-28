@@ -3,6 +3,8 @@ title: Underground Journey Times
 difficulty: medium
 category: implementation
 tags: [design, hash-table, string]
+companies:
+  - { company: bloomberg, round: interview, match: reported }
 signature:
   className: UndergroundSystem
   kind: design
@@ -26,5 +28,5 @@ signature:
       returns: double
 limits: { timeMs: 1000, memoryMb: 256 }
 source:
-  name: Design Underground System (LeetCode 1396; reported at Bloomberg)
+  name: Design Underground System (LeetCode 1396; reported at Bloomberg); candidate reports on PracHub, FastPrep
   url: https://leetcode.com/problems/design-underground-system/

@@ -159,6 +159,26 @@ describe('problems', () => {
     expect(again.json).toEqual({ version, problem: null });
   });
 
+  it('name no company, which a released editor could not read', async () => {
+    const { c } = await account('Hal');
+    const token = await connect(c);
+    const { db } = h.api.ctx;
+    const [row] = await db.select().from(problems).where(eq(problems.slug, SLUG));
+    await db
+      .update(problems)
+      .set({ companies: [{ company: 'google', round: 'interview', match: 'reported' }] })
+      .where(eq(problems.slug, SLUG));
+    const library = await ext('GET', '/ext/library', token);
+    const one = await ext('GET', `/ext/problems/${SLUG}`, token);
+    await db
+      .update(problems)
+      .set({ companies: row?.companies ?? [] })
+      .where(eq(problems.slug, SLUG));
+    expect(library.json.problems.length).toBeGreaterThan(0);
+    for (const p of library.json.problems) expect(p.companies).toEqual([]);
+    expect(one.json.problem.companies).toEqual([]);
+  });
+
   it('are refused to the candidate of a live interview on them, not to its host', async () => {
     const host = await account('Host');
     const cand = await account('Candidate');

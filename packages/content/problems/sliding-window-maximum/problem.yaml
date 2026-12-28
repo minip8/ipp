@@ -5,6 +5,7 @@ category: dsa
 tags: [array, sliding-window, monotonic-queue, deque]
 companies:
   - { company: citadel-securities, round: oa, match: similar }
+  - { company: akuna, round: interview, match: similar }
 signature:
   className: Solution
   kind: function
@@ -16,5 +17,5 @@ signature:
       returns: { array: int }
 limits: { timeMs: 1000, memoryMb: 256 }
 source:
-  name: Classic interview problem (LeetCode 239; NeetCode 150); a staple of quant/low-latency interviews ("rolling maximum over the last N ticks in O(n)")
+  name: Classic interview problem (LeetCode 239; NeetCode 150); a staple of quant/low-latency interviews ("rolling maximum over the last N ticks in O(n)"); candidate reports on FastPrep
   url: https://leetcode.com/problems/sliding-window-maximum/

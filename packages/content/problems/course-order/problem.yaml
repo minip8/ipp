@@ -5,6 +5,9 @@ category: dsa
 tags: [graph, topological-sort, heap]
 companies:
   - { company: optiver, round: oa, match: similar }
+  - { company: google, round: interview, match: reported }
+  - { company: roblox, round: interview, match: similar }
+  - { company: nvidia, round: interview, match: similar }
 signature:
   className: Solution
   kind: function
@@ -16,5 +19,5 @@ signature:
       returns: { array: int }
 limits: { timeMs: 1000, memoryMb: 256 }
 source:
-  name: Classic interview problem (LeetCode 210, Course Schedule II), with a deterministic tie-break added
+  name: Classic interview problem (LeetCode 210, Course Schedule II), with a deterministic tie-break added; candidate reports on PracHub, FastPrep, Taro, GeeksforGeeks
   url: https://leetcode.com/problems/course-schedule-ii/

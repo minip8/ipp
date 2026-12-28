@@ -5,6 +5,7 @@ category: dsa
 tags: [array, binary-search]
 companies:
   - { company: hrt, round: oa, match: reported }
+  - { company: meta, round: interview, match: similar }
 signature:
   className: LocalMinimumCheck
   kind: function
@@ -15,5 +16,5 @@ signature:
       returns: int
 limits: { timeMs: 1000, memoryMb: 256 }
 source:
-  name: Reported by candidates in Hudson River Trading online assessments (local minimum by binary search; compare LeetCode 162)
+  name: Reported by candidates in Hudson River Trading online assessments (local minimum by binary search; compare LeetCode 162); candidate reports on PracHub, FastPrep
   url: https://leetcode.com/problems/find-peak-element/

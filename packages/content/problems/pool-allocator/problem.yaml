@@ -6,6 +6,8 @@ languages: [cpp]
 tags: [design, memory-management, linked-list]
 companies:
   - { company: hrt, round: interview, match: reported }
+  - { company: qualcomm, round: interview, match: reported }
+  - { company: akuna, round: interview, match: similar }
 signature:
   className: PoolHarness
   kind: design
@@ -37,4 +39,4 @@ signature:
       returns: { list: string }
 limits: { timeMs: 1000, memoryMb: 256 }
 source:
-  name: Reported by candidates in Hudson River Trading live interviews (implement a pool allocator in C++)
+  name: Reported by candidates in Hudson River Trading live interviews (implement a pool allocator in C++); candidate reports on Glassdoor, Taro

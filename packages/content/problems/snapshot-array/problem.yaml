@@ -3,6 +3,8 @@ title: Snapshot Array
 difficulty: medium
 category: dsa
 tags: [design, binary-search, array]
+companies:
+  - { company: databricks, round: interview, match: similar }
 signature:
   className: SnapshotArray
   kind: design
@@ -24,5 +26,5 @@ signature:
       returns: int
 limits: { timeMs: 1000, memoryMb: 256 }
 source:
-  name: Snapshot Array (LeetCode 1146)
+  name: Snapshot Array (LeetCode 1146); candidate reports on PracHub, LeetCode, 1point3acres
   url: https://leetcode.com/problems/snapshot-array/

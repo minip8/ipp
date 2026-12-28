@@ -3,6 +3,8 @@ title: Key-Value Store with Transactions
 difficulty: medium
 category: implementation
 tags: [design, hash-table, stack]
+companies:
+  - { company: xai, round: interview, match: reported }
 signature:
   className: KVStore
   kind: design
@@ -35,4 +37,4 @@ signature:
       returns: bool
 limits: { timeMs: 1000, memoryMb: 256 }
 source:
-  name: Classic "simple in-memory database with nested transactions" interview question (asked in many phone screens and take-homes)
+  name: Classic "simple in-memory database with nested transactions" interview question (asked in many phone screens and take-homes); candidate reports on PracHub

@@ -6,6 +6,7 @@ languages: [cpp]
 tags: [design, memory-management, move-semantics]
 companies:
   - { company: imc, round: interview, match: similar }
+  - { company: tower, round: interview, match: reported }
 signature:
   className: UniquePtrHarness
   kind: design
@@ -80,5 +81,5 @@ signature:
       returns: { list: string }
 limits: { timeMs: 1000, memoryMb: 256 }
 source:
-  name: Classic C++ systems interview question (implement std::unique_ptr)
+  name: Classic C++ systems interview question (implement std::unique_ptr); candidate reports on QuantVault
   url: https://en.cppreference.com/w/cpp/memory/unique_ptr

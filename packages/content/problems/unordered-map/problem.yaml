@@ -4,6 +4,8 @@ difficulty: hard
 category: data-structure
 languages: [cpp]
 tags: [design, hash-table, memory-management, move-semantics]
+companies:
+  - { company: old-mission, round: interview, match: reported }
 signature:
   className: HashMapHarness
   kind: design
@@ -133,5 +135,5 @@ signature:
       returns: { list: string }
 limits: { timeMs: 1000, memoryMb: 256 }
 source:
-  name: Classic C++ systems interview question (implement std::unordered_map with separate chaining)
+  name: Classic C++ systems interview question (implement std::unordered_map with separate chaining); candidate reports on TraderMath, Blind
   url: https://en.cppreference.com/w/cpp/container/unordered_map

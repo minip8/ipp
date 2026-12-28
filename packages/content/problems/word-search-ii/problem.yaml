@@ -3,6 +3,8 @@ title: Word Search II
 difficulty: hard
 category: dsa
 tags: [backtracking, trie, matrix, dfs]
+companies:
+  - { company: google, round: interview, match: reported }
 signature:
   className: Solution
   kind: function
@@ -15,5 +17,5 @@ signature:
       compare: unordered
 limits: { timeMs: 2000, memoryMb: 256 }
 source:
-  name: Classic interview problem (LeetCode 212)
+  name: Classic interview problem (LeetCode 212); candidate reports on PracHub
   url: https://leetcode.com/problems/word-search-ii/

@@ -64,6 +64,12 @@ import { padView, problemSummary } from '../views';
 /** Reading a pad's document is work, and what was tried long ago is not looked for. */
 const ATTEMPTS_READ = 5;
 
+/**
+ * Released editors refuse a whole answer over one company they do not know, and show none, so they
+ * are sent none.
+ */
+const NO_COMPANIES = { companies: [] };
+
 const UUID = /^[0-9a-f-]{36}$/i;
 
 const runView = (r: Omit<typeof localRuns.$inferSelect, 'source'>): LocalRun => ({
@@ -157,7 +163,10 @@ export function editorRoutes(ctx: Ctx) {
       db.select().from(problems).where(eq(problems.active, true)).orderBy(asc(problems.title)),
       problemProgress(ctx, userId),
     ]);
-    const out: EditorLibrary = { problems: rows.map(problemSummary), progress };
+    const out: EditorLibrary = {
+      problems: rows.map((row) => ({ ...problemSummary(row), ...NO_COMPANIES })),
+      progress,
+    };
     return c.json(out);
   });
 
@@ -180,6 +189,7 @@ export function editorRoutes(ctx: Ctx) {
     // Parsing drops every column the contract does not name, the reference solutions above all.
     const problem = EditorProblem.parse({
       ...row,
+      ...NO_COMPANIES,
       source: row.source ?? undefined,
       tests: tests.map((t) => t.data),
     });

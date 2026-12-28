@@ -3,6 +3,8 @@ title: Shortest Path in Binary Matrix
 difficulty: medium
 category: dsa
 tags: [graph, bfs, matrix]
+companies:
+  - { company: meta, round: interview, match: reported }
 signature:
   className: Solution
   kind: function
@@ -13,5 +15,5 @@ signature:
       returns: int
 limits: { timeMs: 1000, memoryMb: 256 }
 source:
-  name: Classic interview problem (LeetCode 1091)
+  name: Classic interview problem (LeetCode 1091); candidate reports on FastPrep
   url: https://leetcode.com/problems/shortest-path-in-binary-matrix/

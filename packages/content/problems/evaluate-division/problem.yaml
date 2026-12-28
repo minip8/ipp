@@ -3,6 +3,9 @@ title: Evaluate Division
 difficulty: medium
 category: dsa
 tags: [graph, union-find, bfs, dfs]
+companies:
+  - { company: bloomberg, round: interview, match: reported }
+  - { company: jane-street, round: interview, match: reported }
 signature:
   className: Solution
   kind: function
@@ -15,5 +18,5 @@ signature:
       returns: { array: double }
 limits: { timeMs: 1000, memoryMb: 256 }
 source:
-  name: Classic interview problem (LeetCode 399)
+  name: Classic interview problem (LeetCode 399); candidate reports on FastPrep, Jane Street's blog, Blind
   url: https://leetcode.com/problems/evaluate-division/

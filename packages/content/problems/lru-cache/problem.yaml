@@ -5,6 +5,12 @@ category: data-structure
 tags: [design, hash-table, linked-list]
 companies:
   - { company: optiver, round: interview, match: reported }
+  - { company: microsoft, round: interview, match: reported }
+  - { company: meta, round: interview, match: reported }
+  - { company: jane-street, round: interview, match: similar }
+  - { company: nvidia, round: interview, match: similar }
+  - { company: anthropic, round: interview, match: similar }
+  - { company: xai, round: interview, match: similar }
 signature:
   className: LRUCache
   kind: design
@@ -22,5 +28,5 @@ signature:
       returns: void
 limits: { timeMs: 1000, memoryMb: 256 }
 source:
-  name: Classic design interview question (LeetCode 146; listed on Taro for Amazon, Apple, Snap, ByteDance and others)
+  name: Classic design interview question (LeetCode 146; listed on Taro for Amazon, Apple, Snap, ByteDance and others); candidate reports on PracHub, FastPrep, Blind, 1point3acres
   url: https://www.jointaro.com/interviews/questions/lru-cache/

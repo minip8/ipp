@@ -6,6 +6,7 @@ tags: [heap, sorting, simulation]
 companies:
   - { company: hrt, round: oa, match: similar }
   - { company: optiver, round: oa, match: similar }
+  - { company: tesla, round: interview, match: similar }
 signature:
   className: Solution
   kind: function
@@ -16,5 +17,5 @@ signature:
       returns: { array: int }
 limits: { timeMs: 1000, memoryMb: 256 }
 source:
-  name: Classic interview problem (LeetCode 1834)
+  name: Classic interview problem (LeetCode 1834); candidate reports on PracHub
   url: https://leetcode.com/problems/single-threaded-cpu/

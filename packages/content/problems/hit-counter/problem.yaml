@@ -6,6 +6,9 @@ tags: [design, queue]
 companies:
   - { company: citadel-securities, round: oa, match: similar }
   - { company: optiver, round: oa, match: similar }
+  - { company: google, round: interview, match: reported }
+  - { company: databricks, round: interview, match: similar }
+  - { company: akuna, round: oa, match: similar }
 signature:
   className: HitCounter
   kind: design
@@ -20,5 +23,5 @@ signature:
       returns: int
 limits: { timeMs: 1000, memoryMb: 256 }
 source:
-  name: Design Hit Counter (LeetCode 362; frequently reported at Dropbox, Google and others)
+  name: Design Hit Counter (LeetCode 362; frequently reported at Dropbox, Google and others); candidate reports on FastPrep, PracHub, 1point3acres
   url: https://leetcode.com/problems/design-hit-counter/

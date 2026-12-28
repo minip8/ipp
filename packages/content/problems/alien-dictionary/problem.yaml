@@ -3,6 +3,8 @@ title: Alien Dictionary
 difficulty: hard
 category: dsa
 tags: [graph, topological-sort, heap, string]
+companies:
+  - { company: airbnb, round: interview, match: reported }
 signature:
   className: Solution
   kind: function
@@ -13,5 +15,5 @@ signature:
       returns: string
 limits: { timeMs: 1000, memoryMb: 256 }
 source:
-  name: Classic interview problem (LeetCode 269; Blind 75), with a deterministic tie-break added
+  name: Classic interview problem (LeetCode 269; Blind 75), with a deterministic tie-break added; candidate reports on FastPrep
   url: https://leetcode.com/problems/alien-dictionary/
