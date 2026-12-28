@@ -5,6 +5,10 @@ category: implementation
 tags: [design, queue, hash-table]
 companies:
   - { company: citadel-securities, round: oa, match: reported }
+  - { company: uber, round: interview, match: reported }
+  - { company: openai, round: interview, match: similar }
+  - { company: drw, round: interview, match: similar }
+  - { company: optiver, round: oa, match: similar }
 signature:
   className: RateLimiter
   kind: design
@@ -19,4 +23,4 @@ signature:
       returns: bool
 limits: { timeMs: 1000, memoryMb: 256 }
 source:
-  name: Per-client sliding-window-log rate limiter (common practical design question at API companies such as Stripe and Uber)
+  name: Per-client sliding-window-log rate limiter (common practical design question at API companies such as Stripe and Uber); candidate reports on PracHub, FastPrep

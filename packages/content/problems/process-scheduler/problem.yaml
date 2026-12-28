@@ -5,6 +5,8 @@ category: dsa
 tags: [graph, topological-sort, heap, simulation]
 companies:
   - { company: optiver, round: oa, match: reported }
+  - { company: scale, round: interview, match: similar }
+  - { company: aqr, round: interview, match: similar }
 signature:
   className: Solution
   kind: function
@@ -17,4 +19,4 @@ signature:
       returns: { array: int }
 limits: { timeMs: 1000, memoryMb: 256 }
 source:
-  name: Reported by candidates in Optiver online assessments (a scheduler for processes with start times and dependencies)
+  name: Reported by candidates in Optiver online assessments (a scheduler for processes with start times and dependencies); candidate reports on PracHub, Glassdoor, TraderMath, QuantVault

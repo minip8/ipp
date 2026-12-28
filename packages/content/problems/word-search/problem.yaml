@@ -3,6 +3,8 @@ title: Word Search
 difficulty: medium
 category: dsa
 tags: [backtracking, matrix, dfs]
+companies:
+  - { company: bloomberg, round: interview, match: reported }
 signature:
   className: Solution
   kind: function
@@ -14,5 +16,5 @@ signature:
       returns: bool
 limits: { timeMs: 2000, memoryMb: 256 }
 source:
-  name: Classic interview problem (LeetCode 79)
+  name: Classic interview problem (LeetCode 79); candidate reports on PracHub, FastPrep
   url: https://leetcode.com/problems/word-search/

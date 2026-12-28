@@ -5,6 +5,7 @@ category: data-structure
 tags: [design, stack]
 companies:
   - { company: imc, round: oa, match: similar }
+  - { company: snowflake, round: interview, match: similar }
 signature:
   className: MinStack
   kind: design
@@ -24,5 +25,5 @@ signature:
       returns: int
 limits: { timeMs: 1000, memoryMb: 256 }
 source:
-  name: Classic design interview question (LeetCode 155)
+  name: Classic design interview question (LeetCode 155); candidate reports on PracHub
   url: https://leetcode.com/problems/min-stack/

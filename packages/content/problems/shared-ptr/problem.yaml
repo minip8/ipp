@@ -6,6 +6,7 @@ languages: [cpp]
 tags: [design, memory-management, move-semantics]
 companies:
   - { company: imc, round: interview, match: reported }
+  - { company: nvidia, round: interview, match: similar }
 signature:
   className: SharedPtrHarness
   kind: design
@@ -91,5 +92,5 @@ signature:
       returns: { list: string }
 limits: { timeMs: 1000, memoryMb: 256 }
 source:
-  name: Classic C++ systems interview question (implement std::shared_ptr with a reference-counted control block)
+  name: Classic C++ systems interview question (implement std::shared_ptr with a reference-counted control block); candidate reports on PracHub, 1point3acres
   url: https://en.cppreference.com/w/cpp/memory/shared_ptr

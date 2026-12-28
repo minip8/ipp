@@ -3,6 +3,8 @@ title: Simple Bank System
 difficulty: easy
 category: implementation
 tags: [design, array, simulation]
+companies:
+  - { company: anthropic, round: oa, match: similar }
 signature:
   className: Bank
   kind: design
@@ -31,5 +33,5 @@ signature:
       returns: long
 limits: { timeMs: 1000, memoryMb: 256 }
 source:
-  name: Simple Bank System (LeetCode 2043); bank/account simulations are a common phone-screen design warm-up
+  name: Simple Bank System (LeetCode 2043); bank/account simulations are a common phone-screen design warm-up; candidate reports on 1point3acres
   url: https://leetcode.com/problems/simple-bank-system/

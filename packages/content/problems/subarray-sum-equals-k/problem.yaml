@@ -3,6 +3,8 @@ title: Subarray Sum Equals K
 difficulty: medium
 category: dsa
 tags: [array, hash-table, prefix-sum]
+companies:
+  - { company: meta, round: interview, match: reported }
 signature:
   className: Solution
   kind: function
@@ -14,5 +16,5 @@ signature:
       returns: int
 limits: { timeMs: 1000, memoryMb: 256 }
 source:
-  name: Classic interview problem (LeetCode 560); one of the most frequently reported Meta questions
+  name: Classic interview problem (LeetCode 560); one of the most frequently reported Meta questions; candidate reports on FastPrep
   url: https://leetcode.com/problems/subarray-sum-equals-k/

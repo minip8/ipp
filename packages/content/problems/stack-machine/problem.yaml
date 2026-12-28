@@ -5,6 +5,7 @@ category: implementation
 tags: [stack, string, parsing]
 companies:
   - { company: jump, round: oa, match: reported }
+  - { company: jane-street, round: interview, match: similar }
 signature:
   className: Solution
   kind: function
@@ -15,4 +16,4 @@ signature:
       returns: int
 limits: { timeMs: 1000, memoryMb: 256 }
 source:
-  name: Reported by candidates in Jump Trading online assessments (stack machine with DUP and POP and error handling)
+  name: Reported by candidates in Jump Trading online assessments (stack machine with DUP and POP and error handling); candidate reports on PracHub

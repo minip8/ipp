@@ -5,6 +5,7 @@ category: data-structure
 tags: [design, deque, array]
 companies:
   - { company: optiver, round: interview, match: reported }
+  - { company: hrt, round: interview, match: reported }
 signature:
   className: RingDeque
   kind: design
@@ -46,5 +47,5 @@ signature:
       returns: { array: int }
 limits: { timeMs: 1000, memoryMb: 256 }
 source:
-  name: Implementing a subset of std::deque / Python's collections.deque on a growable circular buffer; extends Design Circular Deque (LeetCode 641)
+  name: Implementing a subset of std::deque / Python's collections.deque on a growable circular buffer; extends Design Circular Deque (LeetCode 641); candidate reports on PracHub
   url: https://leetcode.com/problems/design-circular-deque/

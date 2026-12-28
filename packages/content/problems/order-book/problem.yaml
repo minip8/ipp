@@ -6,6 +6,11 @@ tags: [design, heap, ordered-map, simulation, trading]
 companies:
   - { company: imc, round: interview, match: reported }
   - { company: citadel-securities, round: interview, match: similar }
+  - { company: two-sigma, round: interview, match: reported }
+  - { company: akuna, round: interview, match: reported }
+  - { company: jane-street, round: interview, match: similar }
+  - { company: belvedere, round: oa, match: similar }
+  - { company: da-vinci, round: oa, match: similar }
 signature:
   className: OrderBook
   kind: design
@@ -42,4 +47,4 @@ signature:
       returns: { list: { list: int } }
 limits: { timeMs: 1000, memoryMb: 256 }
 source:
-  name: Common trading-firm / low-latency C++ interview question (limit order matching engine)
+  name: Common trading-firm / low-latency C++ interview question (limit order matching engine); candidate reports on PracHub, FastPrep, TraderMath, 1point3acres

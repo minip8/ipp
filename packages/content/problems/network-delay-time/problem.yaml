@@ -3,6 +3,8 @@ title: Network Delay Time
 difficulty: medium
 category: dsa
 tags: [graph, shortest-path, dijkstra, heap]
+companies:
+  - { company: flow-traders, round: oa, match: similar }
 signature:
   className: Solution
   kind: function
@@ -15,5 +17,5 @@ signature:
       returns: int
 limits: { timeMs: 1000, memoryMb: 256 }
 source:
-  name: Classic interview problem (LeetCode 743)
+  name: Classic interview problem (LeetCode 743); candidate reports on Glassdoor, Taro
   url: https://leetcode.com/problems/network-delay-time/

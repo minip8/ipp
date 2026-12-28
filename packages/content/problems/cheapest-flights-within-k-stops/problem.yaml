@@ -3,6 +3,8 @@ title: Cheapest Flights Within K Stops
 difficulty: medium
 category: dsa
 tags: [graph, shortest-path, bellman-ford, dynamic-programming]
+companies:
+  - { company: stripe, round: interview, match: similar }
 signature:
   className: Solution
   kind: function
@@ -17,5 +19,5 @@ signature:
       returns: int
 limits: { timeMs: 1000, memoryMb: 256 }
 source:
-  name: Classic interview problem (LeetCode 787)
+  name: Classic interview problem (LeetCode 787); candidate reports on GitHub notes
   url: https://leetcode.com/problems/cheapest-flights-within-k-stops/

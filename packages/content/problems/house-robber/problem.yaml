@@ -3,6 +3,8 @@ title: House Robber
 difficulty: easy
 category: dsa
 tags: [dynamic-programming, array]
+companies:
+  - { company: de-shaw, round: interview, match: reported }
 signature:
   className: Solution
   kind: function
@@ -13,5 +15,5 @@ signature:
       returns: int
 limits: { timeMs: 1000, memoryMb: 256 }
 source:
-  name: Classic interview problem (LeetCode 198)
+  name: Classic interview problem (LeetCode 198); candidate reports on PracHub
   url: https://leetcode.com/problems/house-robber/

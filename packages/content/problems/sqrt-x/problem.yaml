@@ -3,6 +3,8 @@ title: Integer Square Root
 difficulty: easy
 category: dsa
 tags: [math, binary-search]
+companies:
+  - { company: akuna, round: interview, match: similar }
 signature:
   className: Solution
   kind: function
@@ -13,5 +15,5 @@ signature:
       returns: long
 limits: { timeMs: 1000, memoryMb: 256 }
 source:
-  name: Classic interview problem (LeetCode 69 "Sqrt(x)", extended to 64-bit inputs)
+  name: Classic interview problem (LeetCode 69 "Sqrt(x)", extended to 64-bit inputs); candidate reports on FastPrep
   url: https://leetcode.com/problems/sqrtx/

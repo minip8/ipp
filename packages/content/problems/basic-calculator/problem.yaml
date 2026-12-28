@@ -5,6 +5,7 @@ category: implementation
 tags: [string, stack, recursion, parsing, math]
 companies:
   - { company: jump, round: oa, match: similar }
+  - { company: meta, round: interview, match: similar }
 signature:
   className: Solution
   kind: function
@@ -15,5 +16,5 @@ signature:
       returns: int
 limits: { timeMs: 1000, memoryMb: 256 }
 source:
-  name: Combines LeetCode 224 / 227 / 772 (Basic Calculator I-III); expression evaluation is a frequent Meta, Google and trading-firm question
+  name: Combines LeetCode 224 / 227 / 772 (Basic Calculator I-III); expression evaluation is a frequent Meta, Google and trading-firm question; candidate reports on FastPrep
   url: https://leetcode.com/problems/basic-calculator-iii/

@@ -3,6 +3,8 @@ title: LFU Cache
 difficulty: hard
 category: data-structure
 tags: [design, hash-table, linked-list]
+companies:
+  - { company: imc, round: oa, match: similar }
 signature:
   className: LFUCache
   kind: design
@@ -20,5 +22,5 @@ signature:
       returns: void
 limits: { timeMs: 1000, memoryMb: 256 }
 source:
-  name: Classic design interview question (LeetCode 460; listed on Taro for Rippling and others)
+  name: Classic design interview question (LeetCode 460; listed on Taro for Rippling and others); candidate reports on FastPrep
   url: https://leetcode.com/problems/lfu-cache/

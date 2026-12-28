@@ -6,6 +6,9 @@ tags: [design, queue, array]
 companies:
   - { company: citadel-securities, round: interview, match: reported }
   - { company: optiver, round: interview, match: reported }
+  - { company: apple, round: interview, match: reported }
+  - { company: tesla, round: interview, match: reported }
+  - { company: nvidia, round: interview, match: similar }
 signature:
   className: CircularQueue
   kind: design
@@ -33,5 +36,5 @@ signature:
       returns: bool
 limits: { timeMs: 1000, memoryMb: 256 }
 source:
-  name: Design Circular Queue (LeetCode 622); ring buffers are a staple of low-latency C++ interviews
+  name: Design Circular Queue (LeetCode 622); ring buffers are a staple of low-latency C++ interviews; candidate reports on Glassdoor, Taro
   url: https://leetcode.com/problems/design-circular-queue/

@@ -3,6 +3,8 @@ title: Jump Game II
 difficulty: medium
 category: dsa
 tags: [array, greedy]
+companies:
+  - { company: spacex, round: interview, match: similar }
 signature:
   className: Solution
   kind: function
@@ -13,5 +15,5 @@ signature:
       returns: int
 limits: { timeMs: 1000, memoryMb: 256 }
 source:
-  name: Classic interview problem (LeetCode 45; NeetCode 150 greedy)
+  name: Classic interview problem (LeetCode 45; NeetCode 150 greedy); candidate reports on PracHub
   url: https://leetcode.com/problems/jump-game-ii/

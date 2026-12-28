@@ -3,6 +3,8 @@ title: String to Integer (atoi)
 difficulty: medium
 category: implementation
 tags: [string, parsing]
+companies:
+  - { company: intel, round: interview, match: reported }
 signature:
   className: Solution
   kind: function
@@ -13,5 +15,5 @@ signature:
       returns: int
 limits: { timeMs: 1000, memoryMb: 256 }
 source:
-  name: Classic interview problem (LeetCode 8); a favourite for testing edge-case discipline and overflow handling in C++
+  name: Classic interview problem (LeetCode 8); a favourite for testing edge-case discipline and overflow handling in C++; candidate reports on Glassdoor, Taro
   url: https://leetcode.com/problems/string-to-integer-atoi/

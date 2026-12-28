@@ -3,6 +3,9 @@ title: Design a Hash Map
 difficulty: easy
 category: data-structure
 tags: [design, hash-table]
+companies:
+  - { company: nvidia, round: interview, match: reported }
+  - { company: sig, round: interview, match: similar }
 signature:
   className: MyHashMap
   kind: design
@@ -22,5 +25,5 @@ signature:
       returns: void
 limits: { timeMs: 1000, memoryMb: 256 }
 source:
-  name: Design HashMap (LeetCode 706)
+  name: Design HashMap (LeetCode 706); candidate reports on PracHub
   url: https://leetcode.com/problems/design-hashmap/

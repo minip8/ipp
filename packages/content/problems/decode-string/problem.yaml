@@ -3,6 +3,8 @@ title: Decode String
 difficulty: medium
 category: implementation
 tags: [string, stack, recursion, parsing]
+companies:
+  - { company: bloomberg, round: interview, match: reported }
 signature:
   className: Solution
   kind: function
@@ -13,5 +15,5 @@ signature:
       returns: string
 limits: { timeMs: 1000, memoryMb: 256 }
 source:
-  name: Classic interview problem (LeetCode 394); frequently reported at Google, Amazon and Bloomberg
+  name: Classic interview problem (LeetCode 394); frequently reported at Google, Amazon and Bloomberg; candidate reports on FastPrep
   url: https://leetcode.com/problems/decode-string/

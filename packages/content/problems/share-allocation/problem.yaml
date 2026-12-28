@@ -5,6 +5,8 @@ category: implementation
 tags: [sorting, simulation, trading]
 companies:
   - { company: citadel-securities, round: oa, match: reported }
+  - { company: two-sigma, round: oa, match: reported }
+  - { company: optiver, round: oa, match: similar }
 signature:
   className: Solution
   kind: function
@@ -16,4 +18,4 @@ signature:
       returns: { array: int }
 limits: { timeMs: 1000, memoryMb: 256 }
 source:
-  name: Reported by candidates in Citadel Securities online assessments (bid allocation in a public offering)
+  name: Reported by candidates in Citadel Securities online assessments (bid allocation in a public offering); candidate reports on FastPrep, PracHub

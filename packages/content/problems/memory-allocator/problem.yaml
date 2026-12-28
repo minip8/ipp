@@ -5,6 +5,9 @@ category: implementation
 tags: [design, array, simulation, ordered-map]
 companies:
   - { company: hrt, round: interview, match: similar }
+  - { company: jump, round: interview, match: similar }
+  - { company: radix, round: interview, match: similar }
+  - { company: nvidia, round: interview, match: similar }
 signature:
   className: Allocator
   kind: design
@@ -22,5 +25,5 @@ signature:
       returns: int
 limits: { timeMs: 1000, memoryMb: 256 }
 source:
-  name: Design Memory Allocator (LeetCode 2502); a common systems / C++ interview theme
+  name: Design Memory Allocator (LeetCode 2502); a common systems / C++ interview theme; candidate reports on QuantVault, QuantBlueprint, Taro, PracHub
   url: https://leetcode.com/problems/design-memory-allocator/

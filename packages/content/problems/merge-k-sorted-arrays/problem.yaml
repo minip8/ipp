@@ -3,6 +3,8 @@ title: Merge K Sorted Arrays
 difficulty: medium
 category: dsa
 tags: [heap, divide-and-conquer, merge]
+companies:
+  - { company: pdt, round: interview, match: similar }
 signature:
   className: Solution
   kind: function
@@ -13,5 +15,5 @@ signature:
       returns: { array: int }
 limits: { timeMs: 1000, memoryMb: 256 }
 source:
-  name: Classic interview problem (LeetCode 23, Merge k Sorted Lists, expressed with arrays)
+  name: Classic interview problem (LeetCode 23, Merge k Sorted Lists, expressed with arrays); candidate reports on Glassdoor, TraderMath, QuantVault
   url: https://leetcode.com/problems/merge-k-sorted-lists/

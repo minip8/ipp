@@ -3,6 +3,8 @@ title: Time-Based Key-Value Store
 difficulty: medium
 category: implementation
 tags: [design, hash-table, binary-search]
+companies:
+  - { company: netflix, round: interview, match: similar }
 signature:
   className: TimeMap
   kind: design
@@ -20,5 +22,5 @@ signature:
       returns: string
 limits: { timeMs: 1000, memoryMb: 256 }
 source:
-  name: Time Based Key-Value Store (LeetCode 981)
+  name: Time Based Key-Value Store (LeetCode 981); candidate reports on PracHub, 1point3acres
   url: https://leetcode.com/problems/time-based-key-value-store/

@@ -3,6 +3,8 @@ title: Accounts Merge
 difficulty: medium
 category: dsa
 tags: [graph, union-find, dfs, hash-table, string]
+companies:
+  - { company: stripe, round: interview, match: similar }
 signature:
   className: Solution
   kind: function
@@ -14,5 +16,5 @@ signature:
       compare: unordered
 limits: { timeMs: 1000, memoryMb: 256 }
 source:
-  name: Classic interview problem (LeetCode 721)
+  name: Classic interview problem (LeetCode 721); candidate reports on PracHub, GitHub notes
   url: https://leetcode.com/problems/accounts-merge/

@@ -5,6 +5,8 @@ category: dsa
 tags: [array, intervals, sorting]
 companies:
   - { company: jump, round: oa, match: similar }
+  - { company: bloomberg, round: interview, match: reported }
+  - { company: meta, round: interview, match: reported }
 signature:
   className: Solution
   kind: function
@@ -15,5 +17,5 @@ signature:
       returns: { array: { array: int } }
 limits: { timeMs: 1000, memoryMb: 256 }
 source:
-  name: Classic interview problem (Blind 75; LeetCode 56); listed in quant coding-interview collections
+  name: Classic interview problem (Blind 75; LeetCode 56); listed in quant coding-interview collections; candidate reports on FastPrep
   url: https://leetcode.com/problems/merge-intervals/
