@@ -1,0 +1,27 @@
+slug: books-pushed-along
+title: Books Pushed Along
+difficulty: hard
+category: implementation
+tags: [design, prefix-sum, hash-table]
+companies:
+  - { company: jane-street, round: interview, match: reported }
+signature:
+  className: Shelf
+  kind: design
+  ctorParams:
+    - { name: names, type: { array: string } }
+    - { name: widths, type: { array: int } }
+  methods:
+    - name: leftEdge
+      params:
+        - { name: name, type: string }
+      returns: long
+    - name: insert
+      params:
+        - { name: name, type: string }
+        - { name: width, type: int }
+        - { name: index, type: int }
+      returns: bool
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Jane Street interviews (offsets of named fields of given sizes packed in a row, with inserts at an index); PracHub

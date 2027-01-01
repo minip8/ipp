@@ -1,0 +1,20 @@
+slug: brake-for-the-moose
+title: Brake for the Moose
+difficulty: easy
+category: implementation
+tags: [math]
+companies:
+  - { company: tesla, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: mustBrake
+      params:
+        - { name: speed, type: int }
+        - { name: distance, type: int }
+        - { name: deceleration, type: int }
+      returns: bool
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Tesla interviews (whether a car has to brake now, from its speed, the distance to an obstacle and its maximum deceleration); PracHub

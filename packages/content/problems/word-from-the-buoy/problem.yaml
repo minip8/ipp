@@ -1,0 +1,18 @@
+slug: word-from-the-buoy
+title: Word from the Buoy
+difficulty: easy
+category: implementation
+tags: [parsing, bit-manipulation, array]
+companies:
+  - { company: spacex, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: readMessage
+      params:
+        - { name: bytes, type: { array: int } }
+      returns: { array: long }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in SpaceX interviews (decoding a binary telemetry packet and checking its XOR checksum); PracHub

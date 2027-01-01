@@ -1,0 +1,20 @@
+slug: knobs-in-a-patch
+title: Knobs in a Patch
+difficulty: easy
+category: implementation
+tags: [bit-manipulation, array]
+companies:
+  - { company: amd, round: interview, match: reported }
+  - { company: spacex, round: interview, match: similar }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: readKnobs
+      params:
+        - { name: words, type: { array: long } }
+        - { name: knobs, type: { array: { array: int } } }
+      returns: { array: long }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in AMD interviews (packed fields in the 32-bit words of a firmware header) and, with fixed fields in a single status register, in SpaceX interviews; PracHub

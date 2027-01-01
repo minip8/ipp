@@ -1,0 +1,40 @@
+slug: pages-of-past-tokens
+title: Pages of Past Tokens
+difficulty: medium
+category: implementation
+tags: [design, hash-table, queue, memory-management]
+companies:
+  - { company: nvidia, round: interview, match: reported }
+signature:
+  className: TokenStore
+  kind: design
+  ctorParams:
+    - { name: pages, type: int }
+    - { name: pageSize, type: int }
+    - { name: width, type: int }
+  methods:
+    - name: append
+      params:
+        - { name: chat, type: int }
+        - { name: key, type: { array: int } }
+        - { name: value, type: { array: int } }
+      returns: bool
+    - name: spans
+      params:
+        - { name: chat, type: int }
+        - { name: begin, type: int }
+        - { name: end, type: int }
+      returns: { array: { array: int } }
+    - name: read
+      params:
+        - { name: chat, type: int }
+        - { name: begin, type: int }
+        - { name: end, type: int }
+      returns: { array: { array: int } }
+    - name: release
+      params:
+        - { name: chat, type: int }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in NVIDIA interviews (a key-value cache for token sequences in fixed-size pages, with a page table, a free list and range copies); PracHub

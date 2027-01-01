@@ -1,0 +1,23 @@
+slug: the-cheque-that-bounced
+title: The Cheque That Bounced
+difficulty: medium
+category: implementation
+tags: [design, heap, hash-table, simulation]
+companies:
+  - { company: jane-street, round: interview, match: reported }
+signature:
+  className: BookFair
+  kind: design
+  ctorParams: []
+  methods:
+    - name: trade
+      params:
+        - { name: log, type: { array: { array: int } } }
+      returns: { array: int }
+    - name: repair
+      params:
+        - { name: bounced, type: { array: int } }
+      returns: { array: { array: int } }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Jane Street interviews (marketplace orders filled with the cheapest listing, then refunds and charges after failed payments); PracHub

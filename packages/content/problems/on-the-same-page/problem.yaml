@@ -1,0 +1,26 @@
+slug: on-the-same-page
+title: On the Same Page
+difficulty: easy
+category: implementation
+tags: [bit-manipulation, memory-management]
+companies:
+  - { company: nvidia, round: interview, match: reported }
+signature:
+  className: Pages
+  kind: design
+  ctorParams:
+    - { name: pageSize, type: long }
+  methods:
+    - name: samePage
+      params:
+        - { name: a, type: long }
+        - { name: b, type: long }
+      returns: bool
+    - name: pagesTouched
+      params:
+        - { name: address, type: long }
+        - { name: bytes, type: long }
+      returns: long
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in NVIDIA interviews (whether two addresses lie on one memory page, with bit operations only); PracHub
