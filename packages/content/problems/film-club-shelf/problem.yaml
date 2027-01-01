@@ -1,0 +1,27 @@
+slug: film-club-shelf
+title: Film Club Shelf
+difficulty: medium
+category: implementation
+tags: [binary-search, sorting, parsing, design, string]
+companies:
+  - { company: sig, round: interview, match: reported }
+signature:
+  className: FilmShelf
+  kind: design
+  ctorParams:
+    - { name: csv, type: string }
+  methods:
+    - name: between
+      params:
+        - { name: first, type: int }
+        - { name: last, type: int }
+      returns: { array: string }
+    - name: betweenInGenre
+      params:
+        - { name: genre, type: string }
+        - { name: first, type: int }
+        - { name: last, type: int }
+      returns: { array: string }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Susquehanna (SIG) interviews (load films from CSV, then answer year ranges without a full scan; combined filters, quoted commas and bad rows as follow-ups); PracHub

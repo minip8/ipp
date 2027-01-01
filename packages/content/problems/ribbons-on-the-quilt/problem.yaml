@@ -1,0 +1,19 @@
+slug: ribbons-on-the-quilt
+title: Ribbons on the Quilt
+difficulty: easy
+category: implementation
+tags: [array, matrix, simulation]
+companies:
+  - { company: sig, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: turnPatches
+      params:
+        - { name: quilt, type: { array: { array: int } } }
+        - { name: turns, type: int }
+      returns: { array: { array: int } }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Susquehanna (SIG) online assessments (rotate a square matrix while both diagonals stay in place); PracHub

@@ -1,0 +1,19 @@
+slug: narrow-multiplier
+title: Narrow Multiplier
+difficulty: medium
+category: dsa
+tags: [bit-manipulation, math]
+companies:
+  - { company: nvidia, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: multiply
+      params:
+        - { name: a, type: long }
+        - { name: b, type: long }
+      returns: { array: long }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in NVIDIA interviews (multiplying two 32-bit unsigned numbers with 16-bit multiplications, result in two words); GeeksforGeeks

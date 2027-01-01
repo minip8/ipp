@@ -1,0 +1,20 @@
+slug: every-other-carriage
+title: Every Other Carriage
+difficulty: medium
+category: dsa
+tags: [linked-list, two-pointers]
+companies:
+  - { company: qualcomm, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: regroup
+      params:
+        - { name: next, type: { array: int } }
+        - { name: prev, type: { array: int } }
+        - { name: head, type: int }
+      returns: { array: { array: int } }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Qualcomm interviews (move the nodes at even positions of a doubly linked list to the front); Glassdoor

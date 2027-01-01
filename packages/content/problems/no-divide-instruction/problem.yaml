@@ -1,0 +1,19 @@
+slug: no-divide-instruction
+title: No Divide Instruction
+difficulty: medium
+category: dsa
+tags: [bit-manipulation, math]
+companies:
+  - { company: nvidia, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: divide
+      params:
+        - { name: a, type: int }
+        - { name: b, type: int }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in NVIDIA interviews (integer division without the division or remainder operator, with signs, zero and the lowest value); Taro

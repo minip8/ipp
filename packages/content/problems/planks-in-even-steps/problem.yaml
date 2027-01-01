@@ -1,0 +1,19 @@
+slug: planks-in-even-steps
+title: Planks in Even Steps
+difficulty: medium
+category: dsa
+tags: [hash-table, counting, math]
+companies:
+  - { company: sig, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: countSteps
+      params:
+        - { name: events, type: { array: { array: int } } }
+        - { name: step, type: int }
+      returns: { array: long }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Susquehanna (SIG) online assessments (count triples with a fixed difference after every add or remove-all operation); PracHub

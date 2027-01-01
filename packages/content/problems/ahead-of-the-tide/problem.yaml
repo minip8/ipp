@@ -1,0 +1,19 @@
+slug: ahead-of-the-tide
+title: Ahead of the Tide
+difficulty: medium
+category: dsa
+tags: [bfs, shortest-path, matrix, graph]
+companies:
+  - { company: two-sigma, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: minutesToGate
+      params:
+        - { name: flats, type: { array: string } }
+        - { name: height, type: { array: { array: int } } }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Two Sigma interviews (leaving a grid while its cells flood in the order of their heights); PracHub, DEV

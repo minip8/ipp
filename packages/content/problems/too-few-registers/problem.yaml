@@ -1,0 +1,20 @@
+slug: too-few-registers
+title: Too Few Registers
+difficulty: medium
+category: implementation
+tags: [graph, heap, greedy, simulation]
+companies:
+  - { company: nvidia, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: assignRegisters
+      params:
+        - { name: n, type: int }
+        - { name: clashes, type: { array: { array: int } } }
+        - { name: k, type: int }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in NVIDIA compiler interviews (graph colouring for register allocation, and why a greedy method is used); Glassdoor

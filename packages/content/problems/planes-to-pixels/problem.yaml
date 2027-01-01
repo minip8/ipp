@@ -1,0 +1,22 @@
+slug: planes-to-pixels
+title: Planes to Pixels
+difficulty: easy
+category: implementation
+tags: [array, matrix]
+companies:
+  - { company: nvidia, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: toPixels
+      params:
+        - { name: data, type: { array: int } }
+        - { name: n, type: int }
+        - { name: c, type: int }
+        - { name: h, type: int }
+        - { name: w, type: int }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in NVIDIA interviews (changing a flat 4D tensor from NCHW to NHWC order, then cache behaviour and doing it in place); GeeksforGeeks
