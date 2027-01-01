@@ -1,0 +1,20 @@
+slug: lamps-lit-on-all
+title: Lamps Lit on All of Them
+difficulty: medium
+category: dsa
+tags: [array, bit-manipulation, greedy, sorting]
+companies:
+  - { company: amazon, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: bestDisplay
+      params:
+        - { name: counters, type: { array: int } }
+        - { name: k, type: int }
+        - { name: presses, type: int }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Amazon interviews (largest bitwise AND of k elements after raising elements within a budget); FastPrep

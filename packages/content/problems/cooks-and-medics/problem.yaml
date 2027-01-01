@@ -1,0 +1,19 @@
+slug: cooks-and-medics
+title: Cooks and Medics
+difficulty: medium
+category: dsa
+tags: [greedy, sorting, prefix-sum, two-pointers]
+companies:
+  - { company: microsoft, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: cheapestCrews
+      params:
+        - { name: fees, type: { array: int } }
+        - { name: skills, type: string }
+      returns: { array: long }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Microsoft interviews (the cheapest set that covers each of two skills at least k times, for every k); FastPrep

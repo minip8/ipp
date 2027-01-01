@@ -1,0 +1,19 @@
+slug: vans-on-one-road
+title: Vans on One Road
+difficulty: medium
+category: dsa
+tags: [heap, greedy]
+companies:
+  - { company: amazon, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: shortestDriving
+      params:
+        - { name: vans, type: { array: int } }
+        - { name: drops, type: { array: int } }
+      returns: long
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Amazon online assessments (conveyor belts that return to the start before they bring the next order, with the least total travel); FastPrep

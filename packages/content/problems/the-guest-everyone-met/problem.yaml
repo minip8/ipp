@@ -1,0 +1,19 @@
+slug: the-guest-everyone-met
+title: The Guest Everyone Met
+difficulty: medium
+category: dsa
+tags: [intervals, sorting, binary-search]
+companies:
+  - { company: microsoft, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: largestTable
+      params:
+        - { name: arrive, type: { array: int } }
+        - { name: leave, type: { array: int } }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Microsoft interviews (the largest team in which one member's time interval overlaps those of all the others); FastPrep

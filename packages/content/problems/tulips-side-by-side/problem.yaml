@@ -1,0 +1,18 @@
+slug: tulips-side-by-side
+title: Tulips Side by Side
+difficulty: medium
+category: dsa
+tags: [dynamic-programming, string]
+companies:
+  - { company: amazon, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: mostPairs
+      params:
+        - { name: tulips, type: string }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Amazon online assessments (the most equal neighbours left in a binary string after deleting any characters); FastPrep

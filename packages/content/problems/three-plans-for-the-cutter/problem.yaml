@@ -1,0 +1,20 @@
+slug: three-plans-for-the-cutter
+title: Three Plans for the Cutter
+difficulty: medium
+category: dsa
+tags: [dynamic-programming, knapsack]
+companies:
+  - { company: snowflake, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: bestPay
+      params:
+        - { name: times, type: { array: int } }
+        - { name: pays, type: { array: int } }
+        - { name: minutes, type: int }
+      returns: { array: long }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Snowflake interviews (most credits from queries in a fixed time budget, for one repeated query, distinct queries and any mix); PracHub
