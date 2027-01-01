@@ -1,0 +1,18 @@
+slug: unbeaten-hands
+title: Unbeaten Hands
+difficulty: medium
+category: implementation
+tags: [sorting, counting, simulation]
+companies:
+  - { company: openai, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: unbeaten
+      params:
+        - { name: hands, type: { array: { array: string } } }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in OpenAI interviews (rank five-card poker hands and return all the winners); PracHub

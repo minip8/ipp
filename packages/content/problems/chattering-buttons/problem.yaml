@@ -1,0 +1,21 @@
+slug: chattering-buttons
+title: Chattering Buttons
+difficulty: medium
+category: implementation
+tags: [design, simulation, bit-manipulation]
+companies:
+  - { company: tesla, round: interview, match: reported }
+signature:
+  className: ButtonPanel
+  kind: design
+  ctorParams:
+    - { name: steady, type: int }
+    - { name: hold, type: int }
+  methods:
+    - name: sample
+      params:
+        - { name: levels, type: int }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Tesla firmware interviews (debounce a button, then release, long press and eight inputs at once); Glassdoor

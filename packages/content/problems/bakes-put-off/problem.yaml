@@ -1,0 +1,19 @@
+slug: bakes-put-off
+title: Bakes Put Off
+difficulty: medium
+category: dsa
+tags: [greedy, heap, prefix-sum]
+companies:
+  - { company: drw, round: oa, match: reported }
+  - { company: qrt, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: fewestPutOff
+      params:
+        - { name: flour, type: { array: int } }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in DRW and Qube Research & Technologies interviews (fewest amounts to move to the end so that the running total never goes negative); FastPrep, PracHub, TraderMath

@@ -1,0 +1,23 @@
+slug: drop-a-disc
+title: Drop a Disc, Make a Line
+difficulty: medium
+category: implementation
+tags: [design, hash-table, matrix]
+companies:
+  - { company: jane-street, round: interview, match: reported }
+  - { company: virtu, round: interview, match: reported }
+signature:
+  className: DiscGame
+  kind: design
+  ctorParams:
+    - { name: width, type: int }
+    - { name: height, type: int }
+    - { name: n, type: int }
+  methods:
+    - name: drop
+      params:
+        - { name: column, type: int }
+      returns: string
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Jane Street and Virtu interviews (a game of discs dropped into columns, first on a fixed board and then for any line length on a board without edges); PracHub, Aced, QuantVault, Quant Blueprint

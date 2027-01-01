@@ -1,0 +1,18 @@
+slug: the-fish-grows
+title: The Fish Grows
+difficulty: medium
+category: dsa
+tags: [dynamic-programming, bit-manipulation, graph]
+companies:
+  - { company: two-sigma, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: largestGrowth
+      params:
+        - { name: growth, type: { array: { array: double } } }
+      returns: double
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Two Sigma interviews (best product of weights along a simple path, and the best currency conversion with each currency used once); PracHub, DEV Community

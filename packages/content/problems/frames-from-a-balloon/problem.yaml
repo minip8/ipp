@@ -1,0 +1,19 @@
+slug: frames-from-a-balloon
+title: Frames from a Balloon
+difficulty: easy
+category: implementation
+tags: [bit-manipulation, array, sliding-window]
+companies:
+  - { company: apple, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: findMarker
+      params:
+        - { name: data, type: { array: int } }
+        - { name: marker, type: long }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Apple interviews (finding a 32-bit start-of-frame pattern in a raw buffer, first at a byte and then at any bit); Glassdoor

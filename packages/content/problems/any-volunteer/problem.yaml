@@ -1,0 +1,33 @@
+slug: any-volunteer
+title: Any Volunteer
+difficulty: medium
+category: data-structure
+tags: [design, hash-table, array]
+companies:
+  - { company: doordash, round: interview, match: reported }
+  - { company: citadel, round: interview, match: reported }
+signature:
+  className: Volunteers
+  kind: design
+  ctorParams:
+    - { name: n, type: int }
+  methods:
+    - name: raiseHand
+      params:
+        - { name: badge, type: int }
+      returns: bool
+    - name: lowerHand
+      params:
+        - { name: badge, type: int }
+      returns: bool
+    - name: pick
+      params:
+        - { name: draw, type: int }
+      returns: int
+    - name: pickSeveral
+      params:
+        - { name: draws, type: { array: int } }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in DoorDash and Citadel interviews (a set with constant-time add, remove and random pick, then several distinct picks); FastPrep, PracHub, QuantVault

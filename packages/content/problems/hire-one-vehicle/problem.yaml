@@ -1,0 +1,20 @@
+slug: hire-one-vehicle
+title: Hire One Vehicle
+difficulty: medium
+category: dsa
+tags: [graph, bfs, matrix]
+companies:
+  - { company: databricks, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: bestVehicle
+      params:
+        - { name: island, type: { array: string } }
+        - { name: minutes, type: { array: int } }
+        - { name: cents, type: { array: int } }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Databricks interviews (fastest single transport mode across a grid of mode-restricted cells, ties by cost); PracHub

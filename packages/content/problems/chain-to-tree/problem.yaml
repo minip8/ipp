@@ -1,0 +1,19 @@
+slug: chain-to-tree
+title: From Chain to Tree
+difficulty: medium
+category: dsa
+tags: [linked-list, divide-and-conquer, recursion]
+companies:
+  - { company: qualcomm, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: build
+      params:
+        - { name: next, type: { array: int } }
+        - { name: head, type: int }
+      returns: { array: { array: int } }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Qualcomm interviews (turn a linked list into a balanced binary search tree); GeeksforGeeks
