@@ -1,0 +1,18 @@
+slug: three-scoops-three-flavours
+title: Three Scoops, Three Flavours
+difficulty: medium
+category: dsa
+tags: [greedy, binary-search, heap, math]
+companies:
+  - { company: point72, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: mostCones
+      params:
+        - { name: scoops, type: { array: int } }
+      returns: long
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Point72 interviews (most sets of three items with three different colours from a count per colour; why it is optimal and a construction as the discussion); PracHub

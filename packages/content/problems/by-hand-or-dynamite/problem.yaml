@@ -1,0 +1,20 @@
+slug: by-hand-or-dynamite
+title: By Hand or with Dynamite
+difficulty: hard
+category: dsa
+tags: [dynamic-programming, dfs, bit-manipulation]
+companies:
+  - { company: de-shaw, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: mostGems
+      params:
+        - { name: parent, type: { array: int } }
+        - { name: gems, type: { array: int } }
+        - { name: wages, type: int }
+      returns: long
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in the D. E. Shaw online assessment (collect every node of a tree, paying a constant or halving the whole subtree); FastPrep

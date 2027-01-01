@@ -1,0 +1,20 @@
+slug: wind-behind-the-wave
+title: The Wind Behind the Wave
+difficulty: easy
+category: implementation
+tags: [two-pointers, hash-table, merge]
+companies:
+  - { company: two-sigma, round: interview, match: reported }
+  - { company: belvedere, round: oa, match: similar }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: windAtWaves
+      params:
+        - { name: waves, type: { array: { array: int } } }
+        - { name: winds, type: { array: { array: int } } }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Two Sigma interviews (attach to each reading the latest one of another kind from the same city) and Belvedere Trading online assessments (join each trade to the latest quote); PracHub, QuantVault

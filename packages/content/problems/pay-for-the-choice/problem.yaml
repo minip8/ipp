@@ -1,0 +1,19 @@
+slug: pay-for-the-choice
+title: Pay for the Choice
+difficulty: medium
+category: dsa
+tags: [greedy, sorting, binary-search, heap, math]
+companies:
+  - { company: squarepoint, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: mostCoins
+      params:
+        - { name: crates, type: { array: int } }
+        - { name: buyers, type: int }
+      returns: long
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Squarepoint online assessments (a unit sells for the current stock count of its product; most revenue from m customers); PracHub

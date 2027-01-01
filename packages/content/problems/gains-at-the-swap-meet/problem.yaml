@@ -1,0 +1,18 @@
+slug: gains-at-the-swap-meet
+title: Gains at the Swap Meet
+difficulty: easy
+category: implementation
+tags: [hash-table, parsing, simulation, trading]
+companies:
+  - { company: qrt, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: gains
+      params:
+        - { name: log, type: { array: string } }
+      returns: { array: long }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Qube Research & Technologies online assessments (net profit so far from a log of trades and price changes per ticker); TraderMath

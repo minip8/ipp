@@ -1,0 +1,18 @@
+slug: worst-slide-of-the-kitty
+title: The Worst Slide of the Kitty
+difficulty: easy
+category: dsa
+tags: [array]
+companies:
+  - { company: squarepoint, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: worstSlide
+      params:
+        - { name: balance, type: { array: int } }
+      returns: { array: long }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Squarepoint interviews (the maximum drawdown of a cumulative profit series, with the positions of its peak and trough); PracHub

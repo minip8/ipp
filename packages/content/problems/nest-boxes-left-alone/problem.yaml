@@ -1,0 +1,22 @@
+slug: nest-boxes-left-alone
+title: Nest Boxes Left Alone
+difficulty: medium
+category: dsa
+tags: [sliding-window, sorting, counting]
+companies:
+  - { company: de-shaw, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: boxesLeftAlone
+      params:
+        - { name: boxes, type: int }
+        - { name: visits, type: { array: { array: int } } }
+        - { name: span, type: int }
+        - { name: checks, type: { array: int } }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in D. E. Shaw online assessments (servers without a request in the window before each query time; compare LeetCode 2747); FastPrep
+  url: https://leetcode.com/problems/count-zero-request-servers/

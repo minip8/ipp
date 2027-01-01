@@ -1,0 +1,30 @@
+slug: fold-the-knitting-pattern
+title: Fold the Knitting Pattern
+difficulty: medium
+category: implementation
+tags: [design, stack, simulation]
+companies:
+  - { company: jane-street, round: interview, match: reported }
+signature:
+  className: PatternView
+  kind: design
+  ctorParams:
+    - { name: lines, type: { array: string } }
+  methods:
+    - name: blocks
+      params: []
+      returns: { array: { array: int } }
+    - name: fold
+      params:
+        - { name: n, type: int }
+      returns: bool
+    - name: unfold
+      params:
+        - { name: n, type: int }
+      returns: bool
+    - name: render
+      params: []
+      returns: { array: string }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Jane Street interviews (match the braces of a source text, then a view of it in which blocks can be folded and unfolded); PracHub
