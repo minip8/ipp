@@ -1,0 +1,19 @@
+slug: steady-stretches
+title: Steady Stretches
+difficulty: medium
+category: dsa
+tags: [array, dynamic-programming, prefix-sum]
+companies:
+  - { company: jump, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: steadyStretches
+      params:
+        - { name: wind, type: { array: int } }
+        - { name: k, type: int }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Jump Trading interviews (split an array into contiguous parts with the smallest total squared deviation, first two parts and then k); QuantVault

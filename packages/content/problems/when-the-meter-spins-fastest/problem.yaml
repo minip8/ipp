@@ -1,0 +1,18 @@
+slug: when-the-meter-spins-fastest
+title: When the Meter Spins Fastest
+difficulty: medium
+category: dsa
+tags: [intervals, sweep-line, sorting, prefix-sum]
+companies:
+  - { company: doordash, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: peakTimes
+      params:
+        - { name: runs, type: { array: { array: int } } }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in DoorDash interviews (the greatest total credit of stacking coupons and every time range where it holds); FastPrep

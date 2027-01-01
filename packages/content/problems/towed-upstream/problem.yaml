@@ -1,0 +1,22 @@
+slug: towed-upstream
+title: Towed Upstream
+difficulty: medium
+category: dsa
+tags: [graph, shortest-path, dijkstra, heap]
+companies:
+  - { company: google, round: interview, match: reported }
+  - { company: imc, round: oa, match: similar }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: cheapestTrip
+      params:
+        - { name: n, type: int }
+        - { name: channels, type: { array: { array: int } } }
+        - { name: start, type: int }
+        - { name: goal, type: int }
+      returns: long
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Google interviews (one-way roads that cost a toll when driven backwards, after a version that counts reversals) and IMC online assessments (a grid where two directions are free and two cost 1); PracHub, FastPrep

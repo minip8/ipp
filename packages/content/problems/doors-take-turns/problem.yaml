@@ -1,0 +1,18 @@
+slug: doors-take-turns
+title: Doors Take Turns
+difficulty: medium
+category: dsa
+tags: [matrix, graph, bfs, shortest-path]
+companies:
+  - { company: tower, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: firstMinute
+      params:
+        - { name: rooms, type: { array: string } }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Tower Research interviews (shortest path on a grid where vertical and horizontal moves alternate by tick, with waiting); QuantVault

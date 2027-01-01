@@ -1,0 +1,21 @@
+slug: pages-from-many-notebooks
+title: Pages From Many Notebooks
+difficulty: medium
+category: implementation
+tags: [design, merge, heap, binary-search, iterator]
+companies:
+  - { company: roblox, round: interview, match: reported }
+signature:
+  className: SightingPages
+  kind: design
+  ctorParams:
+    - { name: notebooks, type: { array: { array: int } } }
+  methods:
+    - name: page
+      params:
+        - { name: after, type: { array: int } }
+        - { name: size, type: int }
+      returns: { array: { array: int } }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Roblox interviews (pages with a cursor over the sorted logs of many users); FastPrep

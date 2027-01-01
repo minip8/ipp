@@ -1,0 +1,18 @@
+slug: both-ends-and-the-middle
+title: Both Ends and the Middle
+difficulty: medium
+category: dsa
+tags: [array, hash-table, prefix-sum]
+companies:
+  - { company: citadel, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: countEchoes
+      params:
+        - { name: change, type: { array: int } }
+      returns: long
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Citadel interviews (count pairs of equal elements that also equal the sum of everything between them); QuantBlueprint

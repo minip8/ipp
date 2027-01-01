@@ -1,0 +1,20 @@
+slug: learn-it-or-repeat-it
+title: Learn It or Repeat It
+difficulty: medium
+category: dsa
+tags: [greedy, prefix-sum, array]
+companies:
+  - { company: bytedance, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: leastSeconds
+      params:
+        - { name: learn, type: { array: int } }
+        - { name: dance, type: { array: int } }
+        - { name: total, type: int }
+      returns: long
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in ByteDance interviews (least time for a fixed number of video views, where videos unlock in order and the first view costs extra); FastPrep

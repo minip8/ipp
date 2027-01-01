@@ -1,0 +1,19 @@
+slug: sign-on-the-window
+title: Sign on the Window
+difficulty: medium
+category: dsa
+tags: [string, dynamic-programming, interval-dp, memoization, two-pointers]
+companies:
+  - { company: meta, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: lettersOff
+      params:
+        - { name: sign, type: string }
+        - { name: k, type: int }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Meta interviews (can a string become a palindrome with at most one deletion, then with at most k); FastPrep

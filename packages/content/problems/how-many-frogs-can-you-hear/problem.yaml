@@ -1,0 +1,19 @@
+slug: how-many-frogs-can-you-hear
+title: How Many Frogs Can You Hear
+difficulty: medium
+category: dsa
+tags: [array, matrix, prefix-sum]
+companies:
+  - { company: doordash, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: frogsHeard
+      params:
+        - { name: n, type: int }
+        - { name: ponds, type: { array: { array: int } } }
+      returns: { array: { array: int } }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in DoorDash interviews (totals on a city grid, where each restaurant adds its deliveries to a square around it); FastPrep

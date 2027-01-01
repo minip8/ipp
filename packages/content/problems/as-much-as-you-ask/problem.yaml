@@ -1,0 +1,32 @@
+slug: as-much-as-you-ask
+title: As Much As You Ask
+difficulty: medium
+category: implementation
+languages: [cpp, python]
+tags: [design, iterator, string]
+companies:
+  - { company: hrt, round: interview, match: reported }
+signature:
+  className: ReaderCheck
+  kind: design
+  ctorParams:
+    - { name: text, type: string }
+    - { name: times, type: int }
+    - { name: size, type: int }
+  methods:
+    - name: read
+      params:
+        - { name: n, type: int }
+      returns: string
+    - name: readMany
+      params:
+        - { name: n, type: int }
+        - { name: count, type: int }
+      returns: string
+    - name: fetches
+      params: []
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Hudson River Trading interviews (wrap a source of fixed-size chunks in a reader for any length; compare LeetCode 158); PracHub
+  url: https://leetcode.com/problems/read-n-characters-given-read4-ii-call-multiple-times/
