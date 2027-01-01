@@ -20,6 +20,6 @@
 **Follow-ups**
 - Each block allows or denies, and the first match decides. Return the rule's action, and agree on what happens without a match.
 - A query is itself a block: which is the first listed block that contains all of it? Only prefixes up to the query's own length count. Which is the first that overlaps it? Then the blocks inside the query count too, so each trie node also needs the lowest index below it.
-- A query is a range of addresses, from one to another. Split it into blocks, at most 62 of them, or sort the edges of all blocks and sweep over them.
+- A query is a range of addresses, and the answer is the first block that overlaps it. Split it into blocks, at most 62 of them, or sort the edges of all blocks and sweep over them.
 - Blocks are added and removed while queries arrive. What must a node store now?
 - IPv6: 128 bits. What changes in each solution?
