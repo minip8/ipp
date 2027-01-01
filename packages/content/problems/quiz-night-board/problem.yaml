@@ -1,0 +1,32 @@
+slug: quiz-night-board
+title: Quiz Night Board
+difficulty: medium
+category: implementation
+tags: [design, heap, hash-table, ordered-set]
+companies:
+  - { company: bloomberg, round: interview, match: reported }
+  - { company: roblox, round: interview, match: reported }
+signature:
+  className: QuizBoard
+  kind: design
+  ctorParams:
+    - { name: teams, type: { array: string } }
+    - { name: scores, type: { array: int } }
+  methods:
+    - name: setScore
+      params:
+        - { name: team, type: string }
+        - { name: score, type: int }
+      returns: void
+    - name: addPoints
+      params:
+        - { name: team, type: string }
+        - { name: points, type: int }
+      returns: void
+    - name: top
+      params:
+        - { name: k, type: int }
+      returns: { array: string }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Bloomberg interviews (the k highest-priced symbols while prices are replaced) and Roblox interviews (the highest-earning game while signed profits are added); FastPrep

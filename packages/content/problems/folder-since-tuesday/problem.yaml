@@ -1,0 +1,19 @@
+slug: folder-since-tuesday
+title: The Folder Since Tuesday
+difficulty: easy
+category: implementation
+tags: [hash-table, sorting, two-pointers, string]
+companies:
+  - { company: airbnb, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: changes
+      params:
+        - { name: before, type: { array: { array: string } } }
+        - { name: after, type: { array: { array: string } } }
+      returns: { array: string }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Airbnb interviews (added, removed and modified files between two folder snapshots); FastPrep

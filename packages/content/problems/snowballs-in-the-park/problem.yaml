@@ -1,0 +1,18 @@
+slug: snowballs-in-the-park
+title: Snowballs in the Park
+difficulty: medium
+category: implementation
+tags: [simulation, hash-table, parsing, sorting]
+companies:
+  - { company: airbnb, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: afterTheWhistle
+      params:
+        - { name: orders, type: { array: string } }
+      returns: { array: string }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Airbnb interviews (armies that hold, move or support, resolved by strength); FastPrep

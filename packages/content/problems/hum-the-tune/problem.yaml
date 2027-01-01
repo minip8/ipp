@@ -1,0 +1,19 @@
+slug: hum-the-tune
+title: Hum the Tune
+difficulty: hard
+category: dsa
+tags: [array, string]
+companies:
+  - { company: bytedance, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: countPlaces
+      params:
+        - { name: notes, type: { array: int } }
+        - { name: hum, type: { array: int } }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in ByteDance and TikTok online assessments (count the windows whose ups, downs and equals follow a pattern); FastPrep. Close to LeetCode 3036

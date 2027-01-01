@@ -1,0 +1,18 @@
+slug: one-pass-by-the-usher
+title: One Pass by the Usher
+difficulty: medium
+category: dsa
+tags: [array, string, dynamic-programming, prefix-sum]
+companies:
+  - { company: bloomberg, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: possibleCounts
+      params:
+        - { name: seats, type: string }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Bloomberg interviews (how many totals one flip of a block of a binary string can produce); FastPrep

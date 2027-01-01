@@ -1,0 +1,19 @@
+slug: news-across-dialects
+title: News Across Dialects
+difficulty: medium
+category: dsa
+tags: [graph, bfs, shortest-path]
+companies:
+  - { company: bloomberg, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: longestRoute
+      params:
+        - { name: dialect, type: { array: int } }
+        - { name: friends, type: { array: { array: int } } }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Bloomberg interviews (the largest distance between devices that can reach each other, when a link needs close frequencies); FastPrep

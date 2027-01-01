@@ -1,0 +1,19 @@
+slug: same-as-that-one
+title: Same as That One
+difficulty: easy
+category: dsa
+tags: [array, hash-table, counting, string]
+companies:
+  - { company: bytedance, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: countDrinks
+      params:
+        - { name: menu, type: { array: string } }
+        - { name: orders, type: { array: string } }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in ByteDance and TikTok online assessments (how often each command ran in a shell history with !k references); FastPrep
