@@ -1,0 +1,18 @@
+slug: kennels-so-far
+title: Kennels Needed So Far
+difficulty: hard
+category: dsa
+tags: [intervals, sweep-line, ordered-map]
+companies:
+  - { company: uber, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: kennelsNeeded
+      params:
+        - { name: stays, type: { array: { array: int } } }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Uber interviews (the peak number of overlapping meetings after each new one); FastPrep

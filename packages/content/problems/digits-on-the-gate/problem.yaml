@@ -1,0 +1,18 @@
+slug: digits-on-the-gate
+title: Digits on the Gate
+difficulty: easy
+category: dsa
+tags: [greedy, string]
+companies:
+  - { company: drw, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: largestLeft
+      params:
+        - { name: digits, type: string }
+      returns: string
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in DRW online assessments (the largest number left after deleting from a string of 1s and 2s so that both digits appear an even number of times); FastPrep, PracHub

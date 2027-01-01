@@ -1,0 +1,42 @@
+slug: farm-shop-till
+title: Farm Shop Till
+difficulty: medium
+category: implementation
+tags: [design, simulation, queue, hash-table]
+companies:
+  - { company: sig, round: interview, match: reported }
+signature:
+  className: ShopTill
+  kind: design
+  ctorParams: []
+  methods:
+    - name: setPrice
+      params:
+        - { name: product, type: string }
+        - { name: price, type: int }
+      returns: void
+    - name: deliver
+      params:
+        - { name: product, type: string }
+        - { name: quantity, type: int }
+        - { name: unitCost, type: int }
+      returns: void
+    - name: scan
+      params:
+        - { name: product, type: string }
+        - { name: quantity, type: int }
+      returns: bool
+    - name: putBack
+      params:
+        - { name: product, type: string }
+        - { name: quantity, type: int }
+      returns: bool
+    - name: pay
+      params: []
+      returns: { array: string }
+    - name: profit
+      params: []
+      returns: long
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Susquehanna (SIG) interviews (a cash register with receipts, stock bought at different costs and profit so far); PracHub

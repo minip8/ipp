@@ -1,0 +1,25 @@
+slug: one-dish-at-a-time
+title: One Dish at a Time
+difficulty: medium
+category: implementation
+tags: [design, hash-table, linked-list, ordered-map]
+companies:
+  - { company: netflix, round: interview, match: reported }
+signature:
+  className: MenuScreen
+  kind: design
+  methods:
+    - name: add
+      params:
+        - { name: dish, type: int }
+      returns: void
+    - name: remove
+      params:
+        - { name: dish, type: int }
+      returns: void
+    - name: next
+      params: []
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Netflix interviews (a rotating billboard whose entries come and go); FastPrep

@@ -1,0 +1,23 @@
+slug: keep-the-batch-full
+title: Keep the Batch Full
+difficulty: medium
+category: implementation
+tags: [simulation, queue, array]
+companies:
+  - { company: xai, round: interview, match: reported }
+signature:
+  className: DecodeLoopCheck
+  kind: function
+  methods:
+    - name: serve
+      params:
+        - { name: follow, type: { array: { array: int } } }
+        - { name: prompts, type: { array: { array: int } } }
+        - { name: limits, type: { array: int } }
+        - { name: slots, type: int }
+        - { name: stopToken, type: int }
+        - { name: stopSequences, type: { array: { array: int } } }
+      returns: { array: { array: int } }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in xAI interviews (a decode loop over a mock language model that refills free batch slots); PracHub

@@ -1,0 +1,19 @@
+slug: one-range-of-pots
+title: One Range of Pots
+difficulty: medium
+category: dsa
+tags: [sorting, binary-search, prefix-sum]
+companies:
+  - { company: imc, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: bestRange
+      params:
+        - { name: plants, type: { array: int } }
+        - { name: ranges, type: { array: { array: int } } }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in IMC interviews (one container set for all orders with the least waste); FastPrep, PracHub

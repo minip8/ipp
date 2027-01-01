@@ -1,0 +1,40 @@
+slug: looked-at-left-behind
+title: Looked At, Left Behind
+difficulty: medium
+category: implementation
+tags: [design, hash-table, sorting, ordered-set, heap]
+companies:
+  - { company: uber, round: interview, match: reported }
+signature:
+  className: ShopFloor
+  kind: design
+  methods:
+    - name: addGroup
+      params:
+        - { name: id, type: int }
+        - { name: parent, type: int }
+      returns: void
+    - name: addProduct
+      params:
+        - { name: id, type: int }
+        - { name: parent, type: int }
+      returns: void
+    - name: look
+      params:
+        - { name: product, type: int }
+        - { name: day, type: int }
+      returns: void
+    - name: buy
+      params:
+        - { name: product, type: int }
+        - { name: day, type: int }
+      returns: void
+    - name: worst
+      params:
+        - { name: group, type: int }
+        - { name: day, type: int }
+        - { name: k, type: int }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Uber interviews (the ads with the lowest click-through rate on a day under a campaign or ad group); FastPrep

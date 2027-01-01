@@ -1,0 +1,20 @@
+slug: stars-in-the-path
+title: Stars in the Path
+difficulty: hard
+category: implementation
+tags: [design, string, dynamic-programming, memoization, trie]
+companies:
+  - { company: uber, round: interview, match: reported }
+signature:
+  className: SoundArchive
+  kind: design
+  ctorParams:
+    - { name: paths, type: { array: string } }
+  methods:
+    - name: find
+      params:
+        - { name: pattern, type: string }
+      returns: { array: string }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Uber interviews (stored file paths matched against a glob pattern with ?, * and **); PracHub

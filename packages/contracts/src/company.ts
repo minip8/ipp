@@ -36,6 +36,7 @@ export const COMPANY_SLUGS = [
   'virtu',
   'qrt',
   'point72',
+  'five-rings',
   'citadel',
   'google',
   'meta',
@@ -63,6 +64,7 @@ export const COMPANY_SLUGS = [
   'tesla',
   'uber',
   'xai',
+  'palantir',
   'ramp',
 ] as const;
 export const CompanySlug = z.enum(COMPANY_SLUGS);
@@ -91,6 +93,7 @@ export const COMPANY_INFO: Record<CompanySlug, { name: string; short: string }> 
   virtu: { name: 'Virtu Financial', short: 'Virtu' },
   qrt: { name: 'Qube Research & Technologies', short: 'QRT' },
   point72: { name: 'Point72', short: 'Point72' },
+  'five-rings': { name: 'Five Rings', short: 'Five Rings' },
   citadel: { name: 'Citadel', short: 'Citadel' },
   google: { name: 'Google', short: 'Google' },
   meta: { name: 'Meta', short: 'Meta' },
@@ -118,6 +121,7 @@ export const COMPANY_INFO: Record<CompanySlug, { name: string; short: string }> 
   tesla: { name: 'Tesla', short: 'Tesla' },
   uber: { name: 'Uber', short: 'Uber' },
   xai: { name: 'xAI', short: 'xAI' },
+  palantir: { name: 'Palantir', short: 'Palantir' },
   ramp: { name: 'Ramp', short: 'Ramp' },
 };
 

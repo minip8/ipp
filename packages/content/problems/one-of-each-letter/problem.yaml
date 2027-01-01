@@ -1,0 +1,18 @@
+slug: one-of-each-letter
+title: One of Each Letter
+difficulty: medium
+category: dsa
+tags: [backtracking, bit-manipulation, string]
+companies:
+  - { company: meta, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: chooseWords
+      params:
+        - { name: words, type: { array: string } }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Meta interviews (words without a common letter that cover as much of the alphabet as possible, also as an AI-assisted round); PracHub, FastPrep, LeetCode

@@ -1,0 +1,23 @@
+slug: skippers-for-the-summer
+title: Skippers for the Summer
+difficulty: easy
+category: implementation
+tags: [hash-table, counting, sorting, math]
+companies:
+  - { company: airbnb, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: invited
+      params:
+        - { name: skippers, type: { array: string } }
+        - { name: scores, type: { array: int } }
+        - { name: recent, type: { array: bool } }
+        - { name: minTrips, type: int }
+        - { name: minAverage, type: int }
+        - { name: minRecentPercent, type: int }
+      returns: { array: string }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Airbnb interviews (which hosts pass minimums for listings, average rating and share of recent ones); FastPrep

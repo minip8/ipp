@@ -1,0 +1,18 @@
+slug: primes-on-short-wave
+title: Primes on Short Wave
+difficulty: medium
+category: dsa
+tags: [dynamic-programming, math, string]
+companies:
+  - { company: snowflake, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: countMessages
+      params:
+        - { name: digits, type: string }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Snowflake interviews (ways to split a digit string into primes below one million); PracHub

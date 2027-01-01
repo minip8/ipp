@@ -1,0 +1,19 @@
+slug: one-patch-on-the-path
+title: One Patch on the Path
+difficulty: easy
+category: dsa
+tags: [string, prefix-sum, sliding-window]
+companies:
+  - { company: amazon, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: longestRide
+      params:
+        - { name: path, type: string }
+        - { name: k, type: int }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Amazon interviews (longest run of ones after setting one substring of exactly k characters to ones); FastPrep

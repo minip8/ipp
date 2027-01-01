@@ -1,0 +1,19 @@
+slug: less-to-carry
+title: Less to Carry
+difficulty: medium
+category: implementation
+tags: [recursion, dfs, hash-table, parsing]
+companies:
+  - { company: databricks, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: improve
+      params:
+        - { name: tables, type: { array: string } }
+        - { name: plan, type: { array: string } }
+      returns: { array: string }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Databricks interviews (rewrite a query plan tree of scans, filters, projections and joins into a cheaper one with the same result); PracHub

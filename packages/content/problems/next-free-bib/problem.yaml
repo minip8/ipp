@@ -1,0 +1,18 @@
+slug: next-free-bib
+title: Next Free Bib
+difficulty: easy
+category: implementation
+tags: [simulation, queue, hash-table]
+companies:
+  - { company: amazon, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: bibNumbers
+      params:
+        - { name: wishes, type: { array: int } }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Amazon online assessments (packages that want a numbered locker and go back to the end of the queue if it is taken); FastPrep

@@ -1,0 +1,19 @@
+slug: one-stretch-by-height
+title: One Stretch by Height
+difficulty: hard
+category: dsa
+tags: [array, monotonic-stack, sorting, greedy]
+companies:
+  - { company: amazon, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: bestRow
+      params:
+        - { name: heights, type: { array: int } }
+        - { name: k, type: int }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Amazon interviews (sort exactly one window of a permutation and keep the array as large as possible); FastPrep

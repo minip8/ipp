@@ -1,0 +1,18 @@
+slug: tapped-twice
+title: Tapped Twice
+difficulty: easy
+category: implementation
+tags: [sorting, array, hash-table]
+companies:
+  - { company: ramp, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: purchases
+      params:
+        - { name: taps, type: { array: { array: int } } }
+      returns: { array: { array: int } }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Ramp interviews (merging repeated card authorisations into one purchase); PracHub

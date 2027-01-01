@@ -1,0 +1,18 @@
+slug: bags-inside-bags
+title: Bags Inside Bags
+difficulty: medium
+category: implementation
+tags: [stack, string, parsing]
+companies:
+  - { company: figma, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: unpack
+      params:
+        - { name: text, type: string }
+      returns: { array: { array: string } }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Figma interviews (parse a parenthesized list of tokens into nested lists); PracHub

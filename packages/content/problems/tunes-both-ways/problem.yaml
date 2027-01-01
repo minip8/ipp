@@ -1,0 +1,18 @@
+slug: tunes-both-ways
+title: Tunes Both Ways
+difficulty: medium
+category: dsa
+tags: [string, two-pointers, hash-table]
+companies:
+  - { company: five-rings, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: mirrorTunes
+      params:
+        - { name: strip, type: string }
+      returns: { array: string }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Five Rings interviews (return all palindromic substrings of a string, with a discussion of the running time); Glassdoor

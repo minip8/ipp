@@ -1,0 +1,25 @@
+slug: every-story-before-a-repeat
+title: Every Story Before a Repeat
+difficulty: medium
+category: data-structure
+tags: [design, heap, ordered-set, hash-table]
+companies:
+  - { company: netflix, round: interview, match: reported }
+signature:
+  className: StoryNights
+  kind: design
+  ctorParams:
+    - { name: titles, type: { array: string } }
+    - { name: votes, type: { array: int } }
+  methods:
+    - name: tell
+      params: []
+      returns: string
+    - name: vote
+      params:
+        - { name: title, type: string }
+        - { name: count, type: int }
+      returns: void
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Netflix interviews (a playlist that plays every film once per cycle, best score first, while scores change); FastPrep

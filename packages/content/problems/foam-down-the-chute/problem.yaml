@@ -1,0 +1,18 @@
+slug: foam-down-the-chute
+title: Foam Down the Chute
+difficulty: medium
+category: implementation
+tags: [simulation, matrix, bit-manipulation, parsing]
+companies:
+  - { company: drw, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: finalHeight
+      params:
+        - { name: drops, type: string }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in DRW interviews (a falling-block board ten columns wide, pieces without rotation, final height); FastPrep, TraderMath

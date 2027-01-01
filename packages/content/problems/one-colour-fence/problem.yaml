@@ -1,0 +1,18 @@
+slug: one-colour-fence
+title: One-Colour Fence
+difficulty: medium
+category: dsa
+tags: [array, two-pointers, greedy]
+companies:
+  - { company: amazon, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: cheapestPaint
+      params:
+        - { name: boards, type: { array: int } }
+      returns: long
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Amazon online assessments (least cost to make all displays equal by copying one value over everything before or after it); FastPrep

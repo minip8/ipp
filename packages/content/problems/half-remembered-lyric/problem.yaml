@@ -1,0 +1,20 @@
+slug: half-remembered-lyric
+title: Half-Remembered Lyric
+difficulty: medium
+category: dsa
+tags: [array, string, dynamic-programming]
+companies:
+  - { company: palantir, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: lineStarts
+      params:
+        - { name: words, type: { array: string } }
+        - { name: line, type: { array: string } }
+        - { name: gap, type: int }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Palantir interviews (find where the words of a query appear in order, each close to the one before); PracHub

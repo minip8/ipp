@@ -1,0 +1,49 @@
+slug: ties-both-ways
+title: Ties Both Ways
+difficulty: medium
+category: implementation
+tags: [design, hash-table, graph]
+companies:
+  - { company: openai, round: interview, match: reported }
+signature:
+  className: VillageArchive
+  kind: design
+  ctorParams:
+    - { name: reverses, type: { array: { array: string } } }
+  methods:
+    - name: put
+      params:
+        - { name: name, type: string }
+        - { name: props, type: { array: string } }
+      returns: bool
+    - name: describe
+      params:
+        - { name: name, type: string }
+      returns: { array: string }
+    - name: connect
+      params:
+        - { name: source, type: string }
+        - { name: relation, type: string }
+        - { name: target, type: string }
+        - { name: props, type: { array: string } }
+      returns: bool
+    - name: disconnect
+      params:
+        - { name: source, type: string }
+        - { name: relation, type: string }
+        - { name: target, type: string }
+      returns: bool
+    - name: linked
+      params:
+        - { name: source, type: string }
+        - { name: relation, type: string }
+        - { name: target, type: string }
+      returns: bool
+    - name: outgoing
+      params:
+        - { name: source, type: string }
+        - { name: relation, type: string }
+      returns: { array: string }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in OpenAI interviews (an in-memory graph store with typed edges, edge properties and automatic reverse edges); PracHub

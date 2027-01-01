@@ -1,0 +1,30 @@
+slug: scooters-on-hold
+title: Scooters on Hold
+difficulty: medium
+category: implementation
+tags: [design, hash-table, queue, linked-list]
+companies:
+  - { company: microsoft, round: oa, match: reported }
+signature:
+  className: ScooterHolds
+  kind: design
+  ctorParams:
+    - { name: minutes, type: int }
+  methods:
+    - name: hold
+      params:
+        - { name: time, type: int }
+        - { name: scooter, type: int }
+      returns: bool
+    - name: extend
+      params:
+        - { name: time, type: int }
+        - { name: scooter, type: int }
+      returns: bool
+    - name: held
+      params:
+        - { name: time, type: int }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Microsoft interviews (login tokens that expire, can be renewed and are counted); FastPrep

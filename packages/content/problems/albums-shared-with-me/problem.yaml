@@ -1,0 +1,35 @@
+slug: albums-shared-with-me
+title: Albums Shared with Me
+difficulty: medium
+category: implementation
+tags: [design, graph, hash-table, memoization]
+companies:
+  - { company: figma, round: interview, match: reported }
+signature:
+  className: PhotoAlbums
+  kind: design
+  ctorParams:
+    - { name: parent, type: { array: int } }
+  methods:
+    - name: share
+      params:
+        - { name: person, type: string }
+        - { name: album, type: int }
+      returns: void
+    - name: unshare
+      params:
+        - { name: person, type: string }
+        - { name: album, type: int }
+      returns: void
+    - name: move
+      params:
+        - { name: album, type: int }
+        - { name: into, type: int }
+      returns: bool
+    - name: sources
+      params:
+        - { name: person, type: string }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Figma interviews (the topmost places in a tree of teams, folders and files that give a user access, with moves); PracHub

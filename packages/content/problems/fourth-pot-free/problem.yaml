@@ -1,0 +1,23 @@
+slug: fourth-pot-free
+title: The Fourth Pot Is Free
+difficulty: easy
+category: implementation
+tags: [design, hash-table, counting]
+companies:
+  - { company: amazon, round: interview, match: reported }
+signature:
+  className: PlantStall
+  kind: design
+  ctorParams:
+    - { name: plants, type: { array: string } }
+    - { name: prices, type: { array: int } }
+    - { name: offer, type: { array: bool } }
+    - { name: percent, type: int }
+  methods:
+    - name: quote
+      params:
+        - { name: cart, type: { array: string } }
+      returns: { array: long }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Amazon interviews (the price of a cart with a buy-three-get-one-free offer and a cart-wide percentage that can double); FastPrep

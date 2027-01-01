@@ -1,0 +1,19 @@
+slug: either-of-two-lockers
+title: Either of Two Lockers
+difficulty: medium
+category: dsa
+tags: [graph, union-find, dfs]
+companies:
+  - { company: drw, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: everyoneGetsOne
+      params:
+        - { name: lockers, type: int }
+        - { name: wishes, type: { array: { array: int } } }
+      returns: bool
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in DRW interviews (each patient accepts one of two appointment slots, can everyone be seen); FastPrep, PracHub

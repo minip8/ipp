@@ -1,0 +1,18 @@
+slug: stamps-off-the-table
+title: Stamps Off the Table
+difficulty: medium
+category: dsa
+tags: [dynamic-programming, hash-table, counting, sorting]
+companies:
+  - { company: microsoft, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: bestWorth
+      params:
+        - { name: stamps, type: { array: int } }
+      returns: long
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Microsoft interviews (take all copies of a value and lose the values next to it); FastPrep

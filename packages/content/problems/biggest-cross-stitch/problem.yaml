@@ -1,0 +1,18 @@
+slug: biggest-cross-stitch
+title: The Biggest Cross Stitch
+difficulty: medium
+category: dsa
+tags: [matrix, dynamic-programming]
+companies:
+  - { company: bytedance, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: biggestCross
+      params:
+        - { name: cloth, type: { array: string } }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in ByteDance and TikTok online assessments (the centre of the largest X of ones in a bitmap); FastPrep. Close to LeetCode 764

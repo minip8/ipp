@@ -1,0 +1,20 @@
+slug: what-the-block-returns
+title: What the Block Returns
+difficulty: medium
+category: implementation
+tags: [parsing, recursion, hash-table, string]
+companies:
+  - { company: openai, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: returnType
+      params:
+        - { name: inputs, type: { array: string } }
+        - { name: output, type: string }
+        - { name: given, type: { array: string } }
+      returns: string
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in OpenAI interviews (types and generic functions of a toy language, inferring the concrete return type); PracHub

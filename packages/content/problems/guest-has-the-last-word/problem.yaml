@@ -1,0 +1,41 @@
+slug: guest-has-the-last-word
+title: The Guest Has the Last Word
+difficulty: medium
+category: implementation
+tags: [design, hash-table, heap, ordered-map]
+companies:
+  - { company: microsoft, round: interview, match: reported }
+signature:
+  className: RoomSettings
+  kind: design
+  ctorParams:
+    - { name: levels, type: { array: string } }
+    - { name: ranks, type: { array: int } }
+  methods:
+    - name: create
+      params:
+        - { name: level, type: string }
+        - { name: key, type: string }
+        - { name: value, type: string }
+      returns: bool
+    - name: read
+      params:
+        - { name: key, type: string }
+      returns: string
+    - name: update
+      params:
+        - { name: level, type: string }
+        - { name: key, type: string }
+        - { name: value, type: string }
+      returns: bool
+    - name: remove
+      params:
+        - { name: level, type: string }
+        - { name: key, type: string }
+      returns: bool
+    - name: listAll
+      params: []
+      returns: { array: { array: string } }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Microsoft interviews (a store of settings from several sources, where the source with the highest priority wins); FastPrep

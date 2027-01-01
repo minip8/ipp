@@ -1,0 +1,18 @@
+slug: word-with-the-head-gardener
+title: A Word with the Head Gardener
+difficulty: medium
+category: dsa
+tags: [graph, shortest-path, dijkstra, heap]
+companies:
+  - { company: airbnb, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: fewestBiscuits
+      params:
+        - { name: contacts, type: { array: { array: int } } }
+      returns: long
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Airbnb interviews (the cheapest chain of introductions between ranked people, at the squared difference in rank); FastPrep

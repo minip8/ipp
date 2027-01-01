@@ -1,0 +1,26 @@
+slug: twelve-bits-a-sample
+title: Twelve Bits a Sample
+difficulty: medium
+category: implementation
+tags: [bit-manipulation, array, matrix]
+companies:
+  - { company: apple, round: interview, match: reported }
+signature:
+  className: RawFrame
+  kind: design
+  ctorParams:
+    - { name: rows, type: int }
+    - { name: cols, type: int }
+    - { name: align, type: int }
+  methods:
+    - name: unpack
+      params:
+        - { name: buffer, type: { array: int } }
+      returns: { array: { array: int } }
+    - name: pack
+      params:
+        - { name: samples, type: { array: { array: int } } }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Apple interviews (unpack 12-bit image samples from rows padded to 64 bytes, and the reverse); Glassdoor

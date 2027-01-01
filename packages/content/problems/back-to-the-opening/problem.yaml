@@ -1,0 +1,18 @@
+slug: back-to-the-opening
+title: Back to the Opening
+difficulty: hard
+category: dsa
+tags: [string, two-pointers]
+companies:
+  - { company: snowflake, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: totalEcho
+      params:
+        - { name: tune, type: string }
+      returns: long
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Snowflake interviews (sum over all suffixes of the longest common prefix with the whole string); PracHub

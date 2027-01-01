@@ -1,0 +1,18 @@
+slug: bottle-between-springs
+title: A Bottle Between Springs
+difficulty: hard
+category: dsa
+tags: [graph, bfs, shortest-path, matrix, dynamic-programming]
+companies:
+  - { company: uber, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: planHike
+      params:
+        - { name: grid, type: { array: string } }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Uber interviews (a robot's route on a grid with chargers and three ranked goals); FastPrep

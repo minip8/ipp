@@ -1,0 +1,37 @@
+slug: tarps-over-the-dig
+title: Tarps over the Dig
+difficulty: medium
+category: implementation
+tags: [design, hash-table, matrix, stack]
+companies:
+  - { company: openai, round: interview, match: reported }
+signature:
+  className: TarpPlan
+  kind: design
+  ctorParams:
+    - { name: width, type: int }
+    - { name: height, type: int }
+  methods:
+    - name: place
+      params:
+        - { name: id, type: string }
+        - { name: x1, type: int }
+        - { name: y1, type: int }
+        - { name: x2, type: int }
+        - { name: y2, type: int }
+      returns: bool
+    - name: remove
+      params:
+        - { name: ids, type: { array: string } }
+      returns: int
+    - name: covers
+      params:
+        - { name: x, type: int }
+        - { name: y, type: int }
+      returns: int
+    - name: undo
+      params: []
+      returns: bool
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in OpenAI interviews (a board of rectangles with cover counts, replacement, batch removal and undo); PracHub

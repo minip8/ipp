@@ -1,0 +1,18 @@
+slug: borrowed-more-than-once
+title: Borrowed More Than Once
+difficulty: easy
+category: dsa
+tags: [array, hash-table, counting, sorting]
+companies:
+  - { company: netflix, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: repeatLoans
+      params:
+        - { name: loans, type: { array: int } }
+      returns: { array: { array: int } }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Netflix interviews (titles that repeat in a viewing history, ordered by count without a comparison sort); FastPrep

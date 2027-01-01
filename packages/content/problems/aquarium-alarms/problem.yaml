@@ -1,0 +1,32 @@
+slug: aquarium-alarms
+title: Aquarium Alarms
+difficulty: medium
+category: implementation
+tags: [design, queue, counting, monotonic-stack]
+companies:
+  - { company: linkedin, round: interview, match: reported }
+signature:
+  className: AlarmDesk
+  kind: design
+  methods:
+    - name: alarm
+      params:
+        - { name: time, type: int }
+        - { name: tank, type: int }
+        - { name: level, type: int }
+      returns: void
+    - name: recent
+      params:
+        - { name: time, type: int }
+      returns: { array: int }
+    - name: thisHour
+      params:
+        - { name: time, type: int }
+      returns: { array: int }
+    - name: busier
+      params:
+        - { name: time, type: int }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in LinkedIn interviews (recent alerts, counts by severity in the clock hour, and the next busier minute); FastPrep

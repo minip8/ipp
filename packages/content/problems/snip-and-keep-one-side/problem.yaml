@@ -1,0 +1,18 @@
+slug: snip-and-keep-one-side
+title: Snip and Keep One Side
+difficulty: hard
+category: dsa
+tags: [string, greedy, recursion, divide-and-conquer]
+companies:
+  - { company: amazon, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: bestWord
+      params:
+        - { name: strip, type: string }
+      returns: string
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Amazon interviews (largest string from picking a letter and keeping only the range on one side of it); FastPrep

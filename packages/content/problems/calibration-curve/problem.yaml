@@ -1,0 +1,21 @@
+slug: calibration-curve
+title: Calibration Curve
+difficulty: medium
+category: implementation
+tags: [binary-search, sorting, math]
+companies:
+  - { company: two-sigma, round: oa, match: reported }
+  - { company: spacex, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: trueValues
+      params:
+        - { name: points, type: { array: { array: int } } }
+        - { name: readings, type: { array: int } }
+        - { name: extend, type: bool }
+      returns: { array: long }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Two Sigma online assessments (straight lines between unsorted points, continued outside them) and SpaceX interviews (the same from a sorted table, holding the end values); PracHub, FastPrep, QuantTracks, DEV

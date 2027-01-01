@@ -1,0 +1,19 @@
+slug: sixteen-bit-sprites
+title: Sixteen-Bit Sprites
+difficulty: easy
+category: implementation
+tags: [bit-manipulation, math, array]
+companies:
+  - { company: apple, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: widen
+      params:
+        - { name: row, type: { array: int } }
+        - { name: lowFirst, type: bool }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Apple interviews (convert 16-bit RGB pixels to 24-bit RGB); Glassdoor

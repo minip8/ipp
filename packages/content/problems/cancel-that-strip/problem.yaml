@@ -1,0 +1,37 @@
+slug: cancel-that-strip
+title: Cancel That Strip
+difficulty: medium
+category: implementation
+tags: [design, queue, heap, simulation]
+companies:
+  - { company: anthropic, round: interview, match: reported }
+signature:
+  className: StripLab
+  kind: design
+  ctorParams:
+    - { name: workers, type: int }
+  methods:
+    - name: submit
+      params:
+        - { name: now, type: int }
+        - { name: strip, type: string }
+        - { name: steps, type: { array: string } }
+      returns: int
+    - name: status
+      params:
+        - { name: now, type: int }
+        - { name: id, type: int }
+      returns: string
+    - name: result
+      params:
+        - { name: now, type: int }
+        - { name: id, type: int }
+      returns: string
+    - name: cancel
+      params:
+        - { name: now, type: int }
+        - { name: id, type: int }
+      returns: bool
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Anthropic interviews (an image job service with one worker, then a pool of workers and cancellation of running jobs); PracHub

@@ -1,0 +1,22 @@
+slug: lighthouse-diary
+title: Search the Lighthouse Diary
+difficulty: easy
+category: implementation
+tags: [string, design]
+companies:
+  - { company: bloomberg, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: search
+      params:
+        - { name: lines, type: { array: string } }
+        - { name: text, type: string }
+        - { name: anyCase, type: bool }
+        - { name: wholeLine, type: bool }
+        - { name: leaveOut, type: bool }
+      returns: { array: string }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Bloomberg interviews (a simplified grep with flags for case, inverted and whole-line matches); PracHub

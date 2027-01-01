@@ -1,0 +1,19 @@
+slug: one-advert-per-seller
+title: One Advert per Seller
+difficulty: medium
+category: implementation
+tags: [heap, hash-table, queue, linked-list, simulation]
+companies:
+  - { company: airbnb, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: pages
+      params:
+        - { name: sellers, type: { array: int } }
+        - { name: size, type: int }
+      returns: { array: { array: int } }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Airbnb online assessments (search results split into pages that show each host once where possible); FastPrep

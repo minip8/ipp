@@ -1,0 +1,20 @@
+slug: umbrellas-by-the-door
+title: Umbrellas by the Door
+difficulty: medium
+category: dsa
+tags: [dynamic-programming, math]
+companies:
+  - { company: optiver, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: countDays
+      params:
+        - { name: start, type: int }
+        - { name: end, type: int }
+        - { name: most, type: int }
+      returns: long
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Optiver interviews (buy and sell sequences that never go net short); FastPrep, PracHub

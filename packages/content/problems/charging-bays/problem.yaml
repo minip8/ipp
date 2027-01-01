@@ -1,0 +1,32 @@
+slug: charging-bays
+title: Charging Bays
+difficulty: medium
+category: implementation
+tags: [design, simulation, array]
+companies:
+  - { company: optiver, round: oa, match: similar }
+signature:
+  className: ChargingHall
+  kind: design
+  ctorParams:
+    - { name: bays, type: int }
+    - { name: air, type: int }
+    - { name: loss, type: int }
+    - { name: fan, type: int }
+  methods:
+    - name: setPower
+      params:
+        - { name: bay, type: int }
+        - { name: power, type: int }
+      returns: void
+    - name: tick
+      params:
+        - { name: time, type: int }
+      returns: { array: { array: int } }
+    - name: temperature
+      params:
+        - { name: bay, type: int }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Optiver online assessments (a long event-driven simulation of overheating processor cores that share their cooling); FastPrep, PracHub

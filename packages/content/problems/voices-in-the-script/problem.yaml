@@ -1,0 +1,19 @@
+slug: voices-in-the-script
+title: Voices in the Script
+difficulty: easy
+category: implementation
+tags: [string, parsing, stack]
+companies:
+  - { company: ramp, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: linesToRead
+      params:
+        - { name: script, type: string }
+        - { name: initial, type: string }
+      returns: string
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Ramp interviews (a message made of the direct text of the tags that start with one letter); PracHub

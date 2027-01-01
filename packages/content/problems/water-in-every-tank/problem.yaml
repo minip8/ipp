@@ -1,0 +1,19 @@
+slug: water-in-every-tank
+title: Water in Every Tank
+difficulty: medium
+category: dsa
+tags: [array, hash-table, prefix-sum, sorting]
+companies:
+  - { company: palantir, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: dailyTotals
+      params:
+        - { name: dates, type: { array: { array: string } } }
+        - { name: levels, type: { array: { array: int } } }
+      returns: { array: long }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Palantir interviews (total of several price series on every date, with gaps filled from each series' last price); PracHub
