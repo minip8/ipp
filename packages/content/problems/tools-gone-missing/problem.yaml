@@ -1,0 +1,18 @@
+slug: tools-gone-missing
+title: Tools Gone Missing
+difficulty: medium
+category: implementation
+tags: [hash-table, sorting, array]
+companies:
+  - { company: meta, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: missingTools
+      params:
+        - { name: reports, type: { array: { array: int } } }
+      returns: { array: { array: int } }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Meta interviews (find broken parts from daily snapshots of devices); PracHub

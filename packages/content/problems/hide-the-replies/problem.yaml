@@ -1,0 +1,20 @@
+slug: hide-the-replies
+title: Hide a Comment and Its Replies
+difficulty: medium
+category: dsa
+tags: [array, graph, dfs, memoization]
+companies:
+  - { company: two-sigma, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: hide
+      params:
+        - { name: parent, type: { array: int } }
+        - { name: visible, type: { array: int } }
+        - { name: index, type: int }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Two Sigma interviews (delete a subtree of a tree stored as an array of parent indexes); GitBook interview notes

@@ -1,0 +1,22 @@
+slug: two-button-display
+title: Two Buttons, Two Numbers
+difficulty: hard
+category: dsa
+tags: [math]
+companies:
+  - { company: virtu, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: canShow
+      params:
+        - { name: a, type: int }
+        - { name: b, type: int }
+        - { name: x, type: int }
+        - { name: y, type: int }
+      returns: bool
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Virtu online assessments (can a pair be reached by adding one number to the other); PracHub; Reaching Points (LeetCode 780)
+  url: https://leetcode.com/problems/reaching-points/

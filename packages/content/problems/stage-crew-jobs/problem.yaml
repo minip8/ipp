@@ -1,0 +1,19 @@
+slug: stage-crew-jobs
+title: Jobs for the Stage Crew
+difficulty: medium
+category: implementation
+tags: [sorting, hash-table, dfs, recursion]
+companies:
+  - { company: meta, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: printOrder
+      params:
+        - { name: texts, type: { array: string } }
+        - { name: jobs, type: { array: { array: int } } }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Meta interviews (print the open tasks of a task manager in order, then with subtasks next to their parents); PracHub

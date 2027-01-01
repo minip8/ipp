@@ -1,0 +1,19 @@
+slug: biggest-descent
+title: Biggest Descent
+difficulty: hard
+category: dsa
+tags: [array, divide-and-conquer]
+companies:
+  - { company: aqr, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: descents
+      params:
+        - { name: heights, type: { array: int } }
+        - { name: stages, type: { array: { array: int } } }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in AQR online assessments (the largest drop inside each of many query ranges); QuantVault, TraderMath

@@ -1,0 +1,18 @@
+slug: three-tailors
+title: Three Tailors
+difficulty: hard
+category: implementation
+tags: [backtracking, greedy, memoization, simulation]
+companies:
+  - { company: meta, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: earliestFinish
+      params:
+        - { name: garments, type: { array: { array: { array: int } } } }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Meta interviews (multi-step jobs shared among three workers with different speeds, finished as early as possible); Hello Interview, FastPrep, PracHub

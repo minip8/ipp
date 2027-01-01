@@ -6,6 +6,7 @@ tags: [design, hash-table, linked-list, heap]
 companies:
   - { company: netflix, round: interview, match: reported }
   - { company: linkedin, round: interview, match: similar }
+  - { company: bytedance, round: interview, match: similar }
 signature:
   className: ExpiringCache
   kind: design
@@ -30,4 +31,4 @@ signature:
       returns: int
 limits: { timeMs: 1000, memoryMb: 256 }
 source:
-  name: Reported by candidates in Netflix interviews (a cache with a lifetime per entry and a size limit) and LinkedIn interviews (a recency cache with expiry); 1point3acres, Exponent, FastPrep, PracHub, LeetCode
+  name: Reported by candidates in Netflix interviews (a cache with a lifetime per entry and a size limit) and LinkedIn interviews (a recency cache with expiry); also in ByteDance interviews (a recency cache with expiry); 1point3acres, Exponent, FastPrep, PracHub, LeetCode

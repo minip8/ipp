@@ -1,0 +1,19 @@
+slug: batches-on-the-belt
+title: Batches on the Belt
+difficulty: medium
+category: dsa
+tags: [array, binary-search]
+companies:
+  - { company: meta, round: interview, match: reported }
+signature:
+  className: BatchesCheck
+  kind: function
+  methods:
+    - name: countBatches
+      params:
+        - { name: batches, type: { array: { array: int } } }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Meta interviews (count the distinct values of a long sorted array that has few of them, faster than a scan; compare LeetCode 34); PracHub, FastPrep
+  url: https://leetcode.com/problems/find-first-and-last-position-of-element-in-sorted-array/

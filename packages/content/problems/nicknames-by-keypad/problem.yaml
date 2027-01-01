@@ -1,0 +1,20 @@
+slug: nicknames-by-keypad
+title: Nicknames by Keypad
+difficulty: easy
+category: dsa
+tags: [hash-table, string, design]
+companies:
+  - { company: linkedin, round: interview, match: reported }
+signature:
+  className: NicknameFinder
+  kind: design
+  ctorParams:
+    - { name: nicknames, type: { array: string } }
+  methods:
+    - name: find
+      params:
+        - { name: digits, type: string }
+      returns: { array: string }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in LinkedIn interviews (dictionary words spelled by a phone number, then sharing the dictionary between threads); FastPrep, PracHub

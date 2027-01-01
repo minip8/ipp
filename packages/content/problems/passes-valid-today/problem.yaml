@@ -1,0 +1,23 @@
+slug: passes-valid-today
+title: Passes Valid Today
+difficulty: medium
+category: dsa
+tags: [intervals, sweep-line, sorting, binary-search]
+companies:
+  - { company: netflix, round: interview, match: reported }
+signature:
+  className: PassBook
+  kind: design
+  ctorParams:
+    - { name: passes, type: { array: { array: int } } }
+  methods:
+    - name: most
+      params: []
+      returns: int
+    - name: valid
+      params:
+        - { name: days, type: { array: int } }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Netflix interviews (the peak number of closed intervals over one point, then counts for many points); FastPrep, PracHub

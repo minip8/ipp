@@ -1,0 +1,19 @@
+slug: taps-along-the-bed
+title: Taps Along the Bed
+difficulty: hard
+category: dsa
+tags: [array, dynamic-programming, prefix-sum, sorting, math]
+companies:
+  - { company: linkedin, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: leastEffort
+      params:
+        - { name: plants, type: { array: int } }
+        - { name: taps, type: int }
+      returns: double
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in LinkedIn interviews (placing k points on a line to minimise the sum of squared distances); FastPrep, PracHub

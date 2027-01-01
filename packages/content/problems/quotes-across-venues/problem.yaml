@@ -1,0 +1,30 @@
+slug: quotes-across-venues
+title: Best Quotes Across Venues
+difficulty: medium
+category: implementation
+tags: [design, heap, hash-table, ordered-map, trading]
+companies:
+  - { company: citadel, round: interview, match: reported }
+signature:
+  className: QuoteBoard
+  kind: design
+  ctorParams:
+    - { name: venues, type: int }
+  methods:
+    - name: add
+      params:
+        - { name: venue, type: int }
+        - { name: side, type: string }
+        - { name: price, type: int }
+        - { name: quantity, type: int }
+      returns: void
+    - name: bestAt
+      params:
+        - { name: venue, type: int }
+      returns: { array: int }
+    - name: bestOverall
+      params: []
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Citadel interviews (an order book with the best bid and ask per exchange and across all exchanges); PracHub

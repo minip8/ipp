@@ -1,0 +1,31 @@
+slug: chest-freezer-layers
+title: Layers in the Chest Freezer
+difficulty: hard
+category: implementation
+tags: [design, simulation, heap, ordered-set, hash-table]
+companies:
+  - { company: optiver, round: oa, match: reported }
+  - { company: akuna, round: interview, match: similar }
+signature:
+  className: ChestFreezers
+  kind: design
+  ctorParams:
+    - { name: layers, type: { array: int } }
+  methods:
+    - name: stow
+      params:
+        - { name: time, type: int }
+        - { name: freezer, type: int }
+        - { name: id, type: int }
+        - { name: weight, type: int }
+        - { name: keep, type: int }
+      returns: bool
+    - name: serve
+      params:
+        - { name: time, type: int }
+        - { name: freezer, type: int }
+        - { name: count, type: int }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Optiver online assessments (storage with levels of growing size, expiry and a heaviest-first rule) and, in a simpler form, in Akuna Capital interviews; FastPrep, PracHub

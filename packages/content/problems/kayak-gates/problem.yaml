@@ -1,0 +1,21 @@
+slug: kayak-gates
+title: Through Every Gate
+difficulty: medium
+category: dsa
+tags: [dynamic-programming, matrix]
+companies:
+  - { company: google, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: countRoutes
+      params:
+        - { name: lanes, type: int }
+        - { name: length, type: int }
+        - { name: gates, type: { array: { array: int } } }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Google interviews (count the paths across a grid that move one column at a time and visit every checkpoint); PracHub; compare LeetCode 62
+  url: https://leetcode.com/problems/unique-paths/

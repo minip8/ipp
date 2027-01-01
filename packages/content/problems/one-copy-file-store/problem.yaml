@@ -1,0 +1,30 @@
+slug: one-copy-file-store
+title: One Copy of Every File
+difficulty: medium
+category: implementation
+tags: [design, hash-table, string]
+companies:
+  - { company: citadel, round: interview, match: reported }
+signature:
+  className: FileStore
+  kind: design
+  methods:
+    - name: write
+      params:
+        - { name: path, type: string }
+        - { name: data, type: string }
+      returns: int
+    - name: read
+      params:
+        - { name: path, type: string }
+      returns: string
+    - name: remove
+      params:
+        - { name: path, type: string }
+      returns: bool
+    - name: copies
+      params: []
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Citadel interviews (a file store that keeps equal contents once, hashes only when needed, and can delete); PracHub; compare LeetCode 609

@@ -1,0 +1,19 @@
+slug: crate-tower
+title: Crate Tower
+difficulty: hard
+category: dsa
+tags: [greedy, heap, sorting]
+companies:
+  - { company: linkedin, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: mostCrates
+      params:
+        - { name: weight, type: { array: int } }
+        - { name: limit, type: { array: int } }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in LinkedIn interviews (the tallest tower of blocks with a weight and a load limit each); PracHub, FastPrep

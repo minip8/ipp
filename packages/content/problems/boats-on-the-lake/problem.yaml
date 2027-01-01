@@ -1,0 +1,19 @@
+slug: boats-on-the-lake
+title: Boats on the Lake
+difficulty: medium
+category: dsa
+tags: [intervals, sweep-line, sorting]
+companies:
+  - { company: google, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: exactly
+      params:
+        - { name: trips, type: { array: { array: int } } }
+        - { name: x, type: int }
+      returns: { array: { array: int } }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Google interviews (all stretches of time with exactly X meetings running); PracHub

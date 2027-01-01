@@ -1,0 +1,32 @@
+slug: edits-anywhere
+title: Edits Anywhere in a Long List
+difficulty: medium
+category: data-structure
+tags: [linked-list, array, design]
+companies:
+  - { company: tower, round: interview, match: reported }
+signature:
+  className: LongList
+  kind: design
+  ctorParams:
+    - { name: n, type: int }
+  methods:
+    - name: get
+      params:
+        - { name: index, type: int }
+      returns: int
+    - name: insert
+      params:
+        - { name: index, type: int }
+        - { name: value, type: int }
+      returns: void
+    - name: erase
+      params:
+        - { name: index, type: int }
+      returns: int
+    - name: size
+      params: []
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Tower Research interviews (a list with insert, delete and lookup by index in square-root time); a candidate's interview write-up on GitHub Pages

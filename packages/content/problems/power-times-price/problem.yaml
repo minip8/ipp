@@ -1,0 +1,19 @@
+slug: power-times-price
+title: Power Times Price
+difficulty: medium
+category: dsa
+tags: [array, two-pointers]
+companies:
+  - { company: meta, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: totalCost
+      params:
+        - { name: power, type: { array: { array: int } } }
+        - { name: price, type: { array: { array: int } } }
+      returns: long
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Meta interviews (dot product of two run-length encoded vectors); FastPrep, PracHub

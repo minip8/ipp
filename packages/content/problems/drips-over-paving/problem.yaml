@@ -1,0 +1,21 @@
+slug: drips-over-paving
+title: Drips Over Paving
+difficulty: medium
+category: implementation
+tags: [array, simulation, two-pointers]
+companies:
+  - { company: airbnb, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: levelsAfter
+      params:
+        - { name: blocks, type: { array: int } }
+        - { name: drips, type: int }
+        - { name: tap, type: int }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Airbnb interviews (units of water dropped one by one on uneven ground; LeetCode 755); FastPrep, PracHub
+  url: https://leetcode.com/problems/pour-water/

@@ -1,0 +1,30 @@
+slug: cold-store-readings
+title: Cold Store Readings
+difficulty: hard
+category: implementation
+tags: [design, sliding-window, monotonic-queue, heap, ordered-set]
+companies:
+  - { company: google, round: interview, match: reported }
+signature:
+  className: ColdStore
+  kind: design
+  ctorParams:
+    - { name: size, type: int }
+    - { name: drop, type: int }
+  methods:
+    - name: record
+      params:
+        - { name: value, type: int }
+      returns: void
+    - name: highest
+      params: []
+      returns: int
+    - name: average
+      params: []
+      returns: int
+    - name: steadyAverage
+      params: []
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Google interviews (average and maximum of the last N temperatures, and an average that leaves out the k largest); PracHub

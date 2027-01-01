@@ -1,0 +1,33 @@
+slug: home-before-the-fox
+title: Home Before the Fox
+difficulty: medium
+category: dsa
+tags: [graph, bfs, shortest-path]
+companies:
+  - { company: google, round: interview, match: reported }
+signature:
+  className: Farm
+  kind: design
+  ctorParams:
+    - { name: n, type: int }
+    - { name: tracks, type: { array: { array: int } } }
+  methods:
+    - name: steps
+      params:
+        - { name: start, type: int }
+        - { name: home, type: int }
+      returns: int
+    - name: onTheWay
+      params:
+        - { name: start, type: int }
+        - { name: home, type: int }
+      returns: { array: int }
+    - name: safe
+      params:
+        - { name: hen, type: int }
+        - { name: fox, type: int }
+        - { name: home, type: int }
+      returns: bool
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Google interviews (a shortest path in a graph, all nodes on any shortest path, and whether a walker can get home without being caught); PracHub

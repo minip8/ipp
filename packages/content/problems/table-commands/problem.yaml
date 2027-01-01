@@ -1,0 +1,18 @@
+slug: table-commands
+title: Commands for a Few Tables
+difficulty: medium
+category: implementation
+tags: [parsing, hash-table, simulation]
+companies:
+  - { company: two-sigma, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: run
+      params:
+        - { name: commands, type: { array: { array: string } } }
+      returns: { array: { array: { array: int } } }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Two Sigma interviews (a tiny in-memory SQL engine with create, insert and select commands); PracHub, DEV Community

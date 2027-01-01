@@ -1,0 +1,18 @@
+slug: lifeguards-on-duty
+title: Lifeguards on Duty
+difficulty: medium
+category: dsa
+tags: [intervals, sweep-line, sorting, hash-table]
+companies:
+  - { company: google, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: timeline
+      params:
+        - { name: shifts, type: { array: { array: int } } }
+      returns: { array: { array: int } }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Google interviews (cut a list of shifts into a timeline that says who is working when); PracHub

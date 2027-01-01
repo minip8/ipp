@@ -1,0 +1,20 @@
+slug: there-and-back
+title: There and Back
+difficulty: easy
+category: dsa
+tags: [array, greedy]
+companies:
+  - { company: meta, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: cheapestTrip
+      params:
+        - { name: out, type: { array: int } }
+        - { name: back, type: { array: int } }
+        - { name: nights, type: int }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Meta interviews (cheapest departure and return from two lists of daily fares, on the same day or strictly later); FastPrep, Hello Interview, PracHub

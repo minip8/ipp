@@ -1,0 +1,28 @@
+slug: pods-on-a-ring
+title: Pods on a Ring
+difficulty: medium
+category: implementation
+tags: [design, hash-table, binary-search, ordered-map]
+companies:
+  - { company: doordash, round: interview, match: reported }
+signature:
+  className: PodRouter
+  kind: design
+  ctorParams:
+    - { name: points, type: { array: { array: int } } }
+  methods:
+    - name: setStatus
+      params:
+        - { name: pod, type: int }
+        - { name: status, type: string }
+      returns: void
+    - name: next
+      params: []
+      returns: int
+    - name: route
+      params:
+        - { name: key, type: int }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in DoorDash interviews (debug a round-robin traffic router, then send users by consistent hashing); FastPrep, PracHub

@@ -1,0 +1,19 @@
+slug: spin-off-one-branch
+title: Spin Off One Branch
+difficulty: medium
+category: dsa
+tags: [dfs, graph, array]
+companies:
+  - { company: two-sigma, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: closestSplit
+      params:
+        - { name: parent, type: { array: int } }
+        - { name: staff, type: { array: int } }
+      returns: long
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Two Sigma online assessments (cut one edge of a tree so that the two parts are as equal as possible); FastPrep, PracHub, dev.to; compare LeetCode 1339

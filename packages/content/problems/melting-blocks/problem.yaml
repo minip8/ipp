@@ -1,0 +1,29 @@
+slug: melting-blocks
+title: Melting Blocks
+difficulty: medium
+category: implementation
+tags: [design, simulation, matrix, two-pointers]
+companies:
+  - { company: roblox, round: interview, match: reported }
+signature:
+  className: MeltingBlocks
+  kind: design
+  ctorParams:
+    - { name: blocks, type: { array: { array: int } } }
+    - { name: k, type: int }
+  methods:
+    - name: runs
+      params: []
+      returns: { array: { array: int } }
+    - name: melt
+      params: []
+      returns: int
+    - name: settle
+      params: []
+      returns: int
+    - name: board
+      params: []
+      returns: { array: { array: int } }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Roblox interviews (find runs of equal tiles on a game board, clear them, drop the rest, repeat); PracHub, FastPrep, TrueInterview

@@ -1,0 +1,18 @@
+slug: turnstiles-and-keycards
+title: Turnstiles and Keycards
+difficulty: hard
+category: dsa
+tags: [bfs, shortest-path, graph, matrix, bit-manipulation]
+companies:
+  - { company: meta, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: fewestSteps
+      params:
+        - { name: plan, type: { array: string } }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Meta interviews (a maze solver extended in stages with one-way gates, then keys and doors); FastPrep, PracHub, Hello Interview, Educative; compare LeetCode 864

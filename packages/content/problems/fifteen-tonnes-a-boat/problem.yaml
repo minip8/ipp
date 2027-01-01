@@ -1,0 +1,19 @@
+slug: fifteen-tonnes-a-boat
+title: Fifteen Tonnes a Boat
+difficulty: medium
+category: dsa
+tags: [memoization, backtracking, dfs, hash-table]
+companies:
+  - { company: meta, round: interview, match: similar }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: mostBoats
+      params:
+        - { name: crates, type: { array: int } }
+        - { name: room, type: int }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Meta interviews (AI-assisted round, a solver for a card game that removes three cards with sum 15); PracHub, FastPrep, Hello Interview

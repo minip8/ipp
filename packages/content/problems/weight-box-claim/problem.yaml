@@ -1,0 +1,18 @@
+slug: weight-box-claim
+title: The Claim on the Weight Box
+difficulty: medium
+category: dsa
+tags: [array, sorting, greedy]
+companies:
+  - { company: tower, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: firstMissing
+      params:
+        - { name: weights, type: { array: int } }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Tower Research interviews (the smallest total that no subset of an array adds up to, within the range of its values); reckadon.github.io

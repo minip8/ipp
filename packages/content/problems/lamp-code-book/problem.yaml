@@ -1,0 +1,23 @@
+slug: lamp-code-book
+title: The Lamp Code Book
+difficulty: medium
+category: dsa
+tags: [heap, greedy, string, hash-table]
+companies:
+  - { company: two-sigma, round: interview, match: reported }
+signature:
+  className: LampCode
+  kind: design
+  methods:
+    - name: encode
+      params:
+        - { name: text, type: string }
+      returns: { array: string }
+    - name: decode
+      params:
+        - { name: bits, type: string }
+        - { name: tree, type: string }
+      returns: string
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Two Sigma interviews (encode and decode a string with a tree built from letter frequencies); PracHub, DEV Community

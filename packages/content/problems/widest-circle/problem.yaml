@@ -1,0 +1,27 @@
+slug: widest-circle
+title: The Widest Circle
+difficulty: medium
+category: data-structure
+tags: [design, hash-table, ordered-set]
+companies:
+  - { company: google, round: interview, match: reported }
+signature:
+  className: ChatStats
+  kind: design
+  ctorParams: []
+  methods:
+    - name: send
+      params:
+        - { name: sender, type: int }
+        - { name: receivers, type: { array: int } }
+      returns: void
+    - name: widest
+      params: []
+      returns: int
+    - name: top
+      params:
+        - { name: k, type: int }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Google interviews (the user who has messaged the most distinct people, then the top K with K chosen per call); PracHub

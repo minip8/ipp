@@ -1,0 +1,19 @@
+slug: lanterns-by-column
+title: Lanterns by Column
+difficulty: medium
+category: dsa
+tags: [bfs, dfs, hash-table]
+companies:
+  - { company: meta, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: columns
+      params:
+        - { name: left, type: { array: int } }
+        - { name: right, type: { array: int } }
+      returns: { array: { array: int } }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Meta interviews (the nodes of a binary tree grouped by column); FastPrep, PracHub

@@ -1,0 +1,18 @@
+slug: five-from-the-pile
+title: Five From the Pile
+difficulty: medium
+category: implementation
+tags: [hash-table, counting, sorting]
+companies:
+  - { company: jump, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: bestFive
+      params:
+        - { name: pile, type: { array: string } }
+      returns: { array: string }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Jump Trading online assessments (the strongest poker hand in a set of cards, with its name and its exact cards); PracHub

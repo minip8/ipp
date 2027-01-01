@@ -7,6 +7,7 @@ companies:
   - { company: citadel-securities, round: oa, match: reported }
   - { company: two-sigma, round: oa, match: reported }
   - { company: optiver, round: oa, match: similar }
+  - { company: amazon, round: oa, match: reported }
 signature:
   className: Solution
   kind: function
@@ -18,4 +19,4 @@ signature:
       returns: { array: int }
 limits: { timeMs: 1000, memoryMb: 256 }
 source:
-  name: Reported by candidates in Citadel Securities online assessments (bid allocation in a public offering); candidate reports on FastPrep, PracHub
+  name: Reported by candidates in Citadel Securities online assessments (bid allocation in a public offering); also in Amazon online assessments (who gets nothing when units are dealt out in rounds); candidate reports on FastPrep, PracHub

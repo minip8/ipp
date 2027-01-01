@@ -1,0 +1,25 @@
+slug: guests-and-groups
+title: Guests and Groups
+difficulty: easy
+category: implementation
+tags: [design, hash-table, parsing]
+companies:
+  - { company: hrt, round: interview, match: reported }
+signature:
+  className: HostelLog
+  kind: design
+  ctorParams:
+    - { name: arrivals, type: { array: string } }
+    - { name: departures, type: { array: string } }
+  methods:
+    - name: guest
+      params:
+        - { name: id, type: int }
+      returns: { array: int }
+    - name: group
+      params:
+        - { name: id, type: int }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Hudson River Trading interviews (open and close times of orders and of their batches, from two event files); PracHub

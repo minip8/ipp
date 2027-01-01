@@ -1,0 +1,24 @@
+slug: cue-history
+title: Cue History
+difficulty: easy
+category: implementation
+tags: [design, stack]
+companies:
+  - { company: netflix, round: interview, match: reported }
+signature:
+  className: CueHistory
+  kind: design
+  methods:
+    - name: run
+      params:
+        - { name: cue, type: string }
+      returns: { array: string }
+    - name: undo
+      params: []
+      returns: { array: string }
+    - name: redo
+      params: []
+      returns: { array: string }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Netflix interviews (a command history with undo, then redo); FastPrep, PracHub

@@ -1,0 +1,20 @@
+slug: birds-in-the-log
+title: Birds in the Log
+difficulty: medium
+category: dsa
+tags: [trie, hash-table, string, parsing]
+companies:
+  - { company: sig, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: birdsSeen
+      params:
+        - { name: names, type: { array: string } }
+        - { name: codes, type: { array: string } }
+        - { name: log, type: string }
+      returns: { array: string }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Susquehanna (SIG) interviews (find the tickers of the companies named in a headline, longest name first); PracHub, Quant Blueprint

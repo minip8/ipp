@@ -1,0 +1,22 @@
+slug: ferry-timetable
+title: Ferry Timetable
+difficulty: medium
+category: dsa
+tags: [graph, shortest-path, sorting]
+companies:
+  - { company: google, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: earliestArrival
+      params:
+        - { name: n, type: int }
+        - { name: sailings, type: { array: { array: int } } }
+        - { name: source, type: int }
+        - { name: target, type: int }
+        - { name: ready, type: int }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Google interviews (can a traveller reach a destination by scheduled trains, boarding only after arriving); PracHub, FastPrep

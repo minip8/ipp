@@ -1,0 +1,21 @@
+slug: cat-and-sprinklers
+title: The Cat and the Sprinklers
+difficulty: easy
+category: dsa
+tags: [array, matrix]
+companies:
+  - { company: roblox, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: longestDash
+      params:
+        - { name: rows, type: int }
+        - { name: cols, type: int }
+        - { name: cat, type: { array: int } }
+        - { name: sprinklers, type: { array: { array: int } } }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Roblox online assessments (longest safe straight move on a board where lasers burn whole rows and columns); FastPrep, PracHub

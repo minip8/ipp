@@ -34,6 +34,9 @@ export const COMPANY_SLUGS = [
   'pdt',
   'radix',
   'virtu',
+  'qrt',
+  'point72',
+  'citadel',
   'google',
   'meta',
   'nvidia',
@@ -67,7 +70,7 @@ export type CompanySlug = z.infer<typeof CompanySlug>;
 
 export const COMPANY_INFO: Record<CompanySlug, { name: string; short: string }> = {
   hrt: { name: 'Hudson River Trading', short: 'HRT' },
-  'citadel-securities': { name: 'Citadel Securities', short: 'Citadel' },
+  'citadel-securities': { name: 'Citadel Securities', short: 'Citadel Sec.' },
   jump: { name: 'Jump Trading', short: 'Jump' },
   imc: { name: 'IMC Trading', short: 'IMC' },
   optiver: { name: 'Optiver', short: 'Optiver' },
@@ -86,6 +89,9 @@ export const COMPANY_INFO: Record<CompanySlug, { name: string; short: string }> 
   pdt: { name: 'PDT Partners', short: 'PDT' },
   radix: { name: 'Radix Trading', short: 'Radix' },
   virtu: { name: 'Virtu Financial', short: 'Virtu' },
+  qrt: { name: 'Qube Research & Technologies', short: 'QRT' },
+  point72: { name: 'Point72', short: 'Point72' },
+  citadel: { name: 'Citadel', short: 'Citadel' },
   google: { name: 'Google', short: 'Google' },
   meta: { name: 'Meta', short: 'Meta' },
   nvidia: { name: 'NVIDIA', short: 'NVIDIA' },

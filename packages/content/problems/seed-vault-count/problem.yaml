@@ -1,0 +1,19 @@
+slug: seed-vault-count
+title: Counting the Seed Vault
+difficulty: medium
+category: implementation
+tags: [array, recursion, backtracking]
+companies:
+  - { company: linkedin, round: interview, match: reported }
+signature:
+  className: SeedVaultCheck
+  kind: function
+  methods:
+    - name: countSeeds
+      params:
+        - { name: levels, type: { array: int } }
+        - { name: drawers, type: { array: int } }
+      returns: long
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in LinkedIn interviews (sum an array with any number of dimensions that is read one element at a time); PracHub, FastPrep

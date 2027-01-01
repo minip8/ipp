@@ -1,0 +1,18 @@
+slug: pickers-and-packers
+title: Pickers and Packers
+difficulty: medium
+category: dsa
+tags: [greedy, sorting, quickselect]
+companies:
+  - { company: two-sigma, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: leastMinutes
+      params:
+        - { name: minutes, type: { array: { array: int } } }
+      returns: long
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Two Sigma interviews (split an even number of workers equally over two tasks at the least total time); PracHub, dev.to

@@ -1,0 +1,20 @@
+slug: enough-lifeguards
+title: Enough Lifeguards
+difficulty: medium
+category: dsa
+tags: [intervals, sweep-line, sorting]
+companies:
+  - { company: google, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: earliestStart
+      params:
+        - { name: shifts, type: { array: { array: int } } }
+        - { name: k, type: int }
+        - { name: d, type: int }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Google interviews (earliest window in which enough engineers are available at every moment); PracHub

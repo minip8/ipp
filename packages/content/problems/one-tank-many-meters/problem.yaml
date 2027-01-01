@@ -1,0 +1,19 @@
+slug: one-tank-many-meters
+title: One Tank, Many Meters
+difficulty: medium
+category: dsa
+tags: [heap, merge, array]
+companies:
+  - { company: citadel, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: tankLevels
+      params:
+        - { name: logs, type: { array: { array: { array: int } } } }
+      returns: { array: long }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Citadel interviews (merge several time-sorted feeds of changes into one running value; compare LeetCode 23); PracHub
+  url: https://leetcode.com/problems/merge-k-sorted-lists/

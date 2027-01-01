@@ -1,0 +1,34 @@
+slug: one-feed-many-readers
+title: One Feed, Many Readers
+difficulty: medium
+category: implementation
+languages: [cpp, python]
+tags: [design, iterator, linked-list, queue]
+companies:
+  - { company: google, round: interview, match: reported }
+signature:
+  className: FanOutCheck
+  kind: design
+  ctorParams:
+    - { name: values, type: { array: int } }
+    - { name: times, type: int }
+    - { name: n, type: int }
+  methods:
+    - name: read
+      params:
+        - { name: reader, type: int }
+      returns: int
+    - name: readMany
+      params:
+        - { name: reader, type: int }
+        - { name: count, type: int }
+      returns: long
+    - name: pulls
+      params: []
+      returns: int
+    - name: held
+      params: []
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Google interviews (split one iterator into several independent ones, first eagerly and then lazily); PracHub

@@ -1,0 +1,20 @@
+slug: torn-vouchers
+title: Torn Vouchers
+difficulty: easy
+category: dsa
+tags: [string, counting, hash-table]
+companies:
+  - { company: meta, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: countPairs
+      params:
+        - { name: pieces, type: { array: string } }
+        - { name: code, type: string }
+      returns: long
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Meta online assessments (count the ordered pairs of strings that join to a given code); PracHub; compare LeetCode 2023
+  url: https://leetcode.com/problems/number-of-pairs-of-strings-with-concatenation-equal-to-target/
