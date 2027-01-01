@@ -1,0 +1,18 @@
+slug: typed-query-string
+title: Typed Query String
+difficulty: medium
+category: implementation
+tags: [string, parsing, hash-table]
+companies:
+  - { company: airbnb, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: readQuery
+      params:
+        - { name: text, type: string }
+      returns: { array: { array: string } }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Airbnb interviews (parse a query string with typed values, lists, flags and repeated keys); FastPrep, PracHub

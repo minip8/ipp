@@ -1,0 +1,44 @@
+slug: shared-drive-quotas
+title: Shared Drive with Quotas
+difficulty: medium
+category: implementation
+tags: [design, hash-table, sorting, string]
+companies:
+  - { company: meta, round: oa, match: reported }
+signature:
+  className: SharedDrive
+  kind: design
+  ctorParams:
+    - { name: quotas, type: { array: int } }
+  methods:
+    - name: upload
+      params:
+        - { name: member, type: int }
+        - { name: name, type: string }
+        - { name: size, type: int }
+      returns: int
+    - name: remove
+      params:
+        - { name: name, type: string }
+      returns: int
+    - name: largest
+      params:
+        - { name: prefix, type: string }
+        - { name: count, type: int }
+      returns: { array: string }
+    - name: merge
+      params:
+        - { name: member, type: int }
+        - { name: leaver, type: int }
+      returns: int
+    - name: backup
+      params:
+        - { name: member, type: int }
+      returns: int
+    - name: restore
+      params:
+        - { name: member, type: int }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Meta online assessments (an in-memory file store in levels, with listing by prefix, user capacities, merging users, backup and restore); FastPrep, PracHub

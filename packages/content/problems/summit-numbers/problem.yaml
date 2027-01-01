@@ -1,0 +1,23 @@
+slug: summit-numbers
+title: Summit Numbers
+difficulty: medium
+category: dsa
+tags: [math, counting]
+companies:
+  - { company: google, round: interview, match: reported }
+signature:
+  className: Summits
+  kind: design
+  methods:
+    - name: isSummit
+      params:
+        - { name: n, type: long }
+        - { name: base, type: int }
+      returns: bool
+    - name: count
+      params:
+        - { name: base, type: int }
+      returns: long
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Google interviews (numbers whose inner digits are peaks, checked and then counted up to 9999); PracHub, FastPrep

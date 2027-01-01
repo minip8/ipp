@@ -1,0 +1,18 @@
+slug: one-set-list
+title: One Set List for the Band
+difficulty: medium
+category: dsa
+tags: [graph, topological-sort, heap, string]
+companies:
+  - { company: airbnb, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: setList
+      params:
+        - { name: wishes, type: { array: { array: string } } }
+      returns: { array: string }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Airbnb interviews (merge several people's ordered lists of events into one order); FastPrep, PracHub

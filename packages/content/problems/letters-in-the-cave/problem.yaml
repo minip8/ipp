@@ -1,0 +1,25 @@
+slug: letters-in-the-cave
+title: Letters in the Cave
+difficulty: medium
+category: implementation
+tags: [design, dfs, hash-table, string]
+companies:
+  - { company: bloomberg, round: interview, match: reported }
+signature:
+  className: CaveCode
+  kind: design
+  ctorParams:
+    - { name: passages, type: { array: { array: int } } }
+    - { name: letters, type: string }
+  methods:
+    - name: encode
+      params:
+        - { name: message, type: string }
+      returns: string
+    - name: decode
+      params:
+        - { name: code, type: string }
+      returns: string
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Bloomberg interviews (encode and decode messages with a tree of letters and child positions); FastPrep, PracHub

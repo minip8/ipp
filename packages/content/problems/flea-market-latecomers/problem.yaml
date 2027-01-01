@@ -1,0 +1,20 @@
+slug: flea-market-latecomers
+title: Flea Market Latecomers
+difficulty: hard
+category: dsa
+tags: [array, sorting, binary-indexed-tree, prefix-sum]
+companies:
+  - { company: hrt, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: mostItems
+      params:
+        - { name: prices, type: { array: int } }
+        - { name: starts, type: { array: int } }
+        - { name: budgets, type: { array: int } }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Hudson River Trading online assessments (most items within a budget from a start position on, for many queries); PracHub

@@ -1,0 +1,18 @@
+slug: three-pad-hops
+title: Three Pads at a Time
+difficulty: easy
+category: dsa
+tags: [string, greedy]
+companies:
+  - { company: google, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: mostFlies
+      params:
+        - { name: pond, type: string }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Google online assessments (tokens that jump three cells to the right and collect coins); PracHub

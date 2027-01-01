@@ -1,0 +1,23 @@
+slug: where-boats-meet
+title: Where the Boats Meet
+difficulty: medium
+category: dsa
+tags: [dfs, recursion]
+companies:
+  - { company: meta, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: meetingPoint
+      params:
+        - { name: left, type: { array: int } }
+        - { name: right, type: { array: int } }
+        - { name: mouth, type: int }
+        - { name: a, type: int }
+        - { name: b, type: int }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Meta interviews (lowest common ancestor of two nodes in a binary tree, with and without parent links); FastPrep, PracHub; compare LeetCode 236 and 1650
+  url: https://leetcode.com/problems/lowest-common-ancestor-of-a-binary-tree/

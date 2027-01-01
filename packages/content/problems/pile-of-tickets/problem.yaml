@@ -1,0 +1,32 @@
+slug: pile-of-tickets
+title: Pile of Tickets
+difficulty: medium
+category: data-structure
+tags: [design, stack, heap, linked-list, ordered-map]
+companies:
+  - { company: linkedin, round: interview, match: reported }
+signature:
+  className: TicketPile
+  kind: design
+  ctorParams:
+    - { name: urgencies, type: { array: int } }
+  methods:
+    - name: add
+      params:
+        - { name: urgency, type: int }
+      returns: void
+    - name: top
+      params: []
+      returns: int
+    - name: takeTop
+      params: []
+      returns: int
+    - name: most
+      params: []
+      returns: int
+    - name: takeMost
+      params: []
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in LinkedIn interviews (a stack that can also remove its largest value); FastPrep, PracHub
