@@ -1,0 +1,18 @@
+slug: stage-between-posts
+title: Stage Between the Posts
+difficulty: medium
+category: dsa
+tags: [ordered-set, binary-search]
+companies:
+  - { company: roblox, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: stagesThatFit
+      params:
+        - { name: steps, type: { array: { array: int } } }
+      returns: string
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Roblox online assessments (obstacles on a number line and blocks that must fit between them); FastPrep, PracHub

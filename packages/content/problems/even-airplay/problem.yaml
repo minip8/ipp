@@ -1,0 +1,18 @@
+slug: even-airplay
+title: Even Airplay
+difficulty: medium
+category: dsa
+tags: [sliding-window, hash-table, counting]
+companies:
+  - { company: citadel, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: longestStretch
+      params:
+        - { name: plays, type: { array: int } }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Citadel interviews (the longest stretch of a log in which the busiest user appears as often as the quietest user of the whole log); QuantBlueprint, PracHub

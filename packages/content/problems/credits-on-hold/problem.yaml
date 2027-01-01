@@ -1,0 +1,57 @@
+slug: credits-on-hold
+title: Credits on Hold
+difficulty: medium
+category: implementation
+tags: [design, hash-table, queue, simulation]
+companies:
+  - { company: meta, round: oa, match: reported }
+signature:
+  className: CreditBook
+  kind: design
+  ctorParams:
+    - { name: hold, type: int }
+  methods:
+    - name: open
+      params:
+        - { name: time, type: int }
+        - { name: id, type: int }
+      returns: bool
+    - name: deposit
+      params:
+        - { name: time, type: int }
+        - { name: id, type: int }
+        - { name: amount, type: int }
+      returns: long
+    - name: mostActive
+      params:
+        - { name: time, type: int }
+        - { name: k, type: int }
+      returns: { array: int }
+    - name: offer
+      params:
+        - { name: time, type: int }
+        - { name: sender, type: int }
+        - { name: receiver, type: int }
+        - { name: amount, type: int }
+      returns: int
+    - name: accept
+      params:
+        - { name: time, type: int }
+        - { name: id, type: int }
+        - { name: number, type: int }
+      returns: bool
+    - name: merge
+      params:
+        - { name: time, type: int }
+        - { name: keep, type: int }
+        - { name: gone, type: int }
+      returns: bool
+    - name: balanceAt
+      params:
+        - { name: time, type: int }
+        - { name: id, type: int }
+        - { name: at, type: int }
+      returns: long
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Meta online assessments (an in-memory bank in four levels, with held transfers, merged accounts and past balances); PracHub, FastPrep

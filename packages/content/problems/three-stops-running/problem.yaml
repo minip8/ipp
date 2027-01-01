@@ -1,0 +1,18 @@
+slug: three-stops-running
+title: Three Stops Running
+difficulty: medium
+category: dsa
+tags: [hash-table, sorting, counting]
+companies:
+  - { company: uber, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: commonTrios
+      params:
+        - { name: scans, type: { array: { array: int } } }
+      returns: { array: { array: int } }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Uber interviews (how many travellers made each sequence of three consecutive cities); FastPrep, PracHub

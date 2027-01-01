@@ -1,0 +1,27 @@
+slug: newest-reading-only
+title: Newest Reading Only
+difficulty: easy
+category: data-structure
+tags: [design, queue, array]
+companies:
+  - { company: citadel-securities, round: interview, match: reported }
+signature:
+  className: ReadingQueue
+  kind: design
+  ctorParams:
+    - { name: sensors, type: int }
+  methods:
+    - name: push
+      params:
+        - { name: sensor, type: int }
+        - { name: value, type: int }
+      returns: bool
+    - name: pop
+      params: []
+      returns: { array: int }
+    - name: size
+      params: []
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Citadel Securities interviews (a queue that keeps only the latest price per symbol, without allocating); PracHub

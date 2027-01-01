@@ -1,0 +1,18 @@
+slug: same-beads-both-sides
+title: Same Beads on Both Sides
+difficulty: hard
+category: dsa
+tags: [string, counting, hash-table, bit-manipulation]
+companies:
+  - { company: google, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: countCuts
+      params:
+        - { name: beads, type: string }
+      returns: long
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Google interviews (pairs of neighbouring substrings with the same set of letters); PracHub

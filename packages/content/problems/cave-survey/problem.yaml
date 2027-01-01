@@ -1,0 +1,19 @@
+slug: cave-survey
+title: Cave Survey
+difficulty: easy
+category: dsa
+tags: [dfs, recursion]
+companies:
+  - { company: netflix, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: survey
+      params:
+        - { name: left, type: { array: int } }
+        - { name: right, type: { array: int } }
+      returns: { array: { array: int } }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Netflix interviews (depth and height balance of every node of a binary tree); FastPrep, PracHub

@@ -1,0 +1,18 @@
+slug: one-tile-short
+title: One Tile Short
+difficulty: medium
+category: dsa
+tags: [counting, greedy, backtracking]
+companies:
+  - { company: google, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: winningDraws
+      params:
+        - { name: hand, type: { array: int } }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Google interviews (is a single-suit tile hand a winning one, and which tiles complete it); PracHub, Hello Interview

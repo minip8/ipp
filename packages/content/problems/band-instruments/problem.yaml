@@ -1,0 +1,19 @@
+slug: band-instruments
+title: Instruments for the Band
+difficulty: hard
+category: dsa
+tags: [dynamic-programming, bit-manipulation]
+companies:
+  - { company: roblox, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: handOut
+      params:
+        - { name: likes, type: { array: { array: int } } }
+        - { name: points, type: { array: int } }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Roblox interviews (count the ways to give everyone a different hat they like, and the best total points); FastPrep, PracHub, TrueInterview

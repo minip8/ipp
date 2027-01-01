@@ -1,0 +1,32 @@
+slug: who-to-play-next
+title: Who to Play Next
+difficulty: medium
+category: implementation
+tags: [design, graph, hash-table, counting, heap]
+companies:
+  - { company: meta, round: interview, match: reported }
+signature:
+  className: ChessClub
+  kind: design
+  ctorParams:
+    - { name: members, type: int }
+    - { name: pairs, type: { array: { array: int } } }
+  methods:
+    - name: play
+      params:
+        - { name: a, type: int }
+        - { name: b, type: int }
+      returns: bool
+    - name: shared
+      params:
+        - { name: a, type: int }
+        - { name: b, type: int }
+      returns: int
+    - name: suggest
+      params:
+        - { name: member, type: int }
+        - { name: count, type: int }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Meta interviews (friend recommendations ranked by mutual friends, in a small codebase with a large stress test); PracHub, AlgoMonster, FastPrep
