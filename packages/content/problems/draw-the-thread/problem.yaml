@@ -1,0 +1,19 @@
+slug: draw-the-thread
+title: Draw the Thread
+difficulty: medium
+category: implementation
+tags: [hash-table, sorting, dfs, string]
+companies:
+  - { company: stripe, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: drawThread
+      params:
+        - { name: posts, type: { array: { array: int } } }
+        - { name: authors, type: { array: string } }
+      returns: { array: string }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by a candidate in a Stripe interview (rebuild a tree from shuffled records and print it with connector lines); GitHub

@@ -1,0 +1,19 @@
+slug: shelves-without-repeats
+title: Shelves Without Repeats
+difficulty: easy
+category: implementation
+tags: [array, hash-table, simulation]
+companies:
+  - { company: netflix, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: arrange
+      params:
+        - { name: shelves, type: { array: { array: int } } }
+        - { name: front, type: { array: int } }
+      returns: { array: { array: int } }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Netflix interviews (rows of a home page whose visible part must not repeat titles of earlier rows, with exempt rows); FastPrep, PracHub

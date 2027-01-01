@@ -1,0 +1,26 @@
+slug: runs-or-packed-bits
+title: Runs or Packed Bits
+difficulty: medium
+category: implementation
+tags: [bit-manipulation, design, array]
+companies:
+  - { company: databricks, round: interview, match: reported }
+signature:
+  className: ColumnCodec
+  kind: design
+  ctorParams: []
+  methods:
+    - name: push
+      params:
+        - { name: values, type: { array: long } }
+      returns: { array: string }
+    - name: finish
+      params: []
+      returns: { array: string }
+    - name: decode
+      params:
+        - { name: words, type: { array: string } }
+      returns: { array: long }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Databricks interviews (a streaming codec that mixes run-length and bit-packed blocks in 64-bit words); PracHub, interviewing.io, 1point3acres

@@ -1,0 +1,21 @@
+slug: beams-and-bands
+title: Beams and Bands
+difficulty: medium
+category: implementation
+tags: [geometry, greedy, simulation, sorting]
+companies:
+  - { company: spacex, round: oa, match: similar }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: planBeams
+      params:
+        - { name: stations, type: { array: { array: int } } }
+        - { name: relays, type: { array: { array: int } } }
+        - { name: others, type: { array: { array: int } } }
+        - { name: most, type: int }
+      returns: { array: { array: int } }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in SpaceX interviews and take-homes (assign users to satellites and bands under angle and capacity rules, with a free choice of method); PracHub, Taro, Glassdoor

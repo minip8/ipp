@@ -1,0 +1,19 @@
+slug: stall-advances
+title: Advances on Market Takings
+difficulty: medium
+category: implementation
+tags: [simulation, hash-table, parsing, sorting]
+companies:
+  - { company: stripe, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: payouts
+      params:
+        - { name: sales, type: { array: string } }
+        - { name: advances, type: { array: string } }
+      returns: { array: string }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Stripe interviews (daily totals from card payments, parts of which have been sold to financiers); a public collection on GitHub

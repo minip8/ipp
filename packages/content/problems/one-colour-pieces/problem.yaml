@@ -1,0 +1,19 @@
+slug: one-colour-pieces
+title: One-Colour Pieces
+difficulty: easy
+category: dsa
+tags: [string, counting, math]
+companies:
+  - { company: virtu, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: countPieces
+      params:
+        - { name: lamps, type: string }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Virtu online assessments (count the substrings made of one repeated letter; compare LeetCode 1759); 1point3acres, QuantVault
+  url: https://leetcode.com/problems/count-number-of-homogenous-substrings/

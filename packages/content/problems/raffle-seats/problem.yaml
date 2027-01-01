@@ -1,0 +1,34 @@
+slug: raffle-seats
+title: Raffle Seats
+difficulty: medium
+category: data-structure
+tags: [design, binary-indexed-tree, prefix-sum, binary-search]
+companies:
+  - { company: hrt, round: interview, match: reported }
+  - { company: meta, round: interview, match: similar }
+  - { company: linkedin, round: interview, match: similar }
+signature:
+  className: Raffle
+  kind: design
+  ctorParams:
+    - { name: counts, type: { array: int } }
+  methods:
+    - name: join
+      params:
+        - { name: count, type: int }
+      returns: int
+    - name: winner
+      params:
+        - { name: ticket, type: int }
+      returns: int
+    - name: removeWinner
+      params:
+        - { name: ticket, type: int }
+      returns: int
+    - name: removeSeat
+      params:
+        - { name: seat, type: int }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Hudson River Trading interviews (a container with uniform and weighted random removal), and close to weighted random picks reported in Meta and LinkedIn interviews; PracHub, FastPrep, LeetCode

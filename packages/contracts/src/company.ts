@@ -60,6 +60,7 @@ export const COMPANY_SLUGS = [
   'tesla',
   'uber',
   'xai',
+  'ramp',
 ] as const;
 export const CompanySlug = z.enum(COMPANY_SLUGS);
 export type CompanySlug = z.infer<typeof CompanySlug>;
@@ -111,6 +112,7 @@ export const COMPANY_INFO: Record<CompanySlug, { name: string; short: string }> 
   tesla: { name: 'Tesla', short: 'Tesla' },
   uber: { name: 'Uber', short: 'Uber' },
   xai: { name: 'xAI', short: 'xAI' },
+  ramp: { name: 'Ramp', short: 'Ramp' },
 };
 
 const CompanyRound = z.enum(['oa', 'interview']);

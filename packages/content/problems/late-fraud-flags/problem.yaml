@@ -1,0 +1,19 @@
+slug: late-fraud-flags
+title: Flagged Too Late
+difficulty: easy
+category: implementation
+tags: [hash-table, sorting, string, parsing, simulation]
+companies:
+  - { company: stripe, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: dayReport
+      params:
+        - { name: payments, type: { array: string } }
+        - { name: flags, type: { array: string } }
+      returns: { array: string }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Stripe interviews (card payments checked against fraud rules with a start time, then the money lost before a rule arrived); GitHub

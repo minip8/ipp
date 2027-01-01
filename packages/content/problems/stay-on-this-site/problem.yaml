@@ -1,0 +1,19 @@
+slug: stay-on-this-site
+title: Stay on This Site
+difficulty: medium
+category: implementation
+tags: [graph, bfs, dfs, string, parsing, hash-table]
+companies:
+  - { company: anthropic, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: crawl
+      params:
+        - { name: start, type: string }
+        - { name: pages, type: { array: { array: string } } }
+      returns: { array: string }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Anthropic interviews (a crawler that stays on one host, then with several threads); PracHub, 1point3acres, Hello Interview; close to LeetCode 1236 and 1242

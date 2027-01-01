@@ -1,0 +1,50 @@
+slug: scent-book
+title: The Scent Book
+difficulty: medium
+category: implementation
+tags: [design, hash-table, sorting]
+companies:
+  - { company: ramp, round: oa, match: reported }
+  - { company: anthropic, round: oa, match: reported }
+signature:
+  className: ScentBook
+  kind: design
+  ctorParams:
+    - { name: people, type: { array: string } }
+  methods:
+    - name: add
+      params:
+        - { name: person, type: string }
+        - { name: name, type: string }
+        - { name: oils, type: { array: string } }
+      returns: int
+    - name: edit
+      params:
+        - { name: person, type: string }
+        - { name: id, type: int }
+        - { name: name, type: string }
+        - { name: oils, type: { array: string } }
+      returns: int
+    - name: remove
+      params:
+        - { name: person, type: string }
+        - { name: id, type: int }
+      returns: bool
+    - name: show
+      params:
+        - { name: id, type: int }
+        - { name: version, type: int }
+      returns: { array: string }
+    - name: search
+      params:
+        - { name: oil, type: string }
+      returns: { array: int }
+    - name: restore
+      params:
+        - { name: person, type: string }
+        - { name: id, type: int }
+        - { name: version, type: int }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Ramp and Anthropic online assessments (a multi-level recipe manager with search, users and versions); PracHub, 1point3acres

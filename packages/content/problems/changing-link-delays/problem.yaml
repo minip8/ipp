@@ -1,0 +1,26 @@
+slug: changing-link-delays
+title: Links That Slow Down
+difficulty: medium
+category: dsa
+tags: [graph, shortest-path, dijkstra, heap, design]
+companies:
+  - { company: netflix, round: interview, match: reported }
+signature:
+  className: RelayNetwork
+  kind: design
+  ctorParams:
+    - { name: n, type: int }
+    - { name: links, type: { array: { array: int } } }
+  methods:
+    - name: setDelay
+      params:
+        - { name: link, type: int }
+        - { name: delay, type: int }
+      returns: void
+    - name: arrivals
+      params:
+        - { name: source, type: int }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Netflix interviews (shortest broadcast delays between cities, with link delays that change between queries); FastPrep, PracHub

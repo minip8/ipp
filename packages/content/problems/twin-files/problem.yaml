@@ -1,0 +1,19 @@
+slug: twin-files
+title: Twin Files
+difficulty: medium
+category: implementation
+tags: [hash-table, string, dfs]
+companies:
+  - { company: anthropic, round: interview, match: reported }
+signature:
+  className: TwinFilesCheck
+  kind: function
+  methods:
+    - name: findTwins
+      params:
+        - { name: disk, type: { array: { array: string } } }
+      returns: { list: { list: string } }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Anthropic interviews (find files with identical contents in a directory tree, reading large files in pieces; compare LeetCode 609); PracHub, 1point3acres, Hello Interview
+  url: https://leetcode.com/problems/find-duplicate-file-in-system/

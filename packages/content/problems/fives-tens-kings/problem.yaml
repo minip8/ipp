@@ -1,0 +1,35 @@
+slug: fives-tens-kings
+title: Fives, Tens and Kings
+difficulty: medium
+category: implementation
+tags: [design, simulation, sorting]
+companies:
+  - { company: scale, round: interview, match: reported }
+signature:
+  className: CardTable
+  kind: design
+  ctorParams:
+    - { name: deck, type: { array: string } }
+  methods:
+    - name: hand
+      params:
+        - { name: player, type: int }
+      returns: { array: string }
+    - name: play
+      params:
+        - { name: player, type: int }
+        - { name: card, type: string }
+      returns: int
+    - name: autoPlay
+      params:
+        - { name: turns, type: int }
+      returns: int
+    - name: scores
+      params: []
+      returns: { array: int }
+    - name: winner
+      params: []
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Scale AI interviews (a four-player card game built up in parts - deal, tricks, scoring); PracHub, 1point3acres

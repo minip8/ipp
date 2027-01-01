@@ -1,0 +1,19 @@
+slug: biggest-piece-first
+title: Biggest Piece First
+difficulty: medium
+category: dsa
+tags: [trie, string, greedy]
+companies:
+  - { company: xai, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: encode
+      params:
+        - { name: pieces, type: { array: string } }
+        - { name: text, type: string }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in xAI interviews (a tokenizer that always takes the longest match); PracHub, TechInterview

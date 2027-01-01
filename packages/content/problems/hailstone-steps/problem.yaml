@@ -1,0 +1,24 @@
+slug: hailstone-steps
+title: Hailstone Steps
+difficulty: easy
+category: dsa
+tags: [hash-table, memoization, math]
+companies:
+  - { company: bloomberg, round: interview, match: reported }
+signature:
+  className: Hailstone
+  kind: design
+  ctorParams: []
+  methods:
+    - name: steps
+      params:
+        - { name: n, type: int }
+      returns: int
+    - name: longest
+      params:
+        - { name: first, type: int }
+        - { name: last, type: int }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Bloomberg interviews (count the halve-or-triple steps to 1, then make many calls fast with a cache); LeetCode, FastPrep, PracHub

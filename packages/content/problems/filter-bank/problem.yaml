@@ -1,0 +1,22 @@
+slug: filter-bank
+title: Filter Bank Over an Image
+difficulty: medium
+category: implementation
+tags: [array, matrix, simulation]
+companies:
+  - { company: nvidia, round: interview, match: reported }
+  - { company: tesla, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: applyFilters
+      params:
+        - { name: image, type: { array: { array: { array: int } } } }
+        - { name: filters, type: { array: { array: { array: { array: int } } } } }
+        - { name: stride, type: int }
+        - { name: padding, type: int }
+      returns: { array: { array: { array: int } } }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in NVIDIA and Tesla interviews (a 2D convolution layer with channels, then stride and padding); PracHub, Glassdoor

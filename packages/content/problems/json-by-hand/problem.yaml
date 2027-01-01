@@ -1,0 +1,18 @@
+slug: json-by-hand
+title: JSON by Hand
+difficulty: medium
+category: implementation
+tags: [string, parsing, recursion]
+companies:
+  - { company: old-mission, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: readJson
+      params:
+        - { name: text, type: string }
+      returns: { array: { array: string } }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Old Mission online assessments (parse JSON without a library into a given form); Glassdoor, TechPrep

@@ -1,0 +1,42 @@
+slug: file-search-filters
+title: Filters for a File Search
+difficulty: medium
+category: implementation
+tags: [design, dfs, string, hash-table]
+companies:
+  - { company: amazon, round: interview, match: reported }
+signature:
+  className: FileSearch
+  kind: design
+  ctorParams:
+    - { name: paths, type: { array: string } }
+    - { name: sizes, type: { array: int } }
+  methods:
+    - name: largerThan
+      params:
+        - { name: bytes, type: int }
+      returns: int
+    - name: extension
+      params:
+        - { name: ext, type: string }
+      returns: int
+    - name: allOf
+      params:
+        - { name: filters, type: { array: int } }
+      returns: int
+    - name: anyOf
+      params:
+        - { name: filters, type: { array: int } }
+      returns: int
+    - name: negate
+      params:
+        - { name: filter, type: int }
+      returns: int
+    - name: find
+      params:
+        - { name: folder, type: string }
+        - { name: filter, type: int }
+      returns: { array: string }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Amazon interviews (a file search library like the Unix find command, with criteria that combine); LeetCode, Hello Interview, PracHub, Glassdoor

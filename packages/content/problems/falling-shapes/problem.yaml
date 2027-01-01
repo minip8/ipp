@@ -1,0 +1,37 @@
+slug: falling-shapes
+title: Falling Shapes
+difficulty: medium
+category: implementation
+tags: [design, simulation, matrix]
+companies:
+  - { company: jane-street, round: interview, match: reported }
+signature:
+  className: FallingShapes
+  kind: design
+  ctorParams:
+    - { name: rows, type: int }
+    - { name: cols, type: int }
+  methods:
+    - name: spawn
+      params:
+        - { name: shape, type: { array: string } }
+      returns: bool
+    - name: shift
+      params:
+        - { name: dc, type: int }
+      returns: bool
+    - name: turn
+      params: []
+      returns: bool
+    - name: step
+      params: []
+      returns: bool
+    - name: drop
+      params: []
+      returns: int
+    - name: screen
+      params: []
+      returns: { array: string }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Jane Street interviews (the model of a falling-block game, built up rule by rule); interviewing.io, Aced, Quant Blueprint, Taro

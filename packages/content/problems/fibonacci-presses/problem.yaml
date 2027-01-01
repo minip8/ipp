@@ -1,0 +1,18 @@
+slug: fibonacci-presses
+title: Presses to a Fibonacci Number
+difficulty: easy
+category: dsa
+tags: [math]
+companies:
+  - { company: virtu, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: fewestPresses
+      params:
+        - { name: x, type: int }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Virtu Financial online assessments (fewest steps of one from a number to a Fibonacci number); 1point3acres, QuantVault, PracHub

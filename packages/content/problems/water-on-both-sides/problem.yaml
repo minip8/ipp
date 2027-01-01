@@ -1,0 +1,18 @@
+slug: water-on-both-sides
+title: Water on Both Sides
+difficulty: easy
+category: dsa
+tags: [array, monotonic-stack]
+companies:
+  - { company: meta, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: withView
+      params:
+        - { name: heights, type: { array: int } }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Meta interviews (buildings in a row that can see the water, on one side or on both); FastPrep, LeetCode

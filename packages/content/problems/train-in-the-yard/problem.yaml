@@ -1,0 +1,20 @@
+slug: train-in-the-yard
+title: Train in the Yard
+difficulty: hard
+category: dsa
+tags: [bfs, graph, shortest-path, matrix]
+companies:
+  - { company: jane-street, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: fewestMoves
+      params:
+        - { name: yard, type: { array: string } }
+        - { name: train, type: { array: { array: int } } }
+        - { name: goal, type: { array: int } }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Jane Street interviews (a computer player for the snake game, fewest moves to the apple); PracHub, 1point3acres

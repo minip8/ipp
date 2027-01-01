@@ -1,0 +1,19 @@
+slug: gym-pass-notices
+title: Gym Pass Notices
+difficulty: medium
+category: implementation
+tags: [simulation, sorting, hash-table]
+companies:
+  - { company: stripe, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: noticeLog
+      params:
+        - { name: passes, type: { array: { array: string } } }
+        - { name: changes, type: { array: { array: string } } }
+      returns: { array: string }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Stripe interviews (a timeline of subscription messages, then with plan changes and renewals); a public GitHub collection of reports

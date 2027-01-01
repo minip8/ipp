@@ -1,0 +1,30 @@
+slug: what-comes-next
+title: What Comes Next
+difficulty: medium
+category: implementation
+tags: [design, hash-table, sorting, prefix-sum, binary-search]
+companies:
+  - { company: google, round: interview, match: reported }
+signature:
+  className: NextWords
+  kind: design
+  ctorParams:
+    - { name: sentences, type: { array: string } }
+  methods:
+    - name: predict
+      params:
+        - { name: word, type: string }
+      returns: string
+    - name: top
+      params:
+        - { name: word, type: string }
+        - { name: k, type: int }
+      returns: { array: string }
+    - name: sample
+      params:
+        - { name: word, type: string }
+        - { name: r, type: int }
+      returns: string
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Google interviews (a next-word predictor, then the top k and a weighted random successor); PracHub, LeetCode

@@ -1,0 +1,38 @@
+slug: map-now-compute-later
+title: Map Now, Compute Later
+difficulty: medium
+category: implementation
+languages: [cpp, python]
+tags: [design, array, memoization]
+companies:
+  - { company: databricks, round: interview, match: reported }
+signature:
+  className: DeferredArrayCheck
+  kind: design
+  ctorParams:
+    - { name: values, type: { array: int } }
+  methods:
+    - name: map
+      params:
+        - { name: id, type: int }
+        - { name: op, type: string }
+        - { name: x, type: int }
+      returns: int
+    - name: mapMany
+      params:
+        - { name: id, type: int }
+        - { name: op, type: string }
+        - { name: x, type: int }
+        - { name: times, type: int }
+      returns: int
+    - name: find
+      params:
+        - { name: id, type: int }
+        - { name: value, type: int }
+      returns: int
+    - name: calls
+      params: []
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Databricks interviews (an array whose map does no work until a value is looked up, then with caching); PracHub, 1point3acres

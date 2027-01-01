@@ -1,0 +1,18 @@
+slug: path-patterns
+title: Path Patterns
+difficulty: medium
+category: implementation
+tags: [parsing, backtracking]
+companies:
+  - { company: stripe, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: expandPattern
+      params:
+        - { name: pattern, type: string }
+      returns: { array: string }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Stripe interviews (expand groups of options in a path, leaving malformed input alone); GitHub
