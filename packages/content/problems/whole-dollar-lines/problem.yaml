@@ -1,0 +1,19 @@
+slug: whole-dollar-lines
+title: Whole-Dollar Lines
+difficulty: medium
+category: dsa
+tags: [array, greedy, sorting, math]
+companies:
+  - { company: airbnb, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: roundLines
+      params:
+        - { name: cents, type: { array: int } }
+        - { name: total, type: int }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Airbnb interviews (round prices up or down to reach a target sum with the least rounding error); LeetCode, Glassdoor, Blind, FastPrep

@@ -1,0 +1,19 @@
+slug: element-spelling
+title: Spelling with Elements
+difficulty: medium
+category: dsa
+tags: [dynamic-programming, string, hash-table]
+companies:
+  - { company: google, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: countSpellings
+      params:
+        - { name: word, type: string }
+        - { name: symbols, type: { array: string } }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Google interviews (ways to write a word with chemical element symbols); PracHub, LeetCode

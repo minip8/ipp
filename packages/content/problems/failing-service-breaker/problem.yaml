@@ -1,0 +1,33 @@
+slug: failing-service-breaker
+title: Stop Calling a Failing Service
+difficulty: medium
+category: implementation
+tags: [design, queue, sliding-window]
+companies:
+  - { company: uber, round: interview, match: reported }
+  - { company: microsoft, round: interview, match: reported }
+signature:
+  className: Breaker
+  kind: design
+  ctorParams:
+    - { name: limit, type: int }
+    - { name: window, type: int }
+    - { name: cooldown, type: int }
+  methods:
+    - name: start
+      params:
+        - { name: time, type: int }
+      returns: int
+    - name: finish
+      params:
+        - { name: id, type: int }
+        - { name: time, type: int }
+        - { name: ok, type: bool }
+      returns: void
+    - name: state
+      params:
+        - { name: time, type: int }
+      returns: string
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Uber and Microsoft interviews (a circuit breaker with closed, open and half-open states); LeetCode, Hello Interview, Educative, PracHub

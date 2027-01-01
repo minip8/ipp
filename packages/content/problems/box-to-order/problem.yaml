@@ -1,0 +1,20 @@
+slug: box-to-order
+title: Which Order Is This Box For?
+difficulty: medium
+category: implementation
+tags: [simulation, parsing, string]
+companies:
+  - { company: stripe, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: matchBoxes
+      params:
+        - { name: boxes, type: { array: { array: string } } }
+        - { name: orders, type: { array: { array: string } } }
+        - { name: slack, type: int }
+      returns: { array: string }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Stripe interviews (matching a payment to an invoice by memo, exact amount, then tolerance); GitHub, PracHub

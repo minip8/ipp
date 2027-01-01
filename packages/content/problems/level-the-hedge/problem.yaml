@@ -1,0 +1,18 @@
+slug: level-the-hedge
+title: Level the Hedge
+difficulty: easy
+category: implementation
+tags: [array, simulation]
+companies:
+  - { company: virtu, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: finalHeights
+      params:
+        - { name: heights, type: { array: int } }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Virtu online assessments (a row of scores where local lows rise and local highs fall each day until nothing changes); 1point3acres, QuantVault, PracHub; close to LeetCode 1243

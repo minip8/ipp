@@ -1,0 +1,19 @@
+slug: sticky-keys
+title: Sticky Keys
+difficulty: easy
+category: dsa
+tags: [string, two-pointers]
+companies:
+  - { company: google, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: possibleWords
+      params:
+        - { name: typed, type: string }
+        - { name: dictionary, type: { array: string } }
+      returns: { array: string }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Google interviews (dictionary words that a jammed keyboard may have meant); LeetCode, PracHub

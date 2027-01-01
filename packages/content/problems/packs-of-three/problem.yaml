@@ -1,0 +1,20 @@
+slug: packs-of-three
+title: Packs of Three
+difficulty: medium
+category: dsa
+tags: [design, ordered-set, binary-search, sliding-window]
+companies:
+  - { company: google, round: interview, match: reported }
+signature:
+  className: PearPacker
+  kind: design
+  ctorParams:
+    - { name: d, type: int }
+  methods:
+    - name: add
+      params:
+        - { name: weight, type: int }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Google interviews (three stored numbers within a distance, from a stream); LeetCode, PracHub

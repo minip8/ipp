@@ -1,0 +1,23 @@
+slug: robot-pianist
+title: Robot Pianist
+difficulty: medium
+category: dsa
+tags: [array, greedy, two-pointers]
+companies:
+  - { company: google, round: interview, match: reported }
+signature:
+  className: HandPlan
+  kind: design
+  ctorParams:
+    - { name: keys, type: { array: int } }
+    - { name: span, type: int }
+  methods:
+    - name: moves
+      params: []
+      returns: int
+    - name: fingers
+      params: []
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Google interviews (fewest hand moves for a melody, and the finger for each note); PracHub, LeetCode

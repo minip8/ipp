@@ -1,0 +1,24 @@
+slug: k-in-a-row-board
+title: K in a Row on Any Board
+difficulty: medium
+category: implementation
+tags: [design, hash-table, matrix]
+companies:
+  - { company: databricks, round: interview, match: reported }
+signature:
+  className: LineGame
+  kind: design
+  ctorParams:
+    - { name: rows, type: int }
+    - { name: cols, type: int }
+    - { name: k, type: int }
+  methods:
+    - name: play
+      params:
+        - { name: player, type: int }
+        - { name: row, type: int }
+        - { name: col, type: int }
+      returns: string
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Databricks interviews (noughts and crosses on a board of any size, with a computer player); interviewing.io, 1point3acres, PracHub

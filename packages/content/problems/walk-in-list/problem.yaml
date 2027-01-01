@@ -1,0 +1,28 @@
+slug: walk-in-list
+title: Walk-in List
+difficulty: medium
+category: implementation
+tags: [design, hash-table, queue, linked-list]
+companies:
+  - { company: google, round: interview, match: reported }
+signature:
+  className: WalkInList
+  kind: design
+  ctorParams: []
+  methods:
+    - name: join
+      params:
+        - { name: id, type: int }
+        - { name: size, type: int }
+      returns: bool
+    - name: leave
+      params:
+        - { name: id, type: int }
+      returns: bool
+    - name: seat
+      params:
+        - { name: capacity, type: int }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Google interviews (a restaurant waiting list with cancellations and tables of different sizes); LeetCode, Hello Interview, PracHub

@@ -1,0 +1,21 @@
+slug: top-scoring-anagram
+title: Top-Scoring Anagram
+difficulty: medium
+category: implementation
+tags: [design, hash-table, string, sorting]
+companies:
+  - { company: google, round: interview, match: reported }
+signature:
+  className: AnagramBook
+  kind: design
+  ctorParams:
+    - { name: words, type: { array: string } }
+    - { name: points, type: { array: int } }
+  methods:
+    - name: best
+      params:
+        - { name: letters, type: string }
+      returns: string
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Google interviews (the best-scoring anagram of a word from a fixed dictionary); LeetCode, PracHub

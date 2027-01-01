@@ -1,0 +1,19 @@
+slug: colour-changing-path
+title: Colour-Changing Path
+difficulty: hard
+category: dsa
+tags: [graph, dfs, dynamic-programming]
+companies:
+  - { company: hrt, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: longestPath
+      params:
+        - { name: parent, type: { array: int } }
+        - { name: colours, type: string }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Hudson River Trading interviews (longest path in a tree with no two neighbouring nodes alike); Glassdoor, PracHub

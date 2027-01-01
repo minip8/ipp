@@ -1,0 +1,19 @@
+slug: undone-moves
+title: Undone Moves
+difficulty: easy
+category: dsa
+tags: [string, stack]
+companies:
+  - { company: hrt, round: interview, match: reported }
+  - { company: meta, round: interview, match: similar }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: tidyMoves
+      params:
+        - { name: moves, type: string }
+      returns: string
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Hudson River Trading interviews (a string of two opposite pairs of letters whose neighbours cancel) and, with letters next to each other in the alphabet, in Meta interviews; Glassdoor, FastPrep

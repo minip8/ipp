@@ -1,0 +1,18 @@
+slug: nested-frames
+title: Frames Inside Frames
+difficulty: hard
+category: dsa
+tags: [array, sorting, binary-search, dynamic-programming]
+companies:
+  - { company: google, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: longestNest
+      params:
+        - { name: frames, type: { array: { array: int } } }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Google interviews (the longest chain of nested envelopes when each may be turned by 90 degrees); PracHub, Code360

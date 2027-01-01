@@ -1,0 +1,19 @@
+slug: settled-places
+title: Settled Places
+difficulty: medium
+category: dsa
+tags: [graph, dfs, topological-sort, bit-manipulation]
+companies:
+  - { company: google, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: settledPlaces
+      params:
+        - { name: n, type: int }
+        - { name: results, type: { array: { array: int } } }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Google interviews (players whose exact rank follows from the match results); PracHub, LeetCode
