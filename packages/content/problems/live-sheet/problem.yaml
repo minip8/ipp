@@ -6,6 +6,8 @@ tags: [design, graph, topological-sort, dfs, hash-table]
 companies:
   - { company: openai, round: interview, match: reported }
   - { company: jane-street, round: interview, match: reported }
+  - { company: ramp, round: interview, match: similar }
+  - { company: citadel, round: interview, match: similar }
 signature:
   className: Sheet
   kind: design
@@ -26,4 +28,4 @@ signature:
       returns: long
 limits: { timeMs: 1000, memoryMb: 256 }
 source:
-  name: Reported by candidates in OpenAI interviews (a spreadsheet with formulas, constant-time reads and circular references) and Jane Street interviews (a spreadsheet library with get, set and formulas); Hello Interview, igotanoffer, Glassdoor
+  name: Reported by candidates in OpenAI interviews (a spreadsheet with formulas, constant-time reads and circular references) and Jane Street interviews (a spreadsheet library with get, set and formulas); also in Ramp interviews (text cells joined by formulas); also in Citadel interviews (a sheet with arithmetic formulas, worked out on reading or on writing); Hello Interview, igotanoffer, Glassdoor

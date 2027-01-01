@@ -5,6 +5,7 @@ category: implementation
 tags: [string, parsing, stack, hash-table]
 companies:
   - { company: openai, round: interview, match: reported }
+  - { company: meta, round: interview, match: similar }
 signature:
   className: Solution
   kind: function
@@ -17,4 +18,4 @@ signature:
       returns: string
 limits: { timeMs: 1000, memoryMb: 256 }
 source:
-  name: Reported by candidates in OpenAI interviews (resolve a cd command, then with symbolic links); Hello Interview, 1point3acres
+  name: Reported by candidates in OpenAI interviews (resolve a cd command, then with symbolic links); also in Meta interviews (a cd command without links); Hello Interview, 1point3acres
