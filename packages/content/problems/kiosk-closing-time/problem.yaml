@@ -1,0 +1,19 @@
+slug: kiosk-closing-time
+title: When to Close the Kiosk
+difficulty: medium
+category: implementation
+tags: [string, parsing, prefix-sum]
+companies:
+  - { company: stripe, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: closingTimes
+      params:
+        - { name: lines, type: { array: string } }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Stripe interviews (the cheapest hour to close, read from a log with broken and nested records); GitHub
+  url: https://leetcode.com/problems/minimum-penalty-for-a-shop/

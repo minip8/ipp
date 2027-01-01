@@ -1,0 +1,19 @@
+slug: stall-application-checks
+title: Checking Stall Applications
+difficulty: medium
+category: implementation
+tags: [string, parsing, hash-table]
+companies:
+  - { company: stripe, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: review
+      params:
+        - { name: rows, type: { array: string } }
+        - { name: banned, type: { array: string } }
+      returns: { array: string }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Stripe interviews (checking business records against a growing list of rules); PracHub, GitHub

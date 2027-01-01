@@ -1,0 +1,20 @@
+slug: fill-the-mail-sack
+title: Fill the Mail Sack
+difficulty: easy
+category: dsa
+tags: [array, greedy, sorting]
+companies:
+  - { company: virtu, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: mostParcels
+      params:
+        - { name: limit, type: int }
+        - { name: packed, type: { array: int } }
+        - { name: parcels, type: { array: int } }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Virtu online assessments (the most items that still fit into a partly filled box with a weight limit); 1point3acres, QuantVault

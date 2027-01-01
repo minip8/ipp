@@ -1,0 +1,22 @@
+slug: target-watch
+title: Target Watch
+difficulty: easy
+category: implementation
+tags: [design, counting]
+companies:
+  - { company: intel, round: interview, match: reported }
+signature:
+  className: TargetWatch
+  kind: design
+  ctorParams:
+    - { name: target, type: int }
+    - { name: k, type: int }
+  methods:
+    - name: add
+      params:
+        - { name: reading, type: int }
+      returns: bool
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Intel interviews (whether the last k values of a stream all equal a given value; compare LeetCode 2526); Taro, PracHub
+  url: https://leetcode.com/problems/find-consecutive-integers-from-a-data-stream/

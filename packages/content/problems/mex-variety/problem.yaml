@@ -1,0 +1,19 @@
+slug: mex-variety
+title: Variety of Missing Numbers
+difficulty: hard
+category: dsa
+tags: [dynamic-programming, math]
+companies:
+  - { company: tower, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: countOrders
+      params:
+        - { name: n, type: int }
+        - { name: k, type: int }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Tower Research online assessments (permutations by the number of distinct mex values of their subarrays); PracHub, Reddit

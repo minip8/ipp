@@ -1,0 +1,28 @@
+slug: special-moves
+title: Special Moves
+difficulty: medium
+category: implementation
+tags: [design, trie, hash-table]
+companies:
+  - { company: jane-street, round: interview, match: reported }
+signature:
+  className: MoveDetector
+  kind: design
+  ctorParams: []
+  methods:
+    - name: addMove
+      params:
+        - { name: sequence, type: string }
+        - { name: name, type: string }
+      returns: void
+    - name: press
+      params:
+        - { name: key, type: string }
+      returns: { array: string }
+    - name: replay
+      params:
+        - { name: keys, type: string }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Jane Street interviews (register button sequences, then report the moves that each key press completes); Glassdoor, Taro

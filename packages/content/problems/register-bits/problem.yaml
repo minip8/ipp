@@ -1,0 +1,28 @@
+slug: register-bits
+title: Bits in a Register
+difficulty: easy
+category: dsa
+tags: [bit-manipulation]
+companies:
+  - { company: nvidia, round: interview, match: reported }
+  - { company: apple, round: interview, match: reported }
+signature:
+  className: Register
+  kind: design
+  ctorParams:
+    - { name: value, type: long }
+  methods:
+    - name: swapNeighbours
+      params: []
+      returns: long
+    - name: swapPositions
+      params:
+        - { name: i, type: int }
+        - { name: j, type: int }
+      returns: long
+    - name: parity
+      params: []
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in NVIDIA and Apple interviews (swapping neighbouring bits, swapping two positions, parity); Taro, Glassdoor

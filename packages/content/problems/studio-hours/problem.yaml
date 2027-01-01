@@ -1,0 +1,30 @@
+slug: studio-hours
+title: Studio Hours
+difficulty: medium
+category: implementation
+tags: [design, greedy, sorting, intervals]
+companies:
+  - { company: openai, round: interview, match: reported }
+signature:
+  className: StudioAccount
+  kind: design
+  methods:
+    - name: grant
+      params:
+        - { name: id, type: int }
+        - { name: minutes, type: int }
+        - { name: first, type: int }
+        - { name: last, type: int }
+      returns: void
+    - name: spend
+      params:
+        - { name: day, type: int }
+        - { name: minutes, type: long }
+      returns: bool
+    - name: balance
+      params:
+        - { name: day, type: int }
+      returns: long
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in OpenAI interviews (credits from overlapping grants that expire, with calls out of time order); PracHub, Aced

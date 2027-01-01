@@ -1,0 +1,28 @@
+slug: codes-on-a-pass
+title: Codes on a Pass
+difficulty: medium
+category: implementation
+tags: [string, parsing, hash-table, trie, design]
+companies:
+  - { company: stripe, round: interview, match: reported }
+signature:
+  className: Gate
+  kind: design
+  ctorParams:
+    - { name: accepted, type: { array: string } }
+  methods:
+    - name: unpack
+      params:
+        - { name: packed, type: string }
+      returns: { array: string }
+    - name: exact
+      params:
+        - { name: packed, type: string }
+      returns: { array: string }
+    - name: covered
+      params:
+        - { name: packed, type: string }
+      returns: { array: string }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Stripe interviews (length-prefixed IDs on a card, matched with the ones a terminal supports); GitHub

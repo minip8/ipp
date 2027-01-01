@@ -1,0 +1,22 @@
+slug: held-until-the-show
+title: Held Until the Show
+difficulty: easy
+category: implementation
+tags: [hash-table, simulation]
+companies:
+  - { company: stripe, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: heldBack
+      params:
+        - { name: channels, type: { array: string } }
+        - { name: amounts, type: { array: int } }
+        - { name: ruleChannels, type: { array: string } }
+        - { name: rules, type: { array: { array: int } } }
+        - { name: fallback, type: { array: int } }
+      returns: long
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Stripe interviews (the reserve kept from a payout, with a rate and a cap for each source of sales); PracHub

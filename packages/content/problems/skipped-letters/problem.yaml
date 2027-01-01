@@ -1,0 +1,19 @@
+slug: skipped-letters
+title: Skipped Letters
+difficulty: easy
+category: dsa
+tags: [string, two-pointers, parsing]
+companies:
+  - { company: meta, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: fits
+      params:
+        - { name: word, type: string }
+        - { name: label, type: string }
+      returns: bool
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Meta interviews (check a word against an abbreviation with numbers for skipped letters); LeetCode 408, FastPrep

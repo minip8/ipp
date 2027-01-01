@@ -1,0 +1,19 @@
+slug: float-for-every-till
+title: A Float for Every Till
+difficulty: easy
+category: implementation
+tags: [array, two-pointers, greedy, simulation]
+companies:
+  - { company: stripe, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: planMoves
+      params:
+        - { name: cash, type: { array: int } }
+        - { name: minimum, type: int }
+      returns: { array: { array: int } }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Stripe interviews (transfers that bring every account up to a minimum balance); public collections of Stripe interview questions on GitHub
