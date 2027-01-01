@@ -1,0 +1,22 @@
+slug: nested-fund-values
+title: Funds That Hold Funds
+difficulty: medium
+category: implementation
+tags: [graph, topological-sort, dfs, memoization, hash-table]
+companies:
+  - { company: virtu, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: fundValues
+      params:
+        - { name: stocks, type: { array: string } }
+        - { name: prices, type: { array: int } }
+        - { name: funds, type: { array: string } }
+        - { name: holdings, type: { array: { array: string } } }
+        - { name: weights, type: { array: { array: int } } }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Virtu online assessments (fair value of a fund from stock prices and weights, where funds may hold other funds); 1point3acres, QuantVault

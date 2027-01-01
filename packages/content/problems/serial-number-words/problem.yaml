@@ -1,0 +1,18 @@
+slug: serial-number-words
+title: Words in Serial Numbers
+difficulty: easy
+category: implementation
+tags: [string, math]
+companies:
+  - { company: virtu, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: hiddenWord
+      params:
+        - { name: serial, type: string }
+      returns: string
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Virtu online assessments and interviews (a decimal number that reads as a word in hexadecimal); QuantVault, Glassdoor; close to LeetCode 1271

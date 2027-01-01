@@ -1,0 +1,58 @@
+slug: record-store-history
+title: Record Store with Expiry and History
+difficulty: medium
+category: implementation
+tags: [design, hash-table, ordered-map, binary-search]
+companies:
+  - { company: meta, round: oa, match: reported }
+  - { company: anthropic, round: oa, match: reported }
+  - { company: xai, round: oa, match: similar }
+signature:
+  className: RecordStore
+  kind: design
+  methods:
+    - name: set
+      params:
+        - { name: time, type: int }
+        - { name: key, type: string }
+        - { name: field, type: string }
+        - { name: value, type: string }
+        - { name: ttl, type: int }
+      returns: void
+    - name: replace
+      params:
+        - { name: time, type: int }
+        - { name: key, type: string }
+        - { name: field, type: string }
+        - { name: expected, type: string }
+        - { name: value, type: string }
+        - { name: ttl, type: int }
+      returns: bool
+    - name: remove
+      params:
+        - { name: time, type: int }
+        - { name: key, type: string }
+        - { name: field, type: string }
+      returns: bool
+    - name: get
+      params:
+        - { name: time, type: int }
+        - { name: key, type: string }
+        - { name: field, type: string }
+      returns: string
+    - name: scan
+      params:
+        - { name: time, type: int }
+        - { name: key, type: string }
+        - { name: prefix, type: string }
+      returns: { list: string }
+    - name: getAt
+      params:
+        - { name: time, type: int }
+        - { name: key, type: string }
+        - { name: field, type: string }
+        - { name: asOf, type: int }
+      returns: string
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Meta, Anthropic and xAI online assessments (an in-memory record store built up in levels, with scans, expiry and past states); 1point3acres, PracHub, FastPrep

@@ -1,0 +1,18 @@
+slug: same-start-same-finish
+title: Same Start, Same Finish
+difficulty: medium
+category: dsa
+tags: [array, hash-table, prefix-sum]
+companies:
+  - { company: google, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: bestWalk
+      params:
+        - { name: tiles, type: { array: int } }
+      returns: long
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Google interviews (largest sum of a subarray whose first and last elements are equal); FastPrep

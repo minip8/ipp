@@ -1,0 +1,27 @@
+slug: left-luggage
+title: Left Luggage Lockers
+difficulty: medium
+category: implementation
+tags: [design, heap, hash-table, queue]
+companies:
+  - { company: amazon, round: interview, match: reported }
+signature:
+  className: LuggageLockers
+  kind: design
+  ctorParams:
+    - { name: sizes, type: { array: int } }
+    - { name: hold, type: int }
+  methods:
+    - name: store
+      params:
+        - { name: time, type: int }
+        - { name: size, type: int }
+      returns: { array: int }
+    - name: collect
+      params:
+        - { name: time, type: int }
+        - { name: ticket, type: int }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Amazon interviews (parcel lockers of several sizes with one-time pickup codes that expire); LeetCode, Glassdoor

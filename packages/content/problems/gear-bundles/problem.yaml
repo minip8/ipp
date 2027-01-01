@@ -1,0 +1,20 @@
+slug: gear-bundles
+title: Gear Bundles
+difficulty: medium
+category: dsa
+tags: [dynamic-programming, bit-manipulation, hash-table]
+companies:
+  - { company: airbnb, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: cheapestRental
+      params:
+        - { name: prices, type: { array: int } }
+        - { name: bundles, type: { array: { array: string } } }
+        - { name: needed, type: { array: string } }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Airbnb interviews (the lowest price for a set of wanted dishes from a menu with combos); 1point3acres, Blind, FastPrep, PracHub

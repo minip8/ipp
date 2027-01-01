@@ -1,0 +1,19 @@
+slug: depot-backstop
+title: The Depot Covers the Shortfall
+difficulty: medium
+category: implementation
+tags: [simulation, hash-table, sorting, string]
+companies:
+  - { company: stripe, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: finalStock
+      params:
+        - { name: entries, type: { array: string } }
+        - { name: depot, type: string }
+      returns: { array: string }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Stripe interviews (account balances with rejected debits and a backstop account); PracHub, GitHub
