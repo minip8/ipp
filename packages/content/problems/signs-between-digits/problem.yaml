@@ -1,0 +1,19 @@
+slug: signs-between-digits
+title: Signs Between the Digits
+difficulty: medium
+category: dsa
+tags: [backtracking, recursion, string]
+companies:
+  - { company: meta, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: expressions
+      params:
+        - { name: n, type: int }
+        - { name: target, type: int }
+      returns: { array: string }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Meta interviews (plus, minus or nothing between the digits 1 to 9 to reach a target); PracHub

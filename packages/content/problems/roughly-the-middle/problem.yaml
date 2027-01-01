@@ -1,0 +1,21 @@
+slug: roughly-the-middle
+title: Roughly the Middle
+difficulty: medium
+category: dsa
+tags: [design, counting, bit-manipulation]
+companies:
+  - { company: google, round: interview, match: reported }
+signature:
+  className: RoughMiddle
+  kind: design
+  methods:
+    - name: add
+      params:
+        - { name: x, type: long }
+      returns: void
+    - name: middle
+      params: []
+      returns: long
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Google interviews (the median of a stream, correct only to its power-of-two range, in constant memory); LeetCode

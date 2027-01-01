@@ -1,0 +1,22 @@
+slug: one-running-order
+title: One Running Order
+difficulty: medium
+category: dsa
+tags: [graph, topological-sort, heap, hash-table]
+companies:
+  - { company: google, round: interview, match: reported }
+signature:
+  className: RunningOrder
+  kind: design
+  ctorParams:
+    - { name: lists, type: { array: { array: int } } }
+  methods:
+    - name: merged
+      params: []
+      returns: { array: int }
+    - name: isOnly
+      params: []
+      returns: bool
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Google interviews (merging integer sequences into one order without duplicates, and whether it is unique); PracHub

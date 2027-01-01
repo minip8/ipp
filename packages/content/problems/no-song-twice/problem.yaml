@@ -1,0 +1,20 @@
+slug: no-song-twice
+title: No Song Twice
+difficulty: medium
+category: dsa
+tags: [array, hash-table, sliding-window]
+companies:
+  - { company: google, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: withoutRepeat
+      params:
+        - { name: played, type: { array: int } }
+        - { name: ranges, type: { array: { array: int } } }
+      returns: { array: bool }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Google interviews (are all values in an index range different, first once and then for many ranges; compare LeetCode 3); PracHub
+  url: https://leetcode.com/problems/longest-substring-without-repeating-characters/

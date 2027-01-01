@@ -1,0 +1,20 @@
+slug: runs-to-the-mine
+title: Runs to the Mine
+difficulty: easy
+category: implementation
+tags: [array, two-pointers, simulation]
+companies:
+  - { company: meta, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: endOfRuns
+      params:
+        - { name: toMine, type: { array: int } }
+        - { name: toCamp, type: { array: int } }
+        - { name: runs, type: int }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Meta online assessments (when a number of round trips ends, given two sorted lists of departure times); PracHub

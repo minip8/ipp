@@ -1,0 +1,21 @@
+slug: hot-bread-fee
+title: Hot Bread Fee
+difficulty: medium
+category: dsa
+tags: [matrix, bfs, graph, shortest-path, queue]
+companies:
+  - { company: linkedin, round: interview, match: reported }
+  - { company: doordash, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: deliveryFees
+      params:
+        - { name: town, type: { array: string } }
+        - { name: fees, type: { array: int } }
+        - { name: homes, type: { array: { array: int } } }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in LinkedIn interviews (distance from every home to the nearest station, then a charge from a table) and DoorDash interviews (distance to the nearest shop for a list of positions); PracHub, FastPrep

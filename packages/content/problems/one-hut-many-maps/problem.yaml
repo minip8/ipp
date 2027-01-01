@@ -1,0 +1,21 @@
+slug: one-hut-many-maps
+title: One Hut, Many Maps
+difficulty: medium
+category: dsa
+tags: [union-find, graph, hash-table, string, geometry]
+companies:
+  - { company: uber, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: groupListings
+      params:
+        - { name: names, type: { array: string } }
+        - { name: spots, type: { array: { array: int } } }
+        - { name: minScore, type: int }
+        - { name: maxDistance, type: int }
+      returns: { array: { array: int } }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Uber interviews (grouping listings of the same place by name similarity and distance); PracHub, FastPrep

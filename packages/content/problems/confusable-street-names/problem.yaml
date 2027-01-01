@@ -1,0 +1,18 @@
+slug: confusable-street-names
+title: Confusable Street Names
+difficulty: medium
+category: dsa
+tags: [string, hash-table, trie]
+companies:
+  - { company: meta, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: confusable
+      params:
+        - { name: names, type: { array: string } }
+      returns: { array: string }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Meta interviews (the AI-assisted round; words of a large list that contain another word of the list); FastPrep, PracHub

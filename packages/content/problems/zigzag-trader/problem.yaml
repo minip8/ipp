@@ -1,0 +1,20 @@
+slug: zigzag-trader
+title: The Zigzag Trader
+difficulty: medium
+category: dsa
+tags: [array, string, simulation, trading]
+companies:
+  - { company: jump, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: coinsHeld
+      params:
+        - { name: prices, type: { array: int } }
+        - { name: buy, type: { array: int } }
+        - { name: sell, type: { array: int } }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Jump Trading online assessments (buy and sell one share when the latest price moves match a pattern); PracHub, QuantVault

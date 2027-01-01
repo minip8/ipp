@@ -1,0 +1,18 @@
+slug: most-stations-in-range
+title: Most Stations in Range
+difficulty: medium
+category: dsa
+tags: [intervals, sweep-line, sorting]
+companies:
+  - { company: hrt, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: bestKilometre
+      params:
+        - { name: stations, type: { array: { array: int } } }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Hudson River Trading online assessments (the point on a line covered by the most ranges); PracHub
