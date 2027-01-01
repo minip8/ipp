@@ -1,0 +1,20 @@
+slug: burrow-to-burrow
+title: From Burrow to Burrow
+difficulty: medium
+category: dsa
+tags: [recursion, divide-and-conquer, math]
+companies:
+  - { company: databricks, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: route
+      params:
+        - { name: order, type: int }
+        - { name: start, type: long }
+        - { name: goal, type: long }
+      returns: string
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Databricks interviews (moves between two nodes of a Fibonacci tree numbered in preorder); PracHub

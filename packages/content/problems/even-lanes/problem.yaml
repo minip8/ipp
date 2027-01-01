@@ -1,0 +1,32 @@
+slug: even-lanes
+title: Even Lanes
+difficulty: medium
+category: implementation
+tags: [design, hash-table, heap, ordered-set, linked-list]
+companies:
+  - { company: palantir, round: interview, match: reported }
+signature:
+  className: LaneKeeper
+  kind: design
+  ctorParams:
+    - { name: lanes, type: { array: int } }
+  methods:
+    - name: enter
+      params:
+        - { name: swimmer, type: int }
+      returns: int
+    - name: leave
+      params:
+        - { name: swimmer, type: int }
+      returns: int
+    - name: laneOf
+      params:
+        - { name: swimmer, type: int }
+      returns: int
+    - name: swimmersIn
+      params:
+        - { name: lane, type: int }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Palantir interviews (a session manager that keeps the load of its servers within one of each other, moving sessions when one ends); PracHub

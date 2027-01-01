@@ -1,0 +1,19 @@
+slug: too-many-levels
+title: Too Many Levels
+difficulty: medium
+category: dsa
+tags: [graph, dfs, topological-sort, greedy]
+companies:
+  - { company: snowflake, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: fewestRemovals
+      params:
+        - { name: parent, type: { array: int } }
+        - { name: k, type: int }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Snowflake interviews (fewest node deletions that bring a rooted tree down to height k); PracHub

@@ -1,0 +1,18 @@
+slug: charges-that-come-back
+title: Charges That Come Back
+difficulty: medium
+category: implementation
+tags: [hash-table, sorting, simulation]
+companies:
+  - { company: ramp, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: findRecurring
+      params:
+        - { name: charges, type: { array: { array: string } } }
+      returns: { array: { array: string } }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Ramp interviews (finding daily, weekly and monthly charges in an unordered ledger, with month ends and one-off noise); PracHub
