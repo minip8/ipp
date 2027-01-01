@@ -1,0 +1,30 @@
+slug: every-label-at-once
+title: Every Label at Once
+difficulty: easy
+category: data-structure
+tags: [design, array]
+companies:
+  - { company: microsoft, round: interview, match: reported }
+  - { company: nvidia, round: interview, match: similar }
+signature:
+  className: ShelfLabels
+  kind: design
+  ctorParams:
+    - { name: n, type: int }
+  methods:
+    - name: read
+      params:
+        - { name: label, type: int }
+      returns: int
+    - name: write
+      params:
+        - { name: label, type: int }
+        - { name: number, type: int }
+      returns: void
+    - name: writeAll
+      params:
+        - { name: number, type: int }
+      returns: void
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Microsoft interviews (an array whose cells can all be set at once in constant time) and NVIDIA interviews (a key-value store with the same operation); FastPrep, PracHub

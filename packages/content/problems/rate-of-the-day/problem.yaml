@@ -1,0 +1,19 @@
+slug: rate-of-the-day
+title: Rate of the Day
+difficulty: medium
+category: implementation
+tags: [sorting, binary-search, hash-table]
+companies:
+  - { company: microsoft, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: dailyTotals
+      params:
+        - { name: sales, type: { array: { array: int } } }
+        - { name: rates, type: { array: { array: int } } }
+      returns: { array: { array: long } }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Microsoft interviews (daily totals in one currency, with exchange rates that hold from a start date, asked as SQL); FastPrep

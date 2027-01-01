@@ -1,0 +1,29 @@
+slug: still-on-the-radio
+title: Still on the Radio
+difficulty: medium
+category: implementation
+tags: [design, ordered-set, queue, hash-table]
+companies:
+  - { company: scale, round: interview, match: reported }
+signature:
+  className: RadioDesk
+  kind: design
+  ctorParams:
+    - { name: silence, type: int }
+  methods:
+    - name: enlist
+      params:
+        - { name: rider, type: int }
+      returns: bool
+    - name: callIn
+      params:
+        - { name: rider, type: int }
+        - { name: time, type: int }
+      returns: bool
+    - name: assign
+      params:
+        - { name: time, type: int }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Scale AI interviews (a load balancer with heartbeats and round-robin dispatch); PracHub

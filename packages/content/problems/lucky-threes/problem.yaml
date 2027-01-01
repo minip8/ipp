@@ -1,0 +1,19 @@
+slug: lucky-threes
+title: Lucky Threes
+difficulty: medium
+category: dsa
+tags: [dynamic-programming, math, array]
+companies:
+  - { company: microsoft, round: oa, match: reported }
+  - { company: uber, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: bestScore
+      params:
+        - { name: points, type: { array: int } }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Microsoft and Uber interviews (best path through an array with steps of one or of a prime that ends in 3); FastPrep

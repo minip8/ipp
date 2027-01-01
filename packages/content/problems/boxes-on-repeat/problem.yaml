@@ -1,0 +1,39 @@
+slug: boxes-on-repeat
+title: Boxes on Repeat
+difficulty: medium
+category: implementation
+tags: [design, simulation, heap, hash-table]
+companies:
+  - { company: figma, round: interview, match: reported }
+signature:
+  className: BoxShop
+  kind: design
+  ctorParams: []
+  methods:
+    - name: offer
+      params:
+        - { name: box, type: int }
+        - { name: price, type: int }
+        - { name: every, type: int }
+      returns: bool
+    - name: subscribe
+      params:
+        - { name: house, type: int }
+        - { name: box, type: int }
+      returns: bool
+    - name: cancel
+      params:
+        - { name: house, type: int }
+        - { name: box, type: int }
+      returns: bool
+    - name: advance
+      params:
+        - { name: days, type: int }
+      returns: { array: { array: int } }
+    - name: total
+      params:
+        - { name: house, type: int }
+      returns: long
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Figma interviews (subscriptions with recurring charges on a virtual day clock); PracHub

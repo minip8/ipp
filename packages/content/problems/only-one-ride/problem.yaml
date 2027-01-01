@@ -1,0 +1,21 @@
+slug: only-one-ride
+title: Only One Ride
+difficulty: medium
+category: data-structure
+tags: [design, hash-table, queue, linked-list]
+companies:
+  - { company: uber, round: interview, match: reported }
+signature:
+  className: LiftGate
+  kind: design
+  methods:
+    - name: scan
+      params:
+        - { name: passes, type: { array: int } }
+      returns: void
+    - name: first
+      params: []
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Uber interviews (the earliest address in a stream of hits that was seen exactly once); FastPrep
