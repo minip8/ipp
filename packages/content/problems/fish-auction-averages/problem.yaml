@@ -1,0 +1,29 @@
+slug: fish-auction-averages
+title: Fish Auction Averages
+difficulty: medium
+category: implementation
+tags: [design, trading, hash-table, prefix-sum, binary-search]
+companies:
+  - { company: drw, round: interview, match: reported }
+  - { company: belvedere, round: oa, match: similar }
+signature:
+  className: FishAuction
+  kind: design
+  methods:
+    - name: sale
+      params:
+        - { name: fish, type: string }
+        - { name: number, type: int }
+        - { name: time, type: int }
+        - { name: price, type: int }
+        - { name: kilos, type: int }
+      returns: bool
+    - name: average
+      params:
+        - { name: fish, type: string }
+        - { name: time, type: int }
+        - { name: window, type: int }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in DRW interviews (volume-weighted average price per symbol, with a window given by each query) and Belvedere interviews (a running average per key that ignores stale sequence numbers); PracHub, TraderMath, QuantVault

@@ -1,0 +1,19 @@
+slug: slabs-to-the-door
+title: Slabs to the Door
+difficulty: medium
+category: dsa
+tags: [dynamic-programming, knapsack]
+companies:
+  - { company: optiver, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: countPaths
+      params:
+        - { name: slabs, type: { array: int } }
+        - { name: length, type: int }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Optiver interviews (ordered sequences of lot sizes that fill a target); FastPrep, PracHub

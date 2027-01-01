@@ -1,0 +1,18 @@
+slug: best-edge-so-far
+title: Best Edge So Far
+difficulty: medium
+category: implementation
+tags: [heap, ordered-set, hash-table, trading]
+companies:
+  - { company: belvedere, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: leaders
+      params:
+        - { name: trades, type: { array: { array: int } } }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Belvedere Trading online assessments (score traders by the edge of their trades and report the best one); QuantVault, TraderMath

@@ -1,0 +1,21 @@
+slug: campsite-card-fees
+title: Card Fees for the Campsites
+difficulty: medium
+category: implementation
+tags: [parsing, string, hash-table, simulation]
+companies:
+  - { company: stripe, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: feesPerCamp
+      params:
+        - { name: payments, type: string }
+        - { name: rates, type: string }
+        - { name: currencies, type: string }
+        - { name: lostFee, type: int }
+      returns: { array: string }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Stripe interviews (processing fees per user from a payments CSV, with rates by country and method); PracHub

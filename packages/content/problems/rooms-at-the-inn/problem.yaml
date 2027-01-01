@@ -1,0 +1,35 @@
+slug: rooms-at-the-inn
+title: Rooms at the Inn
+difficulty: medium
+category: implementation
+tags: [design, intervals, ordered-map, hash-table]
+companies:
+  - { company: imc, round: interview, match: reported }
+signature:
+  className: Inn
+  kind: design
+  ctorParams:
+    - { name: rooms, type: int }
+  methods:
+    - name: freeRooms
+      params:
+        - { name: arrive, type: int }
+        - { name: leave, type: int }
+      returns: { array: int }
+    - name: book
+      params:
+        - { name: room, type: int }
+        - { name: arrive, type: int }
+        - { name: leave, type: int }
+      returns: int
+    - name: lookUp
+      params:
+        - { name: booking, type: int }
+      returns: { array: int }
+    - name: cancel
+      params:
+        - { name: booking, type: int }
+      returns: bool
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in IMC interviews (reservations for one hotel kept in memory); FastPrep, PracHub

@@ -1,0 +1,19 @@
+slug: fastest-stretch-by-sled
+title: Fastest Stretch by Sled
+difficulty: medium
+category: dsa
+tags: [two-pointers, prefix-sum, math]
+companies:
+  - { company: optiver, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: fastestStretch
+      params:
+        - { name: metres, type: { array: int } }
+        - { name: stretch, type: int }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Optiver interviews (the fastest 1000 metres from distances per five seconds); FastPrep, PracHub

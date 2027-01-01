@@ -1,0 +1,19 @@
+slug: artists-pay-days
+title: Artists' Pay Days
+difficulty: medium
+category: implementation
+tags: [hash-table, sorting, parsing, math, simulation]
+companies:
+  - { company: stripe, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: payList
+      params:
+        - { name: artists, type: { array: string } }
+        - { name: sales, type: { array: string } }
+      returns: { array: string }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Stripe interviews (group transactions into payouts on a fixed interval, with a schedule and a hold period for each merchant); PracHub
