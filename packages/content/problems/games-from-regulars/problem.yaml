@@ -1,0 +1,19 @@
+slug: games-from-regulars
+title: Games From the Regulars
+difficulty: easy
+category: dsa
+tags: [hash-table, counting, sorting]
+companies:
+  - { company: bloomberg, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: suggest
+      params:
+        - { name: regulars, type: { array: { array: string } } }
+        - { name: played, type: { array: string } }
+      returns: { array: string }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Bloomberg interviews (recommend films from viewers who have seen everything you have); FastPrep, PracHub

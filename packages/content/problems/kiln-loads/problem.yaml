@@ -1,0 +1,20 @@
+slug: kiln-loads
+title: Kiln Loads
+difficulty: medium
+category: dsa
+tags: [dynamic-programming, prefix-sum, array]
+companies:
+  - { company: google, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: planLoads
+      params:
+        - { name: ready, type: { array: int } }
+        - { name: fee, type: int }
+        - { name: capacity, type: int }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Google interviews (send alerts in batches with a fixed fee, a waiting penalty and a size limit); PracHub

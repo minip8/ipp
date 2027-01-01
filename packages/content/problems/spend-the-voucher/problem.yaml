@@ -1,0 +1,19 @@
+slug: spend-the-voucher
+title: Spend the Voucher
+difficulty: hard
+category: dsa
+tags: [array, sorting, two-pointers, divide-and-conquer]
+companies:
+  - { company: virtu, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: mostSpent
+      params:
+        - { name: prices, type: { array: int } }
+        - { name: voucher, type: int }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Virtu online assessments (the heaviest choice of up to 42 plates within a capacity); PracHub

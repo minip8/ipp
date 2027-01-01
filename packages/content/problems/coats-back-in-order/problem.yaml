@@ -1,0 +1,18 @@
+slug: coats-back-in-order
+title: Coats Back in Order
+difficulty: easy
+category: dsa
+tags: [array, sorting, greedy]
+companies:
+  - { company: meta, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: leastWalking
+      params:
+        - { name: tickets, type: { array: int } }
+      returns: long
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Meta interviews (the least total movement of elements when an array is sorted); PracHub

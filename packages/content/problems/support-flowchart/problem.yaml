@@ -1,0 +1,27 @@
+slug: support-flowchart
+title: The Support Desk Flowchart
+difficulty: medium
+category: implementation
+tags: [design, graph, topological-sort, hash-table]
+companies:
+  - { company: doordash, round: interview, match: reported }
+signature:
+  className: SupportDesk
+  kind: design
+  ctorParams: []
+  methods:
+    - name: load
+      params:
+        - { name: nodes, type: { array: { array: string } } }
+        - { name: edges, type: { array: { array: string } } }
+      returns: string
+    - name: handle
+      params:
+        - { name: order, type: int }
+        - { name: status, type: string }
+        - { name: late, type: int }
+        - { name: total, type: int }
+      returns: { array: string }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in DoorDash interviews (refund or close a support request by walking a graph of checks and actions, without paying twice); PracHub, FastPrep

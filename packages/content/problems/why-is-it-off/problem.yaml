@@ -1,0 +1,25 @@
+slug: why-is-it-off
+title: Why Is It Off?
+difficulty: medium
+category: implementation
+tags: [parsing, string, graph, dfs, topological-sort, design]
+companies:
+  - { company: google, round: oa, match: reported }
+signature:
+  className: Rollouts
+  kind: design
+  ctorParams:
+    - { name: rollouts, type: { array: string } }
+    - { name: needs, type: string }
+  methods:
+    - name: check
+      params:
+        - { name: feature, type: string }
+        - { name: country, type: string }
+        - { name: platform, type: string }
+        - { name: version, type: string }
+        - { name: active, type: { array: string } }
+      returns: string
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Google online assessments (feature rollouts with a dependency file, cycles and a reason for each refusal); PracHub, FastPrep

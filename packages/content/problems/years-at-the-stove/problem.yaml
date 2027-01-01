@@ -1,0 +1,19 @@
+slug: years-at-the-stove
+title: Years at the Stove
+difficulty: easy
+category: dsa
+tags: [intervals, sorting, parsing]
+companies:
+  - { company: linkedin, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: fullYears
+      params:
+        - { name: jobs, type: { array: { array: string } } }
+        - { name: today, type: string }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in LinkedIn interviews (whole years of work experience from overlapping month ranges, some still open); PracHub, FastPrep

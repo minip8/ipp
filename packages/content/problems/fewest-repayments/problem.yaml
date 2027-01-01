@@ -1,0 +1,20 @@
+slug: fewest-repayments
+title: Fewest Repayments
+difficulty: hard
+category: dsa
+tags: [dynamic-programming, bit-manipulation, array]
+companies:
+  - { company: virtu, round: oa, match: reported }
+  - { company: imc, round: oa, match: similar }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: fewestRepayments
+      params:
+        - { name: n, type: int }
+        - { name: loans, type: { array: { array: int } } }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Virtu and IMC online assessments (the fewest transfers that settle all balances; at IMC a take-home with share transfers in a large XML file); PracHub, FastPrep; compare LeetCode 465

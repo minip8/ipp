@@ -1,0 +1,20 @@
+slug: three-launch-cameras
+title: Three Launch Cameras
+difficulty: easy
+category: dsa
+tags: [array, two-pointers, merge]
+companies:
+  - { company: meta, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: mergeTimes
+      params:
+        - { name: a, type: { array: int } }
+        - { name: b, type: { array: int } }
+        - { name: c, type: { array: int } }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Meta interviews (merge three sorted arrays into one without duplicates); FastPrep, PracHub

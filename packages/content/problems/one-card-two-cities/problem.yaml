@@ -1,0 +1,20 @@
+slug: one-card-two-cities
+title: One Card, Two Cities
+difficulty: medium
+category: implementation
+tags: [hash-table, sorting, sliding-window, parsing]
+companies:
+  - { company: bloomberg, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: suspicious
+      params:
+        - { name: payments, type: { array: string } }
+        - { name: limit, type: int }
+        - { name: gap, type: int }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Bloomberg interviews (flag card payments by amount, or by two cities within an hour); FastPrep, PracHub
