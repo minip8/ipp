@@ -1,0 +1,19 @@
+slug: one-cutting-one-graft
+title: One Cutting, One Graft
+difficulty: medium
+category: dsa
+tags: [dfs, hash-table, recursion]
+companies:
+  - { company: de-shaw, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: countTrees
+      params:
+        - { name: garden, type: { array: int } }
+        - { name: donor, type: { array: int } }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in D. E. Shaw interviews (distinct rooted trees after attaching a subtree of one tree under a leaf of another); FastPrep

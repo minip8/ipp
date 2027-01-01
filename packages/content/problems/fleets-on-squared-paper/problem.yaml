@@ -1,0 +1,33 @@
+slug: fleets-on-squared-paper
+title: Fleets on Squared Paper
+difficulty: medium
+category: implementation
+tags: [design, simulation, matrix, hash-table]
+companies:
+  - { company: citadel, round: interview, match: reported }
+  - { company: sig, round: interview, match: similar }
+signature:
+  className: PaperFleets
+  kind: design
+  ctorParams:
+    - { name: size, type: int }
+  methods:
+    - name: place
+      params:
+        - { name: player, type: int }
+        - { name: row, type: int }
+        - { name: col, type: int }
+        - { name: length, type: int }
+        - { name: down, type: bool }
+      returns: bool
+    - name: fire
+      params:
+        - { name: row, type: int }
+        - { name: col, type: int }
+      returns: string
+    - name: winner
+      params: []
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Citadel and SIG interviews (a two-player ship-sinking game, placement then turns of shots reporting miss, hit and sunk); PracHub, Lodely

@@ -1,0 +1,22 @@
+slug: minutes-on-a-kilo-of-gas
+title: Minutes on a Kilo of Gas
+difficulty: medium
+category: implementation
+tags: [design, hash-table, parsing, prefix-sum, binary-search]
+companies:
+  - { company: sig, round: interview, match: reported }
+signature:
+  className: GasLog
+  kind: design
+  ctorParams:
+    - { name: rows, type: { array: string } }
+  methods:
+    - name: usage
+      params:
+        - { name: pilot, type: string }
+        - { name: first, type: string }
+        - { name: last, type: string }
+      returns: { array: string }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Susquehanna interviews (distance per unit of fuel for each car of a driver, from a log of fill-ups and a range of dates); Quant Blueprint

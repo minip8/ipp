@@ -1,0 +1,25 @@
+slug: one-cobbler-many-promises
+title: One Cobbler, Many Promises
+difficulty: medium
+category: dsa
+tags: [greedy, sorting, heap]
+companies:
+  - { company: de-shaw, round: interview, match: reported }
+signature:
+  className: Workbench
+  kind: design
+  ctorParams:
+    - { name: repairs, type: { array: { array: int } } }
+  methods:
+    - name: allOnTime
+      params: []
+      returns: bool
+    - name: worstDelay
+      params: []
+      returns: long
+    - name: mostOnTime
+      params: []
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in D. E. Shaw interviews (can one worker meet every deadline, a proof of the order, then the smallest maximum lateness and the most tasks on time); PracHub

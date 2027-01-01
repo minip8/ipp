@@ -1,0 +1,18 @@
+slug: where-the-new-hen-sits
+title: Where the New Hen Sits
+difficulty: medium
+category: dsa
+tags: [array, counting]
+companies:
+  - { company: citadel, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: possibleBoxes
+      params:
+        - { name: hens, type: { array: int } }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Citadel online assessments (every smallest missing number that one raised value can lead to); PracHub

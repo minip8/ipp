@@ -1,0 +1,26 @@
+slug: dinners-for-the-money
+title: Dinners for the Money
+difficulty: medium
+category: implementation
+tags: [design, hash-table, binary-search, ordered-set, binary-indexed-tree]
+companies:
+  - { company: drw, round: interview, match: reported }
+signature:
+  className: DinnerList
+  kind: design
+  ctorParams:
+    - { name: prices, type: { array: int } }
+    - { name: dinners, type: { array: { array: int } } }
+  methods:
+    - name: setPrice
+      params:
+        - { name: ingredient, type: int }
+        - { name: price, type: int }
+      returns: void
+    - name: countWithin
+      params:
+        - { name: budget, type: int }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in DRW interviews (counting baskets within a budget while product prices change); PracHub

@@ -1,0 +1,27 @@
+slug: fresh-loaves-to-the-front
+title: Fresh Loaves to the Front
+difficulty: hard
+category: implementation
+tags: [design, simulation, ordered-set, heap, hash-table]
+companies:
+  - { company: optiver, round: oa, match: reported }
+signature:
+  className: BreadShelves
+  kind: design
+  ctorParams:
+    - { name: shelves, type: int }
+  methods:
+    - name: shelve
+      params:
+        - { name: time, type: int }
+        - { name: id, type: int }
+        - { name: keep, type: int }
+      returns: bool
+    - name: sell
+      params:
+        - { name: time, type: int }
+        - { name: count, type: int }
+      returns: { array: string }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Optiver online assessments (racks of growing size whose items wear out, with a rebalancing pass before each dispatch); FastPrep

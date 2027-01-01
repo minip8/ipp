@@ -1,0 +1,27 @@
+slug: ring-round-before-the-storm
+title: Ring Round Before the Storm
+difficulty: medium
+category: implementation
+tags: [design, simulation, graph, bfs, queue]
+companies:
+  - { company: optiver, round: oa, match: reported }
+signature:
+  className: StormCalls
+  kind: design
+  methods:
+    - name: addHouse
+      params:
+        - { name: house, type: int }
+      returns: string
+    - name: connect
+      params:
+        - { name: a, type: int }
+        - { name: b, type: int }
+      returns: string
+    - name: warn
+      params:
+        - { name: starts, type: { array: int } }
+      returns: { array: { array: int } }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Optiver interviews (a network in which every node passes a message on to its neighbours one at a time); FastPrep

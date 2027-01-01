@@ -1,0 +1,26 @@
+slug: lifts-reporting-late
+title: Lifts Reporting Late
+difficulty: medium
+category: implementation
+tags: [design, hash-table, heap, ordered-map]
+companies:
+  - { company: jane-street, round: interview, match: reported }
+signature:
+  className: LiftBoard
+  kind: design
+  ctorParams:
+    - { name: lifts, type: { array: string } }
+    - { name: delay, type: int }
+  methods:
+    - name: receive
+      params:
+        - { name: minutes, type: { array: int } }
+        - { name: names, type: { array: string } }
+        - { name: riders, type: { array: int } }
+      returns: { array: { array: int } }
+    - name: close
+      params: []
+      returns: { array: { array: int } }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Jane Street interviews (a sparse stream of records turned into dense rows, built up to unsorted and late records); PracHub

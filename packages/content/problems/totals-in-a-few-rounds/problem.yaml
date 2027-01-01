@@ -1,0 +1,18 @@
+slug: totals-in-a-few-rounds
+title: Totals in a Few Rounds
+difficulty: medium
+category: implementation
+tags: [prefix-sum, array, divide-and-conquer, simulation]
+companies:
+  - { company: nvidia, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: scan
+      params:
+        - { name: points, type: { array: int } }
+      returns: { array: { array: long } }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in NVIDIA interviews (an inclusive prefix sum by the up-sweep and down-sweep of a parallel scan); PracHub

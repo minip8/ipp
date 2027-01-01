@@ -1,0 +1,39 @@
+slug: kites-in-a-steady-wind
+title: Kites in a Steady Wind
+difficulty: medium
+category: implementation
+tags: [design, simulation, hash-table, memoization]
+companies:
+  - { company: optiver, round: oa, match: reported }
+signature:
+  className: KiteField
+  kind: design
+  ctorParams:
+    - { name: ours, type: { array: int } }
+    - { name: limit, type: int }
+    - { name: rest, type: int }
+  methods:
+    - name: fly
+      params:
+        - { name: time, type: int }
+        - { name: kite, type: int }
+        - { name: height, type: int }
+      returns: bool
+    - name: land
+      params:
+        - { name: time, type: int }
+        - { name: kite, type: int }
+      returns: bool
+    - name: setLayer
+      params:
+        - { name: time, type: int }
+        - { name: height, type: int }
+        - { name: strength, type: int }
+      returns: bool
+    - name: inspect
+      params:
+        - { name: time, type: int }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Optiver online assessments (which balloons are stable while wind sources change, with a recovery time); PracHub

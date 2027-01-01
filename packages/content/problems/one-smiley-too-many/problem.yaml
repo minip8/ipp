@@ -1,0 +1,18 @@
+slug: one-smiley-too-many
+title: One Smiley Too Many
+difficulty: medium
+category: dsa
+tags: [string, greedy, stack]
+companies:
+  - { company: meta, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: repair
+      params:
+        - { name: message, type: string }
+      returns: string
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Meta interviews (remove the fewest parentheses so that a string with letters is balanced); FastPrep

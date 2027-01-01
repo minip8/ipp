@@ -1,0 +1,20 @@
+slug: worth-more-unpacked
+title: Worth More Unpacked
+difficulty: medium
+category: dsa
+tags: [graph, topological-sort, dfs, memoization, trading]
+companies:
+  - { company: belvedere, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: findDeals
+      params:
+        - { name: cost, type: { array: int } }
+        - { name: cash, type: { array: int } }
+        - { name: contents, type: { array: { array: int } } }
+      returns: { array: { array: long } }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Belvedere online assessments (mispriced bundles made of stocks and other bundles); QuantVault

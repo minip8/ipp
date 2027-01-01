@@ -1,0 +1,18 @@
+slug: the-deal-you-regret
+title: The Deal You Regret Most
+difficulty: medium
+category: dsa
+tags: [hash-table, simulation, trading]
+companies:
+  - { company: optiver, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: worstDeals
+      params:
+        - { name: commands, type: { array: { array: int } } }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Optiver online assessments (report the trade with the largest loss per lot while prices keep moving); FastPrep

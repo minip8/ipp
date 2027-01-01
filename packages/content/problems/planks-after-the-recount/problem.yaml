@@ -1,0 +1,19 @@
+slug: planks-after-the-recount
+title: Planks After the Recount
+difficulty: easy
+category: implementation
+tags: [hash-table, sorting, ordered-map]
+companies:
+  - { company: optiver, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: finalStock
+      params:
+        - { name: stock, type: { array: { array: int } } }
+        - { name: recounts, type: { array: { array: int } } }
+      returns: { array: { array: int } }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Optiver interviews (apply ordered updates to an unsorted order book snapshot and return the sorted book); PracHub

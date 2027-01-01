@@ -1,0 +1,20 @@
+slug: dim-the-stage
+title: Dim the Stage
+difficulty: medium
+category: dsa
+tags: [heap, greedy]
+companies:
+  - { company: bytedance, round: oa, match: reported }
+  - { company: virtu, round: oa, match: similar }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: leastLight
+      params:
+        - { name: lamps, type: { array: int } }
+        - { name: presses, type: int }
+      returns: long
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in ByteDance interviews (stacking coupons that each halve one price) and Virtu interviews (eating half of the heaviest pile every day); FastPrep, QuantVault

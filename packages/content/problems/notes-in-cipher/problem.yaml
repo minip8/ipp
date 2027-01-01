@@ -1,0 +1,19 @@
+slug: notes-in-cipher
+title: Notes in Cipher
+difficulty: medium
+category: implementation
+tags: [stack, string, parsing]
+companies:
+  - { company: jane-street, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: readNotes
+      params:
+        - { name: key, type: string }
+        - { name: page, type: string }
+      returns: { array: string }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Jane Street interviews (rebuild a tree of texts from nested brackets with every letter enciphered); PracHub

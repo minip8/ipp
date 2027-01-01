@@ -1,0 +1,19 @@
+slug: every-puppet-in-the-box
+title: Every Puppet in the Box
+difficulty: medium
+category: dsa
+tags: [backtracking, recursion, hash-table, sorting]
+companies:
+  - { company: roblox, round: interview, match: similar }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: puppets
+      params:
+        - { name: parts, type: { array: { array: string } } }
+        - { name: clashes, type: { array: { array: string } } }
+      returns: { array: { array: string } }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Roblox interviews (every outfit with one item from each category, with rules about clashing items as a next step); FastPrep

@@ -32,6 +32,7 @@ assert sol.count(10) == 249
 def case(id, hidden, calls, explanation=None):
     got = [getattr(sol, name)(*args) for name, *args in calls]
     for (name, *args), answer in zip(calls, got):
+        if name == "isSummit": assert 1 <= args[0] <= 10 ** 15, id
         if name == "count": assert answer == args[0] - 1 + sum(p - 1 + p - 1 + (p - 1) * (p - 2) for p in range(1, args[0])), id
     t = {"id": id, "hidden": hidden, "ctorArgs": [], "calls": [{"method": name, "args": args} for name, *args in calls], "expected": got}
     if explanation: t["explanation"] = explanation
@@ -48,7 +49,7 @@ def near(rng, base, n):
     for _ in range(n):
         a, b, c = sorted(rng.randint(1, base - 1) for _ in range(3))
         ds = rng.choice([[a, c, b], [b, c, a], [a, b, c], [c, a, b], [a, c, 0], [b, c, c], [a, c, a], [a, b, c, a], [a, c, b, a], [b, c], [c, c], [c, 0]])
-        out.append(("isSummit", value(ds, base), base))
+        if value(ds, base) <= 10 ** 15: out.append(("isSummit", value(ds, base), base))
     return out
 
 

@@ -1,0 +1,19 @@
+slug: barges-side-by-side
+title: Barges Side by Side
+difficulty: medium
+category: dsa
+tags: [sorting, merge-sort, binary-indexed-tree, divide-and-conquer]
+companies:
+  - { company: de-shaw, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: countMeetings
+      params:
+        - { name: position, type: { array: int } }
+        - { name: speed, type: { array: int } }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in D. E. Shaw interviews (pairs of runners that ever meet in an endless race); FastPrep

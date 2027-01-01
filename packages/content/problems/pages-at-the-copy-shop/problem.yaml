@@ -1,0 +1,35 @@
+slug: pages-at-the-copy-shop
+title: Pages at the Copy Shop
+difficulty: medium
+category: implementation
+tags: [design, simulation, queue, hash-table, linked-list]
+companies:
+  - { company: optiver, round: oa, match: reported }
+signature:
+  className: CopyShop
+  kind: design
+  ctorParams:
+    - { name: copiers, type: int }
+  methods:
+    - name: join
+      params:
+        - { name: copier, type: int }
+        - { name: customer, type: int }
+        - { name: pages, type: int }
+      returns: void
+    - name: change
+      params:
+        - { name: customer, type: int }
+        - { name: pages, type: int }
+      returns: bool
+    - name: run
+      params:
+        - { name: copier, type: int }
+        - { name: pages, type: int }
+      returns: { array: int }
+    - name: runAll
+      params: []
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Optiver interviews (checkout lines whose customers change their baskets while they wait); FastPrep

@@ -1,0 +1,20 @@
+slug: bills-before-the-tour
+title: Bills Before the Tour
+difficulty: medium
+category: dsa
+tags: [binary-indexed-tree, prefix-sum, array]
+companies:
+  - { company: optiver, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: balances
+      params:
+        - { name: savings, type: int }
+        - { name: bills, type: { array: { array: int } } }
+        - { name: requests, type: { array: { array: int } } }
+      returns: { array: long }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Optiver online assessments (a price for a future day after subtracting dividends that can be updated); FastPrep

@@ -1,0 +1,19 @@
+slug: one-letter-per-pigeon
+title: One Letter per Pigeon
+difficulty: medium
+category: dsa
+tags: [hash-table, union-find, string]
+companies:
+  - { company: optiver, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: readPost
+      params:
+        - { name: numbers, type: { array: long } }
+        - { name: signs, type: string }
+      returns: { array: string }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Optiver online assessments (decode messages from numbered characters that arrive out of order); FastPrep

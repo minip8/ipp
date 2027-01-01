@@ -1,0 +1,18 @@
+slug: penguins-at-the-far-end
+title: Penguins at the Far End
+difficulty: medium
+category: dsa
+tags: [greedy, string, counting]
+companies:
+  - { company: akuna, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: mostClaps
+      params:
+        - { name: lane, type: string }
+      returns: long
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Akuna Capital interviews (greatest total cost of moving all ones of a binary string to the end); FastPrep

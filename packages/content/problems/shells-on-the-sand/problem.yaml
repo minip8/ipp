@@ -1,0 +1,19 @@
+slug: shells-on-the-sand
+title: Shells on the Sand
+difficulty: medium
+category: dsa
+tags: [greedy, sorting, hash-table]
+companies:
+  - { company: squarepoint, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: bestScore
+      params:
+        - { name: kinds, type: { array: int } }
+        - { name: points, type: { array: int } }
+      returns: long
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Squarepoint interviews (sell every item in the best order when the price is multiplied by the number of categories sold so far); PracHub

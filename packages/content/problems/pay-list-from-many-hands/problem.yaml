@@ -1,0 +1,19 @@
+slug: pay-list-from-many-hands
+title: Pay List from Many Hands
+difficulty: medium
+category: implementation
+tags: [parsing, string, hash-table]
+companies:
+  - { company: squarepoint, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: payQuestions
+      params:
+        - { name: text, type: string }
+        - { name: limit, type: int }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Squarepoint online assessments (parse a messy payroll file with either separator, bad rows, repeated ids and four date formats, then answer three questions about pay and tenure); PracHub

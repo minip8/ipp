@@ -1,0 +1,22 @@
+slug: fortunes-worth-keeping
+title: Fortunes Worth Keeping
+difficulty: medium
+category: implementation
+tags: [simulation, sorting, heap]
+companies:
+  - { company: meta, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: bestFortunes
+      params:
+        - { name: cost, type: { array: { array: int } } }
+        - { name: start, type: int }
+        - { name: end, type: int }
+        - { name: width, type: int }
+        - { name: rounds, type: int }
+      returns: { array: { array: int } }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Meta interviews (beam search over a next-token model, with a start token, an end token and a length cap); PracHub

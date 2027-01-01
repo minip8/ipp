@@ -1,0 +1,27 @@
+slug: two-radios-many-games
+title: Two Radios, Many Games
+difficulty: medium
+category: implementation
+tags: [design, queue, hash-table]
+companies:
+  - { company: jane-street, round: interview, match: reported }
+signature:
+  className: RadioCheck
+  kind: design
+  ctorParams: []
+  methods:
+    - name: hear
+      params:
+        - { name: radio, type: int }
+        - { name: game, type: int }
+        - { name: move, type: string }
+      returns: bool
+    - name: waiting
+      params: []
+      returns: int
+    - name: same
+      params: []
+      returns: bool
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Jane Street interviews (decide whether two live feeds are equivalent when only the order per company counts); PracHub

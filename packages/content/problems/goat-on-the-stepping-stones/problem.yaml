@@ -1,0 +1,21 @@
+slug: goat-on-the-stepping-stones
+title: Goat on the Stepping Stones
+difficulty: medium
+category: dsa
+tags: [binary-search, greedy, sorting, linked-list]
+companies:
+  - { company: imc, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: highestWater
+      params:
+        - { name: stones, type: { array: { array: int } } }
+        - { name: width, type: int }
+        - { name: reach, type: int }
+        - { name: energy, type: long }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in IMC interviews (the highest water level at which a river can still be crossed over rocks, with a longest jump and a limit on the sum of squared jumps); FastPrep
