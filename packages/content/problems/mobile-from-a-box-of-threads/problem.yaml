@@ -1,0 +1,18 @@
+slug: mobile-from-a-box-of-threads
+title: A Mobile From a Box of Threads
+difficulty: medium
+category: implementation
+tags: [string, parsing, graph, dfs, recursion]
+companies:
+  - { company: optiver, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: describe
+      params:
+        - { name: threads, type: string }
+      returns: string
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Optiver interviews (a binary tree from parent and child pairs, or the most important error); FastPrep

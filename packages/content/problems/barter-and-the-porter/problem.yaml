@@ -1,0 +1,18 @@
+slug: barter-and-the-porter
+title: Barter and the Porter
+difficulty: medium
+category: dsa
+tags: [dynamic-programming, graph, bellman-ford, trading]
+companies:
+  - { company: optiver, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: worthTheTrip
+      params:
+        - { name: rates, type: { array: { array: int } } }
+      returns: bool
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Optiver interviews (whether a loop of at most n currency exchanges still makes a profit after one small flat fee); FastPrep

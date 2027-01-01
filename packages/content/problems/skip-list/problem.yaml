@@ -1,0 +1,30 @@
+slug: skip-list
+title: Skip List With Copies
+difficulty: hard
+category: data-structure
+tags: [design, linked-list, ordered-set]
+companies:
+  - { company: optiver, round: interview, match: reported }
+signature:
+  className: SkipList
+  kind: design
+  methods:
+    - name: add
+      params:
+        - { name: value, type: int }
+      returns: void
+    - name: erase
+      params:
+        - { name: value, type: int }
+      returns: bool
+    - name: search
+      params:
+        - { name: value, type: int }
+      returns: bool
+    - name: atLeast
+      params:
+        - { name: value, type: int }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Optiver interviews (write a skip list from scratch with add, erase and search, where a value may be stored several times); PracHub

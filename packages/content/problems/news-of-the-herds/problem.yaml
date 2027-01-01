@@ -1,0 +1,29 @@
+slug: news-of-the-herds
+title: News of the Herds
+difficulty: medium
+category: implementation
+tags: [design, hash-table, sorting]
+companies:
+  - { company: optiver, round: oa, match: reported }
+signature:
+  className: HerdNews
+  kind: design
+  methods:
+    - name: move
+      params:
+        - { name: herd, type: int }
+        - { name: dx, type: int }
+        - { name: dy, type: int }
+      returns: void
+    - name: follow
+      params:
+        - { name: person, type: int }
+        - { name: herd, type: int }
+      returns: { array: int }
+    - name: news
+      params:
+        - { name: person, type: int }
+      returns: { array: { array: int } }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Optiver interviews (a feed of position changes with subscribers who read at their own pace); FastPrep
