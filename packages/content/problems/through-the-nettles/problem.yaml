@@ -1,0 +1,19 @@
+slug: through-the-nettles
+title: Through the Nettles
+difficulty: medium
+category: dsa
+tags: [dynamic-programming, matrix]
+companies:
+  - { company: imc, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: countWalks
+      params:
+        - { name: field, type: { array: string } }
+        - { name: most, type: int }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in IMC Trading interviews (grid paths that may enter a few blocked cells); FastPrep

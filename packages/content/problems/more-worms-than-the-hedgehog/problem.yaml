@@ -1,0 +1,18 @@
+slug: more-worms-than-the-hedgehog
+title: More Worms Than the Hedgehog
+difficulty: hard
+category: implementation
+tags: [bfs, shortest-path, matrix, simulation, bit-manipulation]
+companies:
+  - { company: akuna, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: winningSteps
+      params:
+        - { name: garden, type: { array: string } }
+      returns: string
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Akuna Capital interviews (out-eating a rival that always goes for its nearest food on a small grid); FastPrep

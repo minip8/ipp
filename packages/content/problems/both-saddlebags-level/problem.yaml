@@ -1,0 +1,19 @@
+slug: both-saddlebags-level
+title: Both Saddlebags Level
+difficulty: easy
+category: dsa
+tags: [array, greedy, math]
+companies:
+  - { company: maven, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: lightestLevelLoad
+      params:
+        - { name: left, type: { array: int } }
+        - { name: right, type: { array: int } }
+      returns: long
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Maven Securities online assessments (replace the zeros of two rows by positive numbers so that the sums are equal and as small as possible); FastPrep

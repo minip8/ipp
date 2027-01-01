@@ -1,0 +1,19 @@
+slug: shutters-along-the-front
+title: Shutters Along the Front
+difficulty: medium
+category: dsa
+tags: [math, counting, array]
+companies:
+  - { company: maven, round: oa, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: afterTheDraw
+      params:
+        - { name: shutters, type: string }
+        - { name: tickets, type: { array: int } }
+      returns: string
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Maven Securities online assessments (flip every bulb at a multiple of a prime factor of each number); FastPrep
