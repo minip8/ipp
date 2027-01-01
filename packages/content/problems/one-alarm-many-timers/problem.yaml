@@ -1,0 +1,36 @@
+slug: one-alarm-many-timers
+title: One Alarm, Many Timers
+difficulty: medium
+category: implementation
+tags: [design, heap, hash-table]
+companies:
+  - { company: google, round: interview, match: reported }
+  - { company: nvidia, round: interview, match: reported }
+  - { company: apple, round: interview, match: reported }
+  - { company: qualcomm, round: interview, match: reported }
+signature:
+  className: TimerService
+  kind: design
+  ctorParams: []
+  methods:
+    - name: start
+      params:
+        - { name: now, type: int }
+        - { name: id, type: int }
+        - { name: delay, type: int }
+        - { name: period, type: int }
+      returns: void
+    - name: cancel
+      params:
+        - { name: id, type: int }
+      returns: bool
+    - name: alarm
+      params: []
+      returns: int
+    - name: interrupt
+      params:
+        - { name: now, type: int }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Google, NVIDIA, Apple and Qualcomm interviews (many software timers or sleeping threads on a single hardware timer); Glassdoor, FastPrep, Taro, GeeksforGeeks

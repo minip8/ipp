@@ -1,0 +1,19 @@
+slug: save-any-strings
+title: Save Any Strings
+difficulty: easy
+category: implementation
+tags: [string, parsing, hash-table]
+languages: [cpp, python]
+companies:
+  - { company: openai, round: interview, match: reported }
+signature:
+  className: SaveAndLoad
+  kind: function
+  methods:
+    - name: saveAndLoad
+      params:
+        - { name: entries, type: { array: { array: string } } }
+      returns: { array: { array: string } }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in OpenAI interviews (write a key-value store to bytes and restore it, with any character in keys and values); Hello Interview, Aced; compare LeetCode 271

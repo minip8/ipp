@@ -1,0 +1,29 @@
+slug: eight-bit-codes
+title: Eight-Bit Codes
+difficulty: medium
+category: implementation
+tags: [math, array, design]
+companies:
+  - { company: nvidia, round: interview, match: reported }
+signature:
+  className: Quantizer
+  kind: design
+  ctorParams:
+    - { name: observed, type: { array: { array: int } } }
+  methods:
+    - name: zeroPoints
+      params: []
+      returns: { array: int }
+    - name: quantize
+      params:
+        - { name: channel, type: int }
+        - { name: values, type: { array: int } }
+      returns: { array: int }
+    - name: dequantize
+      params:
+        - { name: channel, type: int }
+        - { name: codes, type: { array: int } }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in NVIDIA interviews (quantise tensors to int8 with a scale and zero point, here in exact whole-number arithmetic); PracHub, Nowcoder
