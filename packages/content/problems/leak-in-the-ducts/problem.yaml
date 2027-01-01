@@ -1,0 +1,22 @@
+slug: leak-in-the-ducts
+title: Leak in the Ducts
+difficulty: medium
+category: dsa
+tags: [dfs, backtracking, graph, matrix]
+languages: [cpp, python]
+companies:
+  - { company: meta, round: interview, match: reported }
+  - { company: linkedin, round: interview, match: similar }
+signature:
+  className: DuctCheck
+  kind: function
+  methods:
+    - name: findLeak
+      params:
+        - { name: ducts, type: { array: string } }
+        - { name: start, type: { array: int } }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Meta interviews (steering a mouse to the cheese in an unseen maze) and LinkedIn interviews (a path through a hidden grid); LeetCode, Hello Interview, FastPrep
+  url: https://leetcode.com/problems/robot-room-cleaner/

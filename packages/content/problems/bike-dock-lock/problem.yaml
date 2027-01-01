@@ -1,0 +1,29 @@
+slug: bike-dock-lock
+title: Bike Dock Lock
+difficulty: medium
+category: implementation
+tags: [simulation, design, hash-table]
+companies:
+  - { company: tesla, round: interview, match: reported }
+signature:
+  className: DockLock
+  kind: design
+  ctorParams:
+    - { name: move, type: int }
+    - { name: grace, type: int }
+  methods:
+    - name: handle
+      params:
+        - { name: time, type: int }
+        - { name: event, type: string }
+      returns: bool
+    - name: state
+      params:
+        - { name: time, type: int }
+      returns: string
+    - name: history
+      params: []
+      returns: { array: string }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Tesla interviews (code the transitions of a given state machine; the device here is ours); Glassdoor, PracHub

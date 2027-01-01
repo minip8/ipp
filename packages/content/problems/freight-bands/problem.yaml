@@ -1,0 +1,20 @@
+slug: freight-bands
+title: Freight Bands
+difficulty: medium
+category: implementation
+tags: [parsing, hash-table, simulation]
+companies:
+  - { company: stripe, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: freight
+      params:
+        - { name: country, type: string }
+        - { name: order, type: { array: string } }
+        - { name: tariff, type: { array: string } }
+      returns: long
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Stripe interviews (the shipping cost of an order from quantity bands, charged per unit or once); GitHub

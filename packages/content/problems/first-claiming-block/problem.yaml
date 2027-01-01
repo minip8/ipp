@@ -1,0 +1,19 @@
+slug: first-claiming-block
+title: First Block to Claim an Address
+difficulty: medium
+category: dsa
+tags: [bit-manipulation, hash-table, trie, parsing]
+companies:
+  - { company: databricks, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: firstClaims
+      params:
+        - { name: blocks, type: { array: string } }
+        - { name: addresses, type: { array: string } }
+      returns: { array: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Databricks interviews (the first CIDR block that contains each IPv4 address); PracHub, interviewing.io

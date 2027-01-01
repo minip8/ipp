@@ -1,0 +1,29 @@
+slug: pluggable-eviction
+title: A Cache with a Replaceable Rule
+difficulty: medium
+category: implementation
+tags: [design, hash-table, heap, linked-list]
+companies:
+  - { company: bloomberg, round: interview, match: reported }
+signature:
+  className: RuleCache
+  kind: design
+  ctorParams:
+    - { name: capacity, type: int }
+  methods:
+    - name: get
+      params:
+        - { name: key, type: int }
+      returns: int
+    - name: put
+      params:
+        - { name: key, type: int }
+        - { name: value, type: int }
+      returns: int
+    - name: setRule
+      params:
+        - { name: rule, type: string }
+      returns: void
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Bloomberg interviews (refactoring a working LRU cache so that the eviction rule can be swapped); FastPrep, 1point3acres
