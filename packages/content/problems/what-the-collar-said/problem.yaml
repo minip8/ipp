@@ -1,0 +1,19 @@
+slug: what-the-collar-said
+title: What the Collar Said
+difficulty: medium
+category: implementation
+languages: [cpp, python]
+tags: [parsing, bit-manipulation, array]
+companies:
+  - { company: jump, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: decode
+      params:
+        - { name: data, type: { array: int } }
+      returns: { list: string }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Jump Trading onsite interviews (find where code departs from the specification of a binary format); Glassdoor, Quant Blueprint
