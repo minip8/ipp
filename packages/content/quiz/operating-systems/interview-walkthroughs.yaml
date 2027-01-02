@@ -459,6 +459,7 @@
   difficulty: medium
   tags: [df, du, unlink, lsof, disk-full, inodes]
   companies:
+    - { company: meta, round: interview }
     - { company: hrt, round: interview }
   prompt: |
     A server's disk is full according to `df`, but `du -sh /` accounts for far less space. What are
@@ -487,7 +488,7 @@
     This is a classic operations interview question that tests whether you understand the
     separation between names (directory entries) and files (inodes with a link count and an open
     count).
-  source: { name: "Reported by candidates in Hudson River Trading interviews (df says full, du does not); PracHub, TechPrep" }
+  source: { name: "Reported by candidates in Hudson River Trading interviews (df says full, du does not); PracHub, TechPrep; also reported by candidates in Meta interviews (df and du disagree); PracHub" }
 
 - id: os-walk-015
   topic: operating-systems

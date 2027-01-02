@@ -694,3 +694,50 @@
     the point of the question is the arithmetic and the physics, not memorised vendor figures.
   tags: [latency-numbers, networking, hft, estimation]
   source: { name: "Michael Lewis, Flash Boys (Spread Networks fiber route) and public reporting on Chicago–NJ microwave links" }
+
+- id: arch-perf-016
+  topic: computer-architecture
+  subtopic: Performance analysis
+  type: short
+  difficulty: hard
+  tags: [gradient-boosting, branch-misprediction, data-layout, simd, inference]
+  companies:
+    - { company: jump, round: interview }
+  prompt: |
+    A trained model of 800 boosted decision trees, each up to 6 levels deep, takes far too long for one prediction on a CPU. Nodes are separate heap objects with pointers to their children. The predictions may not change. Where does the time go, how
+    would you store and walk the trees instead, and how do you show that the results are still the same?
+  reference: |
+    **Where the time goes.** At each node the program follows a pointer, often to a line that is not in the cache, and takes a branch that depends on the data. Good splits are hard to predict, so up to 800 × 6 decisions bring many mispredictions of some 15 to 20 cycles each. Confirm it with
+    `perf stat` (branch and cache misses) before changing anything.
+
+    **Layout.** Put the nodes of a tree next to each other in arrays: number of the feature, threshold, and for leaves the value. If every tree is filled up to a complete tree of depth 6, no child pointers are needed: the children of node `i` are `2i + 1` and `2i + 2`. Dummy nodes lead
+    to the same leaf value on both sides.
+
+    **Walking without branches.** `i = 2 * i + 1 + !(x[feature[i]] <= threshold[i])`, a fixed six times. The comparison becomes a number and not a jump, and the loop can be unrolled. The price is that each step waits for the one before, so walk several trees, or
+    several rows, at the same time: their loads overlap, and SIMD can do the comparisons for many rows at once. For batches take a group of trees that fits in the cache and run many rows through it. Another way, used by QuickScorer, keeps one bit for each leaf and clears
+    the unreachable ones with masks.
+
+    **Smaller data.** Each feature value can be replaced by its rank among the thresholds of that feature, if all thresholds are kept: one or two bytes, and every comparison has the same result.
+
+    **Same results.** Compare leaf numbers, not only sums, on a large set of real rows, plus rows with values exactly on thresholds, just beside them, and missing (NaN). Keep the direction of `<` or `<=`, the rule for missing values, the number type, and the order of addition: a
+    different order of a floating-point sum can change the last bits. If that order has to change, agree on a tolerance first.
+  keyPoints:
+    - Time is lost to mispredicted branches and cache misses from pointer chasing; measure it first
+    - Flat arrays, or complete trees with computed child positions
+    - Branch-free descent with a fixed number of steps
+    - Several trees or rows interleaved or with SIMD, and blocks of trees that fit in the cache
+    - Thresholds as ranks are exact only if every split point is kept
+    - Test leaf by leaf, with values on thresholds and missing values, and mind the order of floating-point addition
+  hints:
+    - Can the processor guess the outcome of a split that divides the data about equally?
+    - Where would the children of a node have to be, so that you can compute their place?
+    - Which parts of the sum could give other bits although every tree finds the same leaf?
+  followUps:
+    - When is the version with branches faster? (When the splits are lopsided and easy to predict, or the trees are deep and most rows leave early.)
+    - Would a GPU help with a single prediction? (Hardly, as the transfer and the launch cost more than the work; for large batches it may.)
+    - How would you save even more if a tiny change of the output were allowed? (Fewer trees, a smaller model trained on the outputs, or stopping early.)
+  explanation: |
+    Typical gaps: answering "use SIMD" without removing the pointers and branches that prevent it, and proving equality with a few random rows, which almost never hit a threshold exactly. A missing value is the third: every
+    comparison of NaN by `<`, `<=`, `>` or `>=` is false, so turning `<=` round to `>` changes the path.
+  source:
+    name: Reported by candidates in Jump Trading interviews (make a boosted forest answer faster without changing its output); PracHub

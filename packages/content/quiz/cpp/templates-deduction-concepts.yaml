@@ -689,6 +689,8 @@
   difficulty: hard
   type: short
   tags: [crtp, virtual-functions, static-polymorphism, performance]
+  companies:
+    - { company: hrt, round: interview }
   prompt: |
     When would you choose static polymorphism (templates/CRTP/concepts) over virtual functions in a
     latency-sensitive system, and what do you give up?
@@ -714,6 +716,7 @@
     - "Costs: code bloat, compile time, header-only code, harder errors"
     - Virtual is fine off the hot path; final/LTO can devirtualize
     - std::variant/visit is an alternative for a closed set of types
+  source: { name: "Reported by candidates in Hudson River Trading interviews (virtual functions against CRTP); PracHub" }
 
 - id: cpp-templates-024
   topic: cpp

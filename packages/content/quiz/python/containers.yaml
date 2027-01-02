@@ -189,6 +189,8 @@
   difficulty: medium
   type: short
   tags: [hashing, mutable-keys]
+  companies:
+    - { company: millennium, round: interview }
   prompt: |
     Suppose a class defines `__eq__` and `__hash__` from a mutable attribute `self.name`. You put an instance in a set and then change its `name`. What goes wrong, and what's the right design?
   reference: |
@@ -200,6 +202,7 @@
     - Use immutable value objects (frozen dataclass, tuple) or identity hashing for mutable entities
   explanation: |
     This is why Python makes mutable built-ins (`list`, `dict`, `set`) unhashable, and why defining `__eq__` without `__hash__` sets `__hash__` to `None`.
+  source: { name: "Reported by candidates in Millennium interviews (changing an object inside a hash set, asked about Java); PracHub" }
 
 - id: py-con-012
   topic: python

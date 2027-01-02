@@ -409,3 +409,96 @@
     - (c) Neither signal goes to the children. `kill -- -<pgid>` signals a whole process group.
     - (d) Signals such as SIGQUIT and SIGABRT dump core by default. SIGKILL does not.
   tags: [signals, sigkill, sigterm]
+
+- id: os-sync-006
+  topic: operating-systems
+  subtopic: Kernel synchronization and deadlock
+  type: short
+  difficulty: hard
+  tags: [kernel-module, spinlock, interrupt, deadlock, gfp-kernel]
+  companies:
+    - { company: apple, round: interview }
+  prompt: |
+    Part of a Linux driver. `on_irq` is its interrupt handler; `drain` and `report` are called by user processes, on any CPU.
+
+    ```c
+    static DEFINE_SPINLOCK(ring_lock);
+    static DEFINE_SPINLOCK(stats_lock);
+
+    static irqreturn_t on_irq(int irq, void *dev) {
+        spin_lock(&ring_lock);
+        ring_push(read_device(dev));
+        spin_unlock(&ring_lock);
+        return IRQ_HANDLED;
+    }
+
+    static void drain(void) {
+        spin_lock(&ring_lock);
+        spin_lock(&stats_lock);
+        stats.seen += ring_take_all();
+        spin_unlock(&stats_lock);
+        spin_unlock(&ring_lock);
+    }
+
+    static char *report(void) {
+        char *text;
+        spin_lock(&stats_lock);
+        text = kmalloc(256, GFP_KERNEL);
+        spin_lock(&ring_lock);
+        if (text)
+            snprintf(text, 256, "%lu seen, %u waiting", stats.seen, ring_count());
+        spin_unlock(&ring_lock);
+        spin_unlock(&stats_lock);
+        return text;
+    }
+    ```
+
+    The machine sometimes freezes. Find every way in which this code can hang, and repair it.
+  reference: |
+    **1. Opposite lock order.** `drain` takes `ring_lock` and then `stats_lock`, `report` the other way round. If they run on two CPUs at once, each can hold one lock and spin for the other. Fix one order
+    for the whole driver, for example `ring_lock` first.
+
+    **2. The interrupt handler against its own CPU.** `drain` and `report` hold `ring_lock` with interrupts enabled. If the interrupt arrives on that CPU just then, the handler spins for a lock whose holder it has interrupted, so the holder can never
+    release it. One CPU is enough for that. In process context use `spin_lock_irqsave` and `spin_unlock_irqrestore` for `ring_lock`. `stats_lock` is not used by the handler; taken inside `ring_lock`, it is held with interrupts
+    off anyway.
+
+    **3. Sleeping under a spinlock.** `kmalloc` with `GFP_KERNEL` may sleep to wait for memory. Another task that then runs on this CPU and wants the lock spins, and the sleeper may not get the CPU back. Allocate before taking any lock; `GFP_ATOMIC` would also not sleep, but fails more easily.
+
+    ```c
+    static char *report(void) {
+        unsigned long flags, seen;
+        unsigned int waiting;
+        char *text = kmalloc(256, GFP_KERNEL);
+        if (!text)
+            return NULL;
+        spin_lock_irqsave(&ring_lock, flags);
+        spin_lock(&stats_lock);
+        seen = stats.seen;
+        waiting = ring_count();
+        spin_unlock(&stats_lock);
+        spin_unlock_irqrestore(&ring_lock, flags);
+        snprintf(text, 256, "%lu seen, %u waiting", seen, waiting);
+        return text;
+    }
+    ```
+
+    The formatting has moved out of the locked part too, so interrupts are off for a shorter time.
+  keyPoints:
+    - Opposite order of the two locks in drain and report; fix one order
+    - The handler can interrupt the holder of ring_lock on the same CPU; disable interrupts with spin_lock_irqsave
+    - GFP_KERNEL may sleep, which is forbidden under a spinlock; allocate before
+    - Keep the locked part short and do the formatting outside
+  hints:
+    - Write down for each function which locks it holds when it asks for the next one.
+    - There is only one CPU, and the handler cannot get the lock. Who could release it?
+    - Which call in `report` can take a long time, and what does the kernel do with the task meanwhile?
+  followUps:
+    - Which tools would have found this? (Lockdep reports the order and the interrupt problem even if no deadlock happens; the "sleeping function called from invalid context" check finds the third.)
+    - Why does the handler itself not need `spin_lock_irqsave`? (On current kernels a handler runs with interrupts off on its CPU. Old ones only kept the same interrupt away, so there a lock shared by two handlers did need it.)
+    - How could `drain` hold the lock for a shorter time? (Swap the full ring for an empty one under the lock and count afterwards.)
+    - How do you find out the byte order of the machine in C? (Look at the first byte of an integer with the value 1.)
+  explanation: |
+    Most candidates see the lock order. The interrupt case is the one that freezes a machine with a single CPU, and consistent ordering does not help against it. The third fault hides well: with enough free memory
+    the allocation returns at once, so tests pass.
+  source:
+    name: Reported by candidates in Apple interviews (find the deadlock in kernel code, and byte order); LeetCode Discuss, Glassdoor

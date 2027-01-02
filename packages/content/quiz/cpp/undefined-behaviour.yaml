@@ -394,3 +394,72 @@
     be true for an `int` result. (c) only works if `long` is wider than `int`, which it isn't on Windows or
     32-bit targets. Alternatives: `__builtin_add_overflow(a, b, &r)` (GCC/Clang), C++26 `std::add_sat` or
     `ckd_add` from C23, or computing in a wider type such as `std::int64_t`.
+
+- id: cpp-ub-016
+  topic: cpp
+  subtopic: Undefined and unspecified behaviour
+  type: short
+  difficulty: medium
+  tags: [c, dangling-pointer, integer-overflow, stack-overflow, mutex, sanitizers]
+  companies:
+    - { company: qualcomm, round: interview }
+  prompt: |
+    Each of these C functions has a serious fault. Name it, repair it, and say which tool or test would have shown it. `int` has 32 bits, `size_t` 64.
+
+    ```c
+    char *port_name(int id) {
+        char name[32];
+        snprintf(name, sizeof name, "port-%d", id);
+        return name;
+    }
+
+    int *new_grid(int rows, int cols) {
+        return malloc(rows * cols * sizeof(int));
+    }
+
+    void copy_text(const char *src) {
+        char *out;
+        while (*src) *out++ = *src++;
+        puts(out);
+    }
+
+    int take_ticket(struct box *b) {
+        pthread_mutex_lock(&b->lock);
+        if (b->left == 0) return -1;
+        b->left--;
+        pthread_mutex_unlock(&b->lock);
+        return b->left;
+    }
+    ```
+  reference: |
+    **`port_name`** returns the address of a local array, whose life ends with the function. Let the caller pass a buffer and its size, or return memory from `malloc` that the caller frees. Compilers
+    warn about it (`-Wreturn-local-addr`).
+
+    **`new_grid`** multiplies `rows * cols` as `int` first; with 50,000 by 50,000 that overflows, which is undefined and in practice often gives a wrong size. Negative arguments are converted to a huge size. Check that both are
+    positive, and use `calloc(rows, cols * sizeof(int))`, which checks its own product: `cols * sizeof(int)` is computed in 64 bits and cannot overflow. UBSan (`-fsanitize=undefined`) reports the overflow when a test uses large numbers.
+
+    **`copy_text`** writes through a pointer that was never set, never writes the final `'\0'`, and prints from the end of the copy, not from its start. Allocate `strlen(src) + 1` bytes, keep the start, copy including the zero, print, free. `-Wall` warns about the
+    uninitialised pointer (GCC only when it also optimises), and Valgrind or MemorySanitizer report its use.
+
+    **`take_ticket`** returns with the mutex locked when nothing is left, so the next caller waits for ever. It also reads `b->left` after unlocking, which is a data race. Store the result in a local variable, and leave through one exit that unlocks. ThreadSanitizer finds the
+    race; a test that calls it twice on an empty box hangs and shows the other fault.
+  keyPoints:
+    - Pointer to a local variable, whose lifetime is over
+    - Overflow in int before the conversion to size_t; calloc or a check
+    - Uninitialised pointer, missing terminator, and printing from the end
+    - Mutex not released on the early return
+    - Read of the shared counter after the unlock
+    - Suitable tools such as compiler warnings, ASan, UBSan, TSan and Valgrind
+  hints:
+    - Ask for every pointer what it points to, and how long that lives.
+    - In which type is `rows * cols` computed?
+    - Follow every path out of `take_ticket` and count the unlocks.
+  followUps:
+    - What is the risk of `int table[4000000];` as a local variable? (16 MB is more than the usual 8 MB main-thread stack on Linux.)
+    - Why may `port_name` seem to work in a test? (The bytes can still be there until another call uses that part of the stack. That depends on the compiler, and GCC returns a null pointer here.)
+    - How does C++ make each of these faults harder to write? (Return `std::string`, use `std::vector`, lock with `std::lock_guard`.)
+  explanation: |
+    Three of the four have a second fault behind the obvious one: the negative sizes, the missing terminator with the wrong start, and the read after the unlock. Saying "it crashes"
+    is not enough: the first two can seem to work, which is why the tools matter.
+  source:
+    name: Reported by candidates in Qualcomm interviews (find the faults in short C functions); Glassdoor, GeeksforGeeks, Taro

@@ -339,3 +339,52 @@
     page tables on every kernel entry/exit — PCID keeps that from flushing the TLB each system call. Cache partitioning (c) is Intel CAT, a different feature.
   tags: [tlb, pcid, context-switch, kpti]
 
+- id: arch-mem-017
+  topic: computer-architecture
+  subtopic: Memory hierarchy and TLBs
+  type: short
+  difficulty: medium
+  tags: [tlb, page-walk, page-fault, cache, dram, rdtsc]
+  companies:
+    - { company: tower, round: interview }
+  prompt: |
+    A program executes one load, `x = *p`. Follow it from the virtual address to the value in the register: name every place where it can be answered
+    quickly or go the long way, with rough times for a current server. Then say how you would measure the time of this single load with the time-stamp
+    counter, and what could spoil the result.
+  reference: |
+    **Translation.** The L1 TLB is looked up in parallel with the L1 cache, so a hit adds nothing visible. A hit in the second-level TLB costs several
+    cycles. On a miss the hardware walks the page table, up to four levels (five on some machines). The upper levels are usually in special caches, and the entries
+    themselves are read through the ordinary data caches, so a walk takes from tens of cycles to several hundred. If no valid entry is found, the processor raises a page fault. The kernel maps a page that is
+    already in memory (minor, roughly a microsecond), reads it from storage (major, around 100 microseconds on an SSD), or sends `SIGSEGV`.
+
+    **Data.** L1 about 1 ns (4 to 5 cycles), L2 about 4 ns, L3 some 10 to 40 ns, DRAM about 100 ns, more from another socket. An unwritten store of the same
+    core to this address is forwarded from the store buffer. If another core has changed the line, coherence fetches it from
+    there. In DRAM it matters whether the right row is already open. The whole 64-byte line is brought in.
+
+    **Measuring.** Read the counter, do the load, read it again, with fences so that the load cannot move out of the measured section: for example
+    `lfence; rdtsc; lfence`, the load, then `rdtscp; lfence`. Subtract the time of the same sequence without the load. Pin the thread, repeat, and look at the minimum and the distribution.
+
+    **What spoils it.** Out-of-order execution, the prefetcher, a line or translation already cached by the
+    previous round, interrupts and migration, and the counter itself: it ticks at a fixed rate, not with the core's clock. An L1 hit is shorter than the overhead, so measure
+    a chain of dependent loads in random order instead and divide.
+  keyPoints:
+    - TLB levels first, then a page walk in hardware whose entries come through the caches
+    - Page fault when there is no valid mapping, minor against major against SIGSEGV
+    - L1, L2, L3 and DRAM with plausible times, roughly 1, 4, 10 to 40 and 100 ns
+    - Another core may own the line, and a full 64-byte line is transferred
+    - Fenced RDTSC or RDTSCP with the overhead subtracted, pinned and repeated, or a chain of dependent loads
+    - Spoilers such as reordering, prefetching, warm caches and interrupts
+  hints:
+    - The program has a virtual address. What does the cache or the memory need?
+    - Where does the page table itself live, and what does that mean for the time of a walk?
+    - The processor may start the load before the first reading of the counter has finished. How do you stop it?
+  followUps:
+    - 'How would you force each case, such as an L3 hit or a TLB miss with the data in L1? (For the last: touch one line in each of many pages, at different offsets, so that the lines fit in L1 and the pages do not fit in the first-level TLB.)'
+    - What do 2 MB pages change? (One level less to walk, and each TLB entry covers 512 times as much.)
+    - Why does a chain of dependent loads show latency, while a loop over an array shows bandwidth?
+  explanation: |
+    Good answers keep two questions apart: where is the translation, and where is the data? Either can be fast while the other is slow. Many answers skip
+    translation or treat a TLB miss as a page fault. The first is handled by the hardware on x86-64, the second by the kernel, and they
+    differ by a factor of ten to a hundred or more.
+  source:
+    name: Reported by candidates in Tower Research interviews (everything that happens on one memory read, and timing it); PracHub
