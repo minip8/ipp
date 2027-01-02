@@ -630,3 +630,52 @@
     elsewhere. A core dump is a snapshot of the end state: good for classifying the damage, but to see the damage being
     done you need a tool that watches the accesses.
   source: { name: "Reported by candidates in Hudson River Trading interviews (explain and diagnose a segmentation fault); QuantBlueprint, PracHub" }
+
+- id: os-linux-008
+  topic: operating-systems
+  subtopic: Practical Linux
+  type: short
+  difficulty: medium
+  tags: [troubleshooting, http-500, logs, strace, disk-full]
+  companies:
+    - { company: meta, round: interview }
+  prompt: |
+    A recipe site runs on one Linux machine: nginx in front, an application process behind it, a database and the pictures on the same disk. You have root. Most
+    pages work, but `/recipes/812` answers with status 500. Describe your steps in order, with the commands, until you know the cause. What do you do when the
+    logs say nothing?
+  reference: |
+    **1. Reproduce and narrow it down.** `curl -v` on the URL, from outside and on the machine. Is it every time, only this recipe, only when logged in? Since when, and what was deployed
+    or changed then? A 500 is an answer, so DNS, network and the web server work at least so far.
+
+    **2. Who produced it?** Look at nginx's access and error log for the request, then send the same request to the application's own port (`ss -ltnp` shows it). If that answers with a 500 too, the fault is in the application or behind
+    it. A dead or hanging application would rather give 502 or 504 from nginx.
+
+    **3. Read the application's log** for that time (`journalctl -u app --since`, or its file). Usually a stack trace names the cause: a missing row, a picture that cannot be read, a failed query.
+
+    **4. Check the machine**, which takes a minute: `df -h` and `df -i` (a full disk also explains empty logs), `free -m`, `dmesg` for killed processes and disk errors, `top`,
+    the number of open files against the limit.
+
+    **5. No logs?** Find out why: disk full, wrong permissions, log level, a process that still writes to a deleted file (`ls -l /proc/<pid>/fd`). Then watch the process at work:
+    `strace -f -p <pid>` while you repeat the request shows failed calls such as `EACCES`, `ENOENT` or `ENOSPC`, and the queries sent to the database. Compare with a recipe that works.
+
+    **6. Fix, verify, prevent.** Undo the last change or repair the record, repeat the `curl`, and add a check or an alert that would have shown it earlier.
+  keyPoints:
+    - Reproduce it with curl and narrow down who is affected, since when, and what changed
+    - Go layer by layer, proxy, application, then database and files, asking each directly
+    - Logs of both nginx and the application for that request
+    - Check disk space, inodes, memory and limits on the machine
+    - Without logs, find out why and observe the process with strace or compare with a working page
+    - Verify the fix and add monitoring
+  hints:
+    - What does the status code alone already rule out?
+    - How can you ask the application without nginx in between?
+    - The process must do something when the request arrives. Which tool shows its system calls?
+  followUps:
+    - '`df` says that the disk is full, but `du` finds far less. Why? (Often a deleted file that a process still holds open: `lsof +L1`.)'
+    - How do you know that the site is up, before any user complains? (A check from outside that loads a real page, besides error rate and response time.)
+    - One video on the site becomes popular and fills the network link. What do you do within ten minutes, and what next week? (First limit the rate or the size, then move the files to a CDN.)
+  explanation: |
+    What counts is the order: first evidence from the outside inwards, then a guess, and one change at a time. The weak answer restarts the
+    application at once. That may hide the fault and destroys the evidence, and when only one page fails, a restart is unlikely to help.
+  source:
+    name: Reported by candidates in Meta interviews (one machine, one URL that returns 500, silent logs); PracHub

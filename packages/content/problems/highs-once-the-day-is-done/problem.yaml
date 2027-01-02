@@ -1,0 +1,21 @@
+slug: highs-once-the-day-is-done
+title: Highs Once the Day Is Done
+difficulty: easy
+category: implementation
+tags: [design, hash-table, parsing]
+companies:
+  - { company: two-sigma, round: interview, match: reported }
+signature:
+  className: DailyHighs
+  kind: design
+  methods:
+    - name: feed
+      params:
+        - { name: line, type: string }
+      returns: { list: string }
+    - name: end
+      params: []
+      returns: { list: string }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Two Sigma interviews (daily maxima for each city from a file larger than memory, printed as soon as they are final); interviews-1.gitbook.io

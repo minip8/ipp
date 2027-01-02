@@ -17,6 +17,11 @@ After any change run `pnpm --filter @ipp/content check`, then `pnpm db:seed`. Fo
   saw. It waits for what a correct solution will do, with a long deadline, and never expects that something has
   happened after a fixed sleep. Judge the typical wrong versions too, several times each. A wrong memory order
   cannot be shown this way.
+  Judge the correct ones under load: threads that only yield while they wait starve the others on one CPU.
+- In a "repair this code" problem (`hay-for-the-islands`) the starter is the faulty program and the statement is
+  its specification. Each fault, put back alone, must fail a hidden test, and has a line in `notes.md`.
+- A time limit that is meant to fail a slow solution needs room on both sides on the production judge, which is
+  slower than a laptop. Measure plain correct versions too, not only the reference.
 - Give every visible sample an `explanation` of why the expected output is right, without hinting at
   the approach. `tests.json` is generated: edit `gen_tests.py` and run it.
 - The judge keeps only imports, definitions and top-level assignments of a Python file: build lookup

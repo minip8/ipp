@@ -611,3 +611,54 @@
   explanation: |
     On Linux both are "tasks" created by `clone()` with different sharing flags, which is a useful
     detail to add but not a substitute for the conceptual distinction.
+
+- id: os-proc-020
+  topic: operating-systems
+  subtopic: Processes and threads
+  type: short
+  difficulty: hard
+  tags: [user-space-threads, context-switch, scheduler, stack, epoll]
+  companies:
+    - { company: hrt, round: interview }
+  prompt: |
+    Imagine a kernel that knows processes but no threads. A program should still run thousands of tasks side by side, each
+    written as ordinary blocking code. Design the library: what does a task consist of, what exactly happens when one task gives way to another, when does
+    that happen, and what must be done about a task that reads from a socket?
+  reference: |
+    **A task** is a stack of its own (from `mmap`, with a guard page below it), a saved stack pointer, and a state: ready, waiting or
+    finished. Ready tasks are in a run queue.
+
+    **The switch** is a small assembly routine that is called like a function. It pushes the callee-saved registers (on x86-64 System V
+    `rbx`, `rbp`, `r12` to `r15`) onto the current stack, stores the stack pointer in the old task, loads that of the new one, pops its
+    registers and returns. The return address is on the new stack, so `ret` continues where that task last called the switch. The caller-saved registers need no
+    work, because the compiler already expects a call to destroy them. A new task gets a prepared stack whose return address is a start function.
+
+    **When.** Cooperatively: in `yield`, when waiting for a lock or a sleep, and when a task ends. A task that computes for a long time keeps
+    the processor. A timer signal can force a switch, but the signal can arrive anywhere, so all registers must be saved, and a switch in the middle of `malloc` or
+    under a library lock is dangerous.
+
+    **Blocking I/O.** The kernel sees one thread, so a blocking `read` stops every task. The library makes sockets non-blocking and wraps the
+    calls: on `EAGAIN` the task is recorded as waiting for that descriptor, and another one runs. When no task is ready, the scheduler sleeps in `epoll_wait`
+    until a descriptor is ready or the next timer is due. Reads of regular files and page faults still block everybody.
+
+    **The limit:** only one task runs at a time, so there is no speed-up from several cores without several processes.
+  keyPoints:
+    - Every task has its own stack, a saved stack pointer and a state; ready tasks wait in a run queue
+    - The switch saves the callee-saved registers, swaps the stack pointer and returns on the other stack
+    - Switching is cooperative, or forced by a timer signal with extra dangers
+    - Sockets are non-blocking; a task that would block is parked and epoll (or poll) tells when it can go on
+    - No parallelism, and a call that really blocks stops all tasks
+  hints:
+    - Which parts of a running function live in the processor, and which already live in memory?
+    - The switch routine is called like any function. Which registers has the compiler saved by itself?
+    - The kernel puts the whole process to sleep in `read`. How could the library find out beforehand that it would?
+  followUps:
+    - How large should a stack be, and what happens when a task outgrows it? (A guard page turns an overflow into a fault. Memory is only used for touched pages, so large reservations are cheap in memory but not in address space.)
+    - Now the kernel offers threads. How would you run many tasks on a few of them, and what breaks that was safe before? (Data shared by tasks now needs real locks.)
+    - How does a mutex between tasks of one thread differ from `pthread_mutex_lock`?
+  explanation: |
+    The central point is that a switch is an ordinary function call that returns on a different stack; no kernel help is needed. Answers often save
+    all registers, which is right only for a forced switch, or forget blocking calls: then one slow peer freezes the
+    whole program. Go's goroutines and the older "green threads" are built on these ideas.
+  source:
+    name: Reported by candidates in Hudson River Trading interviews (threads without kernel support); Quant Blueprint

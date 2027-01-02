@@ -1,0 +1,21 @@
+slug: start-screen-with-gaps
+title: Start Screen With Gaps
+difficulty: medium
+category: implementation
+languages: [cpp, python]
+tags: [simulation, design, hash-table]
+companies:
+  - { company: doordash, round: interview, match: reported }
+signature:
+  className: ScreenCheck
+  kind: design
+  ctorParams: []
+  methods:
+    - name: startScreen
+      params:
+        - { name: login, type: string }
+        - { name: replies, type: { array: string } }
+      returns: { list: string }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in DoorDash interviews (one start-up endpoint over a user, a payment and an address service, with retries, timeouts and placeholders); Hello Interview, 1point3acres, FastPrep, PracHub

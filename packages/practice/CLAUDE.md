@@ -25,6 +25,8 @@ Solo coding practice on the user's own machine, for whatever shows it: `apps/vsc
 - `.github/workflows/vscode.yml` tests this on Linux, macOS and Windows; `deploy.yml` leaves these tests
   out. Limits come from `launcher.py` on Linux and macOS (which has no memory limit: we watch) and from
   a job in `launcher.cs` on Windows.
+- A new thread reserves as much stack as the main one may use, unless told otherwise (`launcher.py`, `platform.cpp`).
+  A problem with threads must pass `pnpm check-solutions <language> 1 3 <slug>` too, not only the judge.
 - Never delete or overwrite a solution file. `src/solutions.ts` remembers which files are solutions; one
   that only has the right name is asked about.
 - `src/site` talks to `/api/ext/*`. The token goes only to the site it was made for. Runs wait in an

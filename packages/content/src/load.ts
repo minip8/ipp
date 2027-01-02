@@ -88,7 +88,12 @@ function validateTests(problem: ProblemContent): void {
   const where = `problems/${problem.slug}`;
   const methods = new Map(problem.signature.methods.map((m) => [m.name, m]));
   const ids = new Set<string>();
+  if (JSON.stringify(problem.tests).includes('\\u0000'))
+    throw new Error(`${where}: a test contains the character U+0000, which Postgres cannot store`);
   for (const test of problem.tests) {
+    // A user's own test of a function is one call (packages/practice/src/custom.ts).
+    if (problem.signature.kind === 'function' && test.calls.length !== 1)
+      throw new Error(`${where} test ${test.id}: a function problem has one call in a test`);
     if (ids.has(test.id)) throw new Error(`${where}: duplicate test id "${test.id}"`);
     ids.add(test.id);
     if (test.ctorArgs.length !== problem.signature.ctorParams.length) {

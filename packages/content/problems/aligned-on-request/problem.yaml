@@ -1,0 +1,49 @@
+slug: aligned-on-request
+title: Aligned on Request
+difficulty: medium
+category: implementation
+languages: [cpp]
+tags: [memory-management, bit-manipulation, design]
+companies:
+  - { company: nvidia, round: interview, match: reported }
+  - { company: apple, round: interview, match: reported }
+signature:
+  className: AlignedCheck
+  kind: design
+  ctorParams: []
+  methods:
+    - name: baseOffset
+      params:
+        - { name: bytes, type: int }
+      returns: void
+    - name: allocate
+      params:
+        - { name: size, type: int }
+        - { name: alignment, type: int }
+      returns: int
+    - name: allocateNearMax
+      params:
+        - { name: below, type: int }
+        - { name: alignment, type: int }
+      returns: int
+    - name: allocateFailing
+      params:
+        - { name: size, type: int }
+        - { name: alignment, type: int }
+      returns: int
+    - name: free
+      params:
+        - { name: handle, type: int }
+      returns: void
+    - name: freeNull
+      params: []
+      returns: void
+    - name: baseBlocks
+      params: []
+      returns: int
+    - name: errors
+      params: []
+      returns: { list: string }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in NVIDIA and Apple interviews (aligned malloc and free on top of ordinary malloc); jointaro.com, geeksforgeeks.org, prachub.com, glassdoor.com

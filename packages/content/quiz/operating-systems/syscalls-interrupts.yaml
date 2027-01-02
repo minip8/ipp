@@ -156,6 +156,8 @@
   type: short
   difficulty: medium
   tags: [syscalls, performance, batching, io-uring]
+  companies:
+    - { company: xtx, round: interview }
   prompt: |
     Why is a system call more expensive than an ordinary function call, and what techniques reduce the
     number or cost of syscalls in a high-throughput program?
@@ -179,6 +181,7 @@
     Give orders of magnitude rather than precise numbers: syscall cost varies by CPU generation and by
     which mitigations are enabled. Measuring it yourself (e.g. a loop of `syscall(SYS_getppid)` timed
     with `clock_gettime`) is the honest answer to "how much does it cost on this box?".
+  source: { name: "Reported by candidates in XTX Markets interviews (the cost of a system call); Glassdoor, TraderMath" }
 
 - id: os-sys-007
   topic: operating-systems

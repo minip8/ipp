@@ -1,0 +1,39 @@
+slug: slowest-listener-sets-the-pace
+title: The Slowest Listener Sets the Pace
+difficulty: hard
+category: data-structure
+languages: [cpp, python]
+tags: [queue, threads, design]
+companies:
+  - { company: citadel-securities, round: interview, match: reported }
+signature:
+  className: RingCheck
+  kind: design
+  ctorParams:
+    - { name: capacity, type: int }
+    - { name: readers, type: int }
+  methods:
+    - name: publish
+      params:
+        - { name: item, type: int }
+      returns: bool
+    - name: read
+      params:
+        - { name: reader, type: int }
+      returns: int
+    - name: waiting
+      params:
+        - { name: reader, type: int }
+      returns: int
+    - name: leave
+      params:
+        - { name: reader, type: int }
+      returns: void
+    - name: transfer
+      params:
+        - { name: items, type: int }
+        - { name: leaveAfter, type: int }
+      returns: { list: int }
+limits: { timeMs: 2000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Citadel Securities interviews (a ring buffer with one producer and several consumers, in C++); 1point3acres.com, prachub.com

@@ -1,0 +1,28 @@
+slug: hives-on-the-scale
+title: Hives on the Scale
+difficulty: medium
+category: implementation
+languages: [cpp]
+tags: [array, hash-table, sorting]
+companies:
+  - { company: citadel, round: oa, match: reported }
+signature:
+  className: HiveCheck
+  kind: design
+  ctorParams: []
+  methods:
+    - name: summary
+      params:
+        - { name: hive, type: { array: int } }
+        - { name: grams, type: { array: int } }
+      returns: { list: { list: long } }
+    - name: largeLog
+      params:
+        - { name: entries, type: int }
+        - { name: hives, type: int }
+        - { name: spread, type: int }
+        - { name: seed, type: int }
+      returns: { list: long }
+limits: { timeMs: 3000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Citadel online assessments (make a correct but quadratic C++ function fast without changing its results); PracHub

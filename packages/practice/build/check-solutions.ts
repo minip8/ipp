@@ -1,6 +1,6 @@
 /**
  * Runs the reference solutions through the local runner:
- *   check-solutions.ts <python|cpp|java> [every nth problem] [how many at once]
+ *   check-solutions.ts <python|cpp|java> [every nth problem] [how many at once] [slug ...]
  */
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -15,9 +15,10 @@ async function main() {
   const language = Language.parse(process.argv[2]);
   const nth = Number(process.argv[3] ?? 1);
   const atOnce = Number(process.argv[4] ?? 3);
+  const only = process.argv.slice(5);
   const base = mkdtempSync(join(tmpdir(), 'ipp-solutions-'));
   copyDrivers(join(base, 'drivers'));
-  const problems = listProblemSlugs()
+  const problems = (only.length ? only : listProblemSlugs())
     .map((slug) => loadProblem(slug))
     .filter((p) => p.referenceSolutions[language] !== undefined && runsHere(p.slug))
     .filter((_, i) => i % nth === 0);

@@ -1,9 +1,21 @@
 import { join } from 'node:path';
 import type { Language } from '@ipp/contracts';
 
-/** Their tests count on Linux itself: the pool allocator's on its 16-byte `max_align_t`. */
-const LINUX_ONLY = new Set(['pool-allocator']);
-export const runsHere = (slug: string) => process.platform === 'linux' || !LINUX_ONLY.has(slug);
+/**
+ * C++ problems whose tests need what a system lacks: `mmap` or `posix_memalign` (Windows), the 16-byte
+ * `max_align_t` of Linux, or a `vector<bool>` whose elements read as `bool` (not in macOS's library).
+ */
+const NOT_ON: Partial<Record<NodeJS.Platform, readonly string[]>> = {
+  win32: [
+    'aligned-on-request',
+    'one-block-many-rows',
+    'one-puts-one-takes',
+    'parcels-off-the-wire',
+    'pool-allocator',
+  ],
+  darwin: ['parcels-off-the-wire', 'pool-allocator'],
+};
+export const runsHere = (slug: string) => !NOT_ON[process.platform]?.includes(slug);
 
 interface LanguageInfo {
   label: string;

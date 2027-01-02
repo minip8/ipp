@@ -1,0 +1,37 @@
+slug: yesterdays-build-again
+title: Yesterday's Build Again
+difficulty: medium
+category: implementation
+languages: [cpp, python]
+tags: [hash-table, graph, dfs, string]
+companies:
+  - { company: google, round: interview, match: reported }
+signature:
+  className: BuildServer
+  kind: design
+  ctorParams:
+    - { name: compiler, type: string }
+  methods:
+    - name: setCompiler
+      params:
+        - { name: version, type: string }
+      returns: void
+    - name: setFile
+      params:
+        - { name: path, type: string }
+        - { name: text, type: string }
+      returns: void
+    - name: setTarget
+      params:
+        - { name: name, type: string }
+        - { name: sources, type: { array: string } }
+        - { name: deps, type: { array: string } }
+        - { name: flags, type: { array: string } }
+      returns: void
+    - name: build
+      params:
+        - { name: name, type: string }
+      returns: { list: string }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Google interviews (explain a small build system with a cache, find its bugs and repair them); PracHub

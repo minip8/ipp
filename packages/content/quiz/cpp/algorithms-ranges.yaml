@@ -259,3 +259,56 @@
     - stable_sort preserves the order of equal elements (merge sort, needs a buffer)
     - partial_sort O(n log k) for top-k; nth_element O(n) average for selection
     - Requires random-access iterators and a strict weak ordering
+
+- id: cpp-algorithms-011
+  topic: cpp
+  subtopic: Algorithms and ranges
+  type: short
+  difficulty: medium
+  tags: [nth-element, median, nan, strict-weak-ordering]
+  companies:
+    - { company: rentech, round: interview }
+  prompt: |
+    Write a function `median` for a `std::vector<double>`, with better than `O(n log n)` time on average. For an even number of values the median is the mean of the two middle ones. Say what your
+    function does with an empty vector and with NaN, and why NaN needs a decision at all.
+  reference: |
+    ```cpp
+    std::optional<double> median(std::vector<double> v) {
+        std::erase_if(v, [](double x) { return std::isnan(x); });
+        if (v.empty()) return std::nullopt;
+        const auto mid = v.begin() + v.size() / 2;
+        std::nth_element(v.begin(), mid, v.end());
+        if (v.size() % 2 == 1) return *mid;
+        return std::midpoint(*std::max_element(v.begin(), mid), *mid);
+    }
+    ```
+
+    `nth_element` puts the element that would be at `mid` after sorting in its place, everything before it is not larger, everything after it not smaller. That is linear on average. For an even
+    count the upper middle value is `*mid`, and the lower one is the largest element of the left part, which one more linear pass finds.
+
+    **Empty:** there is no median. Here the return type says so; keeping `double`, returning NaN or throwing are also fine, if it is documented. Dereferencing `mid` would be undefined behaviour.
+
+    **NaN:** `<` with NaN on either side is false, so NaN would count as equivalent to every number while the numbers are not equivalent to each other. `<` is then no strict weak ordering, which
+    `nth_element` requires, and the behaviour is undefined: in practice a wrong value without any warning. So either remove NaNs or return NaN if there is one, and say which.
+
+    The vector is taken by value because the function reorders it. A caller who no longer needs the data can move it in.
+  keyPoints:
+    - std::nth_element at n / 2, linear on average
+    - For an even count, the maximum of the left part is the other middle value
+    - Empty input is handled before any dereference
+    - NaN breaks the strict weak ordering that the algorithm requires, so remove or report it first
+    - Works on a copy, or says that it changes the caller's data
+  hints:
+    - Do you need all values in order to know the middle one?
+    - After `nth_element`, what do you know about the elements left of the middle?
+    - What is `NaN < 1.0`, and what is `1.0 < NaN`?
+  followUps:
+    - Why `std::midpoint` and not `(a + b) / 2`? (The sum of two huge values can overflow to infinity.)
+    - Would two calls of `nth_element` for the two middle values also work? (Yes, the second one on the left part only.)
+    - The values arrive one by one and the median is needed after each. What now? (Two heaps, `O(log n)` for each value.)
+    - Write the move constructor of a class that owns a `double*` and a size. (Take both, leave null and 0 behind, and mark it `noexcept`.)
+  explanation: |
+    Common faults: sorting everything, averaging `v[n/2 - 1]` and `v[n/2]` after one `nth_element` (the element just before the middle is only some element of the lower half, not its
+    largest), and not mentioning NaN.
+  source:
+    name: Reported by candidates in Renaissance Technologies interviews (median of an array of doubles, among short C++ questions); Glassdoor, TraderMath

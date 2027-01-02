@@ -1,0 +1,88 @@
+slug: song-that-falls-apart
+title: The Song That Falls Apart
+difficulty: medium
+category: implementation
+languages: [cpp]
+tags: [memory-management, move-semantics, design]
+companies:
+  - { company: sig, round: interview, match: reported }
+signature:
+  className: SongCheck
+  kind: design
+  ctorParams: []
+  methods:
+    - name: newSong
+      params: []
+      returns: int
+    - name: addTrack
+      params:
+        - { name: song, type: int }
+        - { name: notes, type: { array: int } }
+      returns: void
+    - name: addEcho
+      params:
+        - { name: song, type: int }
+        - { name: notes, type: { array: int } }
+        - { name: drops, type: { array: int } }
+      returns: void
+    - name: play
+      params:
+        - { name: song, type: int }
+        - { name: i, type: int }
+      returns: { list: int }
+    - name: length
+      params:
+        - { name: song, type: int }
+      returns: int
+    - name: setNote
+      params:
+        - { name: song, type: int }
+        - { name: i, type: int }
+        - { name: k, type: int }
+        - { name: note, type: int }
+      returns: void
+    - name: replace
+      params:
+        - { name: song, type: int }
+        - { name: i, type: int }
+        - { name: from, type: int }
+        - { name: j, type: int }
+      returns: void
+    - name: remove
+      params:
+        - { name: song, type: int }
+        - { name: i, type: int }
+      returns: void
+    - name: copySong
+      params:
+        - { name: song, type: int }
+      returns: int
+    - name: assignSong
+      params:
+        - { name: to, type: int }
+        - { name: from, type: int }
+      returns: void
+    - name: assignEcho
+      params:
+        - { name: notesA, type: { array: int } }
+        - { name: dropsA, type: { array: int } }
+        - { name: notesB, type: { array: int } }
+        - { name: dropsB, type: { array: int } }
+      returns: { list: { list: int } }
+    - name: assignTrackToItself
+      params:
+        - { name: notes, type: { array: int } }
+      returns: { list: int }
+    - name: deleteSong
+      params:
+        - { name: song, type: int }
+      returns: void
+    - name: blocksInUse
+      params: []
+      returns: int
+    - name: badDeletes
+      params: []
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Susquehanna (SIG) interviews (find and fix the ownership bugs in a C++ class hierarchy); prachub.com, quantblueprint.com

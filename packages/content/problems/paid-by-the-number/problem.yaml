@@ -1,0 +1,20 @@
+slug: paid-by-the-number
+title: Paid by the Number
+difficulty: medium
+category: implementation
+languages: [cpp, python]
+tags: [binary-search, sorting, counting, design, simulation]
+companies:
+  - { company: anthropic, round: interview, match: reported }
+signature:
+  className: TelegramCheck
+  kind: function
+  methods:
+    - name: middleWeight
+      params:
+        - { name: weights, type: { array: { array: int } } }
+        - { name: seed, type: int }
+      returns: { list: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Anthropic interviews (the exact median, mode and sorted order of numbers spread over ten machines, with little traffic); PracHub, 1point3acres

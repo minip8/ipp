@@ -1,0 +1,50 @@
+slug: somebody-has-the-ladder
+title: Somebody Has the Ladder
+difficulty: medium
+category: implementation
+languages: [cpp, python]
+tags: [design, queue, simulation]
+companies:
+  - { company: palantir, round: interview, match: reported }
+signature:
+  className: ToolLibrary
+  kind: design
+  ctorParams:
+    - { name: copies, type: { array: int } }
+    - { name: supporter, type: { array: bool } }
+  methods:
+    - name: request
+      params:
+        - { name: member, type: int }
+        - { name: tool, type: int }
+      returns: string
+    - name: collect
+      params:
+        - { name: member, type: int }
+        - { name: tool, type: int }
+      returns: bool
+    - name: giveBack
+      params:
+        - { name: member, type: int }
+        - { name: tool, type: int }
+      returns: int
+    - name: cancel
+      params:
+        - { name: member, type: int }
+        - { name: tool, type: int }
+      returns: bool
+    - name: nextDay
+      params: []
+      returns: void
+    - name: place
+      params:
+        - { name: member, type: int }
+        - { name: tool, type: int }
+      returns: int
+    - name: report
+      params:
+        - { name: tool, type: int }
+      returns: { list: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Palantir interviews (find the logic fault in a long unfamiliar program whose output is wrong); Glassdoor, interviewing.io

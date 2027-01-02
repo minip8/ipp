@@ -630,3 +630,56 @@
     - Much more expensive than a virtual call; worse with deep or multiple inheritance and cross-DSO comparisons
     - Chains of dynamic_cast are a design smell
     - Alternatives are virtual functions or visitors, type tags with static_cast, std::variant, typeid exact checks
+
+- id: cpp-virtual-022
+  topic: cpp
+  subtopic: Virtual dispatch and the object model
+  type: short
+  difficulty: hard
+  tags: [vtable, vptr, multiple-inheritance, member-function-pointer, abi]
+  companies:
+    - { company: pdt, round: interview }
+  prompt: |
+    64-bit Linux, GCC or Clang. A program creates 1,000 objects of type `C`.
+
+    ```cpp
+    struct A { virtual ~A(); virtual void f(); long a; };
+    struct B { virtual ~B(); virtual void g(); long b; };
+    struct C : A, B { void f() override; void g() override; long c; };
+    ```
+
+    How many vtables does `C` need, and where in the program are they? What is in one `C` object, in order, and how large is it? And what does a
+    pointer to member function such as `&B::g` contain, given that it must work for virtual and for ordinary functions?
+  reference: |
+    **Vtables.** They belong to the class, not to the objects. `C` has one vtable group, emitted as a single symbol, with two parts: one
+    for `C` seen as an `A` (also used for `C` itself) and one for `C` seen as a `B`. It is in read-only data of the executable or library; when the
+    addresses in it have to be relocated at load time, it is in `.data.rel.ro`, which the loader makes read-only afterwards. `A` and `B` have their own.
+
+    **The object** has 40 bytes: vptr of the `A` part, `a`, vptr of the `B` part, `b`, `c`. So every object carries two vptrs, 16 bytes. A `B*` to
+    it points 16 bytes into the object. A call of `g` through that `B*` therefore goes through a small thunk, which moves `this` back to the start of the `C`.
+
+    **A pointer to member function** is two words, 16 bytes. The second word is an adjustment that is added to `this` before the call. The first word is
+    the address of the code for an ordinary function, and for a virtual one the offset of its slot in the vtable plus 1. Code addresses are even
+    there, so the lowest bit tells the two kinds apart. In `B` the destructor takes two slots, so `g` has offset 16 and `&B::g` is (17, 0). Converted to a
+    `void (C::*)()` it becomes (17, 16), because the `B` part starts at byte 16.
+  keyPoints:
+    - Vtables exist once per class, not per object, in read-only data (.rodata or .data.rel.ro)
+    - C has a vtable with two parts, one for each polymorphic base, and each object has two vptrs
+    - Layout vptr, a, vptr, b, c with 40 bytes; the B part is at offset 16
+    - A member function pointer is two words, a code address or a marked vtable offset, and an adjustment of this
+    - A call through the pointer tests whether the function is virtual and then looks it up in the object's vtable
+  hints:
+    - What must a function that only knows `B` find at the start of the object it is given?
+    - Both bases are polymorphic. Can they share one vptr?
+    - A call through a pointer to member must pick `C`'s version when the object is a `C`. So can the pointer simply hold an address?
+  followUps:
+    - Why does the destructor take two slots? (One version only destroys the object, the other also frees its memory, for `delete`.)
+    - What changes if `C` inherits from `B` virtually? (The place of the `B` part is no longer fixed for classes derived from `C`, so its offset is read from the vtable.)
+    - Where can a vtable be emitted when every virtual function is inline? (In every object file that needs it, as a weak symbol; the linker keeps one.)
+    - Name the meanings of `static` for a local variable, a member and a function at namespace scope.
+  explanation: |
+    The usual wrong answer is one vptr per object, whatever the bases are. That holds for single inheritance only, where the derived class extends
+    the base's vtable. The second is that `&B::g` is the address of `B::g`: then a call through it on a `C` could not reach `C::g`. All this is the Itanium C++ ABI, which GCC and
+    Clang follow on Linux; the language standard does not mention vtables, and 32-bit and 64-bit ARM keep the "virtual" mark in the second word.
+  source:
+    name: Reported by candidates in PDT Partners interviews (where vtables are, object layout, pointers to virtual member functions); Glassdoor, TraderMath. Facts from the Itanium C++ ABI

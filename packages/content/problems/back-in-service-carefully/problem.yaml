@@ -1,0 +1,46 @@
+slug: back-in-service-carefully
+title: Back in Service, Carefully
+difficulty: medium
+category: implementation
+languages: [cpp, python]
+tags: [threads, mutex, design]
+companies:
+  - { company: google, round: interview, match: reported }
+signature:
+  className: BreakerCheck
+  kind: design
+  ctorParams:
+    - { name: failLimit, type: int }
+    - { name: coolDown, type: int }
+    - { name: trials, type: int }
+  methods:
+    - name: setTime
+      params:
+        - { name: time, type: int }
+      returns: void
+    - name: state
+      params: []
+      returns: string
+    - name: run
+      params:
+        - { name: outcomes, type: string }
+      returns: { list: string }
+    - name: begin
+      params:
+        - { name: id, type: int }
+      returns: string
+    - name: end
+      params:
+        - { name: id, type: int }
+        - { name: outcome, type: string }
+      returns: string
+    - name: rush
+      params:
+        - { name: threads, type: int }
+      returns: { list: int }
+    - name: askWhileStarting
+      params: []
+      returns: { list: string }
+limits: { timeMs: 2000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Google phone screens (explain a small circuit breaker program, find its defects and repair them); PracHub

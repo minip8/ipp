@@ -1,0 +1,57 @@
+slug: copy-onto-itself
+title: Copying Onto Itself
+difficulty: easy
+category: implementation
+languages: [cpp]
+tags: [memory-management, two-pointers, array]
+companies:
+  - { company: nvidia, round: interview, match: reported }
+  - { company: qualcomm, round: interview, match: reported }
+  - { company: apple, round: interview, match: similar }
+signature:
+  className: CopyCheck
+  kind: design
+  ctorParams: []
+  methods:
+    - name: copy
+      params:
+        - { name: text, type: string }
+        - { name: to, type: int }
+        - { name: from, type: int }
+        - { name: n, type: int }
+      returns: string
+    - name: move
+      params:
+        - { name: text, type: string }
+        - { name: to, type: int }
+        - { name: from, type: int }
+        - { name: n, type: int }
+      returns: string
+    - name: returned
+      params:
+        - { name: to, type: int }
+        - { name: from, type: int }
+        - { name: n, type: int }
+      returns: { list: int }
+    - name: nullAndZero
+      params: []
+      returns: { list: bool }
+    - name: firstWrongCopy
+      params:
+        - { name: maxOffset, type: int }
+        - { name: maxN, type: int }
+      returns: { list: int }
+    - name: firstWrongMove
+      params:
+        - { name: maxOffset, type: int }
+        - { name: maxN, type: int }
+      returns: { list: int }
+    - name: wrongBytesInLargeMove
+      params:
+        - { name: to, type: int }
+        - { name: from, type: int }
+        - { name: n, type: int }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in NVIDIA and Qualcomm interviews (memcpy and memmove by hand, with overlapping ranges) and, as speeding up a byte-by-byte memcpy, in Apple interviews; aced.io, educative.io, geeksforgeeks.org, glassdoor.com, jointaro.com

@@ -1,0 +1,36 @@
+slug: close-calls-on-two-wires
+title: Close Calls on Two Wires
+difficulty: hard
+category: implementation
+languages: [cpp, python]
+tags: [threads, mutex, condition-variable, sliding-window, queue]
+companies:
+  - { company: two-sigma, round: interview, match: reported }
+signature:
+  className: PairCheck
+  kind: design
+  ctorParams:
+    - { name: limit, type: int }
+  methods:
+    - name: steps
+      params:
+        - { name: feed, type: { array: { array: int } } }
+      returns: { list: { list: { list: int } } }
+    - name: oneSilent
+      params:
+        - { name: silent, type: int }
+        - { name: value, type: int }
+        - { name: count, type: int }
+      returns: { list: int }
+    - name: spinsWhileSilent
+      params:
+        - { name: silent, type: int }
+      returns: bool
+    - name: longRun
+      params:
+        - { name: count, type: int }
+        - { name: gaps, type: { array: int } }
+      returns: { list: long }
+limits: { timeMs: 3000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Two Sigma interviews (two sources with a blocking read and growing numbers; put out every pair closer than a limit as soon as possible, with bounded memory); gitbook.io

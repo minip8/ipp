@@ -1,0 +1,60 @@
+slug: one-block-many-rows
+title: Many Rows, One Block
+difficulty: medium
+category: implementation
+languages: [cpp]
+tags: [memory-management, matrix, array]
+companies:
+  - { company: nvidia, round: interview, match: reported }
+signature:
+  className: GridCheck
+  kind: design
+  ctorParams: []
+  methods:
+    - name: make
+      params:
+        - { name: rows, type: int }
+        - { name: cols, type: int }
+      returns: bool
+    - name: makeFailing
+      params:
+        - { name: rows, type: int }
+        - { name: cols, type: int }
+      returns: bool
+    - name: makeHuge
+      params:
+        - { name: rowBits, type: int }
+        - { name: moreRows, type: int }
+        - { name: colBits, type: int }
+        - { name: moreCols, type: int }
+      returns: bool
+    - name: notZero
+      params: []
+      returns: int
+    - name: set
+      params:
+        - { name: i, type: int }
+        - { name: j, type: int }
+        - { name: value, type: int }
+      returns: void
+    - name: get
+      params:
+        - { name: i, type: int }
+        - { name: j, type: int }
+      returns: int
+    - name: getFlat
+      params:
+        - { name: k, type: int }
+      returns: int
+    - name: fillAndCount
+      params: []
+      returns: int
+    - name: release
+      params: []
+      returns: int
+    - name: errors
+      params: []
+      returns: { list: string }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in NVIDIA interviews (a two-dimensional array on the heap, one block against one per row); aced.io

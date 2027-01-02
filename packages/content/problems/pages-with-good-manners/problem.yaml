@@ -1,0 +1,22 @@
+slug: pages-with-good-manners
+title: Pages With Good Manners
+difficulty: medium
+category: implementation
+languages: [cpp, python]
+tags: [simulation, queue, sorting, hash-table, design]
+companies:
+  - { company: millennium, round: oa, match: reported }
+signature:
+  className: NurseryCheck
+  kind: function
+  methods:
+    - name: fetchRows
+      params:
+        - { name: perSecond, type: int }
+        - { name: took, type: int }
+        - { name: pages, type: { array: { array: string } } }
+        - { name: trouble, type: { array: { array: int } } }
+      returns: { array: { array: string } }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Millennium online assessments (read all pages of an orders endpoint with retries and a rate limit, and write flat sorted rows); PracHub

@@ -667,3 +667,132 @@
     The real number of runs is a little higher, since pixels are shaded in 2 x 2 groups along the edges. Tile-based GPUs, common in phones,
     typically process the geometry of a whole render pass first and then shade it tile by tile; the logical order for each triangle stays the same.
   source: { name: "Reported by candidates in Arm interviews (how a GPU renders a triangle); PracHub" }
+
+- id: arch-mo-020
+  topic: computer-architecture
+  subtopic: Multicore and SMT
+  type: short
+  difficulty: hard
+  tags: [gpu, cuda, matrix-multiply, tiling, shared-memory]
+  companies:
+    - { company: nvidia, round: interview }
+  prompt: |
+    A first CUDA kernel for `C = A x B` (single precision, row-major, large matrices) gives each thread one element of `C`, and the thread reads a row of `A` and a column of `B` from
+    global memory. It reaches a small part of the GPU's arithmetic speed. Why, and how do you restructure it with tiles in shared memory? Include what happens at the edges when the sizes are not multiples of the tile, and what you would
+    tune next.
+  reference: |
+    **Why it is slow.** Every multiply-add needs two values from global memory and nothing is reused, although each element of `A` and `B` is needed by many threads. The kernel is limited by memory bandwidth. Going down a column of `B`, one
+    thread also jumps a whole row at each step; how well that works depends on whether neighbouring threads read neighbouring columns at the same time.
+
+    **Tiles.** A block of threads computes a tile of `C`, say 32 x 32. For each step `k` over the tiles along the common dimension:
+
+    1. the block loads one tile of `A` and one of `B` into shared memory, each element once, with neighbouring threads reading neighbouring addresses so that the accesses of a warp are coalesced;
+    2. a barrier, `__syncthreads()`;
+    3. every thread adds up its 32 products from shared memory, keeping the sum in a register;
+    4. another barrier before the tiles are overwritten.
+
+    Each loaded value is now used 32 times, so global traffic falls by about that factor. The result is written once at the end.
+
+    **Edges.** Either fill the missing part of an edge tile with zeros while loading and skip writing outside `C`, or handle the edges in a separate kernel, so that the main loop has no tests.
+
+    **Next.** Let each thread compute a small patch of `C` in registers, which reuses each value read from shared memory. Load the next tiles while the present ones are used (two buffers). Unroll the inner loop. Check bank conflicts in shared memory. Larger tiles
+    reuse more but need more shared memory and registers, so fewer blocks fit on a processor at a time. Measure after each step: a profiler shows whether memory or arithmetic is the limit.
+  keyPoints:
+    - The naive kernel is bound by global memory bandwidth, because no loaded value is reused
+    - Load tiles of A and B into shared memory once per block and use each value many times
+    - Barriers between loading, computing and overwriting the tiles
+    - Coalesced loads, accumulation in registers, one write at the end
+    - Edge tiles by zero padding with a guarded write, or by separate code
+    - Trade-off between tile size and how many blocks fit; double buffering and register tiling as next steps
+  hints:
+    - How many times is one element of `A` read from global memory in the first version?
+    - Which memory can all threads of a block share, and how many threads need the same row of `A`?
+    - When may a thread overwrite the tile that it has just finished using?
+  followUps:
+    - What does the vendor's library do that yours does not? (It chooses kernels for each size and device, uses matrix units where they exist, and is tuned down to the instruction schedule.)
+    - You have 10,000 products of 16 x 16 matrices instead of one large product. What changes? (Put many products into one launch; one launch for each would cost more than its arithmetic.)
+    - The kernel uses little bandwidth and few arithmetic units. What is it waiting for? (Latency. More warps at a time, or loads that start earlier, hide it.)
+  explanation: |
+    The idea is the same as cache blocking on a CPU, except that the program fills the fast memory itself. Common gaps are the second barrier, without which fast threads overwrite a tile that slow ones still read, and counting only
+    arithmetic without asking how often each value travels from global memory.
+  source:
+    name: Reported by candidates in NVIDIA interviews (tiled matrix product in CUDA); PracHub, GeeksforGeeks, Nowcoder. Facts from the CUDA Programming Guide
+
+- id: arch-mo-021
+  topic: computer-architecture
+  subtopic: Multicore and SMT
+  type: numeric
+  difficulty: medium
+  tags: [gpu, occupancy, registers, shared-memory]
+  companies:
+    - { company: nvidia, round: interview }
+  prompt: |
+    One streaming multiprocessor of a GPU has 65,536 registers of 32 bits, 164 KB of shared memory, and room for at most 64 warps and 32 blocks at a time. A warp has 32 threads.
+
+    A kernel uses blocks of 256 threads, 48 registers for each thread, and 40 KB of shared memory for each block, everything included. Only whole blocks are placed. How many **warps** can be resident on the multiprocessor at a time?
+  answer: 32
+  unit: warps
+  hints:
+    - Work out for each resource how many whole blocks fit.
+    - How many registers does one block need?
+    - All limits hold at the same time.
+  followUps:
+    - How low must the shared memory for each block be before another resource is the limit? (At 32.8 KB or less five blocks fit, and then the registers also allow only five.)
+    - Is an occupancy of 50% bad? (Not by itself. It matters when the warps often all wait for memory. If the arithmetic units are busy, more warps bring nothing.)
+    - The compiler is allowed fewer registers, 32 for each thread. What may get worse? (Values no longer fit and are spilled to memory; and here shared memory would still be the limit.)
+  explanation: |
+    A block has 256 / 32 = 8 warps. Count the whole blocks that each resource allows:
+
+    - registers: one block needs 256 × 48 = 12,288, and 65,536 / 12,288 = 5.33, so 5 blocks
+    - shared memory: 164 / 40 = 4.1, so 4 blocks
+    - warps: 64 / 8 = 8 blocks
+    - blocks: 32
+
+    The smallest counts: 4 blocks, limited by shared memory, which is 4 × 8 = 32 warps, half of the 64 places.
+
+    A usual mistake is to look at the registers only, which gives 40 warps.
+  source:
+    name: Reported by candidates in NVIDIA interviews (occupancy from register, warp and shared-memory limits); PracHub. Limits as in the NVIDIA Ampere Tuning Guide
+
+- id: arch-mo-022
+  topic: computer-architecture
+  subtopic: Multicore and SMT
+  type: short
+  difficulty: medium
+  tags: [gpu, cuda, reduction, atomics, barrier]
+  companies:
+    - { company: nvidia, round: interview }
+  prompt: |
+    Sum 100 million `float` values with CUDA. A colleague's first version lets every thread call `atomicAdd` on one global total. Why is that slow, and how do you build a fast sum instead? Explain which threads `__syncthreads()` makes wait, and how
+    the partial sums of different blocks come together.
+  reference: |
+    **Why it is slow.** All additions go to one address, and atomic operations on the same address are carried out one after the other. The threads run in parallel only to stand in a queue.
+
+    **Inside a block.** First each thread adds up several elements in a register. Then the threads of a warp combine their sums in `log2(32) = 5` steps with shuffles, which hand a register to another thread of the warp without shared memory. The up to 32 warp sums of a block are
+    combined in the same way, through shared memory: write, `__syncthreads()`, let one warp read and reduce them.
+
+    **Across blocks.** `__syncthreads()` is a barrier for the threads of one block only. Blocks run in any order, and not all at the same time when there are more than fit, so a block must not wait for another one. Two usual ways:
+
+    - each block writes its sum to its own place in an output array, and a second kernel launch reduces that array. Kernels launched one after the other on the same stream run in order, so the second sees all results.
+    - each block does a single `atomicAdd` of its sum to the total. With thousands of elements per block there are few atomics, and that is often fast enough.
+
+    **Accuracy.** Floating-point addition is not associative. The tree usually has a smaller rounding error than one running sum, but the result differs from a serial loop, and with atomics it can differ between runs, because the order is not fixed.
+  keyPoints:
+    - Atomics on one address are serialised, so the first version has no useful parallelism
+    - Each thread sums several elements, then a tree within the warp and the block
+    - __syncthreads() covers only the threads of one block
+    - Combine blocks by a second pass over one partial sum per block, or by one atomic per block
+    - Floating-point order changes the result slightly, and atomics make it vary between runs
+  hints:
+    - What happens when a thousand threads want to change the same address in the same moment?
+    - Suppose a block waits for a block that has not been started. When does it start?
+    - How many additions to the total are needed if each block first works out its own sum?
+  followUps:
+    - Adding two arrays element by element needs none of this. Why? (No thread needs the result of another.)
+    - How do you get the same bits in every run? (Two passes with a fixed split of the data, or integers in fixed point.)
+    - In practice, what would you call instead of writing it? (A library reduction such as `thrust::reduce` or `cub::DeviceReduce`.)
+  explanation: |
+    The point that fails most often is the barrier: a global barrier over all blocks inside an ordinary kernel does not exist, and building one from a counter can hang, since waiting blocks may occupy the places that the missing ones need. The
+    end of a kernel launch serves as that barrier.
+  source:
+    name: Reported by candidates in NVIDIA interviews (array sum as a reduction, and how threads synchronise); GeeksforGeeks. Facts from the CUDA Programming Guide and NVIDIA's developer blog

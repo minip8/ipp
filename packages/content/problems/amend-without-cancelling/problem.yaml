@@ -1,0 +1,63 @@
+slug: amend-without-cancelling
+title: Amend Without Cancelling
+difficulty: medium
+category: implementation
+languages: [cpp, python]
+tags: [design, hash-table, parsing, trading]
+companies:
+  - { company: hrt, round: interview, match: reported }
+signature:
+  className: DeskCheck
+  kind: design
+  ctorParams:
+    - { name: names, type: { array: string } }
+  methods:
+    - name: add
+      params:
+        - { name: client, type: int }
+        - { name: symbol, type: string }
+        - { name: side, type: string }
+        - { name: price, type: int }
+        - { name: quantity, type: int }
+      returns: int
+    - name: cancel
+      params:
+        - { name: client, type: int }
+        - { name: orderId, type: int }
+      returns: bool
+    - name: modify
+      params:
+        - { name: client, type: int }
+        - { name: orderId, type: int }
+        - { name: price, type: int }
+        - { name: quantity, type: int }
+      returns: bool
+    - name: raw
+      params:
+        - { name: text, type: string }
+      returns: string
+    - name: halt
+      params:
+        - { name: symbol, type: string }
+      returns: void
+    - name: traffic
+      params: []
+      returns: { list: string }
+    - name: book
+      params:
+        - { name: symbol, type: string }
+        - { name: side, type: string }
+      returns: { list: string }
+    - name: volume
+      params:
+        - { name: symbol, type: string }
+        - { name: side, type: string }
+        - { name: price, type: int }
+      returns: int
+    - name: open
+      params:
+        - { name: client, type: int }
+      returns: { list: string }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Hudson River Trading onsite interviews (add a modify request to an existing trading client and server that support add and cancel); PracHub, QuantVault

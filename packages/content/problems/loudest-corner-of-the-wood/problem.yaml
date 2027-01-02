@@ -1,0 +1,22 @@
+slug: loudest-corner-of-the-wood
+title: Loudest Corner of the Wood
+difficulty: medium
+category: implementation
+languages: [cpp, python]
+tags: [binary-search, hash-table, sorting, sliding-window]
+companies:
+  - { company: google, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: rankings
+      params:
+        - { name: records, type: { array: { array: int } } }
+        - { name: starts, type: { array: int } }
+        - { name: length, type: int }
+        - { name: top, type: int }
+      returns: { list: { list: { list: int } } }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Google interviews (repair a binary search over a time window in unfinished code, then remove duplicates, score and rank devices); PracHub, FastPrep

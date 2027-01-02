@@ -1,0 +1,42 @@
+slug: unpaid-tents-go-back
+title: Unpaid Tents Go Back
+difficulty: medium
+category: implementation
+tags: [queue, hash-table, simulation, design]
+companies:
+  - { company: bytedance, round: interview, match: similar }
+signature:
+  className: TentSale
+  kind: design
+  ctorParams:
+    - { name: stock, type: int }
+    - { name: patience, type: int }
+    - { name: payTime, type: int }
+  methods:
+    - name: join
+      params:
+        - { name: time, type: int }
+        - { name: buyer, type: int }
+      returns: bool
+    - name: pay
+      params:
+        - { name: time, type: int }
+        - { name: buyer, type: int }
+      returns: bool
+    - name: leave
+      params:
+        - { name: time, type: int }
+        - { name: buyer, type: int }
+      returns: bool
+    - name: status
+      params:
+        - { name: time, type: int }
+        - { name: buyer, type: int }
+      returns: string
+    - name: inStock
+      params:
+        - { name: time, type: int }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Close to one reported by candidates in ByteDance interviews (a flash sale in which buyers wait for a limited time and unpaid units go back into stock, there with real threads); juejin.cn

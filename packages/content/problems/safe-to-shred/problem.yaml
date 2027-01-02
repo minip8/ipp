@@ -1,0 +1,45 @@
+slug: safe-to-shred
+title: When Is It Safe to Shred?
+difficulty: hard
+category: data-structure
+languages: [cpp, python]
+tags: [threads, memory-management, queue, design]
+companies:
+  - { company: nvidia, round: interview, match: similar }
+signature:
+  className: ShredCheck
+  kind: design
+  ctorParams:
+    - { name: readers, type: int }
+  methods:
+    - name: enter
+      params:
+        - { name: reader, type: int }
+      returns: void
+    - name: leave
+      params:
+        - { name: reader, type: int }
+      returns: void
+    - name: retire
+      params:
+        - { name: page, type: int }
+      returns: void
+    - name: collect
+      params: []
+      returns: { list: int }
+    - name: retireMany
+      params:
+        - { name: first, type: int }
+        - { name: count, type: int }
+      returns: void
+    - name: collectOften
+      params:
+        - { name: times, type: int }
+      returns: int
+    - name: race
+      params:
+        - { name: rounds, type: int }
+      returns: { list: int }
+limits: { timeMs: 2000, memoryMb: 256 }
+source:
+  name: Close to one reported by candidates in NVIDIA interviews (a linked list that many readers walk through while one writer deletes nodes, and when a removed node can be freed); glassdoor.com

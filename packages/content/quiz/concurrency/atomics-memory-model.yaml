@@ -670,3 +670,64 @@
     common follow-up.
   tags: [shared-ptr, atomics, cpp20]
   source: { name: "cppreference — std::shared_ptr (thread safety notes)", url: "https://en.cppreference.com/w/cpp/memory/shared_ptr" }
+
+- id: conc-mm-023
+  topic: concurrency
+  subtopic: Java memory model
+  type: short
+  difficulty: medium
+  tags: [java, hashcode-equals, volatile, memory-leak, integer-overflow]
+  companies:
+    - { company: millennium, round: interview }
+  prompt: |
+    Only the thread that runs `fill` uses `cache`. Another thread sets `closed = true` in the evening.
+
+    ```java
+    final class SlotKey {
+        final int slot;
+        SlotKey(int slot) { this.slot = slot; }
+        @Override public int hashCode() { return slot; }
+    }
+
+    class Warmer {
+        static boolean closed;
+        static final Map<SlotKey, byte[]> cache = new HashMap<>();
+
+        static void fill() {
+            for (int n = 0; !closed; n++)
+                cache.put(new SlotKey(n % 2000), new byte[64]);
+        }
+    }
+    ```
+
+    The author expects at most 2,000 entries and a stop in the evening. What really happens, and what would you change?
+  reference: |
+    **The map grows without limit.** `SlotKey` has no `equals`, so it inherits comparison by identity. Every `put` uses a new key object that equals no earlier one, and so adds an entry. The equal hash codes only put
+    the entries into the same buckets, which grow large, so each `put` gets slower. If memory runs out before the evening, the loop ends with an `OutOfMemoryError`.
+
+    **The stop may never be seen.** `closed` is neither `volatile` nor protected by a lock, so there is no happens-before between the write and the reads. The compiler may read the field once and then
+    loop for ever. It may also happen to work, which is why this survives testing.
+
+    **A third fault** shows once the first is repaired: after 2,147,483,647 `n` wraps to a negative number, and `n % 2000` is then between -1999 and 0. The map would get up to 3,999 different keys.
+
+    **Changes.** Give `SlotKey` an `equals` that compares `slot` (a `record` does both), make `closed` `volatile` or use an `AtomicBoolean`, and use `Math.floorMod(n, 2000)` or reset the counter. If
+    the number of keys is not limited by design, give the cache a maximum size and a rule for what leaves it.
+  keyPoints:
+    - Without equals, every new key is different, so the map grows until memory runs out
+    - Equal hash codes only select the bucket; equals decides whether it is the same key
+    - The plain boolean gives no visibility guarantee, so the loop may never stop; use volatile or an atomic
+    - Integer overflow makes the remainder negative
+    - Fix with equals or a record, volatile, and floorMod
+  hints:
+    - How does `HashMap` decide that a key is already there?
+    - What entitles the loop to assume that `closed` never changes?
+    - What is the value of `-7 % 2000` in Java?
+  followUps:
+    - What if `equals` were there and `hashCode` missing? (Equal keys normally have different identity hash codes, so again nearly every `put` adds an entry.)
+    - Is `volatile` still enough if several threads fill the map? (For the flag yes, but `HashMap` itself must not be changed by several threads; use `ConcurrentHashMap`.)
+    - How would you notice the growth in production? (A metric for the size of the map, or a heap dump that shows the keys.)
+  explanation: |
+    Many candidates find only one of the two main faults. A frequent wrong answer is that `hashCode` alone is enough, because "the same hash overwrites the entry". Another
+    is that `volatile` is only about speed: without it the program is allowed to miss the change for ever, not just for a while.
+  source:
+    name: Reported by candidates in Millennium interviews (a Java cache that grows without limit and a stop flag); PracHub

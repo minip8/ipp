@@ -1,0 +1,20 @@
+slug: each-gauge-from-the-others
+title: Each Gauge From All the Others
+difficulty: hard
+category: implementation
+languages: [cpp, python]
+tags: [math, matrix]
+companies:
+  - { company: citadel-securities, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: predict
+      params:
+        - { name: log, type: { array: { array: int } } }
+        - { name: now, type: { array: int } }
+      returns: { list: { list: double } }
+limits: { timeMs: 500, memoryMb: 256 }
+source:
+  name: Reported by candidates in Citadel Securities interviews (regress every column of a matrix on all the other columns); 1point3acres.com

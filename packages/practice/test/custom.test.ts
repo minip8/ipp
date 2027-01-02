@@ -17,7 +17,7 @@ describe("a test of the user's own", () => {
           parseCustom(signature, customText(signature, { ctorArgs, calls })),
           `${slug} ${id}`,
         ).toEqual({ ctorArgs, calls });
-  });
+  }, 60_000); // grows with the library
 
   it('may have a value over several lines', () => {
     const { calls } = parseCustom(signature('two-sum'), 'nums = [\n  1,\n  2\n]\n\ntarget = 3\n');

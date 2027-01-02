@@ -1,0 +1,44 @@
+slug: many-pens-one-logbook
+title: Many Pens, One Logbook
+difficulty: hard
+category: data-structure
+languages: [cpp, python]
+tags: [threads, mutex, condition-variable, parsing, design]
+companies:
+  - { company: databricks, round: interview, match: reported }
+signature:
+  className: LogCheck
+  kind: design
+  ctorParams: []
+  methods:
+    - name: recoverWhole
+      params:
+        - { name: sizes, type: { array: int } }
+      returns: int
+    - name: recoverCut
+      params:
+        - { name: sizes, type: { array: int } }
+      returns: { list: int }
+    - name: recoverZeros
+      params:
+        - { name: sizes, type: { array: int } }
+      returns: { list: int }
+    - name: recoverDamaged
+      params:
+        - { name: sizes, type: { array: int } }
+      returns: { list: int }
+    - name: pushAll
+      params:
+        - { name: threads, type: int }
+        - { name: each, type: int }
+      returns: { list: int }
+    - name: fewSyncs
+      params: []
+      returns: bool
+    - name: spinsWhileSyncing
+      params:
+        - { name: threads, type: int }
+      returns: bool
+limits: { timeMs: 3000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Databricks interviews (a durable log writer shared by many threads, without one disk sync per call, and a reader that detects a torn tail); interviewing.io, 1point3acres.com, prachub.com
