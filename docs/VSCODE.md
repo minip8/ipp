@@ -53,8 +53,8 @@ Release 0.1.1 before the website's "Open in VS Code" button: 0.1.0 ignores its l
 
 Known gaps: links are tested in VS Code on the desktop only, not in WSL or over SSH, nor in Antigravity or
 Cursor; nobody has used it by hand on macOS or Windows, where it is tested by CI only, without a
-login; Windows does not limit the size of files a program writes; a few C++ problems about memory are not offered on Windows or macOS (`NOT_ON` in `packages/practice/src/languages.ts`),
-which its tests assume; how each agent words a used-up limit has not been seen, only guessed at in
+login; Windows does not limit the size of files a program writes; a few C++ problems
+are not offered on Windows or macOS (`NOT_ON` in `packages/practice/src/languages.ts`); how each agent words a used-up limit has not been seen, only guessed at in
 `trouble.ts`; an interview continued in two windows at once keeps only the last one's changes.
 
 ## Decided
