@@ -140,6 +140,17 @@ export const TOPIC_GROUPS: readonly TopicGroup[] = [
     ],
   },
   {
+    slug: 'concurrency',
+    label: 'Concurrency',
+    umbrella: [],
+    subtopics: [
+      { tag: 'threads', label: 'Threads' },
+      { tag: 'mutex', label: 'Locks' },
+      { tag: 'condition-variable', label: 'Condition variables' },
+      { tag: 'semaphore', label: 'Semaphores' },
+    ],
+  },
+  {
     slug: 'dynamic-programming',
     label: 'Dynamic programming',
     umbrella: ['dynamic-programming'],

@@ -1,0 +1,37 @@
+slug: speak-in-turn
+title: Threads That Count in Turn
+difficulty: medium
+category: implementation
+languages: [cpp, python]
+tags: [threads, mutex, condition-variable, design]
+companies:
+  - { company: nvidia, round: interview, match: reported }
+signature:
+  className: TurnsCheck
+  kind: design
+  ctorParams: []
+  methods:
+    - name: count
+      params:
+        - { name: n, type: int }
+        - { name: last, type: int }
+      returns: { list: { list: int } }
+    - name: countWithLateThread
+      params:
+        - { name: n, type: int }
+        - { name: last, type: int }
+        - { name: late, type: int }
+      returns: { list: { list: int } }
+    - name: returned
+      params:
+        - { name: n, type: int }
+        - { name: last, type: int }
+      returns: int
+    - name: spinsWhileWaiting
+      params:
+        - { name: n, type: int }
+      returns: bool
+limits: { timeMs: 2000, memoryMb: 256 }
+source:
+  name: Reported by candidates in NVIDIA interviews (two threads that print even and odd numbers in order, then N threads in rotation; compare LeetCode 1116); geeksforgeeks.org
+  url: https://leetcode.com/problems/print-zero-even-odd/

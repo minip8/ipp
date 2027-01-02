@@ -25,6 +25,7 @@ export const CODING_ORDER = [
   'dynamic-programming',
   'math-bits',
   'memory-ownership',
+  'concurrency',
 ] as const;
 
 /** Solves that make a group done, over two difficulties. A smaller group takes what it has. */

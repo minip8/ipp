@@ -1,0 +1,43 @@
+slug: blocking-queue
+title: Queue That Waits
+difficulty: medium
+category: data-structure
+languages: [cpp, python]
+tags: [queue, threads, mutex, condition-variable, design]
+companies:
+  - { company: citadel-securities, round: interview, match: reported }
+  - { company: apple, round: interview, match: reported }
+signature:
+  className: QueueCheck
+  kind: design
+  ctorParams:
+    - { name: capacity, type: int }
+  methods:
+    - name: roundTrip
+      params:
+        - { name: items, type: { array: int } }
+      returns: { list: int }
+    - name: putsWithoutTake
+      params:
+        - { name: n, type: int }
+      returns: { list: int }
+    - name: takesWithoutPut
+      params:
+        - { name: n, type: int }
+      returns: { list: int }
+    - name: transfer
+      params:
+        - { name: producers, type: int }
+        - { name: consumers, type: int }
+        - { name: itemsEach, type: int }
+      returns: { list: int }
+    - name: spinsWhileFull
+      params: []
+      returns: bool
+    - name: spinsWhileEmpty
+      params: []
+      returns: bool
+limits: { timeMs: 2000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Citadel Securities and Apple interviews (a bounded producer-consumer queue from a mutex and condition variables; compare LeetCode 1188); prachub.com, glassdoor.com
+  url: https://leetcode.com/problems/design-bounded-blocking-queue/

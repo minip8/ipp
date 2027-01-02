@@ -1,0 +1,46 @@
+slug: readers-writer-lock
+title: Many Readers or One Writer
+difficulty: hard
+category: data-structure
+languages: [cpp, python]
+tags: [threads, mutex, condition-variable, design]
+companies:
+  - { company: citadel, round: interview, match: reported }
+  - { company: nvidia, round: interview, match: similar }
+signature:
+  className: SharedLockCheck
+  kind: design
+  ctorParams: []
+  methods:
+    - name: readersTogether
+      params:
+        - { name: n, type: int }
+      returns: int
+    - name: writersCount
+      params:
+        - { name: writers, type: int }
+        - { name: rounds, type: int }
+      returns: int
+    - name: mixed
+      params:
+        - { name: readers, type: int }
+        - { name: writers, type: int }
+        - { name: rounds, type: int }
+      returns: { list: int }
+    - name: readersBehindWriter
+      params:
+        - { name: n, type: int }
+      returns: { list: int }
+    - name: writerComesBetween
+      params: []
+      returns: { list: string }
+    - name: writerAmongReaders
+      params:
+        - { name: readers, type: int }
+      returns: bool
+    - name: spinsWhileWaiting
+      params: []
+      returns: bool
+limits: { timeMs: 2000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Citadel interviews (a lock for many readers or one writer, then writer starvation); close to one reported in NVIDIA interviews (readers of a list while one writer deletes); quantblueprint.com, glassdoor.com

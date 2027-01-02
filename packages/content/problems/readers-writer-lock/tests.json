@@ -1,0 +1,15 @@
+[
+{"id": "s1-together", "hidden": false, "ctorArgs": [], "calls": [{"method": "readersTogether", "args": [3]}, {"method": "writersCount", "args": [2, 50]}], "expected": [3, 100], "explanation": "Three readers are inside at the same time. Two writers add one 50 times each, and no addition is lost because they are never inside together."},
+{"id": "s2-behind", "hidden": false, "ctorArgs": [], "calls": [{"method": "readersBehindWriter", "args": [4]}], "expected": [[0, 4]], "explanation": "While the writer is inside, none of the four readers gets in. When it has left, all four do."},
+{"id": "s3-between", "hidden": false, "ctorArgs": [], "calls": [{"method": "writerComesBetween", "args": []}], "expected": [["reader A in", "reader A out", "writer in", "writer out", "reader B in", "reader B out"]], "explanation": "The writer waits for reader A. Reader B arrives while the writer is waiting, so it has to wait too, although another reader is inside."},
+{"id": "starving", "hidden": true, "ctorArgs": [], "calls": [{"method": "writerAmongReaders", "args": [2]}], "expected": [true]},
+{"id": "starving-many", "hidden": true, "ctorArgs": [], "calls": [{"method": "writerAmongReaders", "args": [8]}], "expected": [true]},
+{"id": "sleeps", "hidden": true, "ctorArgs": [], "calls": [{"method": "spinsWhileWaiting", "args": []}], "expected": [false]},
+{"id": "one-reader", "hidden": true, "ctorArgs": [], "calls": [{"method": "readersTogether", "args": [1]}, {"method": "readersBehindWriter", "args": [1]}], "expected": [1, [0, 1]]},
+{"id": "sixteen-readers", "hidden": true, "ctorArgs": [], "calls": [{"method": "readersTogether", "args": [16]}, {"method": "readersBehindWriter", "args": [15]}], "expected": [16, [0, 15]]},
+{"id": "writers", "hidden": true, "ctorArgs": [], "calls": [{"method": "writersCount", "args": [1, 500]}, {"method": "writersCount", "args": [12, 100]}], "expected": [500, 1200]},
+{"id": "one-each", "hidden": true, "ctorArgs": [], "calls": [{"method": "mixed", "args": [1, 1, 500]}], "expected": [[500, 0]]},
+{"id": "mostly-reading", "hidden": true, "ctorArgs": [], "calls": [{"method": "mixed", "args": [12, 2, 100]}], "expected": [[200, 0]]},
+{"id": "mostly-writing", "hidden": true, "ctorArgs": [], "calls": [{"method": "mixed", "args": [2, 12, 60]}], "expected": [[720, 0]]},
+{"id": "half", "hidden": true, "ctorArgs": [], "calls": [{"method": "mixed", "args": [8, 8, 80]}, {"method": "writerComesBetween", "args": []}], "expected": [[640, 0], ["reader A in", "reader A out", "writer in", "writer out", "reader B in", "reader B out"]]}
+]

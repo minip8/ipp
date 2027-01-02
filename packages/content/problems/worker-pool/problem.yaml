@@ -1,0 +1,47 @@
+slug: worker-pool
+title: Crew of Workers
+difficulty: medium
+category: implementation
+languages: [cpp, python]
+tags: [threads, mutex, condition-variable, queue, design]
+companies:
+  - { company: apple, round: oa, match: reported }
+signature:
+  className: PoolCheck
+  kind: design
+  ctorParams:
+    - { name: workers, type: int }
+  methods:
+    - name: startOrder
+      params:
+        - { name: n, type: int }
+      returns: { list: int }
+    - name: runAll
+      params:
+        - { name: n, type: int }
+      returns: int
+    - name: together
+      params:
+        - { name: n, type: int }
+      returns: { list: int }
+    - name: submitWhileBusy
+      params:
+        - { name: n, type: int }
+      returns: { list: int }
+    - name: withFailures
+      params:
+        - { name: n, type: int }
+      returns: int
+    - name: chain
+      params:
+        - { name: length, type: int }
+      returns: int
+    - name: afterShutdown
+      params: []
+      returns: { list: int }
+    - name: spinsWhileIdle
+      params: []
+      returns: bool
+limits: { timeMs: 2000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Apple take-home assessments (a thread pool with a fixed number of workers, submit and a clean shutdown); glassdoor.com

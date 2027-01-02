@@ -1,0 +1,15 @@
+[
+{"id": "s1-order", "hidden": false, "ctorArgs": [3], "calls": [{"method": "roundTrip", "args": [[7, 2, 9]]}, {"method": "putsWithoutTake", "args": [5]}], "expected": [[7, 2, 9], [3, 3]], "explanation": "Items come out in the order in which they went in. Then a thread puts 5 items: three fit, and the fourth call waits until somebody takes, so 3 calls have returned and the size is 3."},
+{"id": "s2-waiting-takers", "hidden": false, "ctorArgs": [2], "calls": [{"method": "takesWithoutPut", "args": [2]}], "expected": [[0, 2]], "explanation": "Both threads find the queue empty and wait, so nobody has an item at first. After two items were put, both have one."},
+{"id": "s3-transfer", "hidden": false, "ctorArgs": [2], "calls": [{"method": "transfer", "args": [2, 2, 100]}], "expected": [[200, 0, 0]], "explanation": "Two producers put 100 items each. All 200 arrive, none of them twice, and each consumer sees the items of one producer in order."},
+{"id": "one-place", "hidden": true, "ctorArgs": [1], "calls": [{"method": "putsWithoutTake", "args": [1]}, {"method": "putsWithoutTake", "args": [4]}, {"method": "takesWithoutPut", "args": [1]}, {"method": "roundTrip", "args": [[5]]}], "expected": [[1, 1], [1, 1], [0, 1], [5]]},
+{"id": "sleeps-when-full", "hidden": true, "ctorArgs": [4], "calls": [{"method": "spinsWhileFull", "args": []}, {"method": "roundTrip", "args": [[1, 2, 3, 4]]}], "expected": [false, [1, 2, 3, 4]]},
+{"id": "sleeps-when-empty", "hidden": true, "ctorArgs": [4], "calls": [{"method": "spinsWhileEmpty", "args": []}, {"method": "putsWithoutTake", "args": [3]}], "expected": [false, [3, 3]]},
+{"id": "many-takers", "hidden": true, "ctorArgs": [10], "calls": [{"method": "takesWithoutPut", "args": [10]}, {"method": "takesWithoutPut", "args": [15]}, {"method": "putsWithoutTake", "args": [10]}], "expected": [[0, 10], [0, 15], [10, 10]]},
+{"id": "many-takers-one-place", "hidden": true, "ctorArgs": [1], "calls": [{"method": "takesWithoutPut", "args": [12]}, {"method": "takesWithoutPut", "args": [12]}], "expected": [[0, 12], [0, 12]]},
+{"id": "one-to-one", "hidden": true, "ctorArgs": [1], "calls": [{"method": "transfer", "args": [1, 1, 800]}], "expected": [[800, 0, 0]]},
+{"id": "many-to-many-one-place", "hidden": true, "ctorArgs": [1], "calls": [{"method": "transfer", "args": [8, 8, 120]}], "expected": [[960, 0, 0]]},
+{"id": "many-to-one", "hidden": true, "ctorArgs": [5], "calls": [{"method": "transfer", "args": [12, 1, 100]}], "expected": [[1200, 0, 0]]},
+{"id": "one-to-many", "hidden": true, "ctorArgs": [5], "calls": [{"method": "transfer", "args": [1, 12, 1200]}], "expected": [[1200, 0, 0]]},
+{"id": "large", "hidden": true, "ctorArgs": [100], "calls": [{"method": "transfer", "args": [8, 8, 250]}, {"method": "putsWithoutTake", "args": [150]}, {"method": "transfer", "args": [3, 5, 400]}], "expected": [[2000, 0, 0], [100, 100], [1200, 0, 0]]}
+]
