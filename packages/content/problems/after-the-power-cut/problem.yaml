@@ -1,0 +1,44 @@
+slug: after-the-power-cut
+title: After the Power Cut
+difficulty: hard
+category: data-structure
+languages: [cpp, python]
+tags: [hash-table, parsing, design]
+companies:
+  - { company: databricks, round: interview, match: reported }
+signature:
+  className: StoreCheck
+  kind: design
+  ctorParams: []
+  methods:
+    - name: put
+      params:
+        - { name: key, type: string }
+        - { name: value, type: string }
+      returns: void
+    - name: erase
+      params:
+        - { name: key, type: string }
+      returns: void
+    - name: get
+      params:
+        - { name: key, type: string }
+      returns: string
+    - name: putMany
+      params:
+        - { name: count, type: int }
+        - { name: keys, type: int }
+        - { name: size, type: int }
+      returns: void
+    - name: powerCut
+      params: []
+      returns: void
+    - name: diskStaysSmall
+      params: []
+      returns: bool
+    - name: powerCutEverywhere
+      params: []
+      returns: int
+limits: { timeMs: 2000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Databricks interviews (a key-value store on one machine whose acknowledged writes survive a crash, with a log, replay and compaction); 1point3acres.com, prachub.com
