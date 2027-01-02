@@ -1,0 +1,175 @@
+# Capacity and performance: where the time goes, which machine does what. Open questions only.
+- id: sd-capacity-001
+  topic: system-design
+  subtopic: Capacity and performance
+  type: short
+  difficulty: medium
+  tags: [amdahl, caching, build-systems, parallelism]
+  companies:
+    - { company: nvidia, round: interview }
+  prompt: |
+    A build starts the same code generator 12 times, one after another, and each run takes 2 seconds: 20% of it
+    starting up, 30% reading and parsing a schema, 10% checking it and 40% generating output. You may change both
+    the build and the generator.
+
+    What do you need to find out first? If only the generating step differs between the runs, how long does the
+    build take after your first change, and what could you do next, on 4 cores and from one build to the next?
+  reference: |
+    **Find out first.** Do all runs read the same schema with the same options? Does the checking depend on the
+    options of the run? Does a run use the output of another? Are the percentages the same for every run? I would
+    log the arguments and hash the inputs of the 12 runs, and take a profile rather than trust the figures.
+
+    **First change: do the shared work once.** Starting up, parsing and checking are 60% of a run, which is 1.2 s, and
+    generating is 40%, which is 0.8 s. Started once with a list of 12 jobs, the generator takes
+    1.2 + 12 × 0.8 = 10.8 s in place of 24 s, about 2.2 times as fast. Either one process handles all jobs, or a
+    small server stays alive and keeps the parsed schema. The parsed schema must be read-only, so that one job
+    cannot affect the next.
+
+    **Next: run the generating in parallel.** On 4 cores the 12 jobs take 3 rounds of 0.8 s, so the total is
+    1.2 + 2.4 = 3.6 s, about 6.7 times as fast. Now the shared 1.2 s is a third of the time, and even unlimited
+    cores could not go below 1.2 + 0.8 = 2 s.
+
+    **Between builds.** Keep each output under a key made from a hash of the schema, the options and the version of
+    the generator. Nothing changed means nothing runs. Leaving something out of the key gives stale output, which is
+    worse than a slow build.
+  keyPoints:
+    - Checks which phases really repeat the same work, and whether the runs depend on each other, before optimising
+    - Shares start-up, parsing and checking, and gets 1.2 + 12 × 0.8 = 10.8 seconds, about 2.2 times as fast
+    - Runs the generating step in parallel, for about 3.6 seconds on 4 cores
+    - Names the limit set by the part that is not parallel or the longest job
+    - Caches between builds by a hash of all inputs, or warns of stale output or shared mutable state
+  hints:
+    - Which of the four phases would give the same result in all 12 runs?
+    - Count the shared part once and the rest 12 times.
+    - What is the longest chain of steps that have to follow each other?
+  followUps:
+    - It turns out that the checking depends on the options of each run. What is the new time after the first change? (1.0 + 12 × 1.0 = 13 seconds.)
+    - The generator is a program you may not change. What can you still do?
+    - How would you prove that the faster build gives the same output?
+  explanation: |
+    The percentages invite you to attack the biggest phase, generating, at 40%. Making it twice as fast saves
+    only 20% of the build. The gain is in the repetition: 60% of each run is work that has already been done.
+
+    The other half of the answer is to question the premise. "Only the last step differs" is an assumption that
+    has to be checked, because a parsed schema shared between jobs with different options can produce wrong output
+    without any error.
+  source: { name: "Reported by candidates in NVIDIA interviews (a compiler started many times in one build); glassdoor.com" }
+
+- id: sd-capacity-002
+  topic: system-design
+  subtopic: Capacity and performance
+  type: short
+  difficulty: hard
+  tags: [capacity-planning, latency, comparative-advantage, batch]
+  companies:
+    - { company: imc, round: interview }
+  prompt: |
+    You have 10 machines of type A and 10 of type B, and two kinds of work.
+
+    - **Requests** must be answered within 50 ms. The peak is 6,000 a second. Within the 50 ms an A handles 900 a
+      second and a B 300. Pushed to its limit a B reaches 1,500 a second, but then takes 400 ms.
+    - **A nightly job** has 200 million items and 8 hours. An A processes 1,200 items a second and a B 900.
+
+    Plan to load machines with requests to at most 80% of what they handle within 50 ms, and to survive the loss of
+    one machine. Which machines do what? Show that it fits, and say how you run the nightly job.
+  reference: |
+    **Use the right number.** For requests a B is worth 300 a second, not 1,500, because the larger figure breaks the
+    50 ms limit.
+
+    **Assign by what you give up.** A is better at both kinds of work, so compare ratios. An A on requests handles 900
+    and gives up 1,200 items: 0.75 requests per item. A B handles 300 and gives up 900 items: 0.33. Requests belong
+    on A and the job on B.
+
+    **Requests.** At 80% an A takes 720 a second, so 6,000 need 8.3, which means 9 machines, and one more to survive a
+    loss. All 10 As serve requests, and 9 of them still manage 6,480 a second.
+
+    **The job.** 200 million items in 28,800 seconds is about 6,950 a second, which is 7.7 Bs, so 8, and 9 to
+    survive a loss. All 10 finish in about 6.2 hours. The other way round, 6,000 requests would need 25 Bs.
+
+    **Running it.** Cut the job into pieces of about a minute, each of which can be repeated without harm. Hand them out
+    from a queue with a lease, so the pieces of a failed machine go to another one. Watch the finishing time that
+    the current speed implies, and raise the alarm while there is still time. At night, when there are few requests,
+    idle As can take pieces too, as long as those can be stopped at once.
+
+    **Keep it true.** Measure the curves again after every release, because the plan rests on them.
+  keyPoints:
+    - Uses the capacity within the 50 ms limit (300 for B), not the highest throughput
+    - Puts requests on A and the job on B, by comparing what each type gives up or by showing that the reverse does not fit
+    - Works out 720 a second per A, 9 needed and 10 with one lost
+    - Works out about 6,950 items a second, so 8 Bs are needed, and there are enough to lose one
+    - Splits the job into small repeatable pieces that move to another machine after a failure
+    - Measures again over time, or watches progress against the deadline
+  hints:
+    - At which point of its latency curve may a machine be run?
+    - A is faster at both. What do you lose by putting an A on the nightly job?
+    - Allow for the 80% first, and for the lost machine after that.
+  followUps:
+    - Requests grow by 20%. What is the cheapest change that keeps every promise?
+    - Some pieces of the job take ten times as long as the others. What goes wrong at the end, and what do you do?
+    - Would you send a slow request to a second machine as well? What about when all machines are busy?
+  explanation: |
+    There are two traps. The first is reading the capacity of a machine from its highest throughput: latency climbs
+    steeply long before that point, and the limit is on latency. The second is to say that A is better at
+    everything and should therefore do everything. What counts is the exchange rate between the two kinds of work.
+
+    The plan for failure belongs in the sums, not in a closing sentence. Nine As would carry the peak at 74%, but
+    with one down the other eight would run at about 83% of their capacity, and above the limit you were given.
+  source: { name: "Reported by candidates in IMC interviews (two machine types for interactive and batch work); fastprep.io, prachub.com" }
+
+- id: sd-capacity-003
+  topic: system-design
+  subtopic: Capacity and performance
+  type: short
+  difficulty: hard
+  tags: [performance-modelling, gpu, amdahl, evaluation]
+  companies:
+    - { company: nvidia, round: interview }
+  prompt: |
+    Teams keep asking whether it is worth moving their programs from CPUs to GPUs. Design a system that predicts
+    the speed-up before anybody does the work, from the source code and profiles of the program on a CPU.
+
+    What exactly do you predict, what is your simplest version, what data do you train a better one on, and how do
+    you find out whether its predictions can be trusted?
+  reference: |
+    **Target.** The time of the whole program on a named CPU divided by its time on a named GPU, for the same input,
+    with moving data included. The speed-up of the inner loop alone flatters everybody.
+
+    **Simplest version.** From the profile take the fraction f of the time spent in parts that could run on the GPU,
+    guess their speed-up s, and add the time t for copying, as a fraction of the original time. The prediction is
+    1 / ((1 − f) + f / s + t). With f = 0.9, s = 20 and t = 0.05 that is about 5.1, and it would be
+    6.9 without the copying. Even an infinite s and free copying give at most 10, which settles many requests.
+
+    **A learned version.** Predict the logarithm of the speed-up, because errors are ratios. Features: how parallel the
+    loops are, branching, memory access patterns, bytes touched per operation, size of the data, bytes copied,
+    precision, and which libraries are used. Training needs pairs of programs that exist for both and give the same results, each
+    tuned with similar care, and measured at several input sizes. Badly tuned CPU code makes GPUs look too good.
+
+    **Evaluation.** Keep whole programs out of the training set, not single runs, since runs of one program resemble each
+    other. Compare with the simple formula: a model that does not beat it is not worth having. Report the error as a
+    ratio, and how often the decision to move or stay was right.
+
+    **Use.** Give a range, and the reason, such as "limited by copying". Say "do not know" for programs unlike any in
+    the data. Record what happened after each move and train on it.
+  keyPoints:
+    - Defines the target as the whole program including data transfer, on named hardware and input
+    - Starts from a simple formula with the accelerable fraction and the cost of copying, and uses it as the baseline
+    - Chooses features that describe parallelism, memory behaviour and data movement
+    - Wants fair pairs of CPU and GPU versions, tuned with similar care
+    - Holds out whole programs when testing, not single runs
+    - Gives uncertainty or a reason, and learns from the results of real moves
+  hints:
+    - If a tenth of the running time cannot be moved, how large can the speed-up be at most?
+    - What has to travel between the two memories, and is it in your target?
+    - You measured one program at 50 input sizes. Is that 50 independent examples?
+  followUps:
+    - A new GPU generation comes out, and you have only 20 measurements on it. What do you do?
+    - Which is worse, a prediction that is too high or one that is too low? How do you build that in?
+    - A team moved its program on your advice and got slower. How do you find out why?
+  explanation: |
+    The danger in this question is to start with the model. The definition of the target and the formula do most of
+    the work: with 90% of the time accelerable, no GPU gives more than a factor of 10.
+
+    The other mark is for testing honestly. Splitting runs at random puts the same program on both sides, and the
+    model looks excellent because it recognises programs, not because it can predict new ones. The users only ever ask
+    about new ones.
+  source: { name: "Reported by candidates in NVIDIA interviews (predicting a GPU speed-up before porting); prachub.com" }

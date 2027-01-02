@@ -532,7 +532,13 @@ export function matchingCount(
   );
 }
 
-export function setupSummary(matching: number, setup: Pick<QuizSetup, 'difficulty' | 'count'>) {
+export function setupSummary(
+  matching: number,
+  setup: Pick<QuizSetup, 'difficulty' | 'count'>,
+  topics: readonly { questionCount: number; shortCount: number }[],
+) {
+  if (topics.every((t) => quizQuestionCount(t) === 0) && topics.some((t) => t.shortCount > 0))
+    return 'Only open questions: browse them, or take an interview';
   const level = setup.difficulty === 'any' ? '' : `${setup.difficulty} `;
   if (matching === 0) return `No ${level}questions on these topics`;
   if (matching === 1) return `Only 1 ${level}question to ask`;

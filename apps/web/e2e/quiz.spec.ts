@@ -502,6 +502,18 @@ test.describe('the Practice page', () => {
     await expect(page).toHaveURL(/\/software\/practice$/);
   });
 
+  test('a topic with only open questions cannot start a quiz, and says why', async ({ page }) => {
+    await setup(page, (b) => {
+      b.quizTopics = b.quizTopics.map((t) =>
+        t.slug === 'networking' ? { ...t, questionCount: 17, shortCount: 17 } : t,
+      );
+    });
+    await page.goto('/software/practice');
+    await page.getByRole('button', { name: /^Networking/ }).click();
+    await expect(page.getByTestId('setup-summary')).toContainText('Only open questions');
+    await expect(page.getByRole('button', { name: 'Start quiz' })).toBeDisabled();
+  });
+
   test('counts the questions of the chosen difficulty', async ({ page }) => {
     await setup(page, (b) => {
       b.quizTopics = b.quizTopics.map((t) =>
