@@ -83,7 +83,7 @@ tests = [
          "Wherever the power fails, tea has the value from before or after the interrupted call, and milk is right. No point is wrong."),
     case("nothing", [CUT, *get("a"), CUT, EVERYWHERE, SMALL]),
     case("one-put", [put("a", "b"), EVERYWHERE, CUT, *get("a")]),
-    case("any-character", [put("a b", "1\n2"), put("a", "b 1"), put("\n", " "), put("a\n", "\x00,:"), put(" ", "a b\n"), CUT,
+    case("any-character", [put("a b", "1\n2"), put("a", "b 1"), put("\n", " "), put("a\n", "\x01,:"), put(" ", "a b\n"), CUT,
                            *get("a b", "a", "\n", "a\n", " ", "b"), EVERYWHERE]),
     case("erase-and-again", [put("a", "1"), erase("a"), put("b", "2"), put("a", "3"), erase("b"), erase("b"), CUT,
                              *get("a", "b"), erase("a"), CUT, *get("a"), put("a", "4"), CUT, *get("a"), EVERYWHERE]),

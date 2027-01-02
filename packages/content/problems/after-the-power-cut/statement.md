@@ -39,6 +39,6 @@ You write only `Store`. `put`, `erase` and `get` go straight to it. When the pow
 
 **Constraints**
 
-- Keys have 1 to 50 characters and values 1 to 1,000. They are ASCII, and may contain any character, such as a space or a newline.
+- Keys have 1 to 50 characters and values 1 to 1,000. They are ASCII, and may contain any character but the one with code 0, such as a space or a newline.
 - at most `30,000` calls of `put`, and at most 200 before `powerCutEverywhere`
 - Only one thread uses the store.

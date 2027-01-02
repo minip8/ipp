@@ -8,7 +8,8 @@ companies:
   - { company: doordash, round: interview, match: reported }
 signature:
   className: ScreenCheck
-  kind: function
+  kind: design
+  ctorParams: []
   methods:
     - name: startScreen
       params:
