@@ -5,6 +5,8 @@
   type: numeric
   difficulty: easy
   tags: [uniform, geometric-probability, expectation]
+  companies:
+    - { company: worldquant, round: oa }
   prompt: |
     Two points are chosen independently and uniformly at random on the interval $[0, 1]$. What is the
     expected distance between them?
@@ -20,7 +22,7 @@
 
     The common wrong answer is $1/2$, the distance between independent points' *means*, or a guess
     that the typical gap is half the interval.
-  source: { name: "Classic interview problem" }
+  source: { name: "Classic interview problem; also reported by candidates in WorldQuant assessments (distance between two random points); glassdoor.com, tradermath.org" }
 
 - id: prob-continuous-002
   topic: probability
@@ -28,6 +30,8 @@
   type: numeric
   difficulty: easy
   tags: [uniform, geometric-probability, meeting-problem]
+  companies:
+    - { company: point72, round: interview }
   prompt: |
     Two friends each arrive at a café at a time chosen uniformly between 12:00 and 13:00,
     independently. Each waits 15 minutes for the other and then leaves (or leaves at 13:00 if that is
@@ -42,7 +46,7 @@
 
     The common wrong answer is $1/2$ (each waits a quarter of the hour, "so half the time they
     overlap"), or $1/4$; drawing the square is the method.
-  source: { name: "Classic meeting problem (e.g. Zhou, A Practical Guide to Quantitative Finance Interviews)" }
+  source: { name: "Classic meeting problem (e.g. Zhou, A Practical Guide to Quantitative Finance Interviews); also reported by candidates in Point72 interviews (two people meeting within an hour); prachub.com, quantvault.org" }
 
 - id: prob-continuous-003
   topic: probability
@@ -321,3 +325,304 @@
     follow-ups lead to Box-Muller or rejection sampling for the normal, and to binary search on a
     cumulative table for discrete distributions.
   source: { name: "Quant job interview problem collection (Kent State)", url: "https://www.math.kent.edu/~oana/math60070/InterviewProblems.pdf" }
+
+- id: prob-continuous-011
+  topic: probability
+  subtopic: Continuous distributions and geometric probability
+  type: numeric
+  difficulty: hard
+  tags: [uniform, variance, geometric-series]
+  companies:
+    - { company: jump, round: interview }
+  prompt: |
+    A search starts with a road 30 km long. In each step you keep a stretch of half the present
+    length, whose position is uniformly random among all such stretches inside the present one,
+    independently of earlier steps. Repeated without end, the stretches shrink to a single point. What
+    is the standard deviation of that point's position?
+  answer: 5
+  unit: km
+  hints:
+    - Follow the left end of the stretch. How far can it move in the first step, and with which distribution?
+    - The final point is the sum of the moves of the left end. Are the moves independent?
+    - A uniform variable on an interval of length $L$ has variance $L^2/12$.
+  followUps:
+    - What is the standard deviation if each step keeps a third of the length instead? (The variance is then $30^2/24$.)
+    - Is the final point uniformly distributed on the road? How do you know?
+  explanation: |
+    Track the left end. In the first step a 15 km stretch is placed inside 30 km, so the left end
+    moves right by a uniform amount on $[0, 15]$. In the second step it moves by an independent uniform
+    amount on $[0, 7.5]$, and so on. The final point is the sum of all these moves, so the variances
+    add:
+
+    $$\operatorname{Var} = \frac{15^2}{12}\left(1 + \frac14 + \frac1{16} + \cdots\right) = \frac{225}{12} \cdot \frac43 = 25,$$
+
+    and the standard deviation is 5 km.
+
+    The usual wrong answer is $30/\sqrt{12} \approx 8.66$ km, from assuming that the final point is
+    uniform on the road. It is not. A point near an end is covered by few of the possible
+    stretches, so the middle is favoured at every step.
+  source: { name: "Reported by candidates in Jump Trading interviews (random halving intervals); quantvault.org" }
+
+- id: prob-continuous-012
+  topic: probability
+  subtopic: Continuous distributions and geometric probability
+  type: numeric
+  difficulty: easy
+  tags: [uniform, jensen, expectation]
+  companies:
+    - { company: tower, round: interview }
+  prompt: |
+    $X$ and $Y$ are independent and uniform on $[1, 4]$. What is $E[X/Y]$? Give your answer to three
+    significant figures.
+  answer: 1.155245
+  answerText: '$\tfrac{5 \ln 4}{6} \approx 1.155$'
+  tolerance: { abs: 0.005 }
+  hints:
+    - Because $X$ and $Y$ are independent, the expectation of $X \cdot \frac1Y$ splits into a product.
+    - $E[1/Y]$ is an integral, not one over the mean.
+  followUps:
+    - By symmetry $E[Y/X]$ is also above 1. How can both ratios be above 1 on average?
+    - What is $E[\ln(X/Y)]$? (It is 0, by symmetry.)
+    - What goes wrong if the interval is $[0, 1]$?
+  explanation: |
+    By independence $E[X/Y] = E[X]\,E[1/Y]$. Here $E[X] = \tfrac52$ and
+
+    $$E\!\left[\frac1Y\right] = \frac13\int_1^4 \frac{dy}{y} = \frac{\ln 4}{3} \approx 0.4621,$$
+
+    so $E[X/Y] = \tfrac52 \cdot \tfrac{\ln 4}{3} = \tfrac{5 \ln 4}{6} \approx 1.155$.
+
+    The common wrong answer is 1, from $E[X]/E[Y]$ or from "the two are interchangeable". The
+    interchange argument shows only that $X/Y$ and $Y/X$ have the same mean, not that the mean is 1.
+    The function $1/y$ is convex, so by Jensen's inequality $E[1/Y] > 1/E[Y]$: small values of $Y$
+    raise the ratio by more than large values lower it.
+  source: { name: "Reported by candidates in Tower Research Capital interviews (expected ratio of two uniforms); 1point3acres.com, quantvault.org" }
+
+- id: prob-continuous-013
+  topic: probability
+  subtopic: Continuous distributions and geometric probability
+  type: numeric
+  difficulty: medium
+  tags: [inspection-paradox, waiting-time, length-biasing]
+  companies:
+    - { company: de-shaw, round: interview }
+  prompt: |
+    Two shuttle lines each run five times an hour. On line A the gap between departures is always 12
+    minutes. On line B the gaps repeat the pattern 6, 6, 24 minutes. You arrive at a uniformly random
+    time, not knowing the timetable, and wait for the next departure. What is your expected wait on
+    line B?
+  answer: 9
+  unit: minutes
+  hints:
+    - In which of the three gaps are you most likely to arrive?
+    - Given the gap you arrive in, what is the expected wait?
+  followUps:
+    - What is the expected wait on line A, and the variance of the wait on each line? (6 minutes. The variances are 12 and 51.)
+    - Give the expected wait in terms of the mean and the variance of the gaps.
+    - Passengers complain that the gaps are much longer than the company's stated average of 12 minutes. Who is right?
+  explanation: |
+    The pattern lasts 36 minutes, and your arrival is uniform over it. You land in the 24-minute gap
+    with probability $\frac{24}{36} = \frac23$ and in one of the 6-minute gaps with probability
+    $\frac13$. Within a gap of length $L$ the expected wait is $L/2$, so
+
+    $$E[\text{wait}] = \frac23 \cdot 12 + \frac13 \cdot 3 = 9 \text{ minutes}.$$
+
+    In general this is $\frac{E[L^2]}{2E[L]}$, which is half the mean gap only when all gaps are equal.
+
+    The common wrong answer is 6 minutes, half of the average gap. It weights the three gaps equally,
+    but a random arrival is four times as likely to fall in the long gap as in a given short one. Line A
+    has the same number of departures and an expected wait of 6 minutes, so irregular gaps alone cost
+    you 3 minutes.
+  source: { name: "Reported by candidates in D. E. Shaw interviews (regular against irregular train gaps); prachub.com" }
+
+- id: prob-continuous-014
+  topic: probability
+  subtopic: Continuous distributions and geometric probability
+  type: numeric
+  difficulty: medium
+  tags: [uniform, geometric-probability, overlap]
+  companies:
+    - { company: sig, round: oa }
+  prompt: |
+    A sell order appears in a market at a time uniformly distributed over a 60-minute window and stays live for
+    **10 minutes**. Independently, a buyer arrives at a uniformly distributed time in the same window and
+    stays for **20 minutes**. Either may run on past the end of the window.
+
+    What is the probability that there is a moment when both are present?
+  answer: 31/72
+  answerText: |-
+    $31/72 \approx 0.431$
+  hints:
+    - Draw a square with the two start times as the axes.
+    - If the order starts first, by how much can the buyer be late? And the other way round?
+    - Work out the area where they miss each other. It is two triangles.
+  followUps:
+    - What happens to the answer if the two lengths are swapped? What if both are 15 minutes? ($\tfrac{7}{16}$.)
+    - A shuttle and a passenger each arrive at a uniform time in the same hour. The shuttle waits 15 minutes and the passenger waits as long as needed. How likely is it that both have arrived, and met, within the first 30 minutes? ($\tfrac{7}{32}$.)
+  explanation: |
+    Let the order start at $s$ and the buyer at $b$, a uniform point in a square of side 60. They miss each
+    other in two cases:
+
+    - the buyer comes more than 10 minutes after the order, $b > s + 10$: a right triangle with legs of 50;
+    - the order comes more than 20 minutes after the buyer, $s > b + 20$: a right triangle with legs of 40.
+
+    $$P(\text{overlap}) = 1 - \frac{\tfrac12 \cdot 50^2 + \tfrac12 \cdot 40^2}{60^2} = 1 - \frac{2050}{3600} = \frac{31}{72}.$$
+
+    A quick but wrong answer is $\tfrac{10 + 20}{60} = \tfrac12$. It adds the two lengths as if every start time had
+    the full 30-minute span of matching times around it, and forgets that near the edges of the window part of
+    that span is cut off. Using one common waiting time for both, such as 20 minutes, makes the two triangles
+    equal and gives $\tfrac59$, which is also wrong.
+  source: { name: "Reported by candidates in SIG online assessments (do two random intervals overlap) and interviews (bus and rider); prachub.com, quantblueprint.com" }
+
+- id: prob-continuous-015
+  topic: probability
+  subtopic: Continuous distributions and geometric probability
+  type: numeric
+  difficulty: medium
+  tags: [uniform, order-statistics, geometric-probability]
+  companies:
+    - { company: imc, round: interview }
+  prompt: |
+    Two numbers are drawn independently and uniformly from $[0, 1]$. What is the probability that the smaller one is less
+    than **half the square** of the larger one?
+  answer: 1/3
+  hints:
+    - Fix the larger number first. Given that it equals $m$, how is the smaller one distributed?
+    - What is the density of the larger of two uniform numbers?
+    - You can also draw the unit square and find the area directly.
+  followUps:
+    - What is the probability that the square of the larger one exceeds the smaller one? ($\tfrac23$.)
+    - What does the answer become if the power 2 is replaced by a large power?
+  explanation: |
+    Let $M$ be the larger number. $P(M \le m) = m^2$, so its density is $2m$. Given $M = m$, the other number is
+    uniform on $[0, m]$, so it is below $\tfrac12 m^2$ with probability
+
+    $$\frac{m^2/2}{m} = \frac{m}{2}.$$
+
+    Average over $m$:
+
+    $$\int_0^1 \frac{m}{2} \cdot 2m \, dm = \int_0^1 m^2 \, dm = \frac13.$$
+
+    As a picture: below the diagonal of the unit square the region is the area under $y = \tfrac12 x^2$, which is
+    $\tfrac16$, and the other half of the square doubles it.
+
+    Two slips are common. Answering $\tfrac16$ forgets that either number can be the larger one. Answering $\tfrac14$ uses a
+    uniform density for the larger number: it averages $\tfrac{m}{2}$ with weight 1 instead of $2m$, although the larger of two
+    numbers tends to be near 1.
+  source: { name: "Reported by candidates in IMC recorded interviews (square of the larger against the smaller); prachub.com, fastprep.io" }
+
+- id: prob-continuous-016
+  topic: probability
+  subtopic: Continuous distributions and geometric probability
+  type: numeric
+  difficulty: medium
+  tags: [normal-distribution, polar-coordinates, expectation]
+  companies:
+    - { company: drw, round: oa }
+  prompt: |
+    A robot throws a ball at a target point. The horizontal and vertical errors are independent normal variables with
+    mean 0 and the same variance. The ball lands within 1 metre of the target with probability $\tfrac12$.
+
+    A throw scores 10 points within 1 metre, 4 points between 1 and 2 metres, and nothing further out. What is the
+    expected score?
+  answer: 27/4
+  answerText: |-
+    $27/4 = 6.75$ points
+  unit: points
+  hints:
+    - You do not need the variance itself. How does the chance of landing beyond distance $r$ depend on $r$?
+    - In polar coordinates $P(R > r) = e^{-r^2/(2\sigma^2)}$. What does the given probability say about it?
+  followUps:
+    - Within what distance does the ball land 90% of the time? ($\sqrt{\log_2 10} \approx 1.82$ metres.)
+    - What goes wrong if the two errors have different variances?
+  explanation: |
+    For two independent normal errors with equal variance, the distance $R$ satisfies
+
+    $$P(R > r) = e^{-r^2/(2\sigma^2)} = \left(e^{-1/(2\sigma^2)}\right)^{r^2}.$$
+
+    The bracket is $P(R > 1) = \tfrac12$, so $P(R > r) = \left(\tfrac12\right)^{r^2}$ and $\sigma$ is never
+    needed. Then $P(R > 2) = \left(\tfrac12\right)^4 = \tfrac{1}{16}$, and the middle ring has probability
+    $\tfrac12 - \tfrac{1}{16} = \tfrac{7}{16}$. The expected score is
+
+    $$10 \cdot \tfrac12 + 4 \cdot \tfrac{7}{16} = 5 + \tfrac74 = \tfrac{27}{4}.$$
+
+    The usual slip is $P(R > 2) = \left(\tfrac12\right)^2 = \tfrac14$, as if the tail fell by the same factor with every metre.
+    That gives 6. The exponent grows with the *square* of the distance, so the second metre takes away far more of
+    the tail than the first.
+  source: { name: "Reported by candidates in DRW online assessments (dart with normal errors and scoring rings); prachub.com" }
+
+- id: prob-continuous-017
+  topic: probability
+  subtopic: Continuous distributions and geometric probability
+  type: numeric
+  difficulty: hard
+  tags: [uniform, integral-equation, alternating-game]
+  prompt: |
+    A heavy box stands exactly in the middle of a 1-metre track. Anna and Ben take turns to push it, Anna first. Anna pushes it
+    towards the right end and Ben towards the left end, each time by a distance uniform between 0 and 2 metres,
+    independently. A push longer than the distance left just takes the box to the end, and otherwise it stays where the push leaves it. Anna wins if it reaches the right end, and Ben wins if it reaches the left end.
+
+    What is the probability that Anna wins? Give it to three decimal places.
+  answer: '0.82215451'
+  answerText: |-
+    $\dfrac{1}{\sin\frac14 + \cos\frac14} \approx 0.822$
+  tolerance: { abs: 0.001 }
+  hints:
+    - Let $F(x)$ be the chance that the player about to push wins, when the box is a distance $x$ from that player's end. What is $F(0)$?
+    - After a push of $u < x$ the other player is about to push. How far is the box from that player's end?
+    - Differentiate the equation once to relate $F'(x)$ to $F(1 - x)$, and then once more.
+  followUps:
+    - What does Anna's chance tend to if all pushes are very short compared with the track? ($\tfrac12$.)
+    - Anna's chance is at least $\tfrac34$ after the first push alone. Use this to check the size of the answer.
+  explanation: |
+    Let $F(x)$ be the chance that the player about to push wins from distance $x$. A push of $u \ge x$ wins at once.
+    Otherwise the opponent pushes next, at distance $1 - x + u$ from their own end:
+
+    $$F(x) = 1 - \tfrac12\int_0^x F(1 - x + u)\,du = 1 - \tfrac12\int_{1-x}^1 F(v)\,dv.$$
+
+    Differentiating gives $F'(x) = -\tfrac12 F(1 - x)$, and again $F''(x) = \tfrac12 F'(1 - x) = -\tfrac14 F(x)$. So
+    $F(x) = \cos\tfrac x2 + B \sin\tfrac x2$, as $F(0) = 1$. From $F'(0) = -\tfrac12 F(1)$:
+
+    $$B = -\frac{\cos\frac12}{1 + \sin\frac12} \approx -0.5932.$$
+
+    Then $F(\tfrac12) \approx 0.9689 - 0.5932 \cdot 0.2474 \approx 0.822$.
+
+    Answering $\tfrac12$, because the box starts in the middle, ignores the value of moving first: Anna wins on her first push three times out of four.
+    Answering $\tfrac78$ treats the contest as even when that push falls short, but then it is Ben's turn, and the player
+    about to push has the advantage.
+  source: { name: "Variant of a random two-sided pushing puzzle published by Jane Street; joshmaxsilverman.github.io" }
+
+- id: prob-continuous-018
+  topic: probability
+  subtopic: Continuous distributions and geometric probability
+  type: numeric
+  difficulty: hard
+  tags: [sphere, symmetry, geometric-probability]
+  prompt: |
+    Five satellites are at independent, uniformly random points on a sphere around the Earth's centre. What is the
+    probability that some plane through the centre has all five of them on the same side?
+  answer: 11/16
+  answerText: |-
+    $11/16 = 0.6875$
+  hints:
+    - Try it in two dimensions first, with three points on a circle and a line through its centre.
+    - Fix five axes through the centre, and for each axis choose at random which of its two ends is the satellite.
+    - Each choice of ends that works belongs to one region of the sphere. Into how many regions do five great circles cut it?
+  followUps:
+    - What is the probability for four satellites? ($\tfrac78$.)
+    - How likely is it that the centre lies inside the solid with the five satellites as its corners? ($\tfrac{5}{16}$, the complement.)
+  explanation: |
+    Choose each satellite in two steps: a random axis through the centre, then a fair coin for which end of the axis is used.
+    This gives independent uniform points. Fix the axes; the 32 choices of ends are equally likely.
+
+    A choice works if some direction $v$ makes an angle below 90° with all five chosen ends. Each axis has a great circle
+    at right angles to it, and $v$ selects one end or the other depending on its side of that circle. So the choices
+    that work match the regions into which the five circles cut the sphere, one for one.
+
+    The first circle makes 2 regions. Circle number $k$ crosses the earlier ones in $2(k - 1)$ points and adds as many
+    regions, so the counts are 2, 4, 8, 14, 22. The probability is
+
+    $$\frac{22}{32} = \frac{11}{16}.$$
+
+    A common wrong answer is $\tfrac{5}{16}$, which is right for five points on a **circle**: there one of them is the first
+    going round, and the other four follow within half a turn with probability $\tfrac{1}{16}$. On a sphere there is no such order.
+  source: { name: "Variant of a well-known geometric probability problem (Putnam 1992, A6)" }

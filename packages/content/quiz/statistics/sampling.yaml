@@ -330,3 +330,59 @@
     The binomial calculation is the easy part. Interviewers are checking for the trader's instinct
     to ask about sizes and selection before being impressed by a hit rate.
   source: { name: "Common trading-interview discussion question" }
+
+- id: stat-sampling-010
+  topic: statistics
+  subtopic: Sampling, the law of large numbers and the CLT
+  type: short
+  difficulty: hard
+  tags: [stratified-sampling, reservoir-sampling, importance-weights, active-learning]
+  companies:
+    - { company: citadel, round: interview }
+  prompt: |
+    A stream of two million customer messages goes past once. You can afford to have 300 of them labelled
+    by hand as complaint or not, and you believe about 1% are complaints. You have a cheap keyword score
+    for every message. How do you choose the 300, and how does the choice depend on what the labels are for?
+  reference: |
+    First ask what the labels are for, because the best sample differs.
+
+    **Baseline.** A uniform reservoir sample: keep the first 300 messages, then let message $i$ replace a
+    random kept one with probability $300/i$. It is unbiased for anything, but finds only about 3
+    complaints.
+
+    **To estimate the complaint rate.** Stratify by the score. Keep one reservoir per score band, and give
+    more labels than its share to bands where the label is uncertain, in proportion to band size times the
+    standard deviation of the label in the band. Count the messages in each band as they pass, and weight
+    each band's rate by its true share. Every band must get some labels, or its errors stay invisible.
+
+    **To train a classifier.** Choose messages that teach most: scores near the decision boundary, more
+    likely positives, and varied texts rather than near duplicates. Weighted reservoir sampling does this
+    in one pass: give each message the key $u^{1/w}$, with $u$ uniform on $(0, 1)$ and $w$ its weight, and
+    keep the 300 largest keys.
+
+    **In both cases** record each message's chance of selection, so that estimates can be reweighted, and
+    keep a small uniform part as an honest test set.
+  keyPoints:
+    - Asks what the labels are for, or defines a goal, before choosing a scheme
+    - Uniform reservoir sampling as the one-pass baseline, and that it finds only about 3 complaints
+    - Stratifies or weights by the cheap score, with more labels where the label is uncertain or positive
+    - Corrects with known band shares or selection probabilities, so that estimates stay unbiased
+    - Keeps some uniformly chosen messages to cover what the score misses and to evaluate honestly
+  hints:
+    - How many complaints would a uniform sample of 300 contain?
+    - If you oversample messages with high scores, how do you still estimate the overall rate?
+    - How do you keep a fixed number of items from a stream whose length you do not know in advance?
+  followUps:
+    - Show that the reservoir method gives every message the same chance of being kept.
+    - You may label in three rounds of 100 and see the stream again each time. What changes?
+  explanation: |
+    A uniform sample spends about 297 of its 300 labels on ordinary messages. Using the score moves labels
+    to where they are informative, and the known band sizes undo the distortion: if band $b$ holds a
+    share $W_b$ of the stream and a fraction $p_b$ of its labelled messages are complaints, then
+    $\sum_b W_b p_b$ is an unbiased estimate of the overall rate.
+
+    Two mistakes are common. One is to label the 300 highest scores: this shows how precise the
+    score is at the top and nothing about the complaints it misses. The other is to oversample and then
+    report the raw share of complaints in the sample, which can be many times the true rate. Asking about
+    the goal comes first, because a sample that is good for training is usually poor for measuring.
+  source: { name: "Reported by candidates in Citadel interviews (choosing a few records of a large stream to label); prachub.com" }

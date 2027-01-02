@@ -213,3 +213,43 @@
     Common wrong answers: $\ln 2$ (dropping the factor 2 from the tail $\sum_{n \ge k} 2^{-n} = 2^{1-k}$)
     and 2 (replacing $H_n$ by $n$, or by 1).
   source: { name: "Standard generating-function exercise (e.g. Graham, Knuth and Patashnik, Concrete Mathematics)" }
+
+- id: lac-series-008
+  topic: algebra-calculus
+  subtopic: Series and sums
+  type: numeric
+  difficulty: medium
+  tags: [entropy, streaming, sufficient-statistics]
+  companies:
+    - { company: openai, round: interview }
+  prompt: |
+    A long list of positive numbers $x_1, \dots, x_n$ is turned into a probability distribution by setting
+    $p_i = x_i / \sum_j x_j$. The list is too long for one machine, so two workers each read half of it once
+    and keep only two running totals, $S = \sum x_i$ and $T = \sum x_i \log_2 x_i$.
+
+    The first worker reports $S = 16$, $T = 48$. The second reports $S = 16$, $T = 32$. What is the Shannon
+    entropy $-\sum_i p_i \log_2 p_i$ of the whole distribution, in bits?
+  answer: 5/2
+  unit: bits
+  hints:
+    - Write $p_i = x_i / S$ inside the logarithm and split it into two terms.
+    - Which of the two totals can simply be added across workers?
+  followUps:
+    - 'The stream gives logits $z_i$ with $x_i = e^{z_i}$, and some are around 1000. How do you keep the totals without overflow? (Track the largest logit seen, store the totals relative to it, and rescale them when it changes.)'
+    - Two aligned streams give unnormalised weights $x_i$ and $y_i$. Which totals do you need for the cross-entropy of the second distribution relative to the first?
+    - Why can the two workers' own entropies not just be averaged?
+  explanation: |
+    With $S = \sum x_i$ over the whole list,
+
+    $$H = -\sum_i \frac{x_i}{S}\,(\log_2 x_i - \log_2 S) = \log_2 S - \frac{T}{S}.$$
+
+    So one pass and two totals are enough, although the normalising constant is known only at the end. Both
+    totals are plain sums, so they add across workers: $S = 32$ and $T = 80$, giving
+
+    $$H = \log_2 32 - \frac{80}{32} = 5 - 2.5 = 2.5 \text{ bits}.$$
+
+    The usual wrong answer averages the workers' entropies. Alone they have $4 - 3 = 1$ bit and $4 - 2 = 2$
+    bits, average $1.5$. That leaves out the uncertainty about which half an item comes from: here each half
+    has weight $\tfrac12$, which adds exactly one more bit. Another slip is to report $-T/S$, which treats
+    the $x_i$ as if they already summed to 1.
+  source: { name: "Reported by candidates in OpenAI interviews (entropy of a stream in one pass); PracHub" }

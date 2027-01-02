@@ -5,6 +5,9 @@
   type: short
   difficulty: easy
   tags: [making-markets, dice, width]
+  companies:
+    - { company: citadel-securities, round: interview }
+    - { company: jane-street, round: interview }
   prompt: |
     Three fair dice will be rolled. Make me a two-sided market (a bid and an offer, one contract each)
     on a contract that pays the sum of the three dice in dollars. Nobody has seen the dice. Explain
@@ -36,7 +39,7 @@
     a market you can defend as the game continues. Very wide markets ("3 at 18") are safe but useless,
     because nobody trades and you show no judgement; a market quoted around the wrong mid gets picked
     off.
-  source: { name: "Common market-making interview question (e.g. Jane Street, Probability and Markets; quantt.co.uk)", url: "https://www.quantt.co.uk/resources/market-making-interview-questions" }
+  source: { name: "Common market-making interview question (e.g. Jane Street, Probability and Markets; quantt.co.uk); also reported by candidates in Citadel Securities and Jane Street interviews (a market on the sum of several dice); glassdoor.com, quantblueprint.com", url: "https://www.quantt.co.uk/resources/market-making-interview-questions" }
 
 - id: bmm-quoting-002
   topic: betting-market-making
@@ -279,3 +282,265 @@
     but earn nothing; quote at 54 and you earn the most per trade but nobody trades. The common wrong
     answers are 54 (maximising the profit per trade) and 50 (maximising the chance of a trade).
   source: { name: "Width trade-off in the style of Jane Street, Probability and Markets", url: "https://www.janestreet.com/static/pdfs/trading-interview.pdf" }
+
+- id: bmm-quoting-009
+  topic: betting-market-making
+  subtopic: Making a two-sided market
+  type: short
+  difficulty: medium
+  tags: [making-markets, estimation, adverse-selection]
+  companies:
+    - { company: old-mission, round: interview }
+    - { company: citadel-securities, round: interview }
+  prompt: |
+    Make me a market, one contract a side, on the total number of matches played at all men's football
+    World Cup final tournaments from the first in 1930 up to and including 2022. You may not look
+    anything up. I may or may not know the answer. I then buy at your offer, you requote, and I buy
+    again. Show how you get your first market and what you do after each trade.
+  reference: |
+    **Build a centre from parts.** A World Cup every 4 years from 1930 to 2022 would be 24, less the two
+    lost to the war (1942 and 1946), so 22 tournaments. The seven from 1998 had 32 teams and 64 matches
+    each: 448. The four from 1982 to 1994 had 24 teams and 52 matches: 208. The eleven before that were
+    smaller, perhaps 30 matches each: 330. Total: about 990.
+
+    **Width.** The big recent tournaments are fairly certain; the early ones could be out by 5 or so a
+    tournament. An error of 50 either way is plausible, so a first market might be **950 at 1,030**.
+
+    **After each trade.** You bought at 1,030 from someone who may know the answer, so that is evidence
+    for a higher number. Move by a good part of your uncertainty, not by one tick: say 1,000 at 1,080.
+    After a second purchase move again, perhaps 1,050 at 1,140, and say that you are short 2 and would
+    like to buy back. Stop where your own estimate says the number is hard to believe: with 11 early
+    tournaments, 1,140 would need about 44 matches in each.
+
+    The true total is 964, so here the two sales at 1,030 and 1,080 win. A buyer can be bluffing or
+    wrong, which is why you weigh the trades against your own build-up instead of following blindly.
+  keyPoints:
+    - Builds the centre from a few factors (number of tournaments times matches, by era), not from a bare guess
+    - Gives a concrete two-sided market whose width reflects a stated uncertainty of some tens of matches
+    - Moves the whole market up after being lifted, by a meaningful fraction of the uncertainty
+    - Keeps track of the short position and leans the quote towards buying back
+    - Weighs the trades against the estimate, and names a level at which the buyer is no longer believable
+  hints:
+    - How many tournaments were there, and how many matches does a recent one have?
+    - Which part of your estimate is the least certain, and by how much could it be out?
+    - What does it tell you when somebody who may know the answer buys from you?
+  followUps:
+    - Make me a market on the square root of 30, two hundredths wide, without a calculator. (It is 5.477, for example from 5.5 minus 0.25/11.)
+    - Would your second quote be different if I were known to trade at random?
+    - We settle at 964. What is your profit on the two sales?
+  explanation: |
+    Three things are marked: the centre, the width and the update. A centre built from parts can be
+    defended and repaired: if I tell you that the three before the war had 18 matches or fewer, you can fix
+    one line. The width should come from how wrong the parts could be.
+
+    The usual mistakes are at the update. Moving by one tick after each purchase lets an informed buyer
+    take the same mispricing again and again. Jumping to an enormous width avoids losses but shows no
+    view. Moving only one side, so that the market gets wider and wider, also gives away that you have
+    no centre. Shift both sides, and say what your position is.
+
+    The actual counts were 53 matches in the three tournaments before the war, 463 from 1950 to 1994
+    and 448 since 1998, which makes 964.
+  source: { name: "Reported by candidates in Old Mission and Citadel Securities interviews (a market on a real-world count you cannot look up, requoted after each trade); tradermath.org, glassdoor.com, wallstreetoasis.com" }
+
+- id: bmm-quoting-010
+  topic: betting-market-making
+  subtopic: Making a two-sided market
+  type: numeric
+  difficulty: easy
+  tags: [making-markets, counting, digits]
+  companies:
+    - { company: jane-street, round: interview }
+  prompt: |
+    A whole number from 1 to 1,000 is drawn, each equally likely. A contract pays \$100 if the number
+    contains **no** digit 3, and nothing otherwise. You are asked for a market exactly \$2 wide, and you
+    centre it on fair value. What is your bid, in dollars?
+  answer: 71.9
+  unit: dollars
+  hints:
+    - Count the numbers without a 3 rather than those with one.
+    - Write the numbers as three digits, 000 to 999. What changes when 000 is swapped for 1,000?
+  followUps:
+    - I sell to you at your bid three times in a row, and you believe nobody has seen the number. What do you quote next, and why?
+    - What changes if I may have seen the number?
+    - Which has the larger standard deviation, this contract or one that pays \$100 when a fair coin lands heads?
+  explanation: |
+    Write the numbers 0 to 999 with three digits. Each digit avoids 3 in 9 ways, so $9^3 = 729$ of them
+    contain no 3. Swapping 0 for 1,000 changes nothing, since neither contains a 3. So the probability is
+    $0.729$, fair value is \$72.90 and a \$2 market centred there is **71.90 bid, 73.90 offered**.
+
+    The usual wrong route counts the numbers that do contain a 3 as $100 + 100 + 100 = 300$, one hundred
+    for each position. That counts numbers such as 338 twice and 333 three times, and gives a fair value
+    of 70 and a bid of 69. Corrected, it is $300 - 30 + 1 = 271$, which agrees with $1{,}000 - 729$.
+
+    Quoting 69 at 71 would be costly: the offer is \$1.90 below fair value, so anyone who can count buys
+    as many as you will sell.
+  source: { name: "Reported by candidates in Jane Street interviews (a fixed-width market on the chance that a random number avoids a digit); quantblueprint.com" }
+
+- id: bmm-quoting-011
+  topic: betting-market-making
+  subtopic: Making a two-sided market
+  type: short
+  difficulty: medium
+  tags: [making-markets, dice, variance, skew]
+  companies:
+    - { company: maven, round: interview }
+    - { company: jane-street, round: interview }
+  prompt: |
+    I will roll a fair eight-sided die (1 to 8) and a fair six-sided die (1 to 6) and pay the
+    **product** of the two numbers in dollars. Nobody has seen the dice. Make me a market for one
+    contract, and tell me how risky one contract is. I sell one to you at your bid. Then the eight-sided
+    die is shown, and it is a 2. Where is your market now, and how have you done so far? No pen or paper.
+  reference: |
+    **Fair value.** The dice are independent, so the mean of the product is the product of the means:
+    $4.5 \times 3.5 = 15.75$.
+
+    **Risk.** The mean squares are $204/8 = 25.5$ and $91/6 \approx 15.17$, so the product has variance
+    $25.5 \times 15.17 - 15.75^2 \approx 138.7$ and a standard deviation of about **11.8**. The range is
+    1 to 48. The distribution leans to the right: the median is 12, and the product is above the mean only 20 times out of 48.
+
+    **Market.** Nobody knows anything, so quote around 15.75, for example **14.75 at 16.75**. One trade
+    earns about 1 on average against a standard deviation of almost 12, so the edge only shows over many
+    trades.
+
+    **After the trade and the 2.** With no information in the trade, nothing moves except a small lean to
+    sell what you bought. Once the 2 is shown the contract pays 2 times the other die: fair value
+    $2 \times 3.5 = 7$, standard deviation $2 \times 1.71 \approx 3.4$. A new market is **6.5 at 7.5**,
+    tighter because less is unknown. The contract bought at 14.75 is now worth 7, a loss of 7.75 that
+    comes from luck, not from a bad price.
+  keyPoints:
+    - Fair value 15.75 as the product of the means, justified by independence
+    - Standard deviation of about 12 (roughly 10 to 13 is fine without paper)
+    - A concrete market around 15.75, such as 14.75 at 16.75
+    - After the 2, fair value is 7, with a tighter market around it
+    - Marks the long position at 7 and separates the bad outcome from the quality of the trade
+  hints:
+    - What is the mean of a product of two independent numbers?
+    - For the risk, find the mean of the square of each die.
+    - Once one die is known, the contract is a multiple of a single die.
+  followUps:
+    - Is the median above or below the mean, and should that move your mid?
+    - The eight-sided die shows an 8 instead. What are fair value and the standard deviation now? (28, and about 13.7, which is more than before the roll.)
+    - What would you quote on the product of two six-sided dice? (Fair value 12.25, standard deviation about 8.9.)
+  explanation: |
+    The fair value takes one multiplication. The rest of the question tests whether the candidate has a
+    feel for the risk and can update out loud.
+
+    Three mistakes are common. The first is to centre on the most typical result: the product is below
+    its mean more often than above it, but the contract pays dollars, so the mean is what counts. The
+    second is to multiply the two standard deviations ($2.29 \times 1.71 \approx 3.9$) and call one contract
+    low-risk, when the true figure is three times as large. The third is to keep quoting near 15 after
+    the 2 appears because "I bought at 14.75". The purchase price is history; the market goes around 7.
+
+    Showing a die does not always reduce the risk. An 8 raises both the fair value and the standard
+    deviation, because it scales everything that is still unknown.
+  source: { name: "Reported by candidates in Maven and Jane Street interviews (a market on the product of two dice, then one die is shown); quantt.co.uk, quantvault.org, quantblueprint.com" }
+
+- id: bmm-quoting-012
+  topic: betting-market-making
+  subtopic: Making a two-sided market
+  type: short
+  difficulty: medium
+  tags: [etf, hedging, making-markets, beta]
+  companies:
+    - { company: old-mission, round: interview }
+  prompt: |
+    You make a market in New York in an ETF that holds stocks listed in Asia, whose exchange is closed.
+    At its last close the basket was worth \$40.00 per ETF share at the exchange rate of that moment.
+    Since then, futures on a related index have risen by 1.0% (the basket, in local currency, has a beta of 1.2 to them), and
+    the local currency has fallen by 0.5% against the dollar. What is your fair value? How wide do you
+    quote, and how do you hedge 10,000 ETF shares that a customer sells to you?
+  reference: |
+    **Fair value.** Start from the last close and move it by what still trades. The stocks should be up
+    about $1.2 \times 1.0\% = 1.2\%$ in local currency, and each unit of it is worth 0.5% less:
+
+    $$40.00 \times 1.012 \times 0.995 \approx 40.28.$$
+
+    **Width.** It has to cover what the futures do not explain: news on single stocks, an unstable beta,
+    the gap at the next open, hedging costs and customers who know more. If that leftover
+    risk is about 0.5% until the open, or 20 cents, a market of roughly **40.18 at 40.38** is a start for
+    normal size, wider for a large trade or before important local news, and tighter when the home
+    market is open and the basket can be traded.
+
+    **Hedge.** Buying 10,000 shares makes you long about \$403,000 of the basket. Sell 1.2
+    times that, about \$483,000, of the index futures, and sell the local currency forward for
+    \$403,000 (less if the futures already carry that currency risk). You keep the leftover risk.
+    When the home market opens, replace the futures by selling the stocks themselves, or sell ETF shares to
+    the next buyer. Watch correlated funds and depositary receipts in the meantime as a check on fair value.
+  keyPoints:
+    - Moves the last close by beta times the futures move and by the currency move, to about 40.28
+    - Does not use the stale 40.00 as fair value
+    - Ties the width to the risk that the hedge leaves, with a concrete market around fair value
+    - Hedges by selling futures of about 1.2 times the dollar position, and deals with the currency
+    - Says what remains (single stocks, beta, the gap at the open) and how the hedge is changed once the home market opens
+  hints:
+    - Which prices are still moving while the stocks are not?
+    - How much should the basket have moved if the futures are up 1%? And in dollars?
+    - After hedging with futures, what can still go wrong before the open?
+  followUps:
+    - A fund holds three stocks with weights of 50%, 30% and 20%. Does a weight mean a share of the number of stocks or of the value? Why does it matter after prices move?
+    - The ETF trades at 40.60 in New York with heavy volume. Is it wrong, or are you?
+    - How would you measure the beta when the two markets are never open at the same time?
+  explanation: |
+    While the home market is closed the published net asset value is stale, and the ETF itself becomes the
+    place where new information is priced. A market maker who quotes around 40.00 sells at 40.10 what
+    is worth 40.28, and will be bought from until they notice.
+
+    The usual slips are in the two adjustments. A weaker local currency lowers the dollar value of the
+    basket, so it is multiplied by 0.995, not by 1.005. And the beta applies twice, once to fair value and
+    once to the hedge: selling \$403,000 of futures instead of \$483,000 leaves a sixth of the market
+    risk in the book.
+
+    Hedging with futures removes the market move only. The width of the quote is the price for the rest.
+  source: { name: "Reported by candidates in Old Mission interviews (pricing, hedging and quoting an ETF while its underlying market is closed); intervyo.co.uk, tradermath.org" }
+
+- id: bmm-quoting-013
+  topic: betting-market-making
+  subtopic: Making a two-sided market
+  type: short
+  difficulty: medium
+  tags: [fermi, quoting, updating]
+  prompt: |
+    Estimate the number of dentists working in the Netherlands, a country of about 18 million people, and check the estimate by a
+    second route. Then make me a two-sided market on the number, for a contract that pays \$1 per thousand dentists. I may know more than
+    you do.
+
+    I buy at your offer. What is your next market, and why?
+  reference: |
+    **First route, demand.** Say three quarters of 18 million people see a dentist, about twice a year: 27 million visits. A dentist sees perhaps 12 patients a
+    day on 200 days: 2,400 visits a year. That gives $27{,}000{,}000 / 2{,}400 \approx 11{,}000$.
+
+    **Second route, patients per dentist.** A practice with one full-time dentist might look after 2,000 people. That gives
+    9,000 if all work full time, and more with part-timers, say 9,000 to 12,000.
+
+    The two agree within their errors. My central value is about 10,500, and my 80% range is 7,500 to 14,000.
+
+    **Market.** The contract is worth about \$10.50 to me. I quote **\$9.00 bid, \$12.00 offered**. The width reflects my uncertainty of about \$2.50 either way, and
+    the chance that you know the number.
+
+    **After you buy at 12.** I am short one contract, and your purchase says that you probably value it above 12. I raise my central value, to
+    about 11.75, and quote **\$10.25 bid, \$13.25 offered**. My old offer is no longer on show. If you buy again I move up again by a similar or larger step, because a second purchase at a higher price
+    is stronger evidence. If you now sell at 10.25, I have made \$1.75 on the round trip and I move my centre back down.
+  keyPoints:
+    - Breaks the number into factors with stated values and reaches roughly 5,000 to 20,000
+    - Checks it by a second route that does not reuse the same assumptions
+    - Quotes a bid below and an offer above the central value, with a width that fits the stated uncertainty
+    - Moves both the bid and the offer up after being lifted, because the buyer may know more
+    - Keeps making a two-sided market and says how the size of the move depends on how informed the buyer seems
+  hints:
+    - How many visits does the population make in a year, and how many can one dentist handle?
+    - How sure are you? Let that decide how far apart your prices are.
+    - What does my decision to buy at your offer say about what I think the number is?
+  followUps:
+    - I now ask for a market in 100 contracts. What do you change?
+    - I tell you that I work for a dental supplier. How does your market change before I trade?
+    - You may ask me one yes/no question before you quote. Which one?
+  explanation: |
+    The estimate sets the middle of the market, the uncertainty sets the width, and the trade is information. All three must fit together: someone who says
+    "7,500 to 14,000" and then quotes 10.4 at 10.6 does not believe their own range.
+
+    The common mistakes come after the trade. Leaving the market where it was lets an informed buyer take the same price again. Moving only the
+    offer leaves a low bid that no longer matches what you believe. Widening a long way in both directions avoids the
+    risk but stops being a market. The exact number matters little, as long as each step and each move has a reason.
+  companies:
+    - { company: jane-street, round: interview }
+  source: { name: "Reported by candidates in Jane Street interviews (estimate an unfamiliar quantity, then trade on it); prachub.com, quantblueprint.com" }

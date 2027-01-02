@@ -316,3 +316,226 @@
     Neumann answered instantly; when told the shortcut he said he had summed the series.) The
     question rewards spotting that only the total time matters.
   source: { name: "Two trains and a fly (classic; attributed anecdote about von Neumann)" }
+
+- id: bt-numbers-011
+  topic: brainteasers
+  subtopic: Number puzzles and quick insight
+  type: numeric
+  difficulty: medium
+  tags: [pairwise-sums, reconstruction]
+  companies:
+    - { company: jump, round: interview }
+  prompt: |
+    Five parcels are weighed two at a time, once for every possible pair. The ten readings, in kilograms and
+    sorted, are
+
+    $$8,\ 12,\ 14,\ 17,\ 19,\ 23,\ 25,\ 27,\ 31,\ 36.$$
+
+    Nobody noted which pair gave which reading. How heavy is the heaviest parcel?
+  answer: 22
+  unit: kg
+  hints:
+    - How many of the ten readings include any one parcel?
+    - Name the parcels $a \le b \le c \le d \le e$. Which pair gives the smallest reading, and which the largest?
+  followUps:
+    - Find the other four weights. (3, 5, 9 and 14 kg.)
+    - 'How would a program do this for $n$ parcels? Which sum is no longer determined by sorting alone?'
+    - Show that with four parcels the six readings can fit two different sets of weights.
+  explanation: |
+    Each parcel is in four of the ten pairs, so the readings add up to four times the total weight:
+    $212 / 4 = 53$.
+
+    Order the weights $a \le b \le c \le d \le e$. The smallest reading is $a + b = 8$ and the largest is
+    $d + e = 36$, so
+
+    $$c = 53 - 8 - 36 = 9.$$
+
+    The second largest reading must be $c + e$, because every pair other than $d + e$ is at most $c + e$. So
+    $e = 31 - 9 = 22$. In the same way the second smallest is $a + c = 12$, so $a = 3$, and then $b = 5$ and
+    $d = 14$.
+
+    A common slip is to divide the total by 5 or by 10 instead of 4. Another is to take $b + c$ as the second
+    smallest reading; $a + c$ is never larger. The middle readings are the ambiguous ones ($b + c$ and $a + d$
+    can come in either order), which is why the method works from the two ends.
+  source: { name: "Reported by candidates in Jump Trading interviews (five numbers from their ten pair sums); QuantBlueprint" }
+
+- id: bt-numbers-012
+  topic: brainteasers
+  subtopic: Number puzzles and quick insight
+  type: numeric
+  difficulty: medium
+  tags: [divisibility, least-common-multiple, counting]
+  companies:
+    - { company: de-shaw, round: interview }
+  prompt: |
+    For a positive integer $x$, let $f(x)$ be the smallest positive integer that does **not** divide $x$. For
+    example $f(9) = 2$ and $f(12) = 5$. What is $f(1) + f(2) + \cdots + f(1000)$?
+  answer: 2784
+  hints:
+    - For how many $x$ is $f(x) > 1$? For how many is $f(x) > 2$?
+    - '$f(x) > k$ means that all of $1, 2, \dots, k$ divide $x$. Say that with a single divisor.'
+  followUps:
+    - How many terms does the same sum need if $1000$ is replaced by $10^{15}$?
+    - Which values can $f$ take? (Only prime powers greater than 1.)
+    - What does the average of $f$ tend to as the range grows?
+  explanation: |
+    Write $f(x)$ as the number of $k \ge 0$ with $f(x) > k$, and add over $x$ first. $f(x) > k$ holds exactly when
+    $1, \dots, k$ all divide $x$, that is when $\operatorname{lcm}(1, \dots, k)$ divides $x$. So the sum is
+
+    $$\sum_{k \ge 0} \left\lfloor \frac{1000}{\operatorname{lcm}(1, \dots, k)} \right\rfloor.$$
+
+    The least common multiples for $k = 0, 1, 2, \dots$ are $1, 1, 2, 6, 12, 60, 60, 420, 840, 2520$, so the
+    terms are
+
+    $$1000 + 1000 + 500 + 166 + 83 + 16 + 16 + 2 + 1 = 2784.$$
+
+    The usual slips are to start at $k = 1$ and lose the first 1000, and to skip $k = 6$ because the multiple
+    did not change: $f(x) > 5$ and $f(x) > 6$ are the same event, but it counts once for each. Using $k!$ in
+    place of the least common multiple also undercounts, since $12$, not $24$, is the first number divisible by
+    1, 2, 3 and 4.
+  source: { name: "Reported by candidates in D. E. Shaw interviews (sum of smallest non-divisors); FastPrep" }
+
+- id: bt-numbers-013
+  topic: brainteasers
+  subtopic: Number puzzles and quick insight
+  type: numeric
+  difficulty: medium
+  tags: [factorisation, last-digits, modular-arithmetic]
+  companies:
+    - { company: g-research, round: oa }
+  prompt: |
+    A combination lock has 30 dials, each showing a digit from 0 to 9. The score of a setting is the product of its
+    **non-zero** digits; the setting with all dials at 0 has score 1. Add up the scores of all $10^{30}$ settings.
+    What are the last two digits of the total, read as a number from 0 to 99?
+  answer: 76
+  hints:
+    - Try one dial, then two dials.
+    - What does a dial showing 0 multiply the score by?
+    - Powers of a number repeat modulo 100. Find a power of 46 that reproduces itself.
+  followUps:
+    - What is the last digit of the total for any number of dials?
+    - What is the total if the product includes zeros?
+    - How does the answer change if the lock has 2 dials? (The total is 2116, so 16.)
+  explanation: |
+    Count a 0 as a factor of 1. Then the score is a product with one independent factor per dial, so the sum over
+    all settings factorises:
+
+    $$(1 + 1 + 2 + \cdots + 9)^{30} = 46^{30}.$$
+
+    Now work modulo 100: $46^2 = 2116 \equiv 16$, $46^4 \equiv 16^2 = 256 \equiv 56$, and
+    $46^5 \equiv 56 \cdot 46 = 2576 \equiv 76$. Since $76^2 = 5776 \equiv 76$, every power of 76 ends in 76, and
+    $46^{30} = (46^5)^6 \equiv 76$.
+
+    The usual mistake is $45^{30}$, which ends in 25. It comes from adding only the digits 1 to 9 for each dial
+    and forgetting that a dial at 0 still contributes the factor 1 to the product of the others.
+  source: { name: "Reported by candidates in G-Research online assessments (sum of products of non-zero digits); G-Research sample paper" }
+
+- id: bt-numbers-014
+  topic: brainteasers
+  subtopic: Number puzzles and quick insight
+  type: numeric
+  difficulty: easy
+  tags: [perfect-squares, parity, counting]
+  companies:
+    - { company: worldquant, round: oa }
+  prompt: |
+    For how many of the integers $n = 1, 2, \dots, 400$ is $n^n$ a perfect square?
+  answer: 210
+  hints:
+    - What if the exponent is even?
+    - If the exponent is odd, look at the exponents in the prime factorisation of $n$.
+  followUps:
+    - 'For how many of them is $n^n$ a perfect cube? (138: the 133 multiples of 3, and the cubes 1, 8, 64, 125 and 343, which are not multiples of 3.)'
+    - 'Give a formula for the range $1$ to $N$.'
+  explanation: |
+    **Even $n$.** $n^n = (n^{n/2})^2$ is always a square. There are 200 of these.
+
+    **Odd $n$.** A number is a square exactly when every prime in its factorisation has an even exponent. If a prime
+    has exponent $a$ in $n$, it has exponent $an$ in $n^n$, and since $n$ is odd, $an$ is even only when $a$ is.
+    So $n^n$ is a square exactly when $n$ is. The odd squares up to 400 are $1^2, 3^2, \dots, 19^2$, which is 10
+    numbers.
+
+    The total is $200 + 10 = 210$.
+
+    The common wrong answers are 200, which forgets odd squares such as $9^9 = (3^9)^2$, and $220$, which adds all
+    20 squares up to 400 and counts the even ones twice.
+  source: { name: "Reported by candidates in WorldQuant online assessments (when n to the n is a perfect square); TraderMath" }
+
+- id: bt-numbers-015
+  topic: brainteasers
+  subtopic: Number puzzles and quick insight
+  type: numeric
+  difficulty: medium
+  tags: [divisors, perfect-squares, toggling]
+  prompt: |
+    A garden has 200 lanterns numbered 1 to 200, all off. On night $d$, for $d = 1, 2, \ldots, 200$, the gardener presses the
+    switch of every lantern whose number is a multiple of $d$, which turns it on if it was off and off if it was on.
+
+    Right after night 100 there is a fault: every lantern that is **on** at that moment stays on for good, whatever is done to
+    its switch. Lanterns that are off still work normally. How many lanterns are on after night 200?
+  answer: 110
+  unit: lanterns
+  hints:
+    - After night 100, how many times has lantern $n$ been switched? Treat $n \le 100$ and $n > 100$ separately.
+    - For $n > 100$, which divisors of $n$ have not been used yet?
+    - Which numbers have an odd number of divisors?
+  followUps:
+    - How many would be on without the fault? (14, the perfect squares up to 200.)
+    - The fault happens after night 50 instead. Which lanterns become hard to count, and why?
+    - Give the answer for $2m$ lanterns with a fault after night $m$. ($m + \lfloor\sqrt m\rfloor$.)
+  explanation: |
+    Lantern $n$ is switched once for each divisor of $n$, and the number of divisors is odd exactly when $n$ is a perfect square.
+
+    - **$n \le 100$:** all divisors have been used by night 100. The 10 squares are on and get stuck on. The other 90 are
+      off and are never touched again.
+    - **$n > 100$:** every divisor except $n$ itself is at most $n/2 \le 100$, so exactly one switch is still to come. A
+      non-square has an even number of divisors, so after night 100 it has been switched an odd number of times: it is on
+      and stuck. A square (121, 144, 169, 196) is off after night 100, and its last switch on night $n$ turns it on.
+
+    So all 100 lanterns above 100 end up on, and the total is $100 + 10 = 110$.
+
+    The usual answer is 14, the number of squares, which ignores the fault. Another is $10 + 96 = 106$, which counts only the
+    lanterns stuck at night 100 and forgets the four squares that are switched on later.
+  companies:
+    - { company: imc, round: oa }
+  source: { name: "Reported by candidates in IMC online assessments (toggling by multiples, with a lock part-way); fastprep.io" }
+
+- id: bt-numbers-016
+  topic: brainteasers
+  subtopic: Number puzzles and quick insight
+  type: numeric
+  difficulty: easy
+  tags: [magic-triangle, double-counting, arrangement]
+  prompt: |
+    Nine circles are arranged in a triangle: one at each corner and two more along each side, so that every side has four
+    circles, corners included. You put each of the numbers 1 to 9 in one circle so that all three sides have the same total.
+
+    What is the **largest** total that is possible?
+  answer: 23
+  hints:
+    - Add up the three sides. Which numbers are counted twice?
+    - How large can the sum of the three corners be?
+    - Check that the largest value can really be reached by filling in the sides.
+  followUps:
+    - What is the smallest possible total, and how do you fill the triangle? (17, with 1, 2, 3 at the corners. Between 1 and 2 put 5 and 9, between 2 and 3 put 4 and 8, between 1 and 3 put 6 and 7.)
+    - How can you turn any solution with total $s$ into one with total $40 - s$? (Replace every number $n$ by $10 - n$.)
+  explanation: |
+    Add the three sides. Every number is counted once and each corner once more, so for a common total $s$
+
+    $$3s = 45 + (\text{sum of the corners}).$$
+
+    The corners add up to at most $9 + 8 + 7 = 24$, so $s \le 69/3 = 23$.
+
+    It can be reached. With corners 9, 8 and 7 the pairs between them must add up to
+
+    - 6 between 9 and 8: use 1 and 5;
+    - 7 between 9 and 7: use 3 and 4;
+    - 8 between 8 and 7: use 2 and 6.
+
+    These use each of 1 to 6 once, so the answer is 23.
+
+    Candidates who start by trying numbers often stop at 20, the total for an average arrangement, or state the bound
+    without showing a filling. The bound alone does not prove that 23 is possible.
+  companies:
+    - { company: flow-traders, round: interview }
+  source: { name: "Reported by candidates in Flow Traders interviews (digits around a triangle with equal sides); glassdoor.co.in" }

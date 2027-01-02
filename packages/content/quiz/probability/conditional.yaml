@@ -82,6 +82,8 @@
   type: numeric
   difficulty: medium
   tags: [bayes, coins, likelihood-ratio]
+  companies:
+    - { company: rentech, round: interview }
   prompt: |
     A bag holds 1,000 coins: 999 are fair and one has heads on both sides. You pick a coin at random
     and, without examining it, toss it 10 times. It lands heads all 10 times. What is the probability
@@ -105,7 +107,7 @@
     Ten heads in a row feels overwhelming, but it only barely overturns a 999-to-1 prior; this is
     the same base-rate effect as in a medical test. The usual wrong answers are close to 1 (ignoring
     the prior) or $1/1000$ (ignoring the evidence).
-  source: { name: "Classic interview problem (e.g. Zhou, A Practical Guide to Quantitative Finance Interviews)" }
+  source: { name: "Classic interview problem (e.g. Zhou, A Practical Guide to Quantitative Finance Interviews); also reported by candidates in Renaissance Technologies interviews (two-headed coin in a pile); glassdoor.com, tradermath.org" }
 
 - id: prob-conditional-005
   topic: probability
@@ -176,6 +178,8 @@
   type: short
   difficulty: medium
   tags: [two-child-problem, conditioning, information]
+  companies:
+    - { company: g-research, round: oa }
   prompt: |
     Each child is a boy or a girl with probability $1/2$, independently. Consider a family with two
     children in each of these situations:
@@ -215,7 +219,7 @@
     family) and "this particular child is a boy" (a sample from the family) are different events.
     Variants that add details such as "born on a Tuesday" change the answer for the same reason,
     and are ambiguous unless the procedure is stated.
-  source: { name: "Two-child problem (Gardner, 1959)" }
+  source: { name: "Two-child problem (Gardner, 1959); also G-Research sample quant exam (two children); gresearch.com" }
 
 - id: prob-conditional-008
   topic: probability
@@ -366,3 +370,223 @@
     Choice a mixes up "disjoint" (cannot happen together) with "independent" (knowing one tells you
     nothing about the other); the two are nearly opposites. Choice c misses that the probabilities
     given are enough. Disjoint events can only be independent when one of them has probability 0.
+
+- id: prob-conditional-012
+  topic: probability
+  subtopic: Conditional probability and Bayes
+  type: numeric
+  difficulty: medium
+  tags: [bayes, rule-of-succession, prior]
+  companies:
+    - { company: citadel-securities, round: interview }
+  prompt: |
+    A bag holds 20 tiles, each blue or yellow. Your prior is that the number of blue tiles is equally
+    likely to be any of $0, 1, \dots, 20$. You draw tiles at random without putting them back, and the
+    first three are all blue. What is the probability that the fourth is blue?
+  answer: 4/5
+  hints:
+    - Before drawing anything, what is the probability that the first tile is blue? And that the first two are?
+    - If every composition of the bag is equally likely, how is the number of blue tiles among the first $k$ draws distributed?
+  followUps:
+    - At what odds would you be indifferent to betting on blue for the fourth draw? (Staking 4 to win 1.)
+    - Suppose instead each tile was coloured by its own fair coin toss. What is the probability now? (It is $1/2$, because the tiles are then independent.)
+    - Someone else filled the bag and is offering you the bet. What changes?
+  explanation: |
+    If the number of blue tiles in the bag is uniform, then the number of blue tiles among the first
+    $k$ draws is uniform on $0, 1, \dots, k$ as well. So the first $k$ tiles are all blue with
+    probability $\frac{1}{k+1}$, and
+
+    $$P(\text{4th blue} \mid \text{first 3 blue}) = \frac{1/5}{1/4} = \frac45.$$
+
+    The size of the bag drops out: this is Laplace's rule, $(s+1)/(n+2)$ after $s$ successes in $n$
+    draws.
+
+    Two wrong answers are common. Answering $1/2$ treats the draws as telling you nothing about the
+    bag. Answering 1, or close to it, takes the sample share at face value and ignores that three
+    draws are little evidence. The result also rests on the prior. A prior concentrated near ten blue
+    tiles would give a number close to $1/2$, or slightly less, because blue tiles have been used up.
+  source: { name: "Reported by candidates in Citadel Securities interviews (betting on the next stone from an unknown bag); glassdoor.com" }
+
+- id: prob-conditional-013
+  topic: probability
+  subtopic: Conditional probability and Bayes
+  type: numeric
+  difficulty: medium
+  tags: [two-child-problem, conditioning, information]
+  companies:
+    - { company: g-research, round: oa }
+  prompt: |
+    Each child is a girl or a boy with probability $\tfrac12$ and is born in one of the four seasons with
+    probability $\tfrac14$ each, all independently. You pick a family with two children at random and ask:
+    "Is at least one of your children a girl born in winter?" The answer, which is truthful, is yes. What
+    is the probability that both children are girls?
+  answer: 7/15
+  hints:
+    - One child has 8 equally likely types. How many equally likely types does an ordered pair have?
+    - How many of those pairs contain at least one winter girl? Take care not to count a pair twice.
+    - Among those, how many consist of two girls?
+  followUps:
+    - What is the answer if you ask only "is at least one of them a girl"? (It is $1/3$.)
+    - You meet one of the two children at random, and she is a girl born in winter. What is the probability now? (It is $1/2$.)
+    - What happens to the answer as the detail becomes rarer, such as a particular birthday?
+  explanation: |
+    Each child has one of $2 \times 4 = 8$ equally likely types, so a family is one of 64 equally likely
+    ordered pairs. Pairs with at least one winter girl number $64 - 7^2 = 15$. Pairs of two girls with at
+    least one born in winter number $4^2 - 3^2 = 7$. So the probability is $\frac{7}{15} \approx 0.467$.
+
+    Two answers are commonly given. One is $\frac13$, from "the season is irrelevant". But a family with
+    two girls has two chances to contain a winter girl, so it says yes almost twice as often as a family
+    with one girl. That lifts the answer above the $\frac13$ of the plain question. The other is
+    $\frac12$, which is right when you observe one particular child, but not when the question is about
+    the family as a whole.
+
+    The more unusual the detail, the closer the answer gets to $\frac12$, because the detail nearly
+    picks out one child.
+  source: { name: "G-Research sample quant exam (two children, then a named weekday); gresearch.com" }
+
+- id: prob-conditional-014
+  topic: probability
+  subtopic: Conditional probability and Bayes
+  type: multiple
+  difficulty: medium
+  tags: [xor, independence, coins]
+  companies:
+    - { company: qrt, round: interview }
+  prompt: |
+    $X$ is a fair random bit. $Y$ is an independent bit that equals 1 with probability $0.9$. Let
+    $Z = X \oplus Y$, which is 1 when exactly one of the two is 1 and 0 otherwise. Which statements are
+    true? Select all that apply.
+  choices:
+    - { id: a, text: '$Z$ is 1 with probability exactly $\tfrac12$' }
+    - { id: b, text: '$Z$ is independent of $Y$' }
+    - { id: c, text: '$Z$ is independent of $X$' }
+    - { id: d, text: '$X$ and $Z$ together determine $Y$' }
+    - { id: e, text: 'If $Y$ were always 1, $Z$ would no longer be a fair bit' }
+  answer: [a, b, d]
+  explanation: |
+    Fix the value of $Y$. If $Y = 0$ then $Z = X$, and if $Y = 1$ then $Z = 1 - X$. Both are fair bits,
+    because $X$ is fair and independent of $Y$. So $Z$ is 1 with probability $\tfrac12$ whatever $Y$ is,
+    which gives both a and b.
+
+    The same step fails for $X$. Given $X = 0$ we have $Z = Y$, which is 1 with probability $0.9$, and
+    given $X = 1$ it is 1 with probability $0.1$. So $Z$ depends on $X$, and c is false. It would be true
+    if $Y$ were fair as well. Statement d is true because $X \oplus Z = Y$.
+
+    Statement e is false: if $Y$ is always 1, then $Z = 1 - X$, which is still fair. It is the exact
+    opposite of $X$, so being fair says nothing about being independent of the inputs.
+
+    The same argument shows that the XOR of any number of independent bits is fair as soon as one of them
+    is.
+  source: { name: "Reported by candidates in Qube Research & Technologies interviews (XOR of a fair coin and a trick coin); tradermath.org" }
+
+- id: prob-conditional-015
+  topic: probability
+  subtopic: Conditional probability and Bayes
+  type: single
+  difficulty: easy
+  tags: [dependence, bounds, union]
+  companies:
+    - { company: jane-street, round: interview }
+  prompt: |
+    On a given day, data feed A drops out at some point with probability $0.35$, and feed B with probability
+    $0.25$. You know nothing about how the two are related.
+
+    What is the tightest range that is certain to contain the probability that **at least one** feed drops out?
+  choices:
+    - { id: a, text: 'From $0.35$ to $0.60$' }
+    - { id: b, text: 'Exactly $0.5125$' }
+    - { id: c, text: 'From $0$ to $0.60$' }
+    - { id: d, text: 'From $0.25$ to $0.60$' }
+    - { id: e, text: 'From $0.35$ to $1$' }
+  answer: a
+  explanation: |
+    Use $P(A \cup B) = P(A) + P(B) - P(A \cap B)$. Everything depends on the overlap.
+
+    - **Largest overlap:** B drops out only on days when A does, for example because they share a cable. Then
+      the overlap is $0.25$ and the union is $0.35$. It can never be lower, since it contains A.
+    - **Smallest overlap:** the two never fail on the same day. This is possible because $0.35 + 0.25 \le 1$,
+      and the union is then $0.60$. It can never be higher than the sum.
+
+    Every value between is reachable by mixing the two. In general the range runs from $\max(p, q)$ to
+    $\min(1, p + q)$.
+
+    Answer b, $1 - 0.65 \cdot 0.75$, assumes independence, which was not given; it is one point inside the range.
+    Answers c and d have a lower end that is too low: the union cannot be less likely than feed A alone.
+    Answer e forgets the upper bound given by the sum.
+  source: { name: "Reported by candidates in Jane Street interviews (chance of rain at some point over two days, no independence); prachub.com, quantblueprint.com" }
+
+- id: prob-conditional-016
+  topic: probability
+  subtopic: Conditional probability and Bayes
+  type: numeric
+  difficulty: easy
+  tags: [bayes, independence, complement]
+  companies:
+    - { company: sig, round: interview }
+  prompt: |
+    Two sensors watch the same door. Whenever somebody passes, each sensor notices with probability $\tfrac14$,
+    independently of the other, and the alarm rings if at least one of them notices.
+
+    Somebody passes and the alarm rings. What is the probability that **both** sensors noticed?
+  answer: 1/7
+  hints:
+    - How likely is it that the alarm rings at all? Use the complement.
+    - If both sensors notice, the alarm certainly rings. What does that make the numerator?
+  followUps:
+    - How many such sensors do you need for the alarm to ring at least 95% of the time? (11, since $0.75^{10} \approx 0.056$ and $0.75^{11} \approx 0.042$.)
+    - You are told instead that the **first** sensor noticed. How likely is it now that both did?
+  explanation: |
+    The alarm stays silent only if both sensors miss, so
+
+    $$P(\text{rings}) = 1 - \left(\tfrac34\right)^2 = \tfrac{7}{16}.$$
+
+    Both notice with probability $\left(\tfrac14\right)^2 = \tfrac{1}{16}$, and then the alarm rings for sure:
+
+    $$P(\text{both} \mid \text{rings}) = \frac{1/16}{7/16} = \frac17.$$
+
+    In 16 typical passes, one is noticed by both, six by exactly one, and nine by neither. The alarm singles out the
+    first seven.
+
+    The usual wrong answer is $\tfrac14$, from "one of them noticed, so the other did with probability $\tfrac14$".
+    That would be right if you knew *which* sensor noticed. Here you know only that at least one did, and the case
+    of exactly one can happen in two ways. Adding $\tfrac14 + \tfrac14 = \tfrac12$ for the alarm counts the case of
+    both twice, and leads to $\tfrac18$.
+  source: { name: "Reported by candidates in SIG interviews (two independent shots, then Bayes); glassdoor.com, quantblueprint.com" }
+
+- id: prob-conditional-017
+  topic: probability
+  subtopic: Conditional probability and Bayes
+  type: numeric
+  difficulty: medium
+  tags: [bayes, cubes, symmetry]
+  companies:
+    - { company: sig, round: interview }
+  prompt: |
+    The outside of a $4 \times 4 \times 4$ wooden cube is painted, and the cube is cut into 64 small cubes. One
+    small cube is picked at random and rolled onto a table, so that each of its faces is equally likely to end up
+    underneath. You see the **five** faces that are not underneath, and **none of them is painted**.
+
+    What is the probability that the hidden face is unpainted too?
+  answer: 2/3
+  hints:
+    - Which kinds of small cube can show five clean faces?
+    - How many small cubes have no paint at all, and how many have exactly one painted face?
+    - For a cube with one painted face, how likely is it that this face is the hidden one?
+  followUps:
+    - You see only the top face, and it is unpainted. How likely is it that the cube has no paint at all? ($\tfrac16$.)
+    - Redo the original question for a cube cut into $n^3$ pieces. What happens as $n$ grows?
+  explanation: |
+    Only two kinds of small cube can show five clean faces:
+
+    - **No paint:** the inner $2 \times 2 \times 2$ block, 8 cubes. They always show five clean faces.
+    - **One painted face:** 4 in the middle of each of the 6 sides, 24 cubes. They show five clean faces only when the
+      painted one is underneath, with probability $\tfrac16$.
+
+    Edge and corner cubes have at least two painted faces, and only one can hide. So
+
+    $$P(\text{no paint} \mid \text{five clean}) = \frac{8 \cdot 1}{8 \cdot 1 + 24 \cdot \tfrac16} = \frac{8}{12} = \frac23.$$
+
+    The usual wrong answer is $\tfrac{8}{32} = \tfrac14$: it counts the cubes that *could* look like this and forgets that
+    the one-face cubes would usually have shown their paint. Answering "almost certainly" goes wrong the other way, because there are three
+    times as many one-face cubes to begin with.
+  source: { name: "Reported by candidates in SIG interviews (small cube from a painted cube, seen from outside); quantblueprint.com" }

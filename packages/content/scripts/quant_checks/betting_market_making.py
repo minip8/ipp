@@ -952,3 +952,559 @@ def _():
 def _():
     assert 1000 * (Fraction("20.5") - 20) == 500
     assert 1000 * (Fraction("20.4") - 20) == 400
+
+
+@check("bmm-quoting-009")
+def _():
+    # Matches per tournament, in order: 1930 to 1938, 1950 to 1978, 1982 to 1994, 1998 to 2022.
+    early = [18, 17, 18]
+    middle = [22, 26, 35, 32, 32, 32, 38, 38, 52, 52, 52, 52]
+    late = [64] * 7
+    assert len(early + middle + late) == 22 == len([y for y in range(1930, 2023, 4) if y not in (1942, 1946)])
+    assert (sum(early), sum(middle), sum(late)) == (53, 463, 448)
+    assert sum(early + middle + late) == 964
+    # Group stage plus knockout: 8 groups of 4, then 16 teams, with a match for third place.
+    assert 8 * 6 + 8 + 4 + 2 + 1 + 1 == 64
+    assert 448 + 208 + 330 == 986
+    assert 43 < (1140 - 448 - 208) / 11 < 45
+    assert abs(math.sqrt(30) - (5.5 - 0.25 / 11)) < 0.001
+
+
+@check("bmm-calibration-008")
+def _():
+    def mass(k, n=4000):  # normal probability within k standard deviations, by the midpoint rule
+        h = 2 * k / n
+        return sum(math.exp(-((-k + (i + 0.5) * h) ** 2) / 2) for i in range(n)) * h / math.sqrt(2 * math.pi)
+
+    lo, hi = 0.0, 5.0
+    for _ in range(40):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if mass(mid) < 0.9 else (lo, mid)
+    sd = 1 / lo
+    return 100 * mass(0.2 / sd)
+
+
+@check("bmm-calibration-009")
+def _():
+    from statistics import NormalDist
+
+    def half_width(p):
+        lo, hi = 0.0, 10.0
+        for _ in range(100):
+            mid = (lo + hi) / 2
+            lo, hi = (mid, hi) if math.erf(mid / math.sqrt(2)) < p else (lo, mid)
+        return lo
+
+    sd = 200 / half_width(0.5)
+    belief = NormalDist(5000, sd)
+    assert abs(belief.cdf(5200) - belief.cdf(4800) - 0.5) < 1e-9
+    return 2 * sd * half_width(0.75)
+
+
+@check("bmm-quoting-010")
+def _():
+    fair = Fraction(100 * sum("3" not in str(k) for k in range(1, 1001)), 1000)
+    return fair - 1
+
+
+@check("bmm-quoting-011")
+def _():
+    from statistics import median, pstdev
+
+    pay = [a * b for a in range(1, 9) for b in DIE]
+    assert mean(pay) == Fraction(63, 4) and median(pay) == 12 and max(pay) == 48
+    assert abs(pstdev(pay) - 11.78) < 0.01 and sum(p > 15.75 for p in pay) == 20
+    assert mean(2 * b for b in DIE) == 7 and abs(pstdev([2 * b for b in DIE]) - 3.42) < 0.01
+    assert mean(8 * b for b in DIE) == 28 and abs(pstdev([8 * b for b in DIE]) - 13.66) < 0.01
+    six = [a * b for a in DIE for b in DIE]
+    assert mean(six) == Fraction(49, 4) and abs(pstdev(six) - 8.94) < 0.01
+
+
+@check("bmm-auctions-007")
+def _():
+    def profit(bid):
+        total = Fraction(0)
+        for seen in itertools.product((0, 1), repeat=4):
+            worth = sum(seen) + Fraction(36, 2)
+            win = 1 if bid > worth else HALF if bid == worth else 0
+            total += Fraction(1, 16) * win * (worth - bid)
+        return total
+
+    assert max(profit(Fraction(b, 4)) for b in range(0, 161)) == 0
+    assert all(profit(Fraction(b, 4)) < 0 for b in range(73, 161))
+    return profit(20)
+
+
+@check("bmm-auctions-008")
+def _():
+    def profit(p):
+        return Fraction(sum(y - p for y in range(1, 81) if p + 8 >= y), 80)
+
+    best = max(profit(p) for p in range(0, 81))
+    assert [p for p in range(0, 81) if profit(p) == best] == [0, 1]
+    assert all(profit(p) < 0 for p in range(10, 81))
+    inside = [y for y in range(1, 81) if 35 + 8 >= y]
+    assert mean(inside) == 22
+    return best
+
+
+@check("bmm-auctions-009")
+def _():
+    # The contents on a fine grid of cell midpoints; 2.5 b falls on a cell boundary for every b tried.
+    cells = [Fraction(2 * i + 1, 4) for i in range(1800)]
+
+    def profit(b, m):
+        won = [x for x in cells if m * b >= x]
+        return (sum(won) - b * len(won)) / len(cells)
+
+    bids = range(0, 901, 4)
+    best = max(bids, key=lambda b: profit(b, Fraction(5, 2)))
+    assert profit(best, Fraction(5, 2)) == 90
+    assert max(bids, key=lambda b: profit(b, Fraction(3, 2))) == 0
+    return best
+
+
+@check("bmm-fair-value-009")
+def _():
+    n = 6
+
+    def reach(start):
+        seen, todo = {start}, [start]
+        while todo:
+            s = todo.pop()
+            for i, j in itertools.combinations(range(n), 2):
+                t = tuple(1 - c if k in (i, j) else c for k, c in enumerate(s))
+                if t not in seen:
+                    seen.add(t)
+                    todo.append(t)
+        return max(map(sum, seen))
+
+    tosses = list(itertools.product((0, 1), repeat=n))
+    return mean(reach(s) for s in tosses) - mean(sum(s) for s in tosses)
+
+
+@check("bmm-games-009")
+def _():
+    left = [r for r in range(1, 9) for _ in range(4)]
+    for c in (8, 7, 7):
+        left.remove(c)
+    pairs = list(itertools.permutations(range(len(left)), 2))
+    total = [(22 + left[i] + left[j], left[i] <= 4) for i, j in pairs]
+    fair = mean(t for t, _ in total)
+    assert abs(float(fair) - 30.41) < 0.01
+    assert mean(1 if low else -1 for _, low in total) == Fraction(3, 29)
+    high, low = mean(t for t, lo in total if not lo), mean(t for t, lo in total if lo)
+    assert abs(float(high - low) - 3.67) < 0.01
+    # The stake on low that minimises the variance of contract plus bet, by search in cents.
+    def var(b):
+        xs = [float(t) + (b if lo else -b) for t, lo in total]
+        m = sum(xs) / len(xs)
+        return sum((x - m) ** 2 for x in xs)
+
+    assert 1.78 <= min((k / 100 for k in range(100, 300)), key=var) <= 1.88
+
+
+@check("bmm-games-010")
+def _():
+    from statistics import variance
+
+    mids, cash, pos, log = [102, 98, 101, 97, 102], 0.0, 0, []
+    for k, m in enumerate(mids):
+        bid, offer = m - 1.5, m + 1.5
+        est = sum(mids[:k]) / k if k else None
+        if est is not None and offer < est:
+            cash, pos = cash - offer, pos + 1
+            log.append(("buy", offer))
+        elif est is not None and bid > est:
+            cash, pos = cash + bid, pos - 1
+            log.append(("sell", bid))
+        else:
+            log.append("pass")
+    assert log == ["pass", ("buy", 99.5), "pass", ("buy", 98.5), ("sell", 100.5)]
+    fhat = sum(mids) / 5
+    assert fhat == 100 and variance(mids) == 5.5 and pos == 1 and cash == -97.5
+    assert cash + pos * fhat == 2.5
+    assert abs(math.sqrt(5.5 / 5) - 1.05) < 0.005
+
+
+@check("bmm-games-011")
+def _():
+    deck = [r for r in range(1, 14) for _ in range(4)]
+    for c in (12, 3, 9, 1, 10):
+        deck.remove(c)
+    gain = Fraction(0)
+    for i, x in enumerate(deck):
+        rest = deck[:i] + deck[i + 1 :]
+        fair = 35 + x + 3 * mean(rest)
+        gain += max(fair - 65, 61 - fair, 0)
+    assert 35 + 4 * mean(deck) == 63
+    return gain / len(deck)
+
+
+@check("bmm-sizing-012")
+def _():
+    def prob(space, event):
+        space = list(space)
+        return sum(map(event, space)) / len(space)
+
+    coins = list(itertools.product((0, 1), repeat=3))
+    board = {
+        "a": (prob(dice(2), lambda d: sum(d) == 12), 45),
+        "b": (prob(coins, lambda c: len(set(c)) == 1), 3.5),
+        "c": (prob(coins, lambda c: sum(c) >= 2), 1.1),
+        "d": (prob(range(52), lambda c: c % 4 == 0), 3.25),
+    }
+
+    def growth(p, o, f):
+        return p * math.log(1 + o * f) + (1 - p) * math.log(1 - f)
+
+    stake = {k: argmax(lambda f, p=p, o=o: growth(p, o, f), 0, 0.5) for k, (p, o) in board.items()}
+    assert [round(1000 * stake[k]) for k in "abcd"] == [6, 36, 45, 19]
+    edge = {k: p * (o + 1) - 1 for k, (p, o) in board.items()}
+    assert max(edge, key=edge.get) == "a" and min(edge, key=edge.get) == "c"
+    assert max(board, key=lambda k: growth(*board[k], stake[k])) == "b"
+    return max(stake, key=stake.get)
+
+
+@check("bmm-adverse-selection-011")
+def _():
+    lathes = [(500, 200)] * 3 + [(1000, 600)] * 2
+
+    def profit(offer):
+        return mean(worth - offer if offer >= least else 0 for worth, least in lathes)
+
+    best = max(range(0, 1101), key=profit)
+    assert best == 200 and profit(600) == 100
+    return profit(best)
+
+
+@check("bmm-sizing-013")
+def _():
+    # 1,000 matches at a 40% chance of an upset, counted by whether the message was sent.
+    upset, other = 400 * 60 // 100, 600 * 30 // 100
+    f = argmax(lambda f: upset * math.log(1 + 1.5 * f) + other * math.log(1 - f), 0, 0.99)
+    assert abs(f - 2 / 7) < 1e-6
+    return f
+
+
+@check("bmm-sizing-014")
+def _():
+    nexts = [p[3] for p in itertools.permutations(range(1, 12), 4) if p[:3] == (4, 9, 8)]
+    f = argmax(lambda f: sum(math.log(1 + f if x < 8 else 1 - f) for x in nexts), -0.99, 0.99)
+    return f
+
+
+@check("bmm-sizing-015")
+def _():
+    # Best probability from every multiple of $12.50, by value iteration over all stakes.
+    n, p = 64, 0.4
+    v = [0.0] * n + [1.0]
+    for _ in range(200):
+        new = v[:]
+        for s in range(1, n):
+            new[s] = max(p * v[s + b] + (1 - p) * v[s - b] for b in range(1, min(s, n - s) + 1))
+        done = max(abs(x - y) for x, y in zip(new, v)) < 1e-13
+        v = new
+        if done:
+            break
+    w = [0.0] * 8 + [1.0]
+    for _ in range(3000):
+        for s in range(1, 8):
+            w[s] = p * w[s + 1] + (1 - p) * w[s - 1]
+    assert abs(w[3] - 0.0964) < 0.0001
+    return v[24]
+
+
+@check("bmm-adverse-selection-012")
+def _():
+    def profit(a):
+        total = Fraction(0)
+        for boats in (2, 5, 11):
+            total += Fraction(1, 6) * (a - boats)
+            if boats > a:
+                total += Fraction(1, 6) * (a - boats)
+        return total
+
+    grid = [Fraction(k, 100) for k in range(0, 1501)]
+    assert mean(max(b - 5, 0) for b in (2, 5, 11)) == 2 and profit(Fraction(6)) == Fraction(-5, 6)
+    return min(a for a in grid if profit(a) >= 0)
+
+
+@check("bmm-fair-value-010")
+def _():
+    def fair(heads, tails, left):
+        return sum(Fraction(math.comb(left, k), 2**left) * (heads + k) * (tails + left - k) for k in range(left + 1))
+
+    assert fair(0, 0, 60) == 885
+    return fair(14, 6, 40)
+
+
+@check("bmm-odds-010")
+def _():
+    need = {"A": 2, "B": 3, "C": 5}
+    bid = {"E": (9080, 300), "A": (2000, 600), "B": (1000, 900), "C": (400, 2500)}
+    ask = {"E": (9100, 300), "A": (2010, 500), "B": (1005, 1200), "C": (402, 2000)}
+    best = 0
+    for n in range(0, 301):
+        if all(n * k <= ask[s][1] for s, k in need.items()):
+            best = max(best, n * bid["E"][0] - sum(n * k * ask[s][0] for s, k in need.items()))
+        if all(n * k <= bid[s][1] for s, k in need.items()):
+            best = max(best, sum(n * k * bid[s][0] for s, k in need.items()) - n * ask["E"][0])
+    return Fraction(best, 100)
+
+
+@check("bmm-sizing-016")
+def _():
+    def growth(f, b=150):
+        return 0.01 * math.log(1 + b * f) + 0.99 * math.log(1 - f)
+
+    f = argmax(growth, 0, 0.5)
+    assert abs(f - 0.0034) < 1e-6
+    lo, hi = f, 0.5
+    for _ in range(100):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if growth(mid) > 0 else (lo, mid)
+    assert 2.0 < lo / f < 2.7
+    alive = 1.0
+    for _ in range(100):
+        alive *= 0.99
+    assert abs(alive - 0.37) < 0.005 and abs(alive * alive - 0.13) < 0.005
+    assert 0.5 < (1 - f) ** 200 < 0.51
+    assert mean([150] + [-1] * 99) == Fraction(51, 100) and mean([99] + [-1] * 99) == 0
+    assert mean([100] + [-1] * 99) == Fraction(1, 100)
+
+
+@check("bmm-quoting-012")
+def _():
+    # Price in local currency and the exchange rate separately, then value and hedge 10,000 shares.
+    rate = 0.008
+    local = 40 / rate
+    fair = local * (1 + 1.2 * 0.01) * rate * (1 - 0.005)
+    assert abs(fair - 40.28) < 0.005
+    position = 10_000 * fair
+    assert abs(position - 403_000) < 500 and abs(1.2 * position - 483_000) < 500
+    futures = 483_000
+    for move in (-0.02, 0.01, 0.03):
+        assert abs(position * 1.2 * move - futures * move) < 20
+    assert abs(1 - 403_000 / 483_000 - 1 / 6) < 0.002
+
+
+@check("bmm-fair-value-011")
+def _():
+    def sums(n):
+        d = {0: 1}
+        for _ in range(n):
+            e = Counter()
+            for s, c in d.items():
+                for k in range(1, 11):
+                    e[s + k] += c
+            d = e
+        return d
+
+    def fair(shown, n):
+        return sum(Fraction(c * abs(shown + s - 66), 10**n) for s, c in sums(n).items())
+
+    assert abs(float(fair(33, 6)) - 5.6) < 0.1
+    return float(fair(0, 12))
+
+
+@check("bmm-fair-value-012")
+def _():
+    violins = [60_000] * 15 + [2_000] * 85
+    assert mean(violins) == 10_700
+    return mean(max(v - 12_000, 0) for v in violins)
+
+
+@check("bmm-sizing-017")
+def _():
+    @lru_cache(None)
+    def best(balance, left):
+        if left <= 0 or balance == 0:
+            return float(balance)
+        top = int(balance // 20)
+        if top == 0:
+            return 0.0
+        return max(
+            0.5 * best(balance + 15 * k, left - 20 * k) + 0.5 * best(balance - 20 * k, left - 20 * k)
+            for k in range(1, top + 1)
+        )
+
+    @lru_cache(None)
+    def small(balance, left):
+        if left <= 0 or balance < 20:
+            return Fraction(balance if left <= 0 else 0)
+        return HALF * small(balance + 15, left - 20) + HALF * small(balance - 20, left - 20)
+
+    assert 179 < small(240, 480) < 181
+    return best(240, 480)
+
+
+@check("bmm-sizing-018")
+def _():
+    # Best worst case by searching over the stake directly, without equalising the two branches.
+    from functools import lru_cache
+
+    @lru_cache(None)
+    def v(r, b):
+        if r + b == 0:
+            return 1.0
+        if r == 0:
+            return v(0, b - 1)  # a stake can only lose
+        if b == 0:
+            return 2 * v(r - 1, 0)
+        up, down = v(r - 1, b), v(r, b - 1)
+
+        def worst(x):
+            return min((1 + x) * up, (1 - x) * down)
+
+        lo, hi = 0.0, 1.0
+        for _ in range(200):
+            a, c = lo + (hi - lo) / 3, hi - (hi - lo) / 3
+            lo, hi = (a, hi) if worst(a) < worst(c) else (lo, c)
+        return worst(lo)
+
+    assert abs(v(2, 2) - 16 / 11) < 1e-9
+    assert abs(63 * (1 + 15 / 63) * v(2, 3) - 96) < 1e-9 and abs(48 * v(3, 2) - 96) < 1e-9
+    return 63 * v(3, 3)
+
+
+@check("bmm-sizing-019")
+def _():
+    from functools import lru_cache
+
+    @lru_cache(maxsize=None)
+    def v(r, b):
+        if r + b == 0:
+            return Fraction(1)
+        n = r + b
+        win = Fraction(r, n) * v(r - 1, b) if r else Fraction(0)
+        lose = Fraction(b, n) * v(r, b - 1) if b else Fraction(0)
+        return max(win + lose, 2 * win)
+
+    assert abs(float(v(26, 26)) - 5.04) < 0.01
+    return 70 * v(4, 4)
+
+
+@check("bmm-fair-value-013")
+def _():
+    def value(m, x):
+        # m closed drawers left, the voucher in one of them; stopping is always allowed.
+        if m == 0:
+            return Fraction(0)
+        return max(Fraction(0), -x + Fraction(90, m) + Fraction(m - 1, m) * value(m - 1, x))
+
+    assert value(4, Fraction(30)) == 15
+    cents = [x for x in range(9001) if value(5, Fraction(x, 100)) > 0]
+    return Fraction(max(cents) + 1, 100)
+
+
+@check("bmm-fair-value-014")
+def _():
+    from itertools import permutations
+
+    deck = [r for r in range(1, 11) for _s in range(4)]
+    tot, n = Fraction(0), 0
+    for i, j in permutations(range(40), 2):
+        lo, hi = sorted((deck[i], deck[j]))
+        wins = sum(1 for k, r in enumerate(deck) if k not in (i, j) and lo < r < hi)
+        tot += max(Fraction(0), Fraction(2 * wins - 38, 38))
+        n += 1
+    return tot / n
+
+
+@check("bmm-odds-011")
+def _():
+    # Result of accepting, from the cash flows, against the result of refusing.
+    ok = [k for k in range(1001) if Fraction(k, 1000) * (30 + 75 + 45) - 45 - 30 >= -30]
+    return Fraction(min(ok), 1000)
+
+
+@check("bmm-calibration-010")
+def _():
+    x = 1
+    while "7531" not in str(x**x):
+        x += 1
+    assert x == 113
+    # Random-digit model: chance that nothing has appeared up to x, one number at a time.
+    miss = [1.0]
+    for k in range(1, 401):
+        miss.append(miss[-1] * (1 - 1e-4) ** max(len(str(k**k)) - 3, 0))
+    inside = {n: miss[n - 1] - miss[2 * n] for n in range(2, 200)}
+    assert 65 <= max(inside, key=inside.get) <= 77 and 0.5 < inside[70] < 0.55
+    assert 0.37 < inside[100] < 0.43 and abs(miss[90] - 0.5) < 0.03
+    assert abs(miss[30] - 0.95) < 0.01 and abs(miss[170] - 0.05) < 0.015
+
+
+@check("bmm-games-012")
+def _():
+    def pay(a: int, b: int, prize) -> Fraction:
+        """Expected payment to the player on a against a player on b."""
+        total = Fraction(0)
+        for r in range(1, 13):
+            d = abs(r - a) - abs(r - b)
+            total += prize(r) * (1 if d < 0 else HALF if d == 0 else 0)
+        return total / 12
+
+    def outcome(a: int, prize):
+        reply = max((b for b in range(1, 13) if b != a), key=lambda b: pay(b, a, prize))
+        return pay(a, reply, prize), pay(reply, a, prize)
+
+    fixed = {a: outcome(a, lambda r: 10)[0] for a in range(1, 13)}
+    assert fixed[6] == fixed[7] == max(fixed.values()) == 5
+    results = {a: outcome(a, lambda r: r) for a in range(1, 13)}
+    best = max(results, key=lambda a: results[a][0])
+    assert results[best] == (Fraction(7, 2), 3)
+    assert sum(r[0] == results[best][0] for r in results.values()) == 1
+    return best
+
+
+@check("bmm-odds-012")
+def _():
+    # Find each bet from the two scores it leads to, then run every series and see that the hedge is exact.
+    @lru_cache(None)
+    def need(r: int, b: int) -> Fraction:
+        if r == 3 or b == 3:
+            return Fraction(800 if r == 3 else -800)
+        return (need(r + 1, b) + need(r, b + 1)) / 2
+
+    def bet(r: int, b: int) -> Fraction:
+        return need(r + 1, b) - need(r, b)
+
+    for games in itertools.product((True, False), repeat=5):
+        r = b = 0
+        account = Fraction(0)
+        for red in games:
+            if 3 in (r, b):
+                break
+            account += bet(r, b) if red else -bet(r, b)
+            r, b = r + red, b + (not red)
+        assert account == (800 if r == 3 else -800)
+    assert bet(0, 1) == 300
+    return bet(0, 0)
+
+
+@check("bmm-fair-value-015")
+def _():
+    rolls = list(itertools.product(range(1, 9), repeat=2))
+    assert mean(0 if a == b else min(a, b) for a, b in rolls) == Fraction(21, 8)
+    return mean(-(a + b) if a == b else max(a, b) for a, b in rolls)
+
+
+@check("bmm-fair-value-016")
+def _():
+    deck = [r for r in range(13) for _s in range(4)]
+    total = Fraction(0)
+    for i, card in enumerate(deck):
+        rest = deck[:i] + deck[i + 1 :]
+        higher = mean(1 if c > card else -1 for c in rest)
+        lower = mean(1 if c < card else -1 for c in rest)
+        assert (higher > 0) == (card <= 5) and (lower > 0) == (card >= 7)
+        total += max(higher, lower, Fraction(0))
+    return total / 52
+
+
+@check("bmm-fair-value-017")
+def _():
+    sums = [a + b for a, b in itertools.combinations(range(1, 8), 2)]
+    assert mean(sums) == 8
+    return mean(s if s % 2 == 0 else 0 for s in sums)

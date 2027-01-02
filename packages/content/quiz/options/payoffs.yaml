@@ -266,3 +266,43 @@
     The common wrong answer is $12 - 6 + 2.50 = 8.50$, from selling only one 100 call (that position
     keeps rising above 110).
   source: { name: "Standard butterfly replication (e.g. Hull, Options, Futures, and Other Derivatives)" }
+
+- id: opt-payoffs-009
+  topic: options
+  subtopic: Payoffs and option strategies
+  type: numeric
+  difficulty: easy
+  tags: [dice, put-call-parity, expected-value]
+  companies:
+    - { company: belvedere, round: interview }
+  prompt: |
+    In a trading game the underlying is the total of two fair dice, rolled after trading ends. There is no
+    interest. A put struck at 8 pays 8 minus the total if the total is below 8, and nothing otherwise.
+    What is the put worth, in dollars, to a risk-neutral player?
+  answer: 14/9
+  answerText: |-
+    $\tfrac{14}{9} \approx 1.56$ dollars
+  unit: dollars
+  hints:
+    - The call with the same strike pays in only four cases. Can you price that one instead?
+    - What do you get if you buy the call and sell the put?
+  followUps:
+    - Another player bids 2.00 for the 8 put and offers the 8 call at 0.60. What do you do? (Sell the put and buy the call. Together with the average total of 7 they are worth 0.40 to you.)
+    - The first die is shown and it is a 5. What are the 8 call and the 8 put worth now? (1 and 0.50.)
+    - Nobody trades the total itself. Is a violation of parity still riskless to you?
+    - Make a market on the 8 straddle.
+  explanation: |
+    The call struck at 8 is quicker. It pays 1, 2, 3 and 4 for totals of 9, 10, 11 and 12, which come up
+    in 4, 3, 2 and 1 of the 36 rolls:
+
+    $$C = \frac{4 \cdot 1 + 3 \cdot 2 + 2 \cdot 3 + 1 \cdot 4}{36} = \frac{20}{36} = \frac59.$$
+
+    Long the call and short the put pays the total minus 8 in every case, so $C - P = 7 - 8 = -1$ and
+    $P = \tfrac59 + 1 = \tfrac{14}{9}$. Adding up the put directly gives the same: $\tfrac{56}{36}$.
+
+    The usual wrong answer is 1, from $8 - 7$: the put on the average total. The average payoff of an
+    option is more than its payoff at the average, because totals above 8 cost the holder nothing. The
+    missing $\tfrac59$ is exactly the value of the call.
+
+    In a group game parity is the fast check: one quoted price gives you the other.
+  source: { name: "Reported by candidates in Belvedere interviews (trading options on the result of a die game against other candidates); tradermath.org, glassdoor.com" }

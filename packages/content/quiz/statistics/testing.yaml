@@ -413,3 +413,55 @@
     power calculation shows that the test was never likely to detect a realistic edge in two years.
     Annualising uses $t = \text{SR}_{\text{annual}}\sqrt{T}$ for i.i.d. returns, with $T$ in years.
   source: { name: "Common quant-research interview discussion (power and significance)" }
+
+- id: stat-testing-013
+  topic: statistics
+  subtopic: Confidence intervals and hypothesis tests
+  type: short
+  difficulty: medium
+  tags: [p-value, bayes, coins]
+  companies:
+    - { company: pdt, round: interview }
+  prompt: |
+    You find a coin on the pavement, toss it six times and get six heads. Is the coin fair? Give both a
+    significance test and a Bayesian answer, say what each of them means, and say how many further heads
+    in a row would convince you that it is not fair.
+  reference: |
+    **Test.** If the coin is fair, six heads in six tosses have probability $1/64 \approx 1.6\%$. For a
+    bias in either direction the p-value is $2/64 \approx 3.1\%$. Both are below 5%, so a test at that
+    level rejects fairness. The p-value is the probability of data this extreme if the coin is fair. It
+    is not the probability that the coin is fair.
+
+    **Bayes.** This needs a prior and an alternative. Say a found coin is two-headed with probability
+    $1/1000$ and fair otherwise. The likelihoods are 1 and $1/64$, so
+
+    $$P(\text{two-headed} \mid 6 \text{ heads}) = \frac{64}{64 + 999} \approx 6\%.$$
+
+    The coin is still very probably fair, because odd coins are so rare.
+
+    **How many more.** Each further head doubles the odds in favour of two heads. To be 99% sure with
+    this prior, $2^k \ge 99 \cdot 999$, so $k = 17$ heads in all, or 11 more. One tail rules out a
+    two-headed coin at once, although not a milder bias.
+  keyPoints:
+    - P-value of 1/64 one-sided or 1/32 two-sided, which is below 5%
+    - A p-value is the chance of such data under fairness, not the probability that the coin is fair
+    - The Bayesian answer needs a stated prior and a stated alternative, and a rare alternative keeps the posterior low
+    - Each further head doubles the odds for a two-headed coin, so the number needed follows from the prior
+  hints:
+    - How likely are six heads if the coin is fair? Is that the same as the probability that it is fair?
+    - How common are unfair coins, and what does an unfair coin look like in your model?
+    - By what factor does one more head change the odds?
+  followUps:
+    - The same six heads come from a stranger who offers you a bet on the next toss. What changes?
+    - Suppose the alternative is a coin with an unknown bias, uniform on $[0, 1]$. How would you compare it with a fair coin?
+    - You tossed 100 coins six times each, and this is the one that gave six heads. What do you conclude?
+  explanation: |
+    The question checks whether you can keep two statements apart: "the data would be surprising if the
+    coin were fair" and "the coin is probably not fair". The first is a p-value. The second needs a
+    prior, and with a sensible prior the two point in different directions here.
+
+    The usual wrong answer is "there is only a 1.6% chance that the coin is fair", which swaps the
+    conditioning. The opposite mistake is to say that six tosses tell you nothing. They multiply the
+    odds by 64, which matters a lot if unfair coins are not rare: with a prior of 1 in 100 the
+    posterior is already about 39%.
+  source: { name: "Reported by candidates in PDT Partners interviews (is the coin fair after a run of heads); quantvault.org" }

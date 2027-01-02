@@ -1563,3 +1563,465 @@ def _():
 @check("bt-estimation-005")
 def _():
     return math.log(2) / math.log(1.06)
+
+
+@check("bt-numbers-011")
+def _():
+    # every set of half-integer weights whose two smallest and two largest readings fit, tested in full
+    want = [2 * r for r in (8, 12, 14, 17, 19, 23, 25, 27, 31, 36)]
+    found = set()
+    for a in range(-100, 101):
+        b, c = want[0] - a, want[1] - a
+        if not a <= b <= c:
+            continue
+        for d in range(c, want[-1] // 2 + 1):
+            w = (a, b, c, d, want[-1] - d)
+            if sorted(x + y for x, y in itertools.combinations(w, 2)) == want:
+                found.add(w)
+    assert found == {(6, 10, 18, 28, 44)}
+    return Fraction(max(found.pop()), 2)
+
+
+@check("bt-numbers-012")
+def _():
+    def f(x):
+        k = 1
+        while x % k == 0:
+            k += 1
+        return k
+
+    assert f(9) == 2 and f(12) == 5
+    return sum(f(x) for x in range(1, 1001))
+
+
+@check("bt-numbers-013")
+def _():
+    # count the settings by the residue of their score, one dial at a time
+    counts = {1: 1}
+    for _ in range(30):
+        new = defaultdict(int)
+        for r, c in counts.items():
+            for digit in range(10):
+                new[r * (digit or 1) % 100] += c
+        counts = new
+    assert sum(counts.values()) == 10**30
+    return sum(r * c for r, c in counts.items()) % 100
+
+
+@check("bt-numbers-014")
+def _():
+    return sum(math.isqrt(n**n) ** 2 == n**n for n in range(1, 401))
+
+
+@check("bt-games-011")
+def _():
+    splits = [s for s in itertools.product(range(7), repeat=3) if sum(s) == 6]
+
+    def score(mine, other):
+        return sum((a > b) - (a < b) for a, b in zip(mine, other))
+
+    def chance(mine):
+        return Fraction(sum(score(mine, o) > 0 for o in splits), len(splits))
+
+    assert max(chance(s) for s in splits) == chance((2, 2, 2)) == Fraction(12, 28)
+    assert sum(score((3, 2, 1), o) < 0 for o in splits) == 4 and sum(score((3, 2, 1), o) == 0 for o in splits) == 13
+    return chance((3, 2, 1))
+
+
+@check("bt-worst-case-009")
+def _():
+    cheapest = {0: 0}  # rooms won minus rooms lost -> fewest helpers
+    for rival in [2] * 3 + [1] * 6:
+        new = {}
+        for lead, cost in cheapest.items():
+            for mine in range(4):
+                k = lead + (mine > rival) - (mine < rival)
+                new[k] = min(new.get(k, 99), cost + mine)
+        cheapest = new
+    return min(cost for lead, cost in cheapest.items() if lead > 0)
+
+
+@check("bt-weighing-008")
+def _():
+    # Every test outcome for every state of 4 servers: which states share all their results?
+    n = 4
+    tests = [g for k in range(2, n + 1) for g in itertools.combinations(range(n), k)]
+    seen = defaultdict(list)
+    for state in itertools.product((True, False), repeat=n):
+        seen[tuple(all(state[i] for i in g) for g in tests)].append(state)
+    for states in seen.values():
+        for s in states:
+            assert (len(states) == 1) == (sum(s) >= 2)
+    # Two rounds: the pairs, then one member of the failing pair with a proven good server.
+    for bad in range(64):
+        fail = [p for p in range(32) if bad in (2 * p, 2 * p + 1)]
+        assert len(fail) == 1
+        p = fail[0]
+        ref = (2 * p + 2) % 64
+        assert ref != bad
+        found = 2 * p if bad in (2 * p, ref) else 2 * p + 1
+        assert found == bad
+
+
+@check("bt-games-012")
+def _():
+    # 0 is never beaten by another reply, whatever the opponent writes.
+    def share(a, b):
+        t = Fraction(35, 100) * (a + b)
+        da, db = abs(a - t), abs(b - t)
+        return 1 if da < db else 0 if da > db else Fraction(1, 2)
+
+    zero_best = all(share(0, b) >= share(a, b) for a in range(101) for b in range(101))
+    only = all(any(share(a, b) < share(0, b) for b in range(101)) for a in range(1, 101))
+    assert zero_best and only
+    return "a"
+
+
+@check("bt-games-013")
+def _():
+    # Shoot on p1: equal winning chances fix each later probability in turn; the tail must neither
+    # run out nor start to rise.
+    def too_big(p1):
+        win = (1 - p1) ** 2
+        ties, tail = p1 * p1, 1 - p1
+        for _k in range(200):
+            left = win - ties
+            if left <= 0:
+                return True
+            new = math.sqrt(left)
+            if new >= tail:
+                return False
+            ties += (tail - new) ** 2
+            tail = new
+        return False
+
+    marks = [too_big(i / 1000) for i in range(300, 600)]
+    assert marks == sorted(marks) and len(set(marks)) == 2, "one crossing only"
+    lo, hi = 0.3, 0.599
+    for _i in range(60):
+        mid = (lo + hi) / 2
+        if too_big(mid):
+            hi = mid
+        else:
+            lo = mid
+    return lo
+
+
+@check("bt-games-014")
+def _():
+    pay = [[0, -1, 1], [1, 0, -3], [-1, 3, 0]]  # rock, paper, scissors against the same
+    best = []
+    n = 20
+    for r in range(n + 1):
+        for p in range(n + 1 - r):
+            mix = (r, p, n - r - p)
+            worst = min(sum(mix[i] * pay[i][j] for i in range(3)) for j in range(3))
+            best.append((worst, mix))
+    top = max(best)[0]
+    winners = [m for w, m in best if w == top]
+    assert top == 0 and winners == [(12, 4, 4)]
+    return Fraction(winners[0][2], n)
+
+
+@check("bt-worst-case-010")
+def _():
+    # Backwards over the presses, in any order: q "empty" presses have been placed after this point.
+    @lru_cache(maxsize=None)
+    def best(left, q):
+        if left == 0:
+            return Fraction(0)
+        return max(1 - Fraction(1, 2**q) + best(left - 1, q), best(left - 1, q + 1))
+
+    return best(20, 0)
+
+
+@check("bt-games-015")
+def _():
+    def result(a, b):
+        x, y = (a - 6 if a > b else a), (b - 6 if b > a else b)
+        return (x > y) - (x < y)
+
+    nums = range(1, 41)
+    row = {a: [result(a, b) for b in nums] for a in nums}
+    free = [
+        a
+        for a in nums
+        if not any(row[c] != row[a] and all(x >= y for x, y in zip(row[c], row[a])) for c in nums)
+    ]
+    top = range(29, 41)
+    assert all(sum(result(t, b) for t in top) >= 0 for b in nums), "the even mix never loses on average"
+    for t in top:
+        assert Counter(result(t, b) for b in top) == {1: 5, -1: 5, 0: 2}
+    return min(free)
+
+
+@check("bt-games-016")
+def _():
+    def total(a, b):
+        x, y = (a - 2 if a > b else a), (b - 2 if b > a else b)
+        return Fraction(x) + (6 if x > y else 3 if x == y else 0)
+
+    # Solve the indifference equations on {6, 7, 8} and test every deviation.
+    sup = (6, 7, 8)
+    found = []
+    for a in range(0, 27):
+        for b in range(0, 27 - a):
+            mix = dict(zip(sup, (Fraction(a, 26), Fraction(b, 26), Fraction(26 - a - b, 26))))
+            pay = {m: sum(p * total(m, o) for o, p in mix.items()) for m in range(1, 9)}
+            top = max(pay.values())
+            if all(pay[m] == top for m in sup if mix[m]):
+                found.append((mix, top))
+    full = [(m, t) for m, t in found if all(m.values())]
+    assert len(found) == 1 and len(full) == 1 and full[0][1] == Fraction(123, 13)
+    return full[0][0][7]
+
+
+@check("bt-games-017")
+def _():
+    # The opponent's cut-off that holds the offering player's best reply to the least.
+    def area(f, lo, hi):
+        return (f(lo) + f(hi)) / 2 * (hi - lo)  # f is linear on the piece
+
+    def value(c):
+        plain = lambda x: 2 * x - 1
+        low = lambda x: c - 3 * (1 - c)
+        high = lambda x: c + 3 * (x - c) - 3 * (1 - x)
+        cuts = {Fraction(0), c, Fraction(1)}
+        cross_low = (low(c) + 1) / 2
+        cross_high = (1 + c) / 2
+        cuts |= {x for x in (cross_low,) if 0 < x < c} | {cross_high}
+        pts = sorted(cuts)
+        tot = Fraction(0)
+        for lo, hi in zip(pts, pts[1:]):
+            offer = low if hi <= c else high
+            tot += max(area(offer, lo, hi), area(plain, lo, hi))
+        return tot
+
+    best = min((value(Fraction(k, 900)), Fraction(k, 900)) for k in range(1, 900))
+    assert best[0] == Fraction(1, 9)
+    return best[1]
+
+
+@check("bt-worst-case-011")
+def _():
+    def presses(goal):
+        seen, todo = {(0, 0)}, [(0, 0)]
+        for step in range(1, 60):
+            nxt = []
+            for n, clip in todo:
+                for s in ((n + 1, clip), (n, n), (n + clip, clip)):
+                    if s[0] >= goal:
+                        return step
+                    if s not in seen:
+                        seen.add(s)
+                        nxt.append(s)
+            todo = nxt
+
+    assert presses(972) == 19 and presses(973) == 20
+    return presses(1200)
+
+
+@check("bt-logic-011")
+def _():
+    orders = list(itertools.permutations("LMS"))
+    winners, seen = set(), 0
+    n = 9  # odd multiple of 3, small enough to try every split of the members
+    for cut in itertools.combinations(range(n + 5), 5):
+        ends = (-1, *cut, n + 5)
+        cnt = [ends[i + 1] - ends[i] - 1 for i in range(6)]
+        if any(sum(c for c, o in zip(cnt, orders) if o[pos] == d) != n // 3 for pos in (0, 1) for d in "LMS"):
+            continue
+        seen += 1
+        duel = lambda p, q: p if 2 * sum(c for c, o in zip(cnt, orders) if o.index(p) < o.index(q)) > n else q
+        winners.add(duel(duel("M", "S"), "L"))
+    assert seen == 4 and winners == {"L"}
+    return "a"
+
+
+@check("bt-games-018")
+def _():
+    beats = {"R": "S", "P": "R", "S": "P"}
+    pay = lambda a, b: 6 * ((beats[a] == b) - (beats[b] == a))
+    values = set()
+    for last in "RPS":
+        allowed = [m for m in "RPS" if m != last]
+        values.add(
+            max(
+                min(Fraction(r * pay("R", o) + p * pay("P", o) + (30 - r - p) * pay("S", o), 30) for o in allowed)
+                for r in range(31)
+                for p in range(31 - r)
+            )
+        )
+        # The opponent can hold you to the same amount.
+        values.add(
+            min(
+                max(Fraction(k * pay(m, allowed[0]) + (30 - k) * pay(m, allowed[1]), 30) for m in "RPS")
+                for k in range(31)
+            )
+        )
+    assert len(values) == 1
+    return values.pop()
+
+
+@check("bt-logic-012")
+def _():
+    sols = [
+        (a, b, c)
+        for a, b, c in itertools.permutations(range(1, 41), 3)
+        if (b == a + 3) == (a > b) and (a == c + 7) == (b > a) and (b == 9) == (b > c)
+    ]
+    assert sols == [(8, 9, 1)]
+    return sols[0][0]
+
+
+@check("bt-games-019")
+def _():
+    # First player's guaranteed amount for every betting plan; each card of the second player replies best.
+    def guaranteed(bet):
+        tot = Fraction(0)
+        for mine in range(3):
+            fold = call = Fraction(0)
+            for his in range(3):
+                if his == mine:
+                    continue
+                sign = 1 if his > mine else -1
+                fold += Fraction(1, 6) * (bet[his] * 3 + (1 - bet[his]) * 3 * sign)
+                call += Fraction(1, 6) * (bet[his] * 5 * sign + (1 - bet[his]) * 3 * sign)
+            tot += min(fold, call)
+        return tot
+
+    grid = [Fraction(i, 12) for i in range(13)]
+    res = {(lo, mid, hi): guaranteed((lo, mid, hi)) for lo in grid for mid in grid for hi in grid}
+    top = max(res.values())
+    best = [b for b, v in res.items() if v == top]
+    assert top == Fraction(1, 6)
+    with_plan = [b[0] for b in best if b[1] == 0 and b[2] == 1]
+    assert len(with_plan) == 1
+    return with_plan[0]
+
+
+@check("bt-games-020")
+def _():
+    # Positions in steps of 1/120. Just beside a stall counts as the limit, which is not quite reached.
+    n = 120
+
+    def shares(x, y):
+        """Chances of the first two stalls (at x and y), in units of 1/(4n)."""
+        lo, hi = min(x, y), max(x, y)
+        left, mid, right = 4 * lo, 2 * (hi - lo), 4 * (n - hi)
+        top = max(left, mid, right)
+        if mid == top:
+            a, b = left + (hi - lo), right + (hi - lo)
+        else:
+            outs = []
+            if left == top:
+                outs.append((2 * (hi - lo), right + 2 * (hi - lo)))
+            if right == top:
+                outs.append((left + 2 * (hi - lo), 2 * (hi - lo)))
+            a, b = (Fraction(sum(o[i] for o in outs), len(outs)) for i in (0, 1))
+        return (a, b) if x < y else (b, a)
+
+    def first_gets(x):
+        replies = [shares(x, y) for y in range(n + 1) if y != x]
+        top = max(r[1] for r in replies)
+        return max(r[0] for r in replies if r[1] == top)
+
+    res = {x: first_gets(x) for x in range(1, n // 2 + 1)}
+    top = max(res.values())
+    best = [x for x, v in res.items() if v == top]
+    assert len(best) == 1 and Fraction(top, 4 * n) == Fraction(3, 8), (best, top)
+    return Fraction(best[0], n)
+
+
+@check("bt-numbers-015")
+def _():
+    def final(n, fault):
+        on, stuck = [False] * (n + 1), [False] * (n + 1)
+        for d in range(1, n + 1):
+            for k in range(d, n + 1, d):
+                if not stuck[k]:
+                    on[k] = not on[k]
+            if d == fault:
+                stuck = on[:]
+        return sum(on)
+
+    assert final(200, 0) == 14
+    for m in range(1, 60):
+        assert final(2 * m, m) == m + math.isqrt(m)
+    return final(200, 100)
+
+
+@check("bt-numbers-016")
+def _():
+    totals = set()
+    for a, b, c in itertools.combinations(range(1, 10), 3):
+        rest = [x for x in range(1, 10) if x not in (a, b, c)]
+        for p in itertools.combinations(rest, 2):
+            left = [x for x in rest if x not in p]
+            for q in itertools.combinations(left, 2):
+                r = [x for x in left if x not in q]
+                sides = {a + b + sum(p), b + c + sum(q), a + c + sum(r)}
+                if len(sides) == 1:
+                    totals |= sides
+    assert min(totals) == 17
+    return max(totals)
+
+
+@check("bt-estimation-006")
+def _():
+    # Add up the force along the fall instead of using the potential.
+    R, g, steps = 6.371e6, 9.81, 200_000
+    h = 59 / steps
+    per_kg = g * R * h * sum(1 / (1 + (i + 0.5) * h) ** 2 for i in range(steps))
+    dust = 7e22 * per_kg / (10_000 * 365.25 * 86400)
+    return dust / (1400 * math.pi * R * R)
+
+
+@check("bt-estimation-007")
+def _():
+    rng = random.Random(5)
+
+    def push(row):
+        tiles, out = [v for v in row if v], []
+        while tiles:
+            v = tiles.pop(0)
+            if tiles and tiles[0] == v:
+                v += tiles.pop(0)
+            out.append(v)
+        return out + [0] * (4 - len(out))
+
+    def moved(b, d):
+        g = [list(r) for r in zip(*b)] if d >= 2 else b
+        g = [push(r[::-1])[::-1] if d % 2 else push(r) for r in g]
+        return [list(r) for r in zip(*g)] if d >= 2 else g
+
+    def game():
+        b, moves = [[0] * 4 for _i in range(4)], -2
+        while True:
+            i, j = rng.choice([(i, j) for i in range(4) for j in range(4) if not b[i][j]])
+            b[i][j] = 4 if rng.random() < 0.1 else 2
+            moves += 1
+            if moves < 0:
+                continue
+            legal = [n for n in (moved(b, d) for d in range(4)) if n != b]
+            if not legal:
+                return max(map(max, b)), moves, sum(map(sum, b))
+            b = rng.choice(legal)
+
+    runs = [game() for _i in range(400)]
+    tops = Counter(r[0] for r in runs)
+    assert tops.most_common(1)[0][0] == 128 and max(tops) <= 512, tops
+    assert tops[64] + tops[128] + tops[256] > 0.88 * len(runs), tops
+    assert 105 < sum(r[1] for r in runs) / len(runs) < 133
+    assert 235 < sum(r[2] for r in runs) / len(runs) < 297
+
+
+@check("bt-estimation-008")
+def _():
+    steps = [(a, b) for a in (-2, -1, 1, 2) for b in (-2, -1, 1, 2) if abs(a) != abs(b)]
+    at, size = {(0, 0)}, {}
+    for n in range(1, 11):
+        at = {(x + a, y + b) for x, y in at for a, b in steps}
+        size[n] = len(at)
+    assert size[10] == 741 and all(size[n] == 7 * n * n + 4 * n + 1 for n in range(5, 11))
+    return size[8]

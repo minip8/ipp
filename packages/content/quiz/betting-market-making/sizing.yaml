@@ -281,6 +281,8 @@
   type: short
   difficulty: medium
   tags: [risk-aversion, utility, making-markets]
+  companies:
+    - { company: virtu, round: interview }
   prompt: |
     A contract pays **\$1,000,000 times** the roll of a fair die. Your firm's capital is \$10,000,000.
     How much would you pay for one contract? Would your answer change for a contract paying \$1 times
@@ -317,7 +319,7 @@
     Strong answers separate the two questions (fair value, then how much risk you can take) and say
     what changes with the size of the bet. A bad outcome on a good-value trade is not a mistake;
     sizing it so that the bad outcome hurts too much is.
-  source: { name: "Jane Street, Probability and Markets (making markets exercises)", url: "https://www.janestreet.com/static/pdfs/trading-interview.pdf" }
+  source: { name: "Jane Street, Probability and Markets (making markets exercises); also reported by candidates in Virtu interviews (a million dollars a dot, played once); glassdoor.com, quantvault.org", url: "https://www.janestreet.com/static/pdfs/trading-interview.pdf" }
 
 - id: bmm-sizing-010
   topic: betting-market-making
@@ -405,3 +407,351 @@
     play" miss that repeated multiplicative bets compound at the geometric mean. The fix is not to
     avoid the game but to size it, which is exactly the Kelly criterion.
   source: { name: "Multiplicative coin game (e.g. Peters, The ergodicity problem in economics, 2019)" }
+
+- id: bmm-sizing-012
+  topic: betting-market-making
+  subtopic: Bet sizing, Kelly and risk
+  type: single
+  difficulty: medium
+  tags: [kelly-criterion, odds, expected-value, bankroll]
+  companies:
+    - { company: optiver, round: interview }
+  prompt: |
+    You have \$1,000 and one board of bets in front of you. You may take only **one** of them, and you
+    size it with the full Kelly fraction (the one that maximises the long-run growth of your bankroll).
+    Odds of "$a$ to $b$" mean a profit of $a$ for every $b$ staked. Coins and dice are fair. On which bet
+    do you stake the **most**?
+  choices:
+    - { id: a, text: 'Two dice show a total of 12, at 45 to 1' }
+    - { id: b, text: 'Three coins all land the same way up, at 7 to 2' }
+    - { id: c, text: 'At least two of three coins land heads, at 11 to 10' }
+    - { id: d, text: 'The top card of a shuffled deck is a club, at 13 to 4' }
+  answer: c
+  explanation: |
+    For a bet that wins with probability $p$ at odds of $o$ to 1, the edge per dollar is $p(o + 1) - 1$,
+    and the Kelly fraction is the edge divided by $o$.
+
+    | Bet | $p$ | $o$ | Edge | Kelly | Stake |
+    |---|---|---|---|---|---|
+    | a | 1/36 | 45 | 27.8% | 0.6% | \$6 |
+    | b | 1/4 | 3.5 | 12.5% | 3.6% | \$36 |
+    | c | 1/2 | 1.1 | 5.0% | 4.5% | \$45 |
+    | d | 1/4 | 3.25 | 6.25% | 1.9% | \$19 |
+
+    So the bet with the **smallest** edge gets the largest stake. The usual wrong choice is a, which has by far
+    the largest edge. But it loses 35 times out of 36, and a large stake would be gone long before the
+    first win. Dividing by the odds accounts for that.
+
+    Kelly answers how much to stake, not which bet to prefer. Here b gives the fastest growth, roughly
+    half of edge times Kelly fraction, even though its stake is smaller. In practice many players stake
+    half of these amounts.
+  source: { name: "Reported by candidates in Optiver interviews (boards of bets on coins, dice and cards with a bankroll to size from); quanttracks.com, quantvault.org" }
+
+- id: bmm-sizing-013
+  topic: betting-market-making
+  subtopic: Bet sizing, Kelly and risk
+  type: numeric
+  difficulty: medium
+  tags: [kelly-criterion, bayes, odds, information]
+  companies:
+    - { company: imc, round: interview }
+  prompt: |
+    A bookmaker offers decimal odds of $2.50$ on the underdog (a winning \$1 stake returns \$2.50,
+    the stake included), and these odds are fair given everything that is public. You also receive a tip
+    that says "upset likely". Your source sends this message before 60% of the matches that the underdog
+    wins and before 30% of those that it does not win, whatever the odds. What fraction of your bankroll does the full Kelly
+    rule stake on the underdog?
+  answer: 2/7
+  answerText: |-
+    $\tfrac27 \approx 28.6\%$ of the bankroll
+  hints:
+    - What probability do fair decimal odds of 2.50 stand for?
+    - Update that probability with the tip. How much more likely is the message before an upset?
+    - For a win probability $p$ at a profit of $b$ per unit, Kelly stakes $p - \frac{1 - p}{b}$.
+  followUps:
+    - The source sends the message before 60% of all matches, whatever happens. What do you stake now?
+    - You have four such matches, two of them at the same time. How do you split the bankroll?
+    - The underdog loses. How would you decide whether the bet was a mistake?
+  explanation: |
+    Fair odds of 2.50 mean a probability of $1/2.5 = 0.4$. The odds in favour are $0.4 : 0.6 = 2 : 3$. The
+    message is twice as likely before an upset ($0.6$ against $0.3$), so the odds become $4 : 3$ and the
+    probability $\tfrac47$.
+
+    A winning stake earns $b = 1.5$ per unit, so Kelly stakes
+
+    $$f = \frac47 - \frac{3/7}{1.5} = \frac47 - \frac27 = \frac27.$$
+
+    One usual wrong answer is $0.6 - 0.4/1.5 = \tfrac13$, which reads the 60% as the chance of an upset
+    given the message. It is the chance of the message given an upset. Another is 0, from trusting the
+    bookmaker alone: then there is no edge and no bet.
+
+    In practice you would stake less than $\tfrac27$, because the 60% and the 30% are themselves estimates
+    from a limited record, and overestimating an edge costs more than underestimating it.
+  source: { name: "Reported by candidates in IMC interviews (staking a bankroll on matches with odds and vague hints); prachub.com, quanttracks.com" }
+
+- id: bmm-sizing-014
+  topic: betting-market-making
+  subtopic: Bet sizing, Kelly and risk
+  type: numeric
+  difficulty: easy
+  tags: [kelly-criterion, cards, conditional-probability]
+  companies:
+    - { company: imc, round: interview }
+  prompt: |
+    Eleven cards numbered 1 to 11 are shuffled and turned over one at a time, without being put back.
+    Before each card after the first you may bet any part of your money, at even money, that it will be
+    higher or that it will be lower than the card just shown. The first three cards are 4, 9 and 8. What
+    fraction of your money should you bet on the fourth card to maximise the expected logarithm of your
+    wealth?
+  answer: 1/2
+  answerText: |-
+    $\tfrac12$, on lower
+  hints:
+    - Which cards are still to come, and how many of them are below 8?
+    - For an even-money bet that wins with probability $p$, the best fraction is $2p - 1$.
+  followUps:
+    - What would you bet if you only cared about your average final wealth, and how would that usually end?
+    - After which cards do you bet everything, and after which nothing?
+    - Before the game starts, would you rather play with 11 cards or with 101?
+  explanation: |
+    The unseen cards are 1, 2, 3, 5, 6, 7, 10 and 11. Six are below 8 and two are above, so "lower" wins
+    with probability $p = \tfrac68$. At even money the expected log growth
+    $p\ln(1 + f) + (1 - p)\ln(1 - f)$ is largest at
+
+    $$f = 2p - 1 = \frac{6 - 2}{6 + 2} = \frac12.$$
+
+    The usual wrong answer is $\tfrac25$, from $\frac{7 - 3}{10}$: that counts all seven cards below 8
+    and all three above, and forgets that the 4 and the 9 have gone. Another is to bet
+    everything, which has the highest average but loses all your money one time in four, and you have
+    seven more cards to play.
+
+    The logarithm also makes the plan simple. The best fraction for this card does not depend on your
+    wealth or on what you will do with the later cards, so you can count and bet one card at a time.
+  source: { name: "Reported by candidates in IMC interviews (higher or lower with a small numbered deck and a bankroll); tradermath.org" }
+
+- id: bmm-sizing-015
+  topic: betting-market-making
+  subtopic: Bet sizing, Kelly and risk
+  type: numeric
+  difficulty: hard
+  tags: [gamblers-ruin, bold-play, dynamic-programming]
+  companies:
+    - { company: imc, round: interview }
+  prompt: |
+    You have \$300 and must turn it into \$800; anything less is worth nothing to you. The only bets are
+    independent even-money bets that you win with probability $0.4$. Each time you may stake any whole
+    number of dollars you have, and you may play for as long as you like. What is the greatest possible
+    probability of reaching \$800?
+  answer: 32/125
+  answerText: |-
+    $\tfrac{32}{125} = 0.256$
+  hints:
+    - Every dollar you stake costs you something on average. Do you want to make many bets or few?
+    - Try staking everything, but never more than you need to reach \$800.
+    - From \$600, what happens if you lose the next bet?
+  followUps:
+    - What is the answer if every bet is fair, and does the plan matter? (3/8, for any plan that ends at 0 or 800.)
+    - You win each bet with probability 0.6 instead. How do you stake now, and how close to 1 can you get?
+    - You stake \$100 each time in the original game. What is your chance?
+  explanation: |
+    The bets are against you, so each dollar staked loses on average, and you want to stake as little in total as
+    possible. That means few, large bets: **bold play**, where you stake everything, or just what you need to
+    reach the target if that is less.
+
+    - From 300, stake 300: reach 600 with probability $0.4$.
+    - From 600, stake 200: reach 800 with probability $0.4$, or fall to 400.
+    - From 400, stake 400: reach 800 with probability $0.4$.
+
+    $$0.4 \times (0.4 + 0.6 \times 0.4) = 0.4 \times 0.64 = 0.256.$$
+
+    One usual wrong answer is $0.4 \times 0.4 = 0.16$, which stakes all \$600 and throws away the second
+    chance from 400. Another is $\tfrac38$, the value for fair bets, and an upper limit here. Small bets
+    feel safer but are worse: with \$100 at a time the gambler's ruin formula gives
+    $\frac{1.5^3 - 1}{1.5^8 - 1} \approx 0.096$. With bets in your favour the advice turns round, and
+    small stakes are best.
+  source: { name: "Reported by candidates in IMC interviews (how to stake to multiply a sum or lose it all, for good, fair and bad odds); tradermath.org" }
+
+- id: bmm-sizing-016
+  topic: betting-market-making
+  subtopic: Bet sizing, Kelly and risk
+  type: short
+  difficulty: medium
+  tags: [kelly-criterion, skew, ruin, bankroll]
+  companies:
+    - { company: flow-traders, round: interview }
+  prompt: |
+    You have \$1,000 and may play up to 200 rounds of a game. Each round wins with probability 1%,
+    independently, and a win pays 150 to 1 (a profit of \$150 per \$1 staked); otherwise you lose the
+    stake. You choose the stake before every round. How much do you stake, how do you keep the risk under
+    control, and what do you ask about whoever pays the prizes?
+  reference: |
+    **Edge.** Per dollar staked: $0.01 \times 151 - 1 = +0.51$. That is a very good bet on average, but
+    the whole edge comes from a rare event.
+
+    **Size.** The Kelly fraction is $p - \frac{1 - p}{b} = 0.01 - \frac{0.99}{150} = 0.0034$, or about
+    **\$3.40** of the first \$1,000. Restake that fraction of what you have as it changes, and go lower if
+    the 1% is an estimate.
+
+    **Why not more.** Staking \$10 a round looks small, but the chance of no win in the first 100 rounds
+    is $0.99^{100} \approx 37\%$, and then the money is gone. At 0.34% a round, 200 rounds without a win
+    (probability 13%) still leave about half of it.
+
+    **Limits.** Stake a fraction rather than a fixed amount, so that you cannot go broke. Decide the
+    largest drawdown you accept before you start, and expect long losing runs. They are not evidence
+    against the game until they are much longer than 100 rounds.
+
+    **The payer.** The edge is worth only what can be paid. If the prize is capped at 99 times your stake,
+    the edge is zero. Ask for their capital and keep the stake small enough for the full prize to be paid.
+  keyPoints:
+    - Computes the edge, 51 cents per dollar staked, and sees that it comes only from rare wins
+    - Sizes by Kelly or a fraction of it, about 0.34% of the bankroll, not by the size of the edge
+    - Gives the chance of a long losing run, such as 37% for no win in 100 rounds, to show that 1% a round is too much
+    - Stakes a fraction of current wealth, or sets a drawdown limit, so that the game can be survived
+    - Asks whether the payer can pay, and sees that a cap on the prize removes the edge
+  hints:
+    - What does one dollar staked earn on average?
+    - How likely are 100 rounds without a win? What is left of your money by then?
+    - Which formula links the edge, the odds and the stake?
+  followUps:
+    - At what fraction of wealth does your long-run growth fall back to zero? (At a little over twice Kelly here.)
+    - After 150 rounds without a win, how sure are you that the chance is really 1%?
+    - Ten such games run side by side and are independent. How does your total stake change?
+  explanation: |
+    Questions of this kind separate expected value from the stake. A risk-neutral player would put the
+    whole \$1,000 on the first round: the average outcome is \$1,510, and 99 times out of 100 the player
+    is broke.
+
+    Kelly divides the edge by the odds, $0.51/150$, so for the same edge a long shot gets a far
+    smaller stake than an even-money bet, where the same 51% edge would justify staking about half of your money.
+
+    The second part of the answer is about the counterparty. In the St Petersburg game the infinite
+    average exists only if the bank can pay any sum. Here too, a payer with \$1,000 cannot honour
+    150 times a \$10 stake. Your real odds would be 100 to 1, and the edge falls from 51 cents per dollar
+    to 1 cent.
+  source: { name: "Reported by candidates in Flow Traders interviews (sizing a game whose positive edge comes from rare large wins); glassdoor.co.uk" }
+
+- id: bmm-sizing-017
+  topic: betting-market-making
+  subtopic: Bet sizing, Kelly and risk
+  type: numeric
+  difficulty: hard
+  tags: [dynamic-programming, expected-value, optionality]
+  companies:
+    - { company: sig, round: interview }
+  prompt: |
+    A casino adds a \$120 bonus to your \$120 deposit, so you start with a balance of \$240. The only
+    game is a fair coin: if you call it right you win \$3 for every \$4 staked, otherwise you lose the
+    stake. Every stake is a multiple of \$20, up to your balance. You may withdraw the whole balance once your stakes add up to at
+    least \$480, and not before. If your
+    balance falls below \$20 you are finished: you get nothing and owe nothing. Playing to maximise
+    the average, how much do you withdraw on average, in dollars?
+  answer: 195
+  unit: dollars
+  hints:
+    - What does each dollar staked cost you on average?
+    - Is there a way to stake less than \$480 in total?
+    - What happens to the rest of the requirement if you lose your whole balance?
+  followUps:
+    - How much do you withdraw on average with stakes so small that you practically never go broke? (About \$180.)
+    - What is the chance of walking away with nothing under the best plan, and would you still choose it?
+    - How high must the requirement be before the bonus is worthless to you?
+  explanation: |
+    A dollar staked returns $\tfrac12 \times 1.75 = 0.875$ on average, so each one costs 12.5 cents. The
+    average result is therefore $240 - 0.125 \times E[\text{total staked}]$, and you want to stake as little as possible.
+
+    The requirement ends early if you go broke. So stake the whole \$240 at once:
+
+    - Lose (one half): you have nothing, after staking only 240.
+    - Win (one half): you have \$420 and must stake another 240. That costs \$30 on average and cannot
+      break you, so you end with \$390 on average.
+
+    The average is $\tfrac12 \times 390 = 195$, from an average total stake of 360. That is \$75 more than you paid in.
+
+    The usual answer is $240 - 0.125 \times 480 = 180$, from many small bets "to be safe". It is safer, but
+    always pays the full cost. Going broke is bad luck, yet it also cancels the rest of an obligation
+    with a negative value. The casino has given you an option, and large stakes use it.
+  source: { name: "Reported by candidates in SIG interviews (clearing a casino bonus with a staking requirement on an unfavourable coin); quantblueprint.com" }
+
+- id: bmm-sizing-018
+  topic: betting-market-making
+  subtopic: Bet sizing, Kelly and risk
+  type: numeric
+  difficulty: hard
+  tags: [cards, minimax, hedging, backward-induction]
+  companies:
+    - { company: da-vinci, round: interview }
+  prompt: |
+    A shuffled deck of 3 red and 3 black cards is turned over one card at a time. Before each card you
+    may stake any part of your current money, at even odds, that it is **red**. You may not bet on
+    black, and you may always stake nothing. You start with \$63 and see every card as it is turned.
+    Stakes need not be whole dollars.
+
+    What is the largest final wealth, in dollars, that you can **guarantee** whatever the order of the
+    cards?
+  answer: 96
+  unit: dollars
+  hints:
+    - Work backwards. What can you guarantee when only red cards are left, and when only black cards are?
+    - With one red and one black left, choose the stake that leaves you equally well off whichever comes next.
+    - Write the guaranteed multiple for each pair of counts. Its reciprocal follows a very simple rule.
+  followUps:
+    - Now you may bet on either colour. What can you guarantee? (The multiple is $2^6/\binom{6}{3} = 3.2$, so \$201.60.)
+    - What is your first stake? (\$15, which makes 78 after a red and 48 after a black.)
+    - How would you play if you wanted the largest expected wealth instead, and what would you risk?
+  explanation: |
+    Let $V(r,b)$ be the multiple you can guarantee with $r$ red and $b$ black left. Only red left means
+    doubling each time, $V(r,0) = 2^r$; only black left means no bet, $V(0,b) = 1$.
+
+    Otherwise, staking a fraction $x$ leaves $(1+x)V(r-1,b)$ after a red and $(1-x)V(r,b-1)$ after a
+    black. The worse of the two is largest when they are equal, which gives
+
+    $$\frac{1}{V(r,b)} = \frac12\left(\frac{1}{V(r-1,b)} + \frac{1}{V(r,b-1)}\right).$$
+
+    So the reciprocals are plain averages: $1/V(1,1) = 3/4$, $1/V(2,1) = 1/2$, $1/V(1,2) = 7/8$,
+    $1/V(2,2) = 11/16$, $1/V(3,1) = 5/16$, $1/V(1,3) = 15/16$, then $1/V(3,2) = 1/2$ and
+    $1/V(2,3) = 13/16$. Finally $1/V(3,3) = 21/32$, and $63 \times 32/21 = 96$.
+
+    A common wrong answer is \$63: wait for the blacks to run out, and if a red comes last you have
+    gained, but if the last card is black you have not. Betting a little before then protects you in
+    exactly the orders where waiting earns nothing.
+  source: { name: "Reported by candidates in Da Vinci interviews (betting on the colour of cards from a small known deck, guaranteed wealth); glassdoor.com" }
+
+- id: bmm-sizing-019
+  topic: betting-market-making
+  subtopic: Bet sizing, Kelly and risk
+  type: numeric
+  difficulty: hard
+  tags: [dynamic-programming, card-betting, risk-neutral]
+  prompt: |
+    A shuffled deck of 4 red and 4 black cards is turned over one card at a time. Before each card you may
+    stake any part of your current money, at even odds, that the card is **red**. You may not bet on black,
+    and you may always stake nothing. You start with \$70 and have seen every card turned so far.
+
+    You want the largest possible **expected** final wealth and do not care about risk. What is it, in
+    dollars?
+  answer: 163
+  unit: dollars
+  hints:
+    - Expected wealth is linear in the stake. What does that say about the best size of a bet?
+    - At what moment is a bet on red completely safe?
+    - If you wait until the black cards are gone, you double once for each red card still to come.
+  followUps:
+    - Now you may bet on either colour. What final wealth can you guarantee? ($70 \cdot 2^8 / \binom{8}{4} = 256$ dollars, whatever the order of the cards.)
+    - With an ordinary deck of 26 and 26, what is the multiple for red only? (About 5.04, against 9.08 with both colours.)
+    - How would your play change if you maximised expected log wealth?
+  explanation: |
+    Expected wealth is linear in each stake, so staking nothing or everything is always best. Backward
+    induction over (reds left, blacks left) shows that while a black card remains, staking nothing is never
+    worse. Once the blacks are gone every card is red, so you stake everything and double each time.
+
+    So the multiple is $2^K$, where $K$ is the number of reds after the last black. Of the $\binom84 = 70$
+    orders, $\binom{7-k}{3}$ have $K = k$: that is 35, 20, 10, 4 and 1 for $k = 0, \ldots, 4$. Hence
+
+    $$70 \cdot \frac{35 + 2 \cdot 20 + 4 \cdot 10 + 8 \cdot 4 + 16 \cdot 1}{70} = 163.$$
+
+    A common mistake is to stake everything as soon as red is the likelier colour. That bet has a positive
+    expectation, but it risks the money you could double for certain at the end of the deck. Another is to
+    quote 256, which needs bets on both colours.
+  companies:
+    - { company: de-shaw, round: interview }
+  source: { name: "Reported by candidates in D. E. Shaw interviews (betting only on red through a known deck); quantvault.org" }

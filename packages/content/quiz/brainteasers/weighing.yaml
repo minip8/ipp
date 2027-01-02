@@ -143,6 +143,8 @@
   type: numeric
   difficulty: medium
   tags: [poisoned-wine, information, base-3]
+  companies:
+    - { company: nvidia, round: interview }
   prompt: |
     One of 1,000 bottles of wine is poisoned. Anyone who drinks even a drop of the poisoned wine dies
     within 24 hours, and you only see who has died at the end of each 24-hour period; the poison has
@@ -174,7 +176,7 @@
 
     The common wrong answer is 10, the one-round answer, which ignores that a second round turns each
     taster into a three-way signal.
-  source: { name: "Poisoned wine puzzle (widely asked; e.g. tradinginterview.com, techinterview.org)", url: "https://www.tradinginterview.com/trading-brain-teasers/" }
+  source: { name: "Poisoned wine puzzle (widely asked; e.g. tradinginterview.com, techinterview.org); also reported by candidates in NVIDIA interviews (one poisoned bottle in 1,000, with one or two rounds of tests); jointaro.com", url: "https://www.tradinginterview.com/trading-brain-teasers/" }
 
 - id: bt-weighing-005
   topic: brainteasers
@@ -286,3 +288,54 @@
     A common wrong answer starts the clock late (for example "wait until minute 7, then measure 2
     more"), which does not measure 9 minutes from the start, or assumes a glass can be read halfway.
   source: { name: "Hourglass puzzle (classic)" }
+
+- id: bt-weighing-008
+  topic: brainteasers
+  subtopic: Weighing and measuring
+  type: short
+  difficulty: medium
+  tags: [group-testing, parallel, identifiability]
+  prompt: |
+    A rack holds $N \ge 3$ servers, each either good or bad for the whole exercise. A test runs on any
+    group of **two or more** servers and passes exactly when every server in the group is good. Tests in
+    the same round run at the same time, so they cannot share a server.
+
+    1. You know nothing about which servers are bad. For which numbers of good servers can some
+       sequence of tests reveal the state of every server, and for which is it impossible?
+    2. There are 64 servers and you know that exactly one is bad. What is the smallest number of rounds
+       that guarantees you find it? You may use as many tests as you like.
+  reference: |
+    1. It is possible exactly when **at least two** servers are good. Testing the pairs eventually finds a
+       pair that passes; each member is then a proven good server, and testing it with any other server
+       reveals that server. If one server or none is good, every possible test contains a bad server and
+       fails. "Only server 1 is good", "only server 2 is good" and "none is good" all give the same
+       results, so no amount of testing separates them.
+
+    2. **Two rounds.** Round 1: split the 64 servers into 32 pairs. Exactly one pair fails, and the other
+       62 servers are proven good. Round 2: test one member of the failing pair with a proven good
+       server. If it fails, that server is bad; if it passes, the other one is. One round is not enough:
+       the groups do not overlap and each has at least two members, so the members of the failing group
+       cannot be told apart.
+  keyPoints:
+    - With at least two good servers, a passing pair gives a proven good reference that settles every other server
+    - With at most one good server every test fails, so the cases cannot be told apart
+    - Two rounds are enough for one bad server among 64, using 32 pairs and then one test with a known good server
+    - One round cannot be enough because the members of a failing group look the same
+  hints:
+    - What does a test that passes tell you, compared with one that fails?
+    - When would every test you could possibly run fail?
+    - In part 2, every server that passes in round 1 can be used as a reference in round 2.
+  followUps:
+    - Tests now cost money and time does not matter. With one bad server among 64, how many tests are needed? (6, by halving the suspects each time. 5 tests have only 32 possible sets of results.)
+    - You are given one server that is known to be good and there are $b$ bad ones among $N$. Describe a method that uses about $b \log_2(N/b)$ tests. Why is it slow in rounds, and how do you fix that?
+  explanation: |
+    A pass is worth far more than a failure: it certifies every member of the group, while a failure only
+    says that at least one member is bad. So the first aim is a proven good server, and the second is as
+    many of them as possible, because one reference can only be in one test per round.
+
+    The usual slip in part 1 is to say it always works by testing every pair, which forgets that the
+    results are only useful if some pair passes. The usual answer to part 2 is 6 rounds of halving. That
+    minimises the number of tests, but it leaves most of the rack idle in every round.
+  companies:
+    - { company: xai, round: interview }
+  source: { name: "Reported by candidates in xAI interviews (finding faulty machines with group tests); prachub.com" }

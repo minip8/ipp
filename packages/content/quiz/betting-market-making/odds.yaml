@@ -311,3 +311,129 @@
     multiplying, which is close but misses why it works. The correlated-legs point is what a trading
     interviewer pushes on, since it is the same as pricing a basket from its pieces.
   source: { name: "Accumulator bets and compounding margin (common betting example)" }
+
+- id: bmm-odds-010
+  topic: betting-market-making
+  subtopic: Odds, margins and arbitrage
+  type: numeric
+  difficulty: medium
+  tags: [etf, arbitrage, order-book, hedging]
+  companies:
+    - { company: flow-traders, round: interview }
+  prompt: |
+    One ETF share can be created from, or exchanged for, exactly 2 shares of A, 3 of B and 5 of C, at no
+    cost. These are all the quotes there are (prices in dollars, number of shares in brackets):
+
+    | | Bid | Offer |
+    |---|---|---|
+    | ETF | 90.80 (300) | 91.00 (300) |
+    | A | 20.00 (600) | 20.10 (500) |
+    | B | 10.00 (900) | 10.05 (1,200) |
+    | C | 4.00 (2,500) | 4.02 (2,000) |
+
+    There are no fees. What is the largest riskless profit you can make, in dollars?
+  answer: 87.5
+  unit: dollars
+  hints:
+    - What does it cost to buy the shares behind one ETF share? What do you get for selling them?
+    - Compare those two prices with the bid and the offer of the ETF.
+    - How many ETF shares can each of the four quotes support?
+  followUps:
+    - You have done the trade but not yet exchanged anything. The fund now replaces one share of C per ETF share by cash. What do you trade to be hedged again? (Sell 250 C.)
+    - A costs you \$0.01 a share in fees. Is the trade still worth doing?
+    - Only part of your order in B is filled. What are you exposed to, and what do you do?
+  explanation: |
+    Buying the basket costs $2 \times 20.10 + 3 \times 10.05 + 5 \times 4.02 = 40.20 + 30.15 + 20.10 = 90.45$.
+    The ETF can be sold at 90.80, so each unit earns \$0.35. The other direction fails: the basket sells
+    for $40 + 30 + 20 = 90$, while the ETF costs 91.
+
+    The size is set by the thinnest leg:
+
+    - ETF bid: 300
+    - A: $500 / 2 = 250$
+    - B: $1{,}200 / 3 = 400$
+    - C: $2{,}000 / 5 = 400$
+
+    So you sell 250 ETF shares, buy 500 A, 750 B and 1,250 C, and earn $250 \times 0.35 = 87.50$.
+
+    The usual wrong answer is \$105, from the 300 ETF shares that are bid for, which needs 600 A when
+    only 500 are offered. Another is to compare middle prices: 90.90 for the ETF against 90.225 for the
+    basket suggests \$0.675 a unit, but you buy at offers and sell at bids.
+  source: { name: "Reported by candidates in Flow Traders interviews (a three-stock ETF priced against its basket, the size of the trade, then a change to re-hedge); glassdoor.co.in, glassdoor.com.au" }
+
+- id: bmm-odds-011
+  topic: betting-market-making
+  subtopic: Odds, margins and arbitrage
+  type: numeric
+  difficulty: easy
+  tags: [pot-odds, break-even, raise]
+  prompt: |
+    You and a rival have each put \$30 on a game, winner takes all. Halfway through, your rival offers to raise
+    each side's stake to **\$75 in total**. If you refuse, the game ends and you lose your \$30. If you accept, each of
+    you adds \$45, the game is played to the end, and the stakes cannot be raised again. There are no draws.
+
+    You are risk-neutral. What is the smallest probability of winning with which you should accept?
+  answer: 3/10
+  hints:
+    - What is your result if you refuse? It is not zero.
+    - Compare the whole result if you accept, win or lose, with that loss.
+  followUps:
+    - What is the answer if the offer is to double the stake? ($\tfrac14$, whatever the stake is.)
+    - Now each double passes to the player who accepts it the sole right to double again, and the win probability moves in small continuous steps as the game goes on. Does your minimum go up or down? (Down, to $\tfrac15$. Holding the right to double next is worth something to you.)
+    - Your rival chose the moment to make the offer. Should that change your estimate of your own chances?
+  explanation: |
+    Refusing gives $-30$. Accepting with winning probability $p$ gives $75p - 75(1 - p) = 75(2p - 1)$. Accept when
+
+    $$75(2p - 1) \ge -30 \quad\Longleftrightarrow\quad p \ge \tfrac{3}{10}.$$
+
+    The same thing as pot odds: accepting puts 45 more at risk to win back your own 30 and your rival's 75, so you
+    need $45 / (45 + 105) = \tfrac{3}{10}$.
+
+    The usual mistake is to answer $\tfrac12$, as if refusing cost nothing. Accepting with a 40% chance loses \$15 on
+    average, which is still \$15 better than giving up \$30. The opposite mistake is to call the \$30 a sunk cost and
+    leave it out. It is not sunk, since you can still win it back by accepting.
+  companies:
+    - { company: sig, round: interview }
+  source: { name: "Reported by candidates in SIG interviews (accept or refuse a raised stake); quantblueprint.com, moontowermeta.com" }
+
+- id: bmm-odds-012
+  topic: betting-market-making
+  subtopic: Odds, margins and arbitrage
+  type: numeric
+  difficulty: medium
+  tags: [replication, backward-induction, hedging]
+  companies:
+    - { company: jane-street, round: interview }
+  prompt: |
+    Two teams play a best-of-five series (the first to win three games takes it). You have promised a client a
+    bet on the whole series: if the Reds win it you pay the client \$800, and if they lose it the client pays
+    you \$800.
+
+    You want to hedge this exactly. The only bets available are on single games, at even money, in any size, placed
+    just before each game. How many dollars should you bet on the Reds in **game one**, so that by betting the
+    right amounts afterwards you finish level whatever happens?
+  answer: 300
+  unit: dollars
+  hints:
+    - The hedge must be worth $+800$ whenever the Reds win the series and $-800$ whenever they lose it.
+    - What must your hedge account hold at two games all, just before the last game?
+    - At each score the account must hold the average of what it needs at the two next scores. The bet is half the gap.
+  followUps:
+    - The Reds lose game one. How much do you bet on game two? (\$300 again, because the account must move from $-300$ to 0 or to $-600$.)
+    - You think the Reds win each game with probability 60%. Does the size of the hedge change?
+    - What does this have in common with delta hedging an option that pays a fixed amount?
+  explanation: |
+    Let $H(r, b)$ be what the hedge account must hold at score $r$ to $b$. It ends at $+800$ if the Reds reach 3
+    and at $-800$ if the others do. An even-money bet of $s$ moves the account up or down by $s$, so
+
+    $$H(r,b) = \tfrac12\big(H(r+1,b) + H(r,b+1)\big), \qquad s = \tfrac12\big(H(r+1,b) - H(r,b+1)\big).$$
+
+    Level scores need 0. Then $H(2,1) = \tfrac12(800 + 0) = 400$, $H(2,0) = \tfrac12(800 + 400) = 600$ and
+    $H(1,0) = \tfrac12(600 + 0) = 300$. By symmetry $H(0,1) = -300$, so the first bet is \$300.
+
+    Shortcut: game one matters only if the other four split 2 to 2, which has probability
+    $\binom42/2^4 = \tfrac38$ at even prices, and $\tfrac38 \cdot 800 = 300$.
+
+    Betting \$800 on game one is wrong because one game does not decide the series. Betting $\tfrac{800}{3}$ or
+    $\tfrac{800}{5}$ per game also fails: the right size depends on the score.
+  source: { name: "Reported by candidates in Jane Street interviews (hedge a series bet with single games); quantblueprint.com" }

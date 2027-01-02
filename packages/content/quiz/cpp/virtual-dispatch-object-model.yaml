@@ -332,6 +332,9 @@
   difficulty: medium
   type: single
   tags: [vtable, virtual-functions, implementation]
+  companies:
+    - { company: spacex, round: interview }
+    - { company: hrt, round: interview }
   prompt: |
     In the typical implementation (Itanium C++ ABI as used by GCC/Clang, and MSVC similarly), how does a
     virtual call `p->f()` work?
@@ -348,6 +351,7 @@
     The bigger cost in practice is usually that indirect calls can't be inlined, plus possible
     indirect-branch mispredictions. Objects storing per-function pointers (b) would waste memory, and
     name lookup (c) happens only at compile time.
+  source: { name: "Reported by candidates in SpaceX and Hudson River Trading interviews (how a vtable works); Taro, Glassdoor" }
 
 - id: cpp-virtual-012
   topic: cpp

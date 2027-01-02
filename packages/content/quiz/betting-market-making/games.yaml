@@ -269,3 +269,206 @@
     you sell. Choice c "averages down" without any edge (buying at fair value earns nothing). Choice d
     is hoping, not trading: fair value is 10 now, so holding is worth 10 per contract, less than 11.
   source: { name: "Sunk cost in position management (common interview follow-up)" }
+
+- id: bmm-games-009
+  topic: betting-market-making
+  subtopic: Trading games
+  type: short
+  difficulty: hard
+  tags: [cards, making-markets, hedging, expected-value]
+  companies:
+    - { company: jane-street, round: interview }
+  prompt: |
+    A deck has 32 cards: the numbers 1 to 8 in each of four suits. Five cards are dealt face down, and a
+    contract pays their sum in dollars. Three have been turned over: 8, 7 and 7. You are long one
+    contract. Before the fourth is turned I offer you a side bet at even money on that card: low (1 to 4)
+    or high (5 to 8), whichever you like, for any stake. What is the contract's fair value now? Do you
+    take the side bet, on which side, and about how much would you stake?
+  reference: |
+    **Fair value.** The whole deck adds up to $4 \times 36 = 144$. The three cards add up to 22, so the 29
+    unseen cards add up to 122, an average of about 4.21. Fair value is
+
+    $$22 + 2 \times \frac{122}{29} \approx 30.41.$$
+
+    **The side bet.** All 16 low cards are still unseen, but only 13 of the 16 high ones. So low wins with
+    probability $16/29 \approx 55\%$, and a \$1 bet on low is worth $(16 - 13)/29 \approx 10$ cents. At the
+    start it was a fair bet; the cards already shown have tilted it.
+
+    **The position.** You are long the sum, so a low card hurts you. The bet on low pays exactly then. It
+    has a positive expected value and also reduces your risk, so take **low**.
+
+    **Size.** The unseen low cards average 2.5 and the unseen high ones $82/13 \approx 6.31$. A high card
+    instead of a low one raises the contract's fair value by about $3.81 \times 27/28 \approx 3.67$ (the
+    fifth card's average moves slightly the other way). A stake of $b$ on low makes a difference of $2b$,
+    so about **\$1.80** cancels most of the risk of the next card. Because the bet itself has an edge, a
+    larger stake can be right if your risk limit allows it.
+  keyPoints:
+    - Fair value about 30.4, from the sum and number of the unseen cards
+    - Low wins with probability 16/29, so the even-money bet on low is worth about 10 cents per dollar
+    - Sees that the bet was fair at the start and is mispriced only because high cards have gone
+    - Chooses low because it has an edge and also offsets the long position
+    - Gives a stake of the right order (about 2 dollars to hedge one contract) with a reason, and would go above it only for the edge
+  hints:
+    - What is the sum of all the cards you have not seen, and how many are there?
+    - Was the side bet fair before any card was turned? Is it fair now?
+    - In which case do you lose money on the contract, and which side of the bet pays then?
+  followUps:
+    - You are short one contract instead. Do you still bet on low?
+    - I offer even money on the colour of the next card instead. What do you need to know?
+    - Somebody bids 31 for your contract. Do you sell, or keep it and hedge?
+  explanation: |
+    Each card that is turned does two things: it changes the sum, and it changes the deck. Most
+    candidates update the first and forget the second. They then add $2 \times 4.5$ for the two hidden
+    cards and get 31, and they treat the side bet as fair.
+
+    The bet on low is the good case, where the edge and the hedge point the same way. If you were short
+    the sum, a low card would help you and the bet on low would add to your risk. You would still like
+    the 10 cents per dollar, but you would stake less. Saying which case you are in, before giving a
+    number, is most of the answer.
+
+    Betting high "because the deck has been hot" gets both parts wrong: it has a negative expected value
+    and it doubles up on the position you already hold.
+  source: { name: "Reported by candidates in Jane Street interviews (a market on a sum of cards with even-money side bets between trades); glassdoor.es" }
+
+- id: bmm-games-010
+  topic: betting-market-making
+  subtopic: Trading games
+  type: short
+  difficulty: hard
+  tags: [estimation, standard-error, position, market-making]
+  companies:
+    - { company: sig, round: interview }
+  prompt: |
+    A contract has a fixed but hidden value $F$. In each of five rounds I show a bid and an offer: the
+    middle of the two is $F$ plus fresh noise, which is normal with mean 0 and an unknown variance, and
+    the offer is always 3 above the bid. Each round you may buy one at the offer, sell one at the bid, or
+    pass. At the end, every contract settles at $F$. The five middles are 102, 98, 101, 97 and 102.
+    Describe a sensible rule, say what it does in each round, then estimate $F$, the variance of the
+    noise and your profit, and say how sure you are of the profit.
+  reference: |
+    **Rule.** Each middle is an unbiased observation of $F$, so estimate $F$ by the average of the middles
+    seen before this round. Buy if the offer is below it, sell if the bid is above it, otherwise
+    pass. Round 1 gives no basis for a trade, so watch.
+
+    | Round | Bid / offer | Average so far | Action |
+    |---|---|---|---|
+    | 1 | 100.5 / 103.5 | none | pass |
+    | 2 | 96.5 / 99.5 | 102 | buy at 99.5 |
+    | 3 | 99.5 / 102.5 | 100 | pass |
+    | 4 | 95.5 / 98.5 | 100.33 | buy at 98.5 |
+    | 5 | 100.5 / 103.5 | 99.5 | sell at 100.5 |
+
+    **Estimates.** $\hat F = 500/5 = 100$. The squared deviations are 4, 4, 1, 9 and 4, a total of 22, so
+    the variance estimate is $22/4 = 5.5$ (dividing by $n - 1$) and the noise has a standard deviation of
+    about 2.3. The standard error of $\hat F$ is $2.35/\sqrt5 \approx 1.05$.
+
+    **Profit.** Marked at 100: $0.5 + 1.5 + 0.5 = 2.5$. You are long one, so your profit moves one for one
+    with $F$: about **2.5, give or take 1**. The bought-and-sold pair has locked in its part whatever $F$ is.
+  keyPoints:
+    - Treats each middle as an unbiased observation and averages them
+    - Gives a rule that compares the offer and the bid with the estimate, and passes in round 1
+    - Applies its own rule correctly in every round; the plain average rule buys at 99.5 and 98.5, sells at 100.5 and ends long one
+    - Estimates F as 100 and the noise variance as 5.5 with n minus 1
+    - Marks its own trades at the estimate (about 2.5 for the plain average rule), and ties its uncertainty to the net position and the standard error of about 1
+  hints:
+    - What does the middle of one quote tell you about $F$? What do five of them tell you?
+    - When is the offer cheap? Cheap compared with what?
+    - Write the profit as cash plus position times $F$. How uncertain is $F$?
+  followUps:
+    - How would you be more careful in round 2, when your average rests on one observation?
+    - You end long three instead of one. How sure are you of your profit now?
+    - Would you rather know the noise variance before you start? Which decisions would change?
+  explanation: |
+    The game is an estimation problem with a cost: the half-width of 1.5 is what you pay to act on your
+    estimate. Averaging the middles gives the best simple estimate, and its error falls like
+    $1/\sqrt n$, so late trades are better founded than early ones.
+
+    Two mistakes are common. The first is to react to the last quote ("it went down, so sell"). The
+    noise is fresh each round, so a low quote is a chance to buy, not a trend. The second is to quote
+    the profit as a single number. Cash is $100.5 - 99.5 - 98.5 = -97.5$ and the position is one contract,
+    so the profit is $F - 97.5$. If $F$ is really 98, you have made 0.5, not 2.5. With a flat position
+    the profit would not depend on $F$ at all.
+  source: { name: "Reported by candidates in SIG interviews (several rounds of quotes around a hidden price, then estimates of the price, the variance and the profit); prachub.com" }
+
+- id: bmm-games-011
+  topic: betting-market-making
+  subtopic: Trading games
+  type: numeric
+  difficulty: hard
+  tags: [cards, value-of-information, expected-value, making-markets]
+  companies:
+    - { company: optiver, round: interview }
+  prompt: |
+    Nine cards are dealt from a shuffled 52-card deck (ace is 1, jack 11, queen 12, king 13), and a
+    contract pays their sum in dollars. You hold a queen, and a 3, a 9, an ace and a 10 lie face up. The
+    other four cards are hidden, and nobody else's trades tell you anything about them. A dealer quotes
+    **61 bid, 65 offered**, and you may trade one contract or none. Before you decide, you may pay to look
+    at **one** of the hidden cards. What is that look worth to you, in dollars, if you are risk-neutral?
+    An answer within 2 cents is accepted.
+  answer: 1421/1081
+  answerText: |-
+    $\tfrac{1421}{1081} \approx 1.31$ dollars
+  tolerance: { abs: 0.02 }
+  unit: dollars
+  hints:
+    - What is fair value now, and would you trade without looking?
+    - If the card you look at is $x$, what is the new fair value? Remember that the other three come from a changed deck.
+    - For which $x$ would you buy, and for which would you sell? Average the profit over all 47 unseen cards.
+  followUps:
+    - Would a look at a second card be worth as much as the first?
+    - The dealer's quote is 62 at 64 instead. Does the look become more or less valuable?
+    - One of the hidden cards belongs to a player who has just lifted the 65 offer. What does that tell you?
+  explanation: |
+    The five known cards add up to 35. The deck adds up to 364, so the 47 unseen cards add up to 329,
+    exactly 7 each. Fair value is $35 + 4 \times 7 = 63$, inside the quote, so without a look you do not
+    trade and make 0.
+
+    After seeing $x$, fair value is $35 + x + 3 \cdot \frac{329 - x}{46} = 63 + \frac{43}{46}(x - 7)$. It is
+    above 65 for $x \ge 10$ and below 61 for $x \le 4$. The unseen cards include three each of 1, 3, 9, 10
+    and 12 and four of every other rank. Averaging the gain over all 47:
+
+    $$\underbrace{\tfrac{732}{1081}}_{\text{buy}} + \underbrace{\tfrac{689}{1081}}_{\text{sell}} = \tfrac{1421}{1081} \approx 1.31.$$
+
+    The usual wrong answer is 0, because a look does not move fair value on average. Its worth comes from
+    the decision that it lets you change. Another mistake is to count the value of only one side: you can
+    sell on a low card as well as buy on a high one.
+  source: { name: "Reported by candidates in Optiver interviews (trading a nine-card total against computer players, and what a look at one more card is worth); quanttracks.com, prachub.com" }
+
+- id: bmm-games-012
+  topic: betting-market-making
+  subtopic: Trading games
+  type: numeric
+  difficulty: medium
+  tags: [dice, game-theory, expected-value]
+  companies:
+    - { company: jane-street, round: interview }
+  prompt: |
+    You and a rival each name a different whole number from 1 to 12. You name yours first and the rival hears
+    it. Then a fair **twelve-sided** die is rolled, and whoever is closer to the roll is paid **the number
+    rolled**, in dollars. If you are equally close, the payment is split equally.
+
+    The rival will choose the number that maximises their own expected payment. Which number should you name?
+  answer: 9
+  hints:
+    - Once you have named a number, which two replies should the rival consider?
+    - A rival just above you wins every roll above your number. What is that worth?
+    - Compare the sum of the faces up to $a$ with the sum of the faces above $a$.
+  followUps:
+    - Would you rather go first or second? (First, \$3.50 against \$3.00 on average.)
+    - What changes if the winner is paid a fixed \$10 instead? (The centre matters again, so name 6 or 7, and the two players are level.)
+    - On a 20-sided die with the same rules, is it better to go first or second?
+  explanation: |
+    The rival's best reply sits right next to you, on one side or the other. If you name $a$, a rival on
+    $a + 1$ collects every face above $a$, and a rival on $a - 1$ collects every face below $a$.
+
+    The faces add up to 78, so you want both sides to be worth as little as possible to the rival:
+
+    - Name 9: the rival gets $1 + \cdots + 8 = 36$ below or $10 + 11 + 12 = 33$ above. They take 36, and you keep 42.
+    - Name 8: the rival takes $9 + 10 + 11 + 12 = 42$, and you keep 36.
+    - Name 10: the rival takes $1 + \cdots + 9 = 45$, and you keep 33.
+
+    So name 9, worth $\frac{42}{12} = 3.5$ dollars to you.
+
+    The usual answer is 6 or 7, the middle of the die. That maximises the chance of winning, but the high rolls
+    pay more, so the balance point is where the *money* splits in half, not the probability.
+  source: { name: "Reported by candidates in Jane Street interviews (closest guess is paid the roll); quantblueprint.com" }

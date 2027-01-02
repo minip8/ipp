@@ -191,6 +191,8 @@
   type: numeric
   difficulty: hard
   tags: [penney-game, patterns, coins]
+  companies:
+    - { company: five-rings, round: oa }
   prompt: |
     A fair coin is tossed until either **HHH** or **THH** appears as three consecutive tosses. What is
     the probability that THH appears first?
@@ -211,7 +213,7 @@
     This is Penney's game: although both patterns are equally frequent in the long run, races between
     patterns are decided by how one can "steal" the other's progress. The common wrong answer is
     $\tfrac12$, from thinking that equally likely patterns win equally often.
-  source: { name: "Penney's game (Penney, 1969)" }
+  source: { name: "Penney's game (Penney, 1969); also reported by candidates in Five Rings online assessments (HHHH against THHH); prachub.com" }
 
 - id: prob-first-step-008
   topic: probability
@@ -262,3 +264,384 @@
     gives every case at once and explains why overlap matters. A good answer can also say why optional
     stopping is justified here.
   source: { name: "Li (1980), the ABRACADABRA martingale (e.g. Williams, Probability with Martingales)" }
+
+- id: prob-first-step-009
+  topic: probability
+  subtopic: First-step analysis and Markov chains
+  type: numeric
+  difficulty: hard
+  tags: [markov-chain, expectation, urn]
+  companies:
+    - { company: jump, round: interview }
+  prompt: |
+    A box holds five tokens, three amber and two violet. In each round you draw two tokens at random,
+    one after the other without replacement, repaint the second in the colour of the first (if they
+    already match, nothing changes), and put both back. What is the expected number of rounds until
+    all five tokens have the same colour?
+  answer: 35/3
+  unit: rounds
+  hints:
+    - The state is the number of tokens in the minority colour. Which states are there?
+    - In each state, how likely is it that the two drawn tokens have different colours? Then the count moves up or down with equal chance.
+    - From three and two, a move in one direction gives two and three. Is that a new state?
+  followUps:
+    - The box holds two amber and two violet tokens, and in each round **both** drawn tokens switch colour. What is the expected number of rounds now? (It is 3.)
+    - With the original rule, what is the probability that the tokens all end up amber? (It is $3/5$.)
+  explanation: |
+    Let $a$ be the expected number of rounds when the minority colour has two tokens, and $b$ when it
+    has one.
+
+    With a 3-2 split, a given colour comes first and the other second with probability
+    $\frac{3 \cdot 2}{20} = \frac{3}{10}$ for each of the two orders. One order leads to 4-1, the other
+    to 2-3, which is the same state again. With a 4-1 split each order has probability
+    $\frac{4}{20} = \frac15$: one finishes, the other leads back to 3-2. So
+
+    $$a = 1 + \tfrac{3}{10} b + \tfrac{7}{10} a, \qquad b = 1 + \tfrac15 a + \tfrac35 b.$$
+
+    These give $a = \tfrac{10}{3} + b$ and $b = \tfrac52 + \tfrac12 a$, so $a = \tfrac{35}{3}$.
+
+    The common wrong answer is 6. It counts only the rounds in which a colour changes and forgets the
+    rounds in which two tokens of the same colour are drawn.
+  source: { name: "Reported by candidates in Jump Trading interviews (repainting balls until all match); quantblueprint.com, quantvault.org" }
+
+- id: prob-first-step-010
+  topic: probability
+  subtopic: First-step analysis and Markov chains
+  type: numeric
+  difficulty: medium
+  tags: [harmonic-numbers, recursion, expectation]
+  companies:
+    - { company: g-research, round: oa }
+  prompt: |
+    A display shows the number 1,000,000. Each press of a button replaces the number $n$ on the display by
+    a whole number chosen uniformly from $0, 1, \dots, n - 1$. What is the expected number of presses until
+    the display shows 0? Give your answer to one decimal place.
+  answer: 14.392727
+  tolerance: { abs: 0.06 }
+  unit: presses
+  hints:
+    - Let $E_n$ be the expected number of presses from $n$. Write $E_n$ in terms of $E_0, \dots, E_{n-1}$.
+    - Compare the equations for $n E_n$ and $(n-1) E_{n-1}$.
+    - You need $\ln 10 \approx 2.3026$ and Euler's constant, about $0.577$.
+  followUps:
+    - What is the probability that the display shows 7 at some point? (It is $1/8$.)
+    - How many presses do you expect from $10^{100}$? (About $230.8$.)
+    - What is the variance of the number of presses, roughly?
+  explanation: |
+    Conditioning on the first press,
+
+    $$n E_n = n + (E_0 + E_1 + \cdots + E_{n-1}), \qquad E_0 = 0.$$
+
+    Subtract the same equation for $n - 1$: $nE_n - (n-1)E_{n-1} = 1 + E_{n-1}$, so
+    $E_n = E_{n-1} + \frac1n$. Therefore
+
+    $$E_n = 1 + \frac12 + \cdots + \frac1n \approx \ln n + 0.577.$$
+
+    For $n = 10^6$ this is $6 \times 2.3026 + 0.577 = 14.39$, or 14.4 presses.
+
+    The common wrong answer is about 20, from $\log_2 10^6$. It assumes that each press halves the
+    number, because the mean of the new value is about $n/2$. But what counts is the average drop in the
+    logarithm. For a uniform fraction $U$ of the number that is $E[-\ln U] = 1$, and not $\ln 2$, so the
+    display falls faster than halving.
+  source: { name: "G-Research sample quant exam (repeated random shrinking to zero); gresearch.com" }
+
+- id: prob-first-step-011
+  topic: probability
+  subtopic: First-step analysis and Markov chains
+  type: numeric
+  difficulty: easy
+  tags: [dice, patterns, waiting-time]
+  companies:
+    - { company: worldquant, round: oa }
+    - { company: maven, round: oa }
+  prompt: |
+    A fair ten-sided die shows the digits 0 to 9. You roll it until two zeros come up in a row. What is
+    the expected number of rolls?
+  answer: 110
+  unit: rolls
+  hints:
+    - How many rolls does the first zero take on average?
+    - After a zero you roll once more. With what probability are you done, and where are you if not?
+  followUps:
+    - What is the expected number of rolls until three zeros in a row? (1,110.)
+    - What is the expected number of rolls until a 0 is immediately followed by a 1? Why is it smaller? (100.)
+    - Of the two patterns, which is more likely to appear first?
+  explanation: |
+    Let $E$ be the expected number of rolls from a fresh start. The first zero takes 10 rolls on average.
+    Then you roll once more: with probability $\frac1{10}$ you are done, and with probability $\frac9{10}$
+    the roll is not a zero and you are back at the start. So
+
+    $$E = 10 + 1 + \tfrac{9}{10} E \quad\Longrightarrow\quad E = 110 = 10 + 10^2.$$
+
+    The tempting answer is 100, because two given rolls are both zeros with probability $\frac1{100}$.
+    That would be right for the average distance between appearances of the pattern, overlaps included.
+    But double zeros come in clusters: after one, the next roll completes another with probability
+    $\frac1{10}$. The same number of appearances in clumps means longer waits between the clumps, so the
+    first one takes longer than 100 rolls on average.
+  source: { name: "Reported by candidates in WorldQuant and Maven assessments (rolls until the top face comes twice in a row); tradermath.org, glassdoor.com, quantt.co.uk, everythingquant.com" }
+
+- id: prob-first-step-012
+  topic: probability
+  subtopic: First-step analysis and Markov chains
+  type: numeric
+  difficulty: medium
+  tags: [patterns, markov-chain, race]
+  companies:
+    - { company: sig, round: interview }
+  prompt: |
+    A price moves up (U) or down (D) by one tick at a time, each with probability $\tfrac12$, independently. You
+    watch until the last three moves are either **UDU** or **UUD**. What is the probability that UDU comes first?
+  answer: 1/3
+  hints:
+    - Nothing useful can happen before the first U. Start there.
+    - After two ups in a row, can UDU still come first?
+    - After U then D, what do the two possible next moves lead to?
+  followUps:
+    - Both patterns have the same chance, $\tfrac18$, at any given place. Why is the race not even?
+    - What is the expected number of moves until the race ends? (6.)
+  explanation: |
+    Wait for the first U; before it, neither pattern has started. Let $p$ be the chance that UDU wins from there.
+
+    - **Next move U.** You now have UU. However many more ups follow, the first D completes UUD. UDU has lost.
+    - **Next move D.** You have UD. A U completes UDU. A D gives UDD, which helps neither pattern, so you are back to
+      waiting for a U, and the chance is $p$ again.
+
+    $$p = \tfrac12 \cdot 0 + \tfrac12\left(\tfrac12 \cdot 1 + \tfrac12 p\right) \quad\Longrightarrow\quad \tfrac34 p = \tfrac14 \quad\Longrightarrow\quad p = \tfrac13.$$
+
+    The usual wrong answer is $\tfrac12$, because both patterns are three moves long and equally likely at any fixed
+    position. What matters is how they overlap. Once UUD has its first two letters it cannot fail, while UDU
+    loses everything when its last letter is wrong.
+  source: { name: "Reported by candidates in SIG interviews (which of two three-toss patterns comes first); prachub.com, quantblueprint.com" }
+
+- id: prob-first-step-013
+  topic: probability
+  subtopic: First-step analysis and Markov chains
+  type: numeric
+  difficulty: medium
+  tags: [dice, modular-arithmetic, recurrence]
+  companies:
+    - { company: sig, round: interview }
+  prompt: |
+    Five fair six-sided dice are rolled. What is the exact probability that their sum is a multiple of 7?
+    Give a fraction, or a decimal to four places.
+  answer: 185/1296
+  tolerance: { abs: 0.00006 }
+  answerText: |-
+    $185/1296 \approx 0.14275$
+  hints:
+    - Roll the dice one at a time and keep only the remainder of the running sum after dividing by 7.
+    - If the sum so far is a multiple of 7, can it still be one after the next die?
+    - If it is not a multiple of 7, how many faces make it one?
+  followUps:
+    - What is the probability for $n$ dice? ($\tfrac17 + \tfrac67\left(-\tfrac16\right)^n$.)
+    - Explain without a calculation why the answer must be very close to $\tfrac17$ for ten dice.
+  explanation: |
+    Let $p_n$ be the probability that the sum of $n$ dice is a multiple of 7, with $p_0 = 1$.
+
+    Roll one more die. If the sum is already a multiple of 7, no face from 1 to 6 keeps it one. If it is not,
+    its remainder is between 1 and 6, and exactly one face brings it to 0. So
+
+    $$p_{n+1} = \frac{1 - p_n}{6}.$$
+
+    This gives $p_1 = 0$, $p_2 = \tfrac16$, $p_3 = \tfrac{5}{36}$, $p_4 = \tfrac{31}{216}$ and
+    $p_5 = \tfrac{185}{1296}$.
+
+    The fixed point is $\tfrac17$, and every die shrinks the distance from it by a factor of 6 and flips its sign.
+
+    The quick answer $\tfrac17 \approx 0.14286$ is very close but not exact: it would need all seven remainders to be equally
+    likely, and $6^5$ outcomes cannot be split into seven equal parts.
+  source: { name: "Reported by candidates in SIG interviews (sum of several dice divisible by 7); prachub.com, quantblueprint.com" }
+
+- id: prob-first-step-014
+  topic: probability
+  subtopic: First-step analysis and Markov chains
+  type: numeric
+  difficulty: medium
+  tags: [markov-chain, hitting-time, stationary-distribution]
+  companies:
+    - { company: imc, round: interview }
+  prompt: |
+    A courier sleeps in one of three cities each night. The next night's city depends only on tonight's:
+
+    | from | to Arden | to Brook | to Cole |
+    |---|---|---|---|
+    | Arden | $\tfrac12$ | $\tfrac14$ | $\tfrac14$ |
+    | Brook | $\tfrac13$ | $\tfrac13$ | $\tfrac13$ |
+    | Cole | $\tfrac12$ | $0$ | $\tfrac12$ |
+
+    Tonight the courier is in Arden. What is the expected number of nights until the first night in Cole?
+    (If tomorrow is Cole, that counts as 1.)
+  answer: 11/3
+  unit: nights
+  hints:
+    - Which cities do you need an unknown for?
+    - Every step costs one night, and then you are in one of the three cities.
+  followUps:
+    - The courier is in Cole tonight. What is the expected number of nights until the next night in Cole? ($\tfrac{17}{6}$.)
+    - A thousand couriers move by the same table for a long time. What share of them is in Cole on a typical night, and how does that check the last answer? ($\tfrac{6}{17}$, one over the return time.)
+  explanation: |
+    Let $a$ and $b$ be the expected numbers of nights to reach Cole from Arden and from Brook. Each step takes one
+    night, and then the wait starts again from the new city:
+
+    $$a = 1 + \tfrac12 a + \tfrac14 b, \qquad b = 1 + \tfrac13 a + \tfrac13 b.$$
+
+    The second gives $b = \tfrac32 + \tfrac12 a$. Put it into the first:
+
+    $$\tfrac12 a = 1 + \tfrac38 + \tfrac18 a \quad\Longrightarrow\quad \tfrac38 a = \tfrac{11}{8} \quad\Longrightarrow\quad a = \tfrac{11}{3}.$$
+
+    (And $b = \tfrac{10}{3}$, slightly less, because Brook sends the courier to Cole more often.)
+
+    The quick answer 4, one over the chance $\tfrac14$ of going from Arden to Cole, treats every night as if it were spent in Arden. The
+    visits to Brook raise the chance to $\tfrac13$ on some nights, so the truth is a little lower. Leaving the 1
+    out of the equations gives $a = b = 0$.
+  source: { name: "Reported by candidates in IMC interviews (moves between three cities by a transition table); fastprep.io" }
+
+- id: prob-first-step-015
+  topic: probability
+  subtopic: First-step analysis and Markov chains
+  type: numeric
+  difficulty: medium
+  tags: [dice, modular-arithmetic, return-time]
+  companies:
+    - { company: akuna, round: oa }
+  prompt: |
+    You roll a fair six-sided die and keep a running total. You stop as soon as the total is a multiple of **9**,
+    after at least one roll. What is the expected number of rolls?
+  answer: 9
+  unit: rolls
+  hints:
+    - Keep only the remainder of the total after dividing by 9. Where do you start, and where do you stop?
+    - In the long run, what share of the time does each remainder appear?
+    - How is the long-run share of a state related to the average time between visits to it?
+  followUps:
+    - For multiples of 3 there is a one-line argument. What is it? (Every roll lands on each remainder with probability $\tfrac13$.)
+    - Would the answer change for a loaded die, if every face is still possible? (No.)
+  explanation: |
+    Follow the remainder $r$ of the total after dividing by 9. It walks around the nine values 0 to 8. You start at
+    0 and want the average time until you are back at 0.
+
+    Each remainder is entered from six others with probability $\tfrac16$ each, so if all nine are equally likely
+    now, they are equally likely after one more roll. The long-run share of each remainder is therefore
+    $\tfrac19$. The average time between visits to a state is one over its long-run share, so it is
+
+    $$\frac{1}{1/9} = 9.$$
+
+    The same argument gives $n$ rolls for multiples of any $n$.
+
+    Solving the eight first-step equations also works, but it is slow. The common wrong answer is $9/3.5 \approx 2.6$, from "the total needs about
+    nine points". That estimates the time to *pass* 9. The total often jumps over a
+    multiple of 9, and then has to wait for the next one.
+  source: { name: "Reported by candidates in Akuna online assessments (roll until the total is divisible by 3, then by 4); prachub.com, fastprep.io" }
+
+- id: prob-first-step-016
+  topic: probability
+  subtopic: First-step analysis and Markov chains
+  type: numeric
+  difficulty: hard
+  tags: [patterns, conditional-expectation, markov-chain]
+  companies:
+    - { company: drw, round: oa }
+  prompt: |
+    A fair coin is tossed until the last three tosses are either **THT** or **TTH**. You are told that the run ended
+    with **THT**. Given this, what is the expected number of tosses?
+  answer: 16/3
+  answerText: |-
+    $16/3 \approx 5.33$ tosses
+  unit: tosses
+  hints:
+    - Split the run into attempts, each beginning with the wait for a tail.
+    - After that tail, which next tosses are still possible if THT is to win?
+    - An attempt can win, lose or start again. Given that THT wins in the end, how many attempts start again on average?
+  followUps:
+    - What is the expected number of tosses given that TTH ended the run? ($\tfrac{19}{3}$.)
+    - THT comes first with probability $\tfrac13$. Use this to check both answers against the overall mean of 6 tosses.
+  explanation: |
+    Wait for the first T, which takes 2 tosses on average, whatever happens later. Then look at the next two tosses:
+
+    - T (chance $\tfrac12$): TTH is now certain to win.
+    - H then T (chance $\tfrac14$): THT wins.
+    - H then H (chance $\tfrac14$): nothing is left of either pattern. Start again.
+
+    For THT to win, the run must be some number $k$ of restarts followed by a win, with probability
+    $\left(\tfrac14\right)^k \cdot \tfrac14$. Given that it wins, $k$ is geometric with ratio $\tfrac14$, so its mean is
+    $\tfrac{1/4}{3/4} = \tfrac13$.
+
+    Every restart and the final win each take 2 tosses of waiting plus 2 more, which is 4 on average. So the
+    expected length is $4\left(1 + \tfrac13\right) = \tfrac{16}{3}$.
+
+    The usual wrong answers are 6, the mean without the condition, and 10, the mean wait for THT when no other pattern can end
+    the run. Knowing that THT won makes the run shorter on average, because a win for TTH includes an extra wait for its final H.
+  source: { name: "Reported by candidates in DRW online assessments (expected length given which pattern came first); prachub.com" }
+
+- id: prob-first-step-017
+  topic: probability
+  subtopic: First-step analysis and Markov chains
+  type: numeric
+  difficulty: medium
+  tags: [coins, runs, first-step]
+  companies:
+    - { company: old-mission, round: oa }
+  prompt: |
+    A fair coin is tossed until there have been either **three heads in a row** or **four tails in a row**. What is the
+    probability that the three heads come first?
+  answer: 15/22
+  answerText: |-
+    $15/22 \approx 0.682$
+  hints:
+    - Let $a$ be the chance of success just after a run of heads has started, and $b$ just after a run of tails has started.
+    - From one head, either the run is completed or a tail interrupts it. Where are you then?
+  followUps:
+    - Find the general formula for $h$ heads against $t$ tails. ($\tfrac{2^t - 1}{2^t + 2^h - 2}$.)
+    - What changes if the coin lands heads with probability $0.4$?
+  explanation: |
+    Let $a$ be the chance that the heads win just after the first head of a run, and $b$ the same just after the first tail.
+
+    - From one head, the next two tosses complete the run with probability $\tfrac14$. Otherwise a tail comes
+      up, and it starts a run of tails: $a = \tfrac14 + \tfrac34 b$.
+    - From one tail, three more tails finish the game with probability $\tfrac18$. Otherwise a head comes up:
+      $b = \tfrac78 a$.
+
+    Then $a = \tfrac14 + \tfrac{21}{32} a$, so $a = \tfrac{8}{11}$ and $b = \tfrac{7}{11}$. The first toss is a head or a
+    tail with equal chances:
+
+    $$\tfrac12\left(\tfrac{8}{11} + \tfrac{7}{11}\right) = \tfrac{15}{22} \approx 0.68.$$
+
+    The quick guess is $\tfrac23$, from comparing $\tfrac18$ with $\tfrac{1}{16}$. It is close, but it ignores how the runs
+    overlap with themselves. Another slip is to go back to the very start when a run is broken: the toss that breaks it already
+    counts as the first of the other kind.
+  source: { name: "Reported by candidates in Old Mission online assessments (a run of heads against a longer run of tails); prachub.com" }
+
+- id: prob-first-step-018
+  topic: probability
+  subtopic: First-step analysis and Markov chains
+  type: numeric
+  difficulty: medium
+  tags: [branching-process, tree, self-similarity]
+  prompt: |
+    A cave starts with one chamber. Every chamber leads down to two further chambers, without end. Each
+    chamber, including the first, is dry with probability $0.8$ and flooded otherwise, independently.
+
+    What is the probability that there is an endless route down from the first chamber that passes only through
+    **dry** chambers?
+  answer: 3/4
+  hints:
+    - The cave below any chamber looks exactly like the whole cave.
+    - Let $g$ be the answer. What must happen at the first chamber, and then below it?
+    - The equation has two roots. Which one is right when dry chambers are this common?
+  followUps:
+    - For which probabilities $p$ of a dry chamber does such a route exist with positive probability? ($p > \tfrac12$, and then it is $2 - \tfrac1p$.)
+    - Now one flooded chamber is allowed on the route. Write down the equation for that probability in terms of $g$.
+  explanation: |
+    Let $g$ be the probability. The first chamber must be dry, and then at least one of the two caves below it must
+    have an endless dry route. Each of them is a copy of the whole cave, so
+
+    $$g = 0.8\left(1 - (1 - g)^2\right) = 0.8\,(2g - g^2).$$
+
+    One root is $g = 0$. Otherwise divide by $g$: $1 = 0.8(2 - g)$, which gives $g = 2 - 1.25 = \tfrac34$.
+
+    The larger root is the right one. The chance of a dry route down to depth $n$ starts at 0.8 and falls as $n$
+    grows, and since it starts above $\tfrac34$ it can never drop below that value.
+
+    Answering 0, because any given endless route is certain to hit a flooded chamber, overlooks that there are infinitely many
+    routes: each dry chamber has $1.6$ dry ones below it on average, so the dry part tends to grow. Answering $0.8$ checks only the first chamber.
+  source: { name: "Simpler version of a random tree puzzle published by Jane Street; janestreet.com" }

@@ -1704,3 +1704,314 @@ def _():
         r1, r2 = ols([x1, x2], y, ridge=50.0)
         ridge_gaps.append(abs(r1 - r2) / abs(r1 + r2))
     assert picks == {"first", "second"} and max(ridge_gaps) < 0.1
+
+
+@check("stat-testing-013")
+def _():
+    hits = sum(all(c >> i & 1 for i in range(6)) for c in range(64))
+    assert hits == 1
+
+    def posterior(prior, heads):
+        special, fair = prior, 1 - prior
+        for _ in range(heads):
+            fair /= 2
+        return special / (special + fair)
+
+    assert abs(posterior(1 / 1000, 6) - 0.06) < 0.001
+    assert abs(posterior(1 / 100, 6) - 0.39) < 0.005
+    assert posterior(1 / 1000, 16) < 0.99 <= posterior(1 / 1000, 17)
+
+
+@check("stat-estimation-012")
+def _():
+    # The height at which the hit density puts half its mass on [3, 11], by Simpson integration.
+    def mass(h, n=400):
+        f = lambda x: h / (math.pi * (h * h + (x - 7) ** 2))
+        step = 8 / n
+        return step / 3 * sum((1 if i in (0, n) else 4 if i % 2 else 2) * f(3 + i * step) for i in range(n + 1))
+
+    return bisect(lambda h: mass(h) - 0.5, 1.0, 20.0, 60)
+
+
+@check("stat-estimation-013")
+def _():
+    below = exact = Fraction(0)
+    hits = Fraction(0)
+    for signs in itertools.product((-1, 0, 1), repeat=5):
+        hits += Fraction(sorted(signs)[2] == 0, 3**5)
+        exact += Fraction(all(s == 0 for s in signs), 3**5)
+    assert exact == Fraction(1, 243)
+    return hits
+
+
+@check("stat-regression-013")
+def _():
+    xs, ys = (1, 2, 3), (6, 5, 4)
+    sse = lambda b: sum((y - b * x) ** 2 for x, y in zip(xs, ys))
+    best = min((Fraction(k, 100) for k in range(-1000, 1001)), key=sse)
+    assert abs(corr(xs, ys) + 1) < 1e-12
+    assert 1 - Fraction(sse(best), sum(y * y for y in ys)) == Fraction(8, 11)
+    return 1 - Fraction(sse(best), sum((y - 5) ** 2 for y in ys))
+
+
+@check("stat-estimation-014")
+def _():
+    # Every plan: each parcel left (+1), right (-1) or out (0) in each of two weighings.
+    best = None
+    for p, q, r, s in itertools.product((-1, 0, 1), repeat=4):
+        d = p * s - q * r
+        if d == 0:
+            continue
+        va = Fraction(4 * (s * s + q * q), d * d)
+        vb = Fraction(4 * (r * r + p * p), d * d)
+        best = max(va, vb) if best is None else min(best, max(va, vb))
+    # Four parcels, four weighings with orthogonal signs: variance 4/4.
+    h = [[1, 1, 1, 1], [1, -1, 1, -1], [1, 1, -1, -1], [1, -1, -1, 1]]
+    for k in range(4):
+        row = solve([[Fraction(h[i][j]) for i in range(4)] for j in range(4)], [Fraction(j == k) for j in range(4)])
+        assert 4 * sum(w * w for w in row) == 1
+    return best
+
+
+@check("stat-regression-014")
+def _():
+    a = [(Fraction((-1) ** i, 2), Fraction(0)) for i in range(40)]
+    a = [(x, 2 * x + 5) for x, _ in a]  # the 5 is orthogonal to x, whose sum is 0
+    b = [(Fraction(x), Fraction(3 * x)) for x in (4, 3, 1, 1, 1, 1, 1, 0, 0, 0)]
+    assert sum(x * x for x, _ in a) == 10 and sum(x * x for x, _ in b) == 30
+
+    def fit(pts):
+        sse = lambda t: sum((y - t * x) ** 2 for x, y in pts)
+        lo, mid, hi = sse(0), sse(1), sse(2)  # the vertex of the parabola through three values
+        return 1 + (lo - hi) / (2 * (lo - 2 * mid + hi))
+
+    assert fit(a) == 2 and fit(b) == 3
+    return fit(a + b + [(Fraction(0), Fraction(7))])
+
+
+@check("stat-regression-015")
+def _():
+    f = Fraction
+    names = "ABC"
+    c = [[f(1), f(9, 10), f(1, 10)], [f(9, 10), f(1), f(1, 10)], [f(1, 10), f(1, 10), f(1)]]
+    r = [f(8, 10), f(7, 10), f(5, 10)]
+    full = [row + [x] for row, x in zip(c, r)] + [r + [f(1)]]
+    assert all(det([row[:k] for row in full[:k]]) > 0 for k in range(1, 5))
+
+    def r2(s):
+        beta = solve([[c[i][j] for j in s] for i in s], [r[i] for i in s])
+        return sum(b * r[i] for b, i in zip(beta, s))
+
+    chosen = []
+    for _ in range(2):
+        chosen.append(max((i for i in range(3) if i not in chosen), key=lambda i: r2(chosen + [i])))
+    assert [names[i] for i in chosen] == ["A", "C"]
+    return r2(chosen)
+
+
+@check("stat-estimation-015")
+def _():
+    f = Fraction
+    cov = [[f(1), f(8, 5)], [f(8, 5), f(4)]]
+
+    def variance(w):
+        v = (1 - w, w)
+        return sum(v[i] * v[j] * cov[i][j] for i in range(2) for j in range(2))
+
+    best = min((f(k, 300) for k in range(-600, 601)), key=variance)
+    assert variance(best) == f(4, 5) and variance(f(1, 5)) == f(1312, 1000)
+    return best
+
+
+@check("stat-time-series-012")
+def _():
+    # sum x_t y_t = sum over shocks e_i, f_j of (days whose window holds both i and j); days on a ring.
+    days, width = 40, 5
+    windows = [{(t - k) % days for k in range(width)} for t in range(days)]
+    true = sum(sum(i in w and j in w for w in windows) ** 2 for i in range(days) for j in range(days))
+    claimed = days * width * width  # days * Var(x) * Var(y)
+    size = 2 * (1 - STD.cdf(1.959964 / math.sqrt(true / claimed)))
+    assert abs(size - 0.29) < 0.005
+    return Fraction(true, claimed)
+
+
+@check("stat-regression-017")
+def _():
+    # A weight w is the same as w copies of the row.
+    rows = [(1, 2)] * 4 + [(2, 1)] + [(-1, -3)] * 2
+    f = ols([[Fraction(b) for b, _ in rows]], [Fraction(r) for _, r in rows])[0]
+    g = ols([[Fraction(1), Fraction(2), Fraction(-1)]], [Fraction(2), Fraction(1), Fraction(-3)])[0]
+    assert 100 * (3 - Fraction(3, 2) * g) == 125
+    return 100 * (3 - Fraction(3, 2) * f)
+
+
+@check("stat-ml-009")
+def _():
+    x, y = (1, 2, -1, 0), (2, 3, -2, 1)
+    grid = [Fraction(k, 20) for k in range(-20, 61)]
+
+    def best(pen):
+        loss = {(a, b): sum((v - (a + b) * u) ** 2 for u, v in zip(x, y)) + pen(a, b) for a in grid for b in grid}
+        low = min(loss.values())
+        return [k for k, v in loss.items() if v == low]
+
+    lasso = best(lambda a, b: 2 * (abs(a) + abs(b)))
+    ridge = best(lambda a, b: 8 * (a * a + b * b))
+    assert len({a + b for a, b in lasso}) == 1 and len(lasso) > 10 and all(a * b >= 0 for a, b in lasso)
+    assert any(a == 0 for a, b in lasso) and any(a == b for a, b in lasso)
+    assert all(a == b for a, b in ridge) and len(ridge) == 1
+    return "a"
+
+
+@check("stat-regression-018")
+def _():
+    # The mean over a triangle of any quadratic is its average over the midpoints of the sides.
+    f = Fraction
+    mid = [(f(3), f(0)), (f(6), f(1)), (f(3), f(1))]
+    e = lambda g: sum(g(x, y) for x, y in mid) / 3
+    mx, my = e(lambda x, y: x), e(lambda x, y: y)
+    sxy = e(lambda x, y: x * y) - mx * my
+    sxx, syy = e(lambda x, y: x * x) - mx * mx, e(lambda x, y: y * y) - my * my
+    assert sxy / sxx == f(1, 6) and sxy / syy == f(3, 2) and mx - f(3, 2) * my == 3
+    return sxy * sxy / (sxx * syy)
+
+
+@check("stat-regression-019")
+def _():
+    def tail(price, n=4000):  # Simpson integral of the density of the closing price
+        mu, sd, hi = 51.5, 0.75, 51.5 + 0.75 * 12
+        h = (hi - price) / n
+        g = lambda p: math.exp(-(((p - mu) / sd) ** 2) / 2) / (sd * math.sqrt(2 * math.pi))
+        return h / 3 * sum((1 if i in (0, n) else 4 if i % 2 else 2) * g(price + i * h) for i in range(n + 1))
+
+    assert 6.3e5 < 1 / tail(55) < 6.8e5
+    return tail(53)
+
+
+@check("stat-estimation-016")
+def _():
+    rng = random.Random(482)
+    naive, shifted = [], []
+    for _ in range(20):
+        ts = [2.0**30 + rng.random() for _ in range(10_000)]
+        for xs, out in ((ts, naive), ([t - ts[0] for t in ts], shifted)):
+            s = q = 0.0
+            for x in xs:
+                s += x
+                q += x * x
+            out.append(q / len(xs) - (s / len(xs)) ** 2)
+    assert all(abs(v - 1 / 12) < 0.005 for v in shifted)
+    assert all(abs(v - 1 / 12) > 0.05 for v in naive)
+    assert any(v <= 0 for v in naive) and any(v > 10 for v in naive)
+    return "a"
+
+
+@check("stat-backtesting-011")
+def _():
+    # Add the noise regressors one at a time: each takes on average one residual degree of freedom's share.
+    left, df = Fraction(96, 100), 7526 - 26
+    for _ in range(75):
+        left -= left / df
+        df -= 1
+    return 1 - left
+
+
+@check("stat-correlation-009")
+def _():
+    # Steps of 15 s: coefficients of each return on the shared time grid.
+    def correlation(steps, shift=0):
+        first = {k: 1 for k in range(0, steps)}
+        second = {k - 1 + shift: 1 for k in range(0, steps)}
+        return Fraction(4, 5) * Fraction(sum(first[k] * second.get(k, 0) for k in first), steps)
+
+    assert correlation(20) == Fraction(76, 100) and correlation(4, shift=4) == Fraction(1, 5)
+    return correlation(4)
+
+
+@check("stat-correlation-010")
+def _():
+    f = Fraction
+    active = [f(-10), f(30)] * 100
+    full = active + [f(0)] * 200
+    square = lambda xs: mean(xs) ** 2 / var(xs, 0)
+    assert mean(full) == 5 and var(full, 0) == 225 and square(full) == f(1, 9)
+    assert square(active) == f(1, 4) and mean(active) > 0
+    return f(1, 2)
+
+
+@check("stat-correlation-011")
+def _():
+    # 63 daily steps with mean 2/252 and variance 1/252 in units of annual volatility.
+    def loss(days):
+        return NormalDist(0, 1).cdf(-sum([2 / 252] * days) / math.sqrt(sum([1 / 252] * days)))
+
+    assert abs(loss(252) - 0.023) < 0.001 and abs(loss(21) - 0.28) < 0.005 and abs(loss(1) - 0.45) < 0.005
+    return simulate(lambda rng: sum(rng.gauss(2 / 12, 1 / math.sqrt(12)) for _ in range(3)) < 0, 250_000)
+
+
+@check("stat-regression-020")
+def _():
+    rng = random.Random(2)
+    x = [rng.uniform(0, 4) for _ in range(12)]
+    y = [1 + 2 * u + rng.gauss(0, 1) for u in x]
+    mx, my = mean(x), mean(y)
+    b = sum((u - mx) * (v - my) for u, v in zip(x, y)) / sum((u - mx) ** 2 for u in x)
+    a = my - b * mx
+    q = lambda a, b: sum((v - a - b * u) ** 2 for u, v in zip(x, y))
+    assert all(q(a, b) < q(a + d * math.cos(t), b + d * math.sin(t)) for d in (1e-3, 0.1, 1) for t in range(40))
+    # spread of the slope over fresh errors against the stated variance (sigma = 1)
+    w = [(u - mx) / sum((v - mx) ** 2 for v in x) for u in x]
+    slopes = [2 + sum(c * rng.gauss(0, 1) for c in w) for _ in range(40000)]
+    assert abs(var(slopes) * sum((u - mx) ** 2 for u in x) - 1) < 0.03 and abs(mean(slopes) - 2) < 0.01
+
+
+@check("stat-backtesting-012")
+def _():
+    # every ranking of up to 7 cases, every pair of thresholds
+    moves = set()
+    for n in range(2, 8):
+        for labels in itertools.product((0, 1), repeat=n):
+            if not any(labels):
+                continue
+            hits = list(itertools.accumulate(labels))
+            for i in range(n):
+                for j in range(i + 1, n):
+                    moves.add(("recall", (hits[j] > hits[i]) - (hits[j] < hits[i])))
+                    p, q = Fraction(hits[i], i + 1), Fraction(hits[j], j + 1)
+                    moves.add(("precision", (q > p) - (q < p)))
+    recall_falls, precision_rises = ("recall", -1) in moves, ("precision", 1) in moves
+    assert ("precision", -1) in moves
+    return {(False, False): "a", (True, True): "b", (False, True): "c", (True, False): "d"}[recall_falls, precision_rises]
+
+
+@check("stat-estimation-017")
+def _():
+    # Repeat both surveys on an island with as many goats as each of them estimated.
+    import random
+    import statistics
+
+    rng = random.Random(11)
+
+    def recapture():
+        hits = sum(g < 50 for g in rng.sample(range(300), 60))
+        return 51 * 61 / (hits + 1) - 1
+
+    def squares():
+        return 20 * sum(rng.random() < 0.05 for _i in range(360))
+
+    a = statistics.pstdev([recapture() for _i in range(4000)])
+    b = statistics.pstdev([squares() for _i in range(4000)])
+    assert 60 < a < 90 and 75 < b < 92, (a, b)
+    va, vb = 77.46**2, 84.85**2
+    assert abs((300 / va + 360 / vb) / (1 / va + 1 / vb) - 327) < 1
+    assert abs((1 / va + 1 / vb) ** -0.5 - 57) < 1
+
+
+@check("stat-backtesting-013")
+def _():
+    # Cheapest stock for a made-up demand distribution sits at its 80% quantile.
+    demand = [(3 * i * i + 7 * i) % 101 for i in range(1000)]
+    cost = {s: sum(4 * max(d - s, 0) + max(s - d, 0) for d in demand) for s in range(102)}
+    best = min(cost, key=cost.get)
+    below = lambda s: sum(d <= s for d in demand) / len(demand)
+    assert below(best) >= 0.8 > below(best - 1)

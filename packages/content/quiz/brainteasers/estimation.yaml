@@ -193,3 +193,132 @@
     A common wrong answer is $100 / 6 \approx 16.7$ years, which is simple interest: it ignores
     compounding.
   source: { name: "Rule of 72 (classic mental-arithmetic shortcut)" }
+
+- id: bt-estimation-006
+  topic: brainteasers
+  subtopic: Estimation and Fermi questions
+  type: numeric
+  difficulty: hard
+  tags: [fermi, energy, physics]
+  prompt: |
+    Suppose the Moon were ground to dust and all of it fell to Earth at a steady rate over 10,000 years. Estimate how many times
+    larger the average power released by the falling dust is than the power of the sunlight that reaches the Earth.
+
+    Use a mass of $7 \times 10^{22}$ kg for the Moon and sunlight of 1.4 kW per square metre above the atmosphere. The Moon is 60
+    Earth radii away. An answer within 30% of our figure is accepted.
+  answer: '76'
+  tolerance: { rel: 0.3 }
+  unit: times
+  hints:
+    - How much energy does one kilogram release when it falls to Earth from very far away?
+    - That energy is about $gR$ per kilogram, with $R$ the radius of the Earth.
+    - Sunlight is caught by the Earth's disc, $\pi R^2$, not by its whole surface.
+  followUps:
+    - Over how many years would the dust have to fall for the two powers to be equal? (About 800,000 years.)
+    - What would happen to the Earth's surface at 76 times the power of sunlight?
+    - Does it matter that the Moon is moving in its orbit at about 1 km/s? (Hardly. That is $5 \times 10^5$ J per kilogram, about 1% more.)
+  explanation: |
+    **Energy per kilogram.** Falling from far away releases $GM/R = gR \approx 9.8 \times 6.4 \times 10^6 \approx 6.3 \times 10^7$ J.
+    Starting from 60 radii instead of infinity takes off only $1/60$, which leaves about $6.2 \times 10^7$ J.
+
+    **Power of the dust.** The total is $7 \times 10^{22} \times 6.2 \times 10^7 \approx 4.3 \times 10^{30}$ J. Ten thousand years is
+    about $3.2 \times 10^{11}$ s, so the power is about $1.4 \times 10^{19}$ W.
+
+    **Sunlight.** $1400 \times \pi \times (6.4 \times 10^6)^2 \approx 1.8 \times 10^{17}$ W.
+
+    The ratio is about 76.
+
+    Two mistakes are common. One is to use $mgh$ with $h$ the distance to the Moon, which is 60 times too much because gravity weakens with
+    distance. The other is to multiply the sunlight by the whole surface $4\pi R^2$, which makes the ratio 4 times too small.
+  companies:
+    - { company: g-research, round: oa }
+  source: { name: "Reported by candidates in G-Research interviews (energy of a falling Moon against sunlight); gresearch.com" }
+
+- id: bt-estimation-007
+  topic: brainteasers
+  subtopic: Estimation and Fermi questions
+  type: short
+  difficulty: medium
+  tags: [estimation, simulation, games]
+  prompt: |
+    In the game 2048, tiles slide on a 4 by 4 board. Each move pushes all tiles one way, two equal tiles that meet merge into
+    their sum, and then a new tile appears in an empty cell: a 2 with probability 0.9, otherwise a 4. The game ends when no move
+    changes the board.
+
+    A program picks a legal move uniformly at random each time. What is the largest tile you would typically expect at the end?
+    Reason it out first, then say how you would check it.
+  reference: |
+    **Track the total.** Merging keeps the sum of the tiles, and each move adds $0.9 \cdot 2 + 0.1 \cdot 4 = 2.2$ on average. After $m$
+    moves the sum is about $2.2m$. The largest tile cannot exceed the sum, so a 2048 tile needs over 900 moves.
+
+    **How full is the board at the end?** A random player does not keep large tiles together. The board dies with 16 tiles, no
+    two equal neighbours, and a mixture of small values. A typical dead board could have one 128 or 64, one or two tiles of half that, some 16s and 32s, and
+    small tiles in the other cells. That adds up to between 150 and 350, which means roughly 70 to 160 moves.
+
+    **Estimate:** most often **128**, often 64, sometimes 256, and practically never 2048.
+
+    **Check:** simulate. It takes a few dozen lines, and a thousand games run in seconds. In a run of 2,000 games the largest tile
+    was 128 in 48% of games, 64 in 38%, 256 in 7% and 32 or less in the rest. The average game had 119 moves and a final sum of 266.
+  keyPoints:
+    - The sum of the tiles grows by about 2.2 per move, and merging does not change it
+    - Links the largest tile to the final sum or the number of moves, and argues that random play fills the board early
+    - Gives a typical largest tile between 64 and 256, with 128 the most likely
+    - Says that reaching 2048 with random moves is practically impossible
+    - Proposes a simulation and reports the distribution of the largest tile, not only its average
+  hints:
+    - Which quantity does a merge leave unchanged?
+    - How many moves would a 2048 tile need at the very least?
+    - Picture the board when a careless player gets stuck. What does it add up to?
+  followUps:
+    - How many games do you need to estimate the chance of a 256 tile to within one percentage point? (About 2,500 for a 95% interval of that half-width, as the chance is near 7%.)
+    - How would you estimate the chance of reaching 2048 if it never happens in your simulation?
+    - Which simple rule would improve most on random moves?
+  explanation: |
+    The useful step is to find a quantity that is easy to follow. The sum grows at a known rate, so the question becomes how long a random game
+    lasts, and a picture of a stuck board answers that well enough to place the largest tile within a factor of 2.
+
+    A weak answer starts from the name of the game and says 1024 or 2048, or calculates how many moves 2048 needs and stops there, without
+    asking whether random play survives that long. Another gap is to offer a simulation with no prior estimate: if the program had a
+    bug, you would have nothing to compare its result with.
+  companies:
+    - { company: qrt, round: interview }
+  source: { name: "Reported by candidates in Qube Research & Technologies interviews (largest tile under random play); glassdoor.co.uk" }
+
+- id: bt-estimation-008
+  topic: brainteasers
+  subtopic: Estimation and Fermi questions
+  type: numeric
+  difficulty: hard
+  tags: [knight-moves, area-estimate, parity]
+  prompt: |
+    A chess knight stands on a board that is endless in every direction. It makes **exactly 8 moves**, and may visit squares more
+    than once. Estimate how many different squares it could be standing on afterwards.
+
+    Do not try to list them: an answer within 10% of the exact number is accepted.
+  answer: 481
+  tolerance: { rel: 0.1 }
+  unit: squares
+  hints:
+    - What colour are the squares it can end on?
+    - How far can it get along a row, and how far along a diagonal? Sketch the outline of the region.
+    - The outline is the octagon of the eight possible single moves, enlarged 8 times.
+  followUps:
+    - Is the exact number odd or even? Argue without counting. (Odd. A quarter turn about the start maps the set to itself and groups all squares in fours, except the starting square, which can be reached in 8 moves.)
+    - Before you calculated, what 90% interval would you have given? Would you bet on it at 9 to 1?
+    - What is the number for 10 moves? (741. From 5 moves on it is $7n^2 + 4n + 1$.)
+  explanation: |
+    **Shape.** The eight single moves $(\pm1, \pm2), (\pm2, \pm1)$ are the corners of an octagon. It is a 4 by 4 square with four corner
+    triangles of area $\tfrac12$ cut off, so its area is $16 - 2 = 14$. After $n$ moves the knight is inside this octagon enlarged $n$ times,
+    with area $14n^2$.
+
+    **Colour.** Every move changes the colour of the square, so after 8 moves only the starting colour is possible: half of the
+    squares.
+
+    That gives $\tfrac12 \cdot 14 \cdot 64 = 448$. Nearly all such squares can be reached, and squares on the edge of the outline add a little
+    more, so about 450 to 500 is a good answer. The exact number is 481.
+
+    Common mistakes are to forget the colour, which doubles the answer, and to use the full square of side 33, which gives
+    $33^2/2 \approx 545$ and ignores the cut corners. Counting $8^8$ paths says nothing, as most of them end on the same squares.
+  companies:
+    - { company: jane-street, round: interview }
+  source: { name: "Reported by candidates in Jane Street interviews (squares a knight can reach, with an interval); quantblueprint.com" }

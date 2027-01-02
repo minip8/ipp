@@ -5,6 +5,8 @@
   type: numeric
   difficulty: medium
   tags: [pca, equicorrelation, explained-variance]
+  companies:
+    - { company: g-research, round: interview }
   prompt: |
     Five assets have returns with equal variances and the same correlation $0.3$ between every pair.
     What fraction of the total variance is explained by the first principal component of their
@@ -32,7 +34,7 @@
 
     Common wrong answers: $0.3$ (the correlation itself, which is only the large-$n$ limit), $0.2$
     ($1/n$, as if there were no correlation) and $0.06$ (dividing $\rho$ by $n$).
-  source: { name: "Eigenvalues of an equicorrelated matrix (e.g. QuantVault linear algebra question bank)", url: "https://quantvault.org/linear-algebra-interview-questions.html" }
+  source: { name: "Eigenvalues of an equicorrelated matrix (e.g. QuantVault linear algebra question bank); also reported by candidates in G-Research interviews (spectrum of an equicorrelated covariance matrix); Glassdoor, QuantVault", url: "https://quantvault.org/linear-algebra-interview-questions.html" }
 
 - id: lac-svd-002
   topic: algebra-calculus

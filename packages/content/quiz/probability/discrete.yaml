@@ -181,6 +181,8 @@
   type: short
   difficulty: medium
   tags: [biased-coin, von-neumann, geometric]
+  companies:
+    - { company: anthropic, round: interview }
   prompt: |
     You have a coin that lands heads with some probability $p$, $0 < p < 1$, which you do not know.
     Tosses are independent. How can you use it to make a decision with exactly 50/50 odds, and what is
@@ -210,4 +212,360 @@
     never give exactly $1/2$, or "toss twice and compare with HH", which still depends on $p$. The
     follow-up about efficiency leads to the idea of extracting more random bits from the discarded
     sequences.
-  source: { name: "Von Neumann's fair-coin trick (1951)" }
+  source: { name: "Von Neumann's fair-coin trick (1951); also reported by candidates in Anthropic interviews (a fair coin from a biased one); prachub.com" }
+
+- id: prob-discrete-008
+  topic: probability
+  subtopic: Discrete distributions
+  type: short
+  difficulty: medium
+  tags: [coins, rejection-sampling, simulation]
+  companies:
+    - { company: anthropic, round: interview }
+  prompt: |
+    A colleague needs a uniform random whole number from 1 to $n$ and has only a fair coin. Their
+    routine keeps a list of candidates, starting with $1, \dots, n$. While more than one is left, it
+    tosses the coin: on heads it keeps the first half of the list, on tails the second half. If the
+    length is odd, the first half gets the extra item.
+
+    1. For $n = 6$, what is the probability of each number?
+    2. For which $n$ is the routine correct?
+    3. Give a correct routine, and its expected number of tosses for $n = 6$.
+  reference: |
+    1. The six split into $\{1,2,3\}$ and $\{4,5,6\}$. A list of three splits into two and one. So 3
+       and 6 are reached after two tosses, with probability $\tfrac14$ each, and 1, 2, 4 and 5 after
+       three tosses, with probability $\tfrac18$ each. The total is $2 \cdot \tfrac14 + 4 \cdot \tfrac18 = 1$.
+    2. Only when $n$ is a power of two. The routine makes at most a fixed number $m$ of tosses, so
+       every probability is a multiple of $2^{-m}$, and $1/n$ has that form only for a power of two.
+       For a power of two every split is even, so it works.
+    3. Let $k$ be the smallest whole number with $2^k \ge n$. Toss $k$ times and read the result as a
+       number from 0 to $2^k - 1$. If it is below $n$, return it plus 1; otherwise throw it away and
+       start again. Each try is accepted with probability $n/2^k$, so the expected number of tosses
+       is $k\,2^k/n$. For $n = 6$ that is $3 \cdot 8/6 = 4$. Other correct routines are fine: one toss
+       for the half and then rejection among three takes $1 + \tfrac83 = \tfrac{11}3$.
+  keyPoints:
+    - For n = 6 the numbers 3 and 6 have probability 1/4 and the other four have 1/8
+    - Correct only for powers of two, because a bounded number of tosses gives only multiples of a power of 1/2
+    - Fix by rejection, for example draw k bits with 2^k at least n and start again when the result is too large
+    - Expected tosses correct for the routine given, k 2^k / n = 4 for plain rejection with n = 6 (a routine that wastes less, such as one with 11/3, is also right)
+  hints:
+    - Draw the tree of splits for six candidates. Do all the leaves have the same depth?
+    - After $m$ fair tosses, which probabilities are possible at all?
+    - It is allowed to throw a result away and start again.
+  followUps:
+    - Can you waste fewer tosses by keeping the randomness in a rejected result?
+    - How would you write an automatic test that catches this bug but almost never fails on a correct routine?
+    - Why can no correct routine for $n = 6$ have a fixed upper limit on the number of tosses?
+  explanation: |
+    Halving looks fair because each toss is fair, but the numbers sit at different depths of the
+    tree, and a number at depth $d$ has probability $2^{-d}$. Moving the extra item to the other
+    half, or to a random half, does not repair the argument in general: with a bounded number of
+    tosses, every probability is a multiple of a fixed power of $\tfrac12$, and $\tfrac16$ is not.
+
+    Rejection works because, given acceptance, all $n$ accepted values are equally likely. The price
+    is a random running time with a finite mean. Taking the $k$-bit number modulo $n$ instead of
+    rejecting is the other common mistake: for $n = 6$ it gives two of the numbers twice the
+    probability of the rest.
+  source: { name: "Reported by candidates in Anthropic interviews (uniform 1 to n from fair flips, with a bug); prachub.com" }
+
+- id: prob-discrete-009
+  topic: probability
+  subtopic: Discrete distributions
+  type: numeric
+  difficulty: hard
+  tags: [patterns, optimisation, biased-coin]
+  companies:
+    - { company: hrt, round: interview }
+  prompt: |
+    A machine makes parts one after another. Each is good with probability $p$ and bad otherwise,
+    independently. You may set $p$ to any value between 0 and 1. You win if the **first** time a good
+    part is immediately followed by a bad part, that bad part is part number 5. With the best choice of
+    $p$, what is the probability that you win?
+  answer: 1/8
+  hints:
+    - What can the first four parts look like if "good then bad" has not happened yet?
+    - They must be some bad parts followed by some good ones. List the cases and add their probabilities.
+    - Write the sum in terms of $t = p(1-p)$.
+  followUps:
+    - Is $p = 1/2$ still the best choice if the bad part has to be part number 6? (No. The best values are about $0.242$ and $0.758$.)
+    - Why must the winning probability be the same for $p$ and $1 - p$?
+  explanation: |
+    Write $q = 1 - p$. With no "good, bad" among the first four parts, they are a run of bad parts
+    followed by a run of good ones. Part 4 must be good and part 5 bad, so with $b$ good parts
+    ($1 \le b \le 4$) the probability is $q^{4-b}\,p^{b}\,q$. Adding up,
+
+    $$pq\,(p^3 + p^2q + pq^2 + q^3) = pq\,(p + q)(p^2 + q^2) = t(1 - 2t), \qquad t = pq.$$
+
+    As $p$ varies, $t$ runs over $[0, \tfrac14]$, and $t(1-2t)$ increases all the way up to
+    $t = \tfrac14$. So the best choice is $p = \tfrac12$, which gives $\tfrac14 \cdot \tfrac12 = \tfrac18$.
+
+    Saying "$p = \tfrac12$ by symmetry" is not a proof. Symmetry only says that $p = \tfrac12$ is a
+    stationary point, and for part 6 it is a local minimum. Another slip is to count only the
+    sequence with three bad parts first, which gives $\tfrac1{32}$ at $p = \tfrac12$.
+  source: { name: "Reported by candidates in Hudson River Trading interviews (bias that makes HT first appear on toss five); 1point3acres.com" }
+
+- id: prob-discrete-010
+  topic: probability
+  subtopic: Discrete distributions
+  type: short
+  difficulty: medium
+  tags: [coins, simulation, binary-expansion]
+  companies:
+    - { company: tower, round: interview }
+    - { company: citadel, round: interview }
+    - { company: millennium, round: interview }
+  prompt: |
+    You have a fair coin and as much time as you like. Design a game that is won with probability
+    exactly $p$, for any given $p$ strictly between 0 and 1, for example $p = 1/\pi$. What is the
+    expected number of tosses? For which $p$ can you promise that the game ends within some fixed
+    number of tosses?
+  reference: |
+    Write $p$ in binary, $p = 0.b_1b_2b_3\dots$. Toss the coin and write 1 for heads and 0 for tails,
+    giving digits $u_1, u_2, \dots$ of a number $U$ that is uniform on $[0, 1]$. Win if $U < p$.
+
+    You only need to toss until the first digit that differs from that of $p$. If $u_k \ne b_k$ for the
+    first time at toss $k$, you win when $u_k = 0$ and $b_k = 1$, and lose when $u_k = 1$ and $b_k = 0$.
+
+    Each toss differs from the digit of $p$ with probability $\tfrac12$, whatever that digit is. So the
+    number of tosses is geometric with mean 2, for every $p$.
+
+    A game with at most $m$ tosses has $2^m$ equally likely outcomes, so its winning probability is a
+    multiple of $2^{-m}$. A fixed limit is possible exactly when $p = j/2^m$ for whole numbers $j$ and
+    $m$. It is impossible for $1/3$ or $1/\pi$.
+  keyPoints:
+    - Treat the tosses as binary digits of a uniform number and compare it with p
+    - Stop at the first digit that differs from p's digit, and win if the toss is the smaller one
+    - Expected number of tosses is 2 for every p, because each toss differs with probability 1/2
+    - A bounded number of tosses is possible only if p is a whole number over a power of two
+  hints:
+    - If you had a uniform random number $U$ on $[0,1]$, how would you produce an event of probability $p$?
+    - A sequence of fair tosses can be read as a number between 0 and 1. In which base?
+    - How many digits do you need before you know whether $U < p$?
+  followUps:
+    - For $p = 1/4$ two tosses always suffice, but comparing digits has no fixed limit. How would you change the method so that it stops early?
+    - How would you produce an event of probability $p$ from a coin whose bias you do not know?
+    - How would you choose among three options with probabilities $1/2$, $1/3$ and $1/6$?
+  explanation: |
+    The winning probability is right because the first differing digit decides whether $U < p$, and a
+    win at toss $k$ needs $b_k = 1$. That has probability $2^{-k}$, so the total is
+    $\sum_k b_k 2^{-k} = p$.
+
+    For $p = 1/3$ many people toss twice, assign one of the four outcomes to a win, two to a loss, and
+    repeat on the fourth. That is correct and takes $2 \cdot \tfrac43 = \tfrac83$ tosses on average, but
+    it does not extend to irrational $p$, and it is slower than comparing digits. Approximating $p$ by
+    a fraction such as $318/1000$ does not meet the word "exactly". The expected number of tosses does
+    not grow for a complicated $p$, because you almost never look at its late digits.
+  source: { name: "Reported by candidates in Tower Research Capital, Citadel and Millennium interviews (an event of any probability from a fair coin); 1point3acres.com, quantvault.org, quantblueprint.com, glassdoor.com" }
+
+- id: prob-discrete-011
+  topic: probability
+  subtopic: Discrete distributions
+  type: single
+  difficulty: medium
+  tags: [binomial, normal-approximation, fair-value]
+  companies:
+    - { company: virtu, round: interview }
+  prompt: |
+    A game tosses 144 fair coins and pays \$20 if more than 92 of them land heads, and nothing otherwise.
+    Without a calculator, which of these is closest to the fair price of one play?
+  choices:
+    - { id: a, text: '\$7' }
+    - { id: b, text: '50 cents' }
+    - { id: c, text: 'Half a cent' }
+    - { id: d, text: 'A millionth of a cent' }
+  answer: c
+  explanation: |
+    The number of heads has mean 72 and standard deviation $\sqrt{144 \cdot \tfrac14} = 6$. You need at
+    least 93, and the cut at $92.5$ is $20.5/6 \approx 3.4$ standard deviations above the mean. A
+    normal variable is that high about 3 times in 10,000, so the fair price is about
+    $20 \times 0.0003 = 0.006$ dollars, or a little over half a cent. The exact probability is
+    $0.000293$. Paying even 10 cents to play would be a poor bet.
+
+    The price of \$7 treats all 145 possible totals as equally likely: $52/145$ of \$20. The price of
+    50 cents is right for a cut about 2 standard deviations out, which is what you get with a standard
+    deviation near 10. A millionth of a cent would need a cut more than 6 standard deviations out.
+
+    The useful habit is to turn the threshold into standard deviations first. The one-sided tails at 1,
+    2, 3 and 4 are about 16%, 2.3%, 0.13% and 0.003%.
+  source: { name: "Reported by candidates in Virtu Financial interviews (fee for a prize on a large number of tails); prachub.com, glassdoor.com" }
+
+- id: prob-discrete-012
+  topic: probability
+  subtopic: Discrete distributions
+  type: numeric
+  difficulty: medium
+  tags: [normal-approximation, clt, variance]
+  companies:
+    - { company: de-shaw, round: interview }
+  prompt: |
+    Ana rolls a fair die 60 times and adds up the results. Ben tosses a fair coin 400 times and counts
+    the heads. **Estimate** the probability that Ana's total is strictly larger than Ben's count. An
+    answer within $0.015$ of the exact value is accepted.
+  answer: 0.716464
+  tolerance: { abs: 0.015 }
+  hints:
+    - Work with the difference between the two numbers. What are its mean and its variance?
+    - One roll has variance $35/12$ and one toss has variance $1/4$.
+    - The difference is a whole number, so a continuity correction helps.
+  followUps:
+    - How likely is a tie, roughly? (About 2%.)
+    - Both of them repeat everything four times over and add up. Does the probability go up or down?
+  explanation: |
+    Let $D$ be Ana's total minus Ben's count. Its mean is $60 \cdot 3.5 - 200 = 10$. The two are
+    independent, so the variances add:
+
+    $$\operatorname{Var}(D) = 60 \cdot \frac{35}{12} + 400 \cdot \frac14 = 175 + 100 = 275,$$
+
+    and the standard deviation is about $16.6$. $D$ is a sum of many independent terms, so it is close
+    to normal. With a continuity correction, $D \ge 1$ becomes $D > 0.5$:
+
+    $$P(D > 0.5) \approx \Phi\!\left(\frac{9.5}{16.6}\right) = \Phi(0.573) \approx 0.717.$$
+
+    The exact value is $0.7165$. Without the correction you get $0.727$, which is close enough here.
+
+    Two mistakes are common. Subtracting the variances gives a standard deviation of $8.7$ and a
+    probability near $0.87$. Adding the two standard deviations, $13.2 + 10$, gives about $0.66$.
+  source: { name: "Reported by candidates in D. E. Shaw interviews (dice total against number of heads); quantvault.org" }
+
+- id: prob-discrete-013
+  topic: probability
+  subtopic: Discrete distributions
+  type: numeric
+  difficulty: easy
+  tags: [poisson-process, independence, exponential]
+  companies:
+    - { company: point72, round: interview }
+  prompt: |
+    Ships pass a lighthouse as a Poisson process with a constant rate. The probability of seeing at
+    least one ship in 90 minutes is $0.936$. What is the probability of seeing at least one ship in 30
+    minutes?
+  answer: 3/5
+  hints:
+    - Work with the probability of seeing no ship.
+    - Ninety minutes are three separate half hours. What has to happen in each of them?
+  followUps:
+    - What is the rate of ships per hour? ($-2 \ln 0.4$, about $1.83$.)
+    - Which property of a Poisson process did you use, and when would it fail for real ships?
+  explanation: |
+    Let $q$ be the probability that no ship passes in 30 minutes. Different half hours are independent
+    and have the same $q$, so no ship in 90 minutes has probability $q^3$:
+
+    $$q^3 = 1 - 0.936 = 0.064 \quad\Longrightarrow\quad q = 0.4,$$
+
+    and the probability of at least one ship in 30 minutes is $1 - 0.4 = 0.6$.
+
+    The common wrong answer is $0.936/3 = 0.312$. Probabilities of "at least one" do not add up over
+    time, because several half hours can each have a ship and would be counted more than once. The
+    probabilities of "none" multiply, so turn the question round first. You do not need the rate at all,
+    although it gives the same result: $e^{-\lambda/2} = 0.4$ with $\lambda$ per hour.
+  source: { name: "Reported by candidates in Point72 interviews (chance of a car in half the time); prachub.com, quantvault.org" }
+
+- id: prob-discrete-014
+  topic: probability
+  subtopic: Discrete distributions
+  type: single
+  difficulty: medium
+  tags: [parity, coins, independence]
+  companies:
+    - { company: millennium, round: interview }
+  prompt: |
+    You toss $n$ coins once each, independently. Coin $i$ lands heads with probability $p_i$, and the
+    $p_i$ may all be different. When is the number of heads odd with probability exactly $\tfrac12$?
+  choices:
+    - { id: a, text: 'Only when every $p_i = \tfrac12$' }
+    - { id: b, text: 'Exactly when at least one $p_i = \tfrac12$' }
+    - { id: c, text: 'Exactly when the average of the $p_i$ is $\tfrac12$' }
+    - { id: d, text: 'Exactly when the coins can be paired so that the biases in each pair add up to 1' }
+  answer: b
+  explanation: |
+    Give each coin the value $-1$ for heads and $+1$ for tails. The product of the values is $+1$ when
+    the number of heads is even and $-1$ when it is odd, so by independence
+
+    $$P(\text{even}) - P(\text{odd}) = \prod_{i=1}^n E[\text{value}_i] = \prod_{i=1}^n (1 - 2p_i).$$
+
+    The two probabilities are equal exactly when this product is zero, which means that some
+    $p_i = \tfrac12$.
+
+    One fair coin is enough: toss it last, and whatever the count was before, it makes the total odd
+    with probability $\tfrac12$. Choice a misses this. Choice c fixes only the mean of
+    the count, and d makes its distribution symmetric, which is a different thing. Two coins with biases $0.2$ and $0.8$
+    satisfy both, but the count is odd with probability
+    $0.2 \cdot 0.2 + 0.8 \cdot 0.8 = 0.68$.
+
+    If no coin is fair and no $p_i$ is 0 or 1, every factor is smaller than 1 in size, so the
+    probability approaches $\tfrac12$ as you add coins with similar biases, but never reaches it.
+  source: { name: "Reported by candidates in Millennium interviews (parity of the number of heads with biased coins); glassdoor.com" }
+
+- id: prob-discrete-015
+  topic: probability
+  subtopic: Discrete distributions
+  type: numeric
+  difficulty: hard
+  tags: [renewal, size-bias, dice]
+  companies:
+    - { company: optiver, round: interview }
+  prompt: |
+    You roll a fair **eight-sided** die (1 to 8) again and again and add up the results, until the total is at least
+    2,000. What is the probability that the **last** roll is an 8? Give a fraction, or a decimal to three places.
+  answer: 2/9
+  tolerance: { abs: 0.001 }
+  answerText: |-
+    $2/9 \approx 0.222$
+  hints:
+    - Is a large roll or a small roll more likely to be the one that jumps over the line?
+    - Far from the start, how likely is the running total to land on any given number?
+    - From how many different totals just below 2,000 does a roll of $k$ finish the game?
+  followUps:
+    - Which final total is the most likely, and how likely is it? (Exactly 2,000, also with probability about $\tfrac29$.)
+    - What is the expected value of the last roll? (About $\tfrac{17}{3}$, well above the average roll of 4.5.)
+  explanation: |
+    After many rolls the running total visits any given number with the same probability, $c = \tfrac{1}{4.5}$, because the
+    total advances by 4.5 per roll on average.
+
+    The last roll is $k$ when the total was $2000 - k, \dots, 1999$ and then a $k$ came up. That is $k$ possible
+    starting totals, so
+
+    $$P(\text{last roll} = k) \approx k \cdot c \cdot \tfrac18 = \frac{k}{36}.$$
+
+    These add up to 1, as they should, and for $k = 8$ the chance is $\tfrac{8}{36} = \tfrac29$.
+
+    The usual wrong answer is $\tfrac18$, from "every roll is fair". Every roll is, but the last one is not a typical
+    roll: it is chosen because it crossed the line, and an 8 covers eight times as many crossing places as a 1.
+    The same effect makes a bus passenger who turns up at a random time land in a longer gap than average.
+  source: { name: "Reported by candidates in Optiver interviews (the die roll that crosses a large total); glassdoor.co.uk, quantblueprint.com" }
+
+- id: prob-discrete-016
+  topic: probability
+  subtopic: Discrete distributions
+  type: numeric
+  difficulty: easy
+  tags: [geometric-distribution, parity, series]
+  companies:
+    - { company: maven, round: oa }
+  prompt: |
+    A fair spinner has four equal sectors, each of a different colour. You spin it until the same colour comes up **twice in a row**. What is
+    the probability that the total number of spins is **even**?
+  answer: 4/7
+  answerText: |-
+    $4/7 \approx 0.571$
+  hints:
+    - After the first spin, how likely is each further spin to end the game?
+    - Let $p$ be the probability that the game ends after an odd number of further spins.
+  followUps:
+    - What is the expected number of spins? (5.)
+    - What is the answer for a fair coin, and what does it tend to with more and more colours? ($\tfrac23$, and then $\tfrac12$.)
+  explanation: |
+    The first spin can never end the game. Each later spin matches the one before it with probability $\tfrac14$,
+    independently of everything earlier. So the number of *further* spins is geometric, and the total is even
+    exactly when that number is odd.
+
+    Let $p$ be the chance that it is odd. Either the next spin ends the game, or it does not and the remaining
+    number must be even:
+
+    $$p = \tfrac14 + \tfrac34(1 - p) \quad\Longrightarrow\quad \tfrac74 p = 1 \quad\Longrightarrow\quad p = \tfrac47.$$
+
+    The series gives the same: $\tfrac14\left(1 + \tfrac{9}{16} + \left(\tfrac{9}{16}\right)^2 + \cdots\right) = \tfrac{1/4}{7/16}$.
+
+    The usual wrong answers are $\tfrac12$, which overlooks that an even total gets the first chance to happen (at spin 2), and
+    $\tfrac37$, which comes from forgetting the first spin and asking for an even number of further spins.
+  source: { name: "Reported by candidates in Maven online assessments (even number of flips until two agree); prachub.com" }

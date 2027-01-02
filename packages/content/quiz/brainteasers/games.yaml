@@ -393,3 +393,401 @@
     Choices a and c are first moves that look natural, but every first move from 2025 gives the
     second player an even number. Choice d ignores that the game is finite and has no chance in it.
   source: { name: "Game of divisors (e.g. Brainstellar)", url: "https://brainstellar.com/puzzles/strategy/221" }
+
+- id: bt-games-011
+  topic: brainteasers
+  subtopic: Strategy games and backward induction
+  type: numeric
+  difficulty: medium
+  tags: [blotto, allocation, counting]
+  companies:
+    - { company: imc, round: interview }
+  prompt: |
+    Two cafés each send out six leaflet teams over the same three streets. In each street the café with more teams
+    there wins the street; equal numbers mean nobody wins it. The café that wins more streets wins the day.
+
+    You send 3, 2 and 1 teams to streets A, B and C. Your rival picks one of all the possible ways to divide six
+    teams over streets A, B and C (a street may get none), each equally likely. What is the probability that you
+    win the day?
+  answer: 11/28
+  hints:
+    - How many ways are there to divide six identical teams over three named streets?
+    - Both sides have six teams. Can you win the day with only one street won?
+    - Count by which two streets you win.
+  followUps:
+    - 'Which of your divisions gives the best chance of winning against this rival? ($(2, 2, 2)$, with $12/28$.)'
+    - What is your chance with all six teams in one street?
+    - If the rival also thinks about you, can a fixed division be a good strategy?
+  explanation: |
+    The rival has $\binom{8}{2} = 28$ divisions $(a, b, c)$ with $a + b + c = 6$.
+
+    You cannot win with one street and two ties: equal numbers in two streets force equality in the third. So you
+    need at least two streets. You win A if $a \le 2$, B if $b \le 1$ and C if $c = 0$.
+
+    - A and B: 3 choices of $a$ times 2 of $b$, so 6.
+    - A and C: $c = 0$ and $a = 0, 1, 2$, so 3.
+    - B and C: $c = 0$ and $b = 0, 1$, so 2.
+
+    You cannot win all three, as your six teams would have to beat six, so nothing is counted twice. The probability
+    is $(6 + 3 + 2)/28 = 11/28 \approx 0.39$.
+
+    A common wrong answer is $\tfrac12$ "by symmetry". The rival's divisions are symmetric between the streets, not
+    between the two cafés, and ties on the day are frequent: you lose in 4 cases and draw in 13. Another slip is to
+    count divisions without regard to which street is which, which makes unequal cases look equally likely.
+  source: { name: "Reported by candidates in IMC interviews (splitting a budget over election districts); PracHub, FastPrep" }
+
+- id: bt-games-012
+  topic: brainteasers
+  subtopic: Strategy games and backward induction
+  type: single
+  difficulty: medium
+  tags: [beauty-contest, dominance, two-players]
+  prompt: |
+    Two players each secretly write down a real number from 0 to 100. The target is $0.7$ times the
+    average of the two numbers. Whoever is closer to the target wins \$10; if they are equally close, they
+    split it. You know nothing about how your opponent thinks. What should you write?
+  choices:
+    - { id: a, text: '0, and this is right whatever the opponent writes' }
+    - { id: b, text: '0, but only if you believe the opponent is perfectly rational' }
+    - { id: c, text: 'About 35, because a careless opponent averages about 50' }
+    - { id: d, text: 'About 24.5, one step of reasoning ahead of an opponent who writes 35' }
+  answer: a
+  explanation: |
+    Call the numbers $a < b$. The target is $0.35(a + b)$, which is below their midpoint $0.5(a + b)$, so it
+    is always closer to $a$. With two players **the lower number always wins**. Writing 0 therefore wins
+    against every positive number and splits against 0. No other choice ever does better, so 0 is a
+    dominant strategy and needs no belief about the opponent.
+
+    The answers 35 and 24.5 come from the version with a crowd. There your own number hardly moves the
+    average, 0 is only the end point of repeated reasoning about others, and against real people it
+    usually loses. With two players your number is half of the average, which changes the game: 35 loses
+    to an opponent who writes 20, whatever the reasoning behind it.
+  companies:
+    - { company: jump, round: interview }
+  source: { name: "Reported by candidates in Jump Trading interviews (two players guess a fraction of the average); 1point3acres.com, quantvault.org" }
+
+- id: bt-games-013
+  topic: brainteasers
+  subtopic: Strategy games and backward induction
+  type: numeric
+  difficulty: hard
+  tags: [mixed-strategy, symmetric-equilibrium, geometric]
+  prompt: |
+    Three players each secretly write down a positive whole number, as large as they like. The prize goes
+    to the smallest number that exactly one player wrote. If all three write the same number, nobody wins.
+    The players cannot talk, and each only cares about their own chance of winning.
+
+    In the symmetric equilibrium all three choose at random from the same distribution. With what
+    probability does each of them write **1**? Answer to three decimal places.
+  answer: '0.456311'
+  tolerance: { abs: 0.0011 }
+  hints:
+    - In a mixed equilibrium every number that is used wins with the same probability.
+    - If you write $k$, you win when both rivals are above $k$, or when both wrote the same number below $k$.
+    - Compare $k$ with $k + 1$, and try a distribution whose tail is $r^k$.
+  followUps:
+    - How often does each player win, and how often does nobody? (Each wins with probability $r^2 \approx 0.296$, so nobody wins about 11% of the time.)
+    - If the three could agree on a plan in advance, how well could they do?
+  explanation: |
+    Let $p_k$ be the chance of writing $k$ and $T_k$ the chance of writing more than $k$. Writing $k$ wins
+    when both rivals are above $k$, or when they tie below $k$:
+
+    $$w_k = T_k^2 + \sum_{j<k} p_j^2.$$
+
+    All $w_k$ must be equal, so $w_{k+1} = w_k$ gives $T_{k+1}^2 + p_k^2 = T_k^2$. Try $T_k = r^k$, so that
+    $p_k = (1 - r)r^{k-1}$. Dividing by $r^{2k-2}$ leaves $r^4 + (1 - r)^2 = r^2$, that is
+    $r^4 - 2r + 1 = 0$. Removing the root $r = 1$ gives $r^3 + r^2 + r = 1$, so $r \approx 0.5437$ and
+    $p_1 = 1 - r \approx 0.456$.
+
+    "Always write 1" is the usual first answer. If everybody does that, nobody wins, and a single player who
+    moves to 2 wins every time. An even split between 1 and 2 also fails: writing 3 would win half the time,
+    whenever the two rivals tie, against a quarter for 1 or 2.
+  companies:
+    - { company: g-research, round: oa }
+  source: { name: "Reported by candidates in G-Research interviews (smallest unique number with three players); gresearch.com" }
+
+- id: bt-games-014
+  topic: brainteasers
+  subtopic: Strategy games and backward induction
+  type: numeric
+  difficulty: medium
+  tags: [rock-paper-scissors, mixed-strategy, zero-sum]
+  prompt: |
+    Two players play rock-paper-scissors for money. The loser pays the winner \$1, except that a win **with
+    scissors** is paid \$3. A draw pays nothing.
+
+    In the optimal mixed strategy, with what probability do you play **scissors**?
+  answer: 1/5
+  hints:
+    - The game is symmetric, so what is its value?
+    - Choose your mix so that each of the opponent's three moves earns exactly 0 against it.
+  followUps:
+    - What are the other two probabilities? (Rock $\tfrac35$ and paper $\tfrac15$.)
+    - Wins with rock, paper and scissors pay $a$, $b$ and $c$. What is the optimal mix? (Rock, paper and scissors in the ratio $c$ to $a$ to $b$.)
+    - The opponent plays each move a third of the time. What do you play, and what do you earn per round? (Scissors, for $\tfrac13(3 - 1) = \tfrac23$ of a dollar.)
+  explanation: |
+    Let the mix be $r, p, s$. The game is symmetric, so its value is 0, and each move must earn 0 against the
+    mix:
+
+    - rock: $s - p = 0$, as rock beats scissors for 1 and loses to paper for 1, so $s = p$;
+    - paper: $r - 3s = 0$, as paper beats rock for 1 and loses to scissors for 3, so $r = 3s$.
+
+    With $r + p + s = 1$ this gives $s = p = \tfrac15$ and $r = \tfrac35$.
+
+    The tempting answer is to play scissors more than a third of the time, since it pays best. Both players
+    see that, so the extra weight goes to **rock**, the move that beats scissors, and scissors is played less
+    often than in the ordinary game. In a mixed equilibrium your own probabilities are set by the opponent's
+    payoffs, not by yours.
+  companies:
+    - { company: squarepoint, round: interview }
+  source: { name: "Reported by candidates in Squarepoint interviews (rock-paper-scissors with one bigger payout); glassdoor.com, techinterview.org" }
+
+- id: bt-games-015
+  topic: brainteasers
+  subtopic: Strategy games and backward induction
+  type: numeric
+  difficulty: hard
+  tags: [dominance, mixed-strategy, integer-game]
+  prompt: |
+    Two players each secretly choose a whole number from 1 to 40. If the numbers differ, 6 is subtracted from
+    the larger one. The player with the higher result then wins \$1 from the other; equal results pay nothing.
+
+    Call a number **weakly dominated** if some other number does at least as well against every choice of the
+    opponent and strictly better against at least one. What is the smallest number that is **not** weakly
+    dominated?
+  answer: 29
+  hints:
+    - Against a fixed number $b$, which of your choices win and which lose?
+    - The number 40 beats almost everything. Which choices does it not beat?
+    - A small number is only useful if it beats something that 40 does not.
+  followUps:
+    - Find a mixed strategy that never loses on average. (Choose evenly among the 12 numbers 29 to 40. Each of them beats 5 of the others, loses to 5, and ties with itself and with one more.)
+    - How does the range of sensible numbers change with the size of the penalty? (It is the top $2t$ numbers for a penalty of $t$.)
+  explanation: |
+    If $a < b$, the larger number ends at $b - 6$. So the smaller number wins when the gap is under 6, ties when
+    it is exactly 6, and loses when it is over 6: you want to be just below your opponent or far above.
+
+    The number 40 beats everything up to 33, ties with 34 and 40, and loses to 35, ..., 39. A number $a$ is
+    only worth having if it does better than 40 somewhere, and among larger numbers $a$ beats only
+    $a + 1, \ldots, a + 5$ and ties with $a + 6$.
+
+    - For $a \le 28$ these wins reach at most 33, which 40 also beats, and the tie is at most at 34, where 40
+      ties too. So 40 dominates $a$.
+    - $a = 29$ beats 34, where 40 only ties. Nothing else dominates it either: to beat 34 as well, another number must
+      be 30 to 33 (or over 40), and each of those loses to 29.
+
+    A common wrong answer is 34, from the idea that it is enough not to lose to 40. But 34 itself can be undercut,
+    which is what brings 29 to 33 into play.
+  companies:
+    - { company: jane-street, round: interview }
+  source: { name: "Reported by candidates in Jane Street interviews (the bigger pick pays a penalty); prachub.com, quantblueprint.com" }
+
+- id: bt-games-016
+  topic: brainteasers
+  subtopic: Strategy games and backward induction
+  type: numeric
+  difficulty: hard
+  tags: [mixed-strategy, symmetric-equilibrium, payoff-matrix]
+  prompt: |
+    Two players each secretly choose a whole number from 1 to 8. The player with the lower number keeps it as a
+    score; the player with the higher number scores 2 less than they chose. If they choose the same number, both
+    keep it. Whoever has the higher score gets a bonus of 6 points, and equal scores share it, 3 each. Each player
+    wants the largest expected total (score plus bonus).
+
+    There is a symmetric equilibrium in which both players use only the numbers 6, 7 and 8. In it, with what
+    probability does a player choose **7**?
+  answer: 2/13
+  hints:
+    - Write the 3 by 3 table of your total for 6, 7 and 8 against 6, 7 and 8.
+    - If the opponent's mix makes you indifferent, all three rows have the same average.
+    - Compare the rows for 6 and 8 first. They differ in only two columns.
+  followUps:
+    - Why is choosing 8 for certain not an equilibrium? (Against 8, choosing 7 gives $7 + 6 = 13$ and choosing 8 gives 11.)
+    - What is the whole mix, and what is each player's expected total? (6, 7 and 8 with probabilities $\tfrac5{13}, \tfrac2{13}, \tfrac6{13}$, for $\tfrac{123}{13} \approx 9.46$ each.)
+    - Check that no number below 6 does better against this mix.
+  explanation: |
+    Your total, with your number on the left and the opponent's along the top:
+
+    | | 6 | 7 | 8 |
+    |---|---|---|---|
+    | 6 | 9 | 12 | 9 |
+    | 7 | 5 | 10 | 13 |
+    | 8 | 9 | 6 | 11 |
+
+    Let the opponent choose 6, 7, 8 with probabilities $a, b, c$.
+
+    - Rows 6 and 8 are equal when $6b = 2c$, so $c = 3b$.
+    - Rows 6 and 7 are equal when $4a + 2b = 4c$, so $4a = 10b$ and $a = \tfrac52 b$.
+
+    The sum is $\tfrac52 b + b + 3b = \tfrac{13}{2}b = 1$, so $b = \tfrac2{13}$. Against this mix 6, 7 and 8 all
+    earn $\tfrac{123}{13}$; 5 earns $\tfrac{101}{13}$ and lower numbers earn less, so nobody gains by leaving it.
+
+    The usual mistake is to guess equal thirds, as in rock-paper-scissors. The cycle is there (6 undercuts 7, 7
+    undercuts 8), but 8 only ties with 6 and the scores themselves differ, so the weights do too.
+  companies:
+    - { company: jane-street, round: interview }
+  source: { name: "Reported by candidates in Jane Street interviews (keep the lower number or lose two); prachub.com" }
+
+- id: bt-games-017
+  topic: brainteasers
+  subtopic: Strategy games and backward induction
+  type: numeric
+  difficulty: hard
+  tags: [bluffing, indifference, continuous-poker]
+  prompt: |
+    You and an opponent each get a private number, uniform on $[0, 1]$ and independent. The higher number wins
+    \$10 from the lower. After seeing your number, you alone may offer to **triple** the stake. The opponent, who
+    has seen their own number, then either refuses and pays you \$10 at once, or accepts and the numbers are
+    compared for \$30. If you make no offer, they are compared for \$10.
+
+    Both sides play optimally and know the rules. The opponent's strategy is a cut-off: accept with every number
+    from some point up, refuse below it. Where is the cut-off in equilibrium?
+  answer: 5/9
+  hints:
+    - You will want to offer with your best numbers. With which others could an offer make sense?
+    - Suppose you offer above $a$ and below $b$, and the opponent accepts from $c$ up. Each cut-off is a point of indifference.
+    - At $c$, accepting must cost the opponent exactly \$10 on average.
+  followUps:
+    - With which numbers do you offer? (Above $\tfrac79$ for value and below $\tfrac19$ as a bluff.)
+    - What is the right to offer worth to you? (\$10/9, about \$1.11 a game.)
+    - Why do you bluff with your worst numbers and not with middling ones?
+  explanation: |
+    Count in units of \$10. Suppose you offer above $a$ and below $b$, and the opponent accepts from $c$ up, with
+    $b < c < a$.
+
+    - **Opponent at $c$**: beats the bluffs and loses to the value offers, so $3\,\dfrac{b - (1 - a)}{b + 1 - a} = -1$, giving $1 - a = 2b$.
+    - **You at $b$**: an offer wins 1 if refused and loses 3 if accepted, so $c - 3(1 - c) = 2b - 1$, giving $2c = b + 1$.
+    - **You at $a$**: $c + 3(a - c) - 3(1 - a) = 2a - 1$, giving $2a = c + 1$.
+
+    Solving, $b = \tfrac19$, $c = \tfrac59$, $a = \tfrac79$.
+
+    A tempting answer is $\tfrac13$: accepting needs a winning chance $p$ with $3(2p - 1) \ge -1$, so
+    $p \ge \tfrac13$, and a number of $\tfrac13$ beats a random number a third of the time. But an offer is not
+    made with random numbers. It comes mostly from high ones, so the opponent needs a much better number to win
+    a third of the time.
+  companies:
+    - { company: jane-street, round: interview }
+  source: { name: "Reported by candidates in Jane Street interviews (offer to raise the stake after a private number); quantblueprint.com" }
+
+- id: bt-games-018
+  topic: brainteasers
+  subtopic: Strategy games and backward induction
+  type: numeric
+  difficulty: medium
+  tags: [rock-paper-scissors, mixed-strategy, constraint]
+  prompt: |
+    You play many rounds of rock-paper-scissors for \$6 a round: the loser pays the winner \$6, and a draw pays
+    nothing. Your opponent may never play the same move twice in a row. You have no such limit, and both of you
+    know this rule. Apart from that, your opponent plays as well as possible.
+
+    From the second round on, what are your expected winnings per round with best play, in dollars?
+  answer: 2
+  unit: dollars
+  hints:
+    - Suppose the opponent has just played rock. Which moves can they make now?
+    - One of your three moves is never better than another in that round.
+    - That leaves a 2 by 2 game. Find the mix that earns the same against both of their moves.
+  followUps:
+    - What is the opponent's best mix after playing rock? (Paper with probability $\tfrac13$ and scissors with probability $\tfrac23$.)
+    - Does it matter that the opponent's move now limits them in the next round? (No. The three situations are the same up to renaming, so each is worth the same to you.)
+    - The opponent ignores the theory and chooses evenly between their two allowed moves. What do you play, and what do you earn? (Scissors every time, for \$3 a round.)
+  explanation: |
+    Suppose they have just played rock, so they now play paper or scissors. Scissors is at least as good for you as
+    paper against both: it beats paper where paper draws, and draws with scissors where paper loses. So you mix rock and
+    scissors. If you play rock with probability $q$, you earn, in units of \$6,
+
+    - against paper: $-q + (1 - q) = 1 - 2q$;
+    - against scissors: $q + 0 = q$.
+
+    These are equal at $q = \tfrac13$, and both are then $\tfrac13$, which is \$2. By symmetry the same holds after
+    paper or scissors, so every round is worth \$2.
+
+    The tempting plan is to play scissors every time, as it cannot lose against paper or scissors. A good opponent
+    answers with scissors every time it is allowed, and you draw. Mixing in some rock is what punishes that.
+  companies:
+    - { company: sig, round: interview }
+  source: { name: "Reported by candidates in SIG interviews (rock-paper-scissors against someone who cannot repeat); prachub.com" }
+
+- id: bt-games-019
+  topic: brainteasers
+  subtopic: Strategy games and backward induction
+  type: numeric
+  difficulty: hard
+  tags: [poker, bluffing, indifference]
+  prompt: |
+    A deck has three cards: high, middle and low. Two players each put \$3 in the pot and get one card each, seen only by
+    themselves. The first player either **bets \$2** or **checks**. After a check the cards are shown at once and the
+    higher card takes the pot. After a bet the second player either **folds**, and the first player takes the pot, or
+    **calls** by adding \$2, and the higher card takes everything.
+
+    In equilibrium the first player always bets the high card and always checks the middle one. How often should they bet
+    the **low** card? Give a probability.
+  answer: 1/4
+  hints:
+    - Which card of the second player has a real decision to make when facing a bet?
+    - With the middle card, a call risks \$2 to win \$8.
+    - Choose the bluffing rate so that the middle card gains nothing by calling and nothing by folding.
+  followUps:
+    - How often does the second player call with the middle card? (Half the time, which makes a bluff with the low card earn the same as a check.)
+    - What is the game worth to the first player? (\$1/6 per game. Betting is an option that the second player does not have here.)
+    - How do both rates change as the bet grows compared with the pot?
+  explanation: |
+    Facing a bet, the second player always calls with the high card and folds the low one. Only the middle card has a
+    decision. Seen from there, the first player holds high or low with equal chances, betting high always and low with
+    probability $q$, so a bet is a bluff with probability $\frac{q}{1 + q}$.
+
+    A call costs \$2 and wins \$8 (the \$6 pot and the \$2 bet) when it is right. The middle card is indifferent when
+
+    $$8 \cdot \frac{q}{1 + q} = 2 \cdot \frac{1}{1 + q} \quad\Longrightarrow\quad q = \frac14.$$
+
+    With a higher rate the middle card always calls and the bluffs lose money. With a lower rate it always folds, and you
+    should be bluffing more.
+
+    A common wrong answer is $\tfrac13$, from dividing the bet by the pot of 6. The caller wins the pot **and** the bet, so the
+    rate is $\frac{2}{6 + 2}$.
+  companies:
+    - { company: sig, round: interview }
+  source: { name: "Reported by candidates in SIG interviews (three-card betting game); quantvault.org" }
+
+- id: bt-games-020
+  topic: brainteasers
+  subtopic: Strategy games and backward induction
+  type: numeric
+  difficulty: hard
+  tags: [location-game, backward-induction, uniform]
+  prompt: |
+    Three food stalls are to be placed along a beach 1 km long. The owners choose in turn, each seeing the earlier choices,
+    and no two stalls may share a point. Then one customer appears at a uniformly random point of the beach and goes to the
+    nearest stall. Each owner wants the best chance of getting the customer.
+
+    Stalls may be as close together as you like. If an owner has several equally good places, they pick
+    one of them uniformly at random. The first owner chooses a point in the left half. How far from the left end should it
+    be, in km?
+  answer: 1/4
+  unit: km
+  hints:
+    - Start with the third owner. With stalls at $x < y$, what can be won to the left of $x$, between them, and to the right of $y$?
+    - A stall anywhere between $x$ and $y$ catches the same length of beach. How much?
+    - The first two owners want the third to settle between them. When does that happen?
+  followUps:
+    - What is each owner's chance of getting the customer? ($\tfrac38$ for each of the first two and $\tfrac14$ for the third.)
+    - Does it help to choose first here? What about with only two owners?
+    - What changes if the third owner, when indifferent, always moves as close as possible to the first?
+  explanation: |
+    Work backwards. With stalls at $x < y$, the third owner can get almost $x$ just left of $x$, almost $1 - y$ just right of
+    $y$, or exactly $\tfrac{y - x}{2}$ anywhere between them.
+
+    At $x = \tfrac14$ the best reply is $y = \tfrac34$. All three gaps are then worth $\tfrac14$, the middle is the only
+    one that reaches it exactly, and the third owner settles at random in the middle. The first two each keep their outer
+    quarter and on average half of the remaining $\tfrac14$: $\tfrac38$ each.
+
+    - If $x < \tfrac14$, the second owner takes $y = \tfrac{2 + x}{3}$, the third goes in the middle, and the first gets
+      $\tfrac{1 + 5x}{6} < \tfrac38$.
+    - If $x > \tfrac14$, the second can take a place near $1 - x$, so that an outer side is the third owner's best choice. The first is then
+      squeezed or left with too little on average.
+
+    The natural first choice is the centre, which is right for two stalls. With three, the others settle on either side of it and the centre
+    gets almost nothing.
+  companies:
+    - { company: imc, round: interview }
+  source: { name: "Reported by candidates in IMC interviews (three players choose points on a line in turn); tradermath.org, glassdoor.com.hk" }

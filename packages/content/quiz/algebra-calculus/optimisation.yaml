@@ -292,3 +292,187 @@
     the origin, which is why a singular Hessian decides nothing. With a constraint, the Hessian of the
     Lagrangian is tested only on the tangent space of the constraint (the bordered Hessian).
   source: { name: "Standard second-derivative test (e.g. Stewart, Calculus)" }
+
+- id: lac-optim-009
+  topic: algebra-calculus
+  subtopic: Optimisation, convexity and inequalities
+  type: short
+  difficulty: hard
+  tags: [nearest-neighbour, linear-classifier, convexity]
+  companies:
+    - { company: openai, round: interview }
+  prompt: |
+    You store $k$ distinct reference points $p_1, \dots, p_k \in \mathbb{R}^d$ and label a query $x$ with the index
+    of its nearest reference point.
+
+    1. With Euclidean distance, show that this is $\arg\max_i\,(Wx + b)_i$ for a fixed matrix $W$ and vector $b$.
+    2. With the distance $\lVert x - p \rVert_1 = \sum_j |x_j - p_j|$, can it always be written that way? Prove your
+       answer.
+    3. If not, what is a small change to the linear layer that makes the second version exact?
+  reference: |
+    **1.** Expand $\lVert x - p_i \rVert^2 = \lVert x \rVert^2 - 2p_i^\top x + \lVert p_i \rVert^2$. The term
+    $\lVert x \rVert^2$ is the same for every $i$, so minimising the distance is maximising
+    $p_i^\top x - \tfrac12\lVert p_i \rVert^2$. Row $i$ of $W$ is $p_i^\top$ and $b_i = -\tfrac12\lVert p_i \rVert^2$.
+
+    **2.** No. For an argmax of affine functions, the set of $x$ on which index $i$ wins is an intersection of
+    half-spaces, so it is convex. Cells of the $L_1$ distance need not be. Take $p = (0, 0)$ and $q = (2, 1)$.
+    The points $(0.4, 5)$ and $(1.4, 0)$ are both nearer to $p$ (distances 5.4 against 5.6, and 1.4 against
+    1.6), but their midpoint $(0.9, 2.5)$ is nearer to $q$ (3.4 against 2.6). No choice of $W$ and $b$ can
+    produce that.
+
+    **3.** Put a fixed feature layer in front: compute $|x_j - p_{ij}|$ for each $i$ and $j$, then output minus
+    their sum. Each absolute value is $\mathrm{ReLU}(u) + \mathrm{ReLU}(-u)$, so one hidden layer of at most
+    $2kd$ ReLU units followed by a linear layer is exact.
+  keyPoints:
+    - The squared norm of x is common to all candidates and drops out
+    - Rows of W are the reference points and b is minus half their squared norms
+    - The winning region of an argmax of affine functions is convex
+    - A concrete non-convex L1 cell (or a bisector that bends) proves it impossible
+    - Absolute values from pairs of ReLUs make the L1 version exact
+  hints:
+    - Expand the squared distance. Which term does not depend on $i$?
+    - For part 2, what shape is the set of $x$ on which one affine function beats all the others?
+    - Draw the points equally far from $(0,0)$ and $(2,1)$ in the $L_1$ distance.
+  followUps:
+    - How do you compute the Euclidean version for a whole batch of queries, and what can go wrong numerically when the norms are large and the distances small?
+    - What becomes of $b$ if all reference points have the same length?
+    - Can cosine similarity be written as a linear layer?
+  explanation: |
+    The Euclidean case works because the only non-linear term cancels when candidates are compared. The common
+    mistake in part 2 is to stop at "the absolute value is not linear". That is not a proof, since
+    $\lVert x \rVert^2$ is not linear either and it cancelled. What is needed is a property that every affine
+    argmax has and some $L_1$ cell lacks, and convexity of the cells is the shortest one.
+  source: { name: "Reported by candidates in OpenAI interviews (nearest neighbour as a linear layer); PracHub" }
+
+- id: lac-optim-010
+  topic: algebra-calculus
+  subtopic: Optimisation, convexity and inequalities
+  type: multiple
+  difficulty: medium
+  tags: [norm, metric, homogeneity]
+  companies:
+    - { company: google, round: interview }
+  prompt: |
+    Every norm gives a metric $d(x, y) = \lVert x - y \rVert$. All five functions below are metrics on
+    $\mathbb{R}^2$, where $\lVert\cdot\rVert_2$ is the Euclidean length. Which of them come from a norm in this way?
+    Select all that apply.
+  choices:
+    - { id: a, text: '$\max(|x_1 - y_1|,\ |x_2 - y_2|)$' }
+    - { id: b, text: '$1$ if $x \ne y$, and $0$ if $x = y$' }
+    - { id: c, text: '$3|x_1 - y_1| + |x_2 - y_2|$' }
+    - { id: d, text: '$\min(1,\ \lVert x - y \rVert_2)$' }
+    - { id: e, text: '$\sqrt{\lVert x - y \rVert_2}$' }
+  answer: [a, c]
+  explanation: |
+    A metric needs $d(x,y) = 0$ only when $x = y$, symmetry and the triangle inequality. A norm also has a
+    scale: $\lVert cx \rVert = |c|\,\lVert x \rVert$. So a metric comes from a norm exactly when it is unchanged by
+    shifting both points and $d(cx, cy) = |c|\,d(x, y)$.
+
+    All five depend only on $x - y$, so the test is what happens when both points are doubled.
+
+    - **(a) and (c): yes.** Both double. They are the maximum norm and a weighted $L_1$ norm.
+    - **(b): no.** The distance stays 1.
+    - **(d): no.** It is capped at 1, so points far apart do not move further apart.
+    - **(e): no.** It grows by $\sqrt2$, not 2. It is still a metric, because
+      $\sqrt{s + t} \le \sqrt{s} + \sqrt{t}$.
+
+    The usual mistake is to check only the triangle inequality, which all five satisfy. Rejecting (c) because it
+    treats the coordinates differently is the other one: a norm need not be symmetric between directions.
+  source: { name: "Reported by candidates in Google DeepMind interviews (linear algebra fundamentals, metric and norm); Glassdoor, TensorTonic" }
+
+- id: lac-optim-011
+  topic: algebra-calculus
+  subtopic: Optimisation, convexity and inequalities
+  type: short
+  difficulty: medium
+  tags: [linear-programming, transaction-costs, reformulation]
+  companies:
+    - { company: point72, round: oa }
+  prompt: |
+    A fund holds weights $h \in \mathbb{R}^n$ and wants new weights $w$ that maximise
+
+    $$\mu^\top w - \sum_{i=1}^{n} c_i\,|w_i - h_i| \qquad \text{subject to } \mathbf{1}^\top w = 1,\ \ 0 \le w_i \le u_i,$$
+
+    where every cost rate $c_i$ is positive. Because of the absolute values this is not a linear program as it
+    stands. Rewrite it as one, and prove that the two problems have the same optimal value and the same optimal $w$.
+  reference: |
+    Add one variable $t_i$ per asset and solve
+
+    $$\max_{w,\,t}\ \mu^\top w - \sum_i c_i t_i \quad \text{s.t.}\quad t_i \ge w_i - h_i,\ \ t_i \ge h_i - w_i,\ \ \mathbf{1}^\top w = 1,\ \ 0 \le w_i \le u_i.$$
+
+    Objective and constraints are linear. The two new constraints together say $t_i \ge |w_i - h_i|$.
+
+    **The LP is at least as good.** If $w$ is feasible for the original problem, then $(w, t)$ with
+    $t_i = |w_i - h_i|$ is feasible for the LP with the same objective value.
+
+    **The LP is no better.** If $(w, t)$ is feasible for the LP, then $w$ is feasible for the original, and since
+    $c_i > 0$ and $t_i \ge |w_i - h_i|$, its original objective is at least the LP objective.
+
+    So the optimal values are equal. At an LP optimum $t_i = |w_i - h_i|$ for every $i$, since otherwise lowering
+    $t_i$ would improve the objective, and therefore the $w$ parts of the LP optima are exactly the original optima.
+  keyPoints:
+    - One extra variable per asset with two linear constraints, so that t is at least the absolute trade
+    - Any original solution maps to an LP solution of equal value
+    - Any LP solution maps back to an original solution of at least equal value, using c > 0
+    - At the optimum the extra variable equals the absolute trade
+  hints:
+    - An absolute value is the larger of two linear functions.
+    - Replace $|w_i - h_i|$ by a variable that is only required to be at least as large. Why will the optimiser not leave slack?
+    - Prove the equality of the optimal values as two inequalities.
+  followUps:
+    - Buying and selling now cost different amounts. How do you change the program? (Split each trade into a buy and a sell, both non-negative, with their own rates.)
+    - What goes wrong if some $c_i$ is negative?
+    - Why can a fixed fee per asset traded not be handled this way?
+    - 'What kind of problem is it once you subtract a risk penalty $\lambda\,w^\top\Sigma w$? (A convex quadratic program.)'
+  explanation: |
+    The trick works because the absolute value is a cost to be made small: the relaxation
+    $t_i \ge |w_i - h_i|$ is then tight at the optimum. The step most often left out is the sign of $c_i$. If a
+    cost rate were negative, the optimiser would push $t_i$ to infinity and the program would be unbounded, while
+    the original problem is bounded. Listing the constraints without the two-way argument shows that the LP is a
+    relaxation, not that it is equivalent.
+  source: { name: "Reported by candidates in Point72 online assessments (turning an L1 trading cost into a linear program); PracHub" }
+
+- id: lac-optim-012
+  topic: algebra-calculus
+  subtopic: Optimisation, convexity and inequalities
+  type: numeric
+  difficulty: medium
+  tags: [adam, moving-average, gradient-descent]
+  companies:
+    - { company: google, round: interview }
+  prompt: |
+    The Adam optimiser keeps two moving averages of the gradient $g_t$, both starting at 0:
+
+    $$m_t = 0.9\,m_{t-1} + 0.1\,g_t, \qquad v_t = 0.999\,v_{t-1} + 0.001\,g_t^2.$$
+
+    It moves a parameter by $-\eta\,\hat m_t / \sqrt{\hat v_t}$, where $\hat m_t = m_t/(1 - 0.9^t)$ and
+    $\hat v_t = v_t/(1 - 0.999^t)$ (ignore the small constant usually added to the denominator). Someone forgets the
+    corrections and uses $m_t$ and $v_t$ directly. By what factor is the size of the very first step multiplied?
+    Assume $g_1 \ne 0$ and answer to three significant figures.
+  answer: '3.16227766'
+  answerText: |-
+    $0.1/\sqrt{0.001} = \sqrt{10} \approx 3.16$
+  hints:
+    - Compute $m_1$ and $v_1$ in terms of $g_1$.
+    - How large is the correct first step? Does it depend on $g_1$?
+  followUps:
+    - What is each of the two averages for?
+    - Why does the size of the first step not depend on the scale of the loss?
+    - For a gradient that stays constant, how does the uncorrected factor change with $t$?
+  explanation: |
+    After one step $m_1 = 0.1\,g_1$ and $v_1 = 0.001\,g_1^2$.
+
+    **With the corrections**, $\hat m_1 = m_1/0.1 = g_1$ and $\hat v_1 = v_1/0.001 = g_1^2$. The step has size
+    $\eta\,|g_1|/|g_1| = \eta$, whatever the gradient.
+
+    **Without them**, the size is $\eta \cdot 0.1\,|g_1| / (\sqrt{0.001}\,|g_1|) = \eta\,\sqrt{10} \approx 3.16\,\eta$.
+
+    Both averages start at 0 and are too small at first. The second is further behind, because it has the longer
+    memory, and it sits in the denominator, so the early steps come out too large.
+
+    A common wrong answer is $0.1$: it notices that $m_1$ is ten times too small and forgets $v_1$. Another is $100$,
+    from $0.1/0.001$ without the square root.
+
+    The first average smooths the direction over recent gradients. The second measures each parameter's typical
+    gradient size, so that parameters with small and large gradients take steps of similar size.
+  source: { name: "Reported by candidates in Google DeepMind interviews (why Adam keeps two moving averages); TensorTonic" }

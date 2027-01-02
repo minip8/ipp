@@ -458,6 +458,8 @@
   type: short
   difficulty: medium
   tags: [df, du, unlink, lsof, disk-full, inodes]
+  companies:
+    - { company: hrt, round: interview }
   prompt: |
     A server's disk is full according to `df`, but `du -sh /` accounts for far less space. What are
     the likely explanations and how would you confirm and fix each?
@@ -485,6 +487,7 @@
     This is a classic operations interview question that tests whether you understand the
     separation between names (directory entries) and files (inodes with a link count and an open
     count).
+  source: { name: "Reported by candidates in Hudson River Trading interviews (df says full, du does not); PracHub, TechPrep" }
 
 - id: os-walk-015
   topic: operating-systems
@@ -662,6 +665,8 @@
   type: short
   difficulty: medium
   tags: [null-pointer, page-fault, sigsegv, core-dump]
+  companies:
+    - { company: hrt, round: interview }
   prompt: |
     Walk me through what happens on x86-64 Linux when a C++ program dereferences a null pointer.
   reference: |
@@ -687,6 +692,7 @@
     The hardware path is the main part of the answer, but mentioning that the C++ abstract machine
     gives no guarantee of a crash is a mark of a strong candidate: code such as `int x = p->v; if
     (!p) return;` can have its null check removed by the optimiser.
+  source: { name: "Reported by candidates in Hudson River Trading interviews (where a segmentation fault comes from); QuantBlueprint, PracHub" }
 
 - id: os-walk-021
   topic: operating-systems

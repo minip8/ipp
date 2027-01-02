@@ -66,6 +66,8 @@
   type: numeric
   difficulty: hard
   tags: [dice, optimal-stopping, fair-value]
+  companies:
+    - { company: akuna, round: interview }
   prompt: |
     You roll a fair die for free. You may take its face value in dollars, or pay \$1 to roll again,
     and you may keep paying \$1 for another roll as many times as you like; you are paid the last
@@ -92,7 +94,7 @@
     Common wrong answers: 3.5 (no rerolls; or keeping only 5 and 6, which also comes to 3.5 because
     the fees eat the gain), and 4.25, the value of one *free* reroll. The trap is to set the threshold
     against the die's average 3.5 rather than against the value of the game itself.
-  source: { name: "Variant of the reroll game asked in trading interviews (e.g. SIG, Optiver; Glassdoor)" }
+  source: { name: "Variant of the reroll game asked in trading interviews (e.g. SIG, Optiver; Glassdoor); also reported by candidates in Akuna interviews (the same game on a 100-sided die); glassdoor" }
 
 - id: bmm-fair-value-004
   topic: betting-market-making
@@ -258,3 +260,357 @@
     controls the decision will use it against them on *either* side. A choice embedded in a contract is
     an option, and you have to know who owns it before you can price it.
   source: { name: "Jane Street, Probability and Markets (making markets exercises)", url: "https://www.janestreet.com/static/pdfs/trading-interview.pdf" }
+
+- id: bmm-fair-value-009
+  topic: betting-market-making
+  subtopic: Fair value and expected value
+  type: numeric
+  difficulty: medium
+  tags: [coins, expectation, parity, invariants]
+  companies:
+    - { company: jane-street, round: interview }
+  prompt: |
+    Six fair coins are tossed, and you are paid \$1 for each one that ends up heads. Before the toss you
+    may buy a tool: once the coins have landed, it lets you pick any two coins, see them and turn
+    **both** of them over, as many times as you like and with a new choice of two each time. What is the
+    most you should pay for the tool, if you only care about the average?
+  answer: 5/2
+  answerText: |-
+    $\tfrac52$ dollars, that is \$2.50
+  unit: dollars
+  hints:
+    - What is the game worth without the tool?
+    - How can the number of heads change when two coins are turned over?
+    - Something about the number of heads never changes. What is the best you can reach in each case?
+  followUps:
+    - Instead of the tool, you may toss again any set of coins you choose, once. What is that worth? (\$1.50, since each coin ends up heads with probability 3/4.)
+    - Another tool tosses again any two coins you pick, as often as you like. What is it worth? (\$3. You reach six heads with certainty.)
+    - And if that second tool only works on two coins that both show tails?
+    - What is the turning tool worth with seven coins?
+  explanation: |
+    Turning over two coins changes the number of heads by $+2$, $0$ or $-2$, so its parity never
+    changes. If the number of heads is even, you can turn pairs of tails until all six are heads. If it
+    is odd, you can get down to a single tail, and no further: turning that tail with a head leaves one
+    tail again. So you finish with 6 or with 5.
+
+    With fair coins the number of heads is even with probability $\tfrac12$ (the last coin decides it,
+    whatever the others show). The game with the tool is worth $\tfrac{6 + 5}{2} = 5.50$, against $3$
+    without it, and the tool is worth \$2.50.
+
+    The usual wrong answer is \$3, from assuming that unlimited use always brings six heads. Another is
+    to treat the two parities as unequally likely because there are seven possible counts, four of them even.
+  source: { name: "Reported by candidates in Jane Street interviews (pricing a game on coin flips and then extra tools that turn or re-toss two coins); prachub.com, quantblueprint.com" }
+
+- id: bmm-fair-value-010
+  topic: betting-market-making
+  subtopic: Fair value and expected value
+  type: numeric
+  difficulty: medium
+  tags: [coins, variance, expectation, making-markets]
+  companies:
+    - { company: drw, round: interview }
+  prompt: |
+    A fair coin is flipped 60 times. A contract pays, in dollars, the number of heads **multiplied by**
+    the number of tails. The first 20 flips have been shown: 14 heads and 6 tails. What is the contract's
+    fair value now?
+  answer: 874
+  unit: dollars
+  hints:
+    - Write both counts in terms of the number $X$ of heads in the last 40 flips.
+    - The mean of a product is not the product of the means here. What is missing?
+    - What is the variance of $X$?
+  followUps:
+    - Make me a market on the number of heads in 100 flips. What are your centre and your standard deviation? (50 and 5.)
+    - What was the product worth before any flip? (885.)
+    - Would you rather be long or short this contract if you expected the coin to be slightly biased, without knowing which way?
+  explanation: |
+    Let $X$ be the heads in the last 40 flips, with mean 20 and variance 10. The final counts are $14 + X$
+    heads and $46 - X$ tails. They add up to 60, so with $H$ for the final number of heads the contract pays $H(60 - H)$, where
+    $E[H] = 34$ and $\operatorname{Var}(H) = 10$:
+
+    $$E[H(60 - H)] = 34 \times 26 - \operatorname{Var}(H) = 884 - 10 = 874.$$
+
+    The usual wrong answer is 884, the product of the expected counts. Heads and tails are not
+    independent: each extra head is one tail fewer, so their covariance is $-10$. Another is 900, from
+    30 of each, which ignores what has been shown.
+
+    The product is largest at 30 and 30 and falls off on both sides, so the holder is **short variance**:
+    for a given average, the more the remaining flips can vary, the less the contract is worth. Before the first flip the same formula gives
+    $900 - 15 = 885$.
+  source: { name: "Reported by candidates in DRW interviews (a market on heads in a run of flips, shown in batches, then on heads times tails); tradermath.org, glassdoor.com" }
+
+- id: bmm-fair-value-011
+  topic: betting-market-making
+  subtopic: Fair value and expected value
+  type: numeric
+  difficulty: medium
+  tags: [central-limit-theorem, straddle, variance, making-markets]
+  companies:
+    - { company: da-vinci, round: interview }
+  prompt: |
+    Twelve numbers are drawn independently, each uniform on the whole numbers 1 to 10. A contract pays the
+    **distance** between their sum and 66, in dollars (a sum of 60 or of 72 pays \$6). Without a
+    calculator, estimate the contract's fair value. An answer within 25 cents is accepted.
+  answer: 7.9665532
+  answerText: |-
+    About \$7.97 (the normal estimate is \$7.94)
+  tolerance: { abs: 0.25 }
+  unit: dollars
+  hints:
+    - What is the mean of the sum? What is its standard deviation?
+    - The variance of one number uniform on $1, \dots, n$ is $\frac{n^2 - 1}{12}$.
+    - For a normal variable the average distance from the mean is about 0.8 standard deviations.
+  followUps:
+    - Make me a two-sided market on it. Is your risk larger on the bid or on the offer?
+    - The first six numbers add up to 33. Is the contract now worth more or less than before? (Less, about \$5.60.)
+    - Which option position does this contract resemble, and which Greek would you watch?
+  explanation: |
+    Each number has mean 5.5 and variance $\frac{99}{12} = 8.25$. The sum has mean 66, so the contract
+    pays the distance from the mean, and variance $12 \times 8.25 = 99$: a standard deviation of almost 10.
+    The sum is close to normal, and for a normal variable
+    $E|X - \mu| = \sigma\sqrt{2/\pi} \approx 0.8\sigma$, so fair value is about
+
+    $$0.798 \times 9.95 \approx 7.94.$$
+
+    The exact value, from the full distribution, is 7.97.
+
+    The usual wrong answer is 0, because the sum is 66 on average. Distances do not cancel. Another is 10,
+    the standard deviation itself. That is the root of the mean square, which gives large
+    distances extra weight and is always at least the mean distance.
+
+    The contract is a straddle struck at 66: its value is proportional to the volatility that is left, so it loses value as
+    numbers near their average are shown.
+  source: { name: "Reported by candidates in Da Vinci interviews (a market on the distance of a sum of cards from its mean); glassdoor.com" }
+
+- id: bmm-fair-value-012
+  topic: betting-market-making
+  subtopic: Fair value and expected value
+  type: numeric
+  difficulty: easy
+  tags: [value-of-information, options, expected-value]
+  companies:
+    - { company: sig, round: interview }
+  prompt: |
+    An old violin is by a famous maker with probability 15%, and is then worth \$60,000. Otherwise it is
+    worth \$2,000. An expert will examine it and say for certain which it is. You can buy the right to
+    decide **after** the expert has spoken whether to pay \$12,000 for the violin. What is that right
+    worth, in dollars, if you are risk-neutral?
+  answer: 7200
+  unit: dollars
+  hints:
+    - What do you do after each of the two verdicts?
+    - How much do you gain in the case in which you buy?
+  followUps:
+    - Would you buy the violin for \$12,000 without the expert? What is it worth then? (\$10,700, so no.)
+    - How much would you pay for the expert's opinion if the violin were on sale at \$10,000 and you could decide afterwards?
+    - The expert is right only 90% of the time. What changes?
+    - What are the strike, the underlying and the expiry of this option?
+  explanation: |
+    If the violin is genuine you pay \$12,000 for something worth \$60,000 and gain \$48,000. If not, you
+    decline and gain nothing. The right is worth
+
+    $$0.15 \times 48{,}000 + 0.85 \times 0 = 7{,}200.$$
+
+    It is a call option on the violin with a strike of \$12,000.
+
+    The usual wrong answer is 0, or even $-1{,}300$: the violin is worth
+    $0.15 \times 60{,}000 + 0.85 \times 2{,}000 = 10{,}700$ on average, which is less than \$12,000. That is
+    the value of an obligation to buy. With the right to decline you avoid the loss of \$10,000 that
+    comes with a probability of 85%, and $-1{,}300 + 0.85 \times 10{,}000 = 7{,}200$. Options are worth more
+    than the matching forward for exactly this reason.
+  source: { name: "Reported by candidates in SIG interviews (an option to buy a painting after an expert has inspected it); quantblueprint.com" }
+
+- id: bmm-fair-value-013
+  topic: betting-market-making
+  subtopic: Fair value and expected value
+  type: numeric
+  difficulty: easy
+  tags: [search, sunk-cost, optimal-stopping]
+  prompt: |
+    A \$90 voucher is in one of five closed drawers, each equally likely. Opening a drawer costs $x$ dollars,
+    paid before you look, and you keep the voucher if you find it. You may stop at any time. Even if only one
+    drawer is left, you must pay to open it. You are risk-neutral.
+
+    What is the largest $x$ for which it is worth opening the first drawer?
+  answer: 30
+  unit: dollars
+  hints:
+    - If you never give up, how many drawers do you open on average?
+    - After an empty drawer, are your prospects better or worse than before?
+  followUps:
+    - You pay the \$30 and the first drawer is empty. Do you go on? (Yes. From here the search costs 2.5 openings on average, so it is worth $90 - 75 = 15$ dollars. The first \$30 is gone either way.)
+    - What is the answer for $m$ drawers and a prize $V$? ($2V/(m + 1)$.)
+    - The drawers now have different known probabilities. In what order do you open them, and when might you stop early?
+  explanation: |
+    If you search until you find it, the voucher is equally likely to be in the 1st, 2nd, ..., 5th drawer
+    opened, so you open $(1 + 2 + 3 + 4 + 5)/5 = 3$ drawers on average. The plan is worth $90 - 3x$, which is
+    positive up to $x = 30$.
+
+    Stopping early does not help. Each empty drawer leaves the same prize among fewer drawers, so if it was
+    worth starting, it is worth going on.
+
+    The common wrong answer is \$18, the chance $\tfrac15$ of finding it at once times \$90. That values the
+    first drawer alone and ignores what an empty drawer buys you, the right to continue with better odds.
+    With $x$ between 18 and 30 the first opening loses money on its own and is still correct.
+  companies:
+    - { company: worldquant, round: interview }
+  source: { name: "Reported by candidates in WorldQuant interviews (pay for each box opened); prachub.com" }
+
+- id: bmm-fair-value-014
+  topic: betting-market-making
+  subtopic: Fair value and expected value
+  type: numeric
+  difficulty: medium
+  tags: [card-betting, conditional-probability, position]
+  prompt: |
+    A deck of 40 cards has the ranks 1 to 10 in each of four suits. On your turn two cards are dealt face up from
+    the shuffled deck, and you then bet any amount from nothing up to the whole pot that a third card, dealt from
+    the remaining 38, will be **strictly between** them in rank. If it is, you take your bet from the pot; if not,
+    you pay your bet into the pot.
+
+    You want to maximise the expected profit of this one turn. Before any card is dealt, what is that expected
+    profit, as a **fraction of the pot**?
+  answer: 40/741
+  hints:
+    - If the ranks differ by $g$, how many of the remaining 38 cards win?
+    - Profit is linear in the bet, so you bet the whole pot or nothing.
+    - Find the smallest gap worth betting on, then weight each gap by its probability.
+  followUps:
+    - Three players take one turn each, with a fresh shuffle every time and the pot carried over. Would you rather go first or third? (First. A turn takes $40/741$ of the pot on average, so the pot is expected to shrink by about 5.4% before each later turn.)
+    - How would you bet if the pot were a large part of your wealth?
+    - The deck is not reshuffled between turns. What should you keep track of?
+  explanation: |
+    With a gap of $g$ between the ranks, $4(g - 1)$ of the 38 cards win. A bet of the whole pot has expected profit
+    $\frac{8(g - 1) - 38}{38}$ of the pot, which is positive only for $g - 1 \ge 5$, so you bet when the gap is at
+    least 6.
+
+    A gap of $g$ has $10 - g$ rank pairs, each with probability $\frac{2 \cdot 4 \cdot 4}{40 \cdot 39} = \frac{32}{1560}$.
+    For $g = 6, 7, 8, 9$ the sum is
+
+    $$\frac{32}{1560} \cdot \frac{4 \cdot 2 + 3 \cdot 10 + 2 \cdot 18 + 1 \cdot 26}{38} = \frac{32 \cdot 100}{1560 \cdot 38} = \frac{40}{741} \approx 0.054.$$
+
+    A common mistake is to count the winning ranks out of 10. With a gap of 6 that gives $5/10$, which looks like an
+    even bet, although the real chance is $20/38$, because the two exposed cards are not winners and have left the
+    deck. Another is to average over all gaps and forget that you may bet nothing.
+  companies:
+    - { company: sig, round: interview }
+  source: { name: "Reported by candidates in SIG interviews (betting that a card falls between two others); prachub.com, quantvault.org" }
+
+- id: bmm-fair-value-015
+  topic: betting-market-making
+  subtopic: Fair value and expected value
+  type: numeric
+  difficulty: easy
+  tags: [dice, expectation, order-statistics]
+  companies:
+    - { company: sig, round: oa }
+  prompt: |
+    Two fair **eight-sided** dice (1 to 8) are rolled. If they show different numbers, you are paid the
+    **higher** one in dollars. If they match, you **pay** the sum of the two. What is the fair price to play once?
+  answer: 33/8
+  answerText: |-
+    $33/8 = 4.125$ dollars
+  unit: dollars
+  hints:
+    - Split the 64 outcomes into doubles and non-doubles.
+    - How many outcomes have two different numbers with the higher one equal to $m$?
+  followUps:
+    - What is the price if you are paid the **lower** number when they differ, and nothing on a double? ($\tfrac{21}{8}$ dollars.)
+    - With $n$-sided dice and a large $n$, roughly what is the price of the original game as a multiple of $n$? (About $\tfrac23 n$.)
+  explanation: |
+    There are 64 equally likely outcomes.
+
+    The higher number is $m$, with the other one below it, in $2(m - 1)$ outcomes. These pay
+
+    $$\sum_{m=1}^{8} 2m(m-1) = 2(204 - 36) = 336.$$
+
+    The double $(m, m)$ costs you $2m$, and over the eight doubles that is $2 \cdot 36 = 72$. So
+
+    $$\text{price} = \frac{336 - 72}{64} = \frac{264}{64} = \frac{33}{8} = 4.125.$$
+
+    The usual wrong answer is $\tfrac{408}{64} = 6.375$, from adding the doubles instead of subtracting them. Another is
+    $\tfrac{93}{16} \approx 5.81$, the plain average of the larger die: it counts a double as paying its number, when
+    it actually costs twice that.
+  source: { name: "Reported by candidates in SIG online assessments (two dice with a penalty on doubles); prachub.com, quantvault.org" }
+
+- id: bmm-fair-value-016
+  topic: betting-market-making
+  subtopic: Fair value and expected value
+  type: numeric
+  difficulty: medium
+  tags: [cards, optionality, expectation]
+  companies:
+    - { company: sig, round: interview }
+  prompt: |
+    The top card of a well-shuffled 52-card deck is turned over. You may then bet \$1 at even money that the
+    next card is **higher** in rank, or bet \$1 that it is **lower**, or pass. Ranks run from 2 (lowest) to ace
+    (highest), suits do not matter, and **a tie loses** either bet.
+
+    Before the first card is seen, what is this game worth to you, in dollars, if you play it as well as possible?
+  answer: 100/221
+  answerText: |-
+    $100/221 \approx 0.452$ dollars
+  unit: dollars
+  hints:
+    - Number the ranks 1 (the two) to 13 (the ace). How many of the other 51 cards are higher than rank $r$?
+    - For which ranks is a bet on "higher" better than even? What about "lower"?
+    - Add up the edge over the good ranks, then average over all 13.
+  followUps:
+    - The first card is a two and you have a bankroll to grow over many such bets. What fraction would the Kelly rule stake on "higher"? ($\tfrac{15}{17}$, since the bet wins with probability $\tfrac{16}{17}$.)
+    - Ties now return your stake. For which cards does your decision change?
+    - You have watched ten cards go by before the bet. What do you need to keep track of?
+  explanation: |
+    Number the ranks 1 to 13. If $h$ ranks are higher than the card shown, "higher" wins with probability
+    $\tfrac{4h}{51}$, and the edge on a \$1 bet is
+
+    $$\frac{4h}{51} - \left(1 - \frac{4h}{51}\right) = \frac{8h - 51}{51}.$$
+
+    This is positive when $h \ge 7$, so bet "higher" on a seven or below ($h = 7$ to 12). By symmetry bet
+    "lower" on a nine or above, and pass on an eight, where either bet has $h = 6$ and a negative edge.
+
+    Over $h = 7, \dots, 12$ the edges add up to $\tfrac{8 \cdot 57 - 6 \cdot 51}{51} = \tfrac{150}{51}$. Both sides together,
+    averaged over 13 ranks:
+
+    $$\frac{2 \cdot 150}{13 \cdot 51} = \frac{100}{221} \approx 0.45.$$
+
+    Forgetting that a tie loses makes the eight look like an even bet, but either bet on it loses
+    $\tfrac{3}{51}$ of a dollar on average. Averaging all ranks
+    for "higher" alone gives a negative number, because it ignores that you may pass or switch sides.
+  source: { name: "Reported by candidates in SIG interviews (bet on a higher next card); quantvault.org, quantblueprint.com" }
+
+- id: bmm-fair-value-017
+  topic: betting-market-making
+  subtopic: Fair value and expected value
+  type: numeric
+  difficulty: easy
+  tags: [cards, expectation, parity]
+  companies:
+    - { company: flow-traders, round: interview }
+  prompt: |
+    Seven cards are numbered 1 to 7. You draw two of them at random without replacement. If their sum is **even**
+    you are paid the sum in dollars; if it is odd you are paid nothing. What is the fair value of one play?
+  answer: 24/7
+  answerText: |-
+    $24/7 \approx 3.43$ dollars
+  unit: dollars
+  hints:
+    - When is the sum of two numbers even?
+    - Treat the odd cards and the even cards separately. What is the average sum in each group?
+  followUps:
+    - What is the draw worth if you are paid the sum every time? (\$8.)
+    - You may look at the first card and then sell the game for \$3.50. With which cards do you sell? (1, 2, 4 and 6.)
+  explanation: |
+    The sum is even when both cards are odd or both are even.
+
+    - **Both odd:** 1, 3, 5, 7 give $\binom42 = 6$ pairs. The average odd card is 4, so the average sum is 8, and
+      the six sums add up to 48.
+    - **Both even:** 2, 4, 6 give 3 pairs, again with an average sum of 8, so they add up to 24.
+
+    There are $\binom72 = 21$ pairs, so the fair value is
+
+    $$\frac{48 + 24}{21} = \frac{72}{21} = \frac{24}{7} \approx 3.43.$$
+
+    The quick answer 4 takes half of the average sum, 8, as if even sums came up half the time. They come up in only
+    9 of 21 pairs: after one card is drawn, fewer cards of the same kind are left. Counting draws with
+    replacement gives $\tfrac{25}{49} \cdot 8 \approx 4.08$ and is wrong for the same reason.
+  source: { name: "Reported by candidates in Flow Traders interviews (two cards, paid only on an even sum); glassdoor.com.hk" }

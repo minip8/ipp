@@ -253,3 +253,94 @@
     elastic net). Strong candidates also suggest reducing the 30 signals to a few principal components or
     an average before any regression, which is what many practitioners do.
   source: { name: "Zou and Hastie (2005), the elastic net" }
+
+- id: stat-ml-008
+  topic: statistics
+  subtopic: Regularisation and model complexity
+  type: short
+  difficulty: medium
+  tags: [feature-engineering, permutation-invariance, small-data, missing-data]
+  companies:
+    - { company: citadel-securities, round: interview }
+  prompt: |
+    Each example is a batch of between 20 and 120 parts from a machine, with 5 measurements per part, and
+    a label saying whether the batch later failed. You have 400 labelled batches. The order of the parts
+    within a batch means nothing, and some measurements are missing. You have half an hour to produce a
+    sensible classifier. What do you build, and what would you avoid?
+  reference: |
+    The input is a set of varying size, so the model must not depend on the order of the parts and must
+    accept any number of them. With 400 labels it must also be simple.
+
+    **Build:** turn each batch into one fixed-length row of summaries that ignore order. For each
+    measurement take the mean, standard deviation, minimum, maximum, a few quantiles and the share
+    missing, and add the number of parts. Fit a regularised logistic regression as a baseline, then a
+    small tree ensemble, which copes with missing values and with thresholds. Compare them by
+    cross-validation over whole batches, never with parts of one batch on both sides of the split.
+
+    **Avoid:** cutting or resampling batches to a fixed length, which throws data away; flattening the
+    parts into one long row, which invents an order; a sequence model with positional encoding for the
+    same reason; and labelling each part with its batch's label as if parts were independent examples.
+
+    If summaries turn out not to be enough, for instance because what matters is how two measurements
+    combine within one part, add such combinations as features, or use a small network that encodes each
+    part, pools with a masked mean or maximum, and then classifies.
+  keyPoints:
+    - The representation must not depend on the order of the parts and must accept any number of them
+    - Fixed-length summaries per measurement (mean, spread, extremes or quantiles) plus the count
+    - Missing values handled explicitly, such as a missing share or a model that accepts them
+    - A simple regularised model or small tree ensemble, because there are only 400 labels
+    - Validation split by batch, with a simple baseline to compare against
+  hints:
+    - What should happen to your prediction if I shuffle the parts of a batch?
+    - How many independent labelled examples do you have, parts or batches?
+  followUps:
+    - Batches with many parts fail more often in the training data. When is the count a useful feature, and when is it a trap?
+    - How would you change a neural network so that it satisfies the same constraints?
+  explanation: |
+    The effective sample size is the number of batches, 400, not the number of parts. That rules out a
+    large network before any discussion of architecture, and points to a few summaries and a small model.
+    The usual wrong turn is to start with a sequence model because the lengths vary. Varying length is a
+    property of sets as well as sequences, and averaging, counting and taking quantiles already handle it.
+    A sequence model would have to learn from 400 examples that order is irrelevant, which the summaries
+    give for free. Saying what you would try next if the baseline fails shows that the simple choice was
+    deliberate.
+  source: { name: "Reported by candidates in Citadel Securities interviews (classifying unordered sets of points); prachub.com" }
+
+- id: stat-ml-009
+  topic: statistics
+  subtopic: Regularisation and model complexity
+  type: single
+  difficulty: medium
+  tags: [lasso, ridge, collinearity, uniqueness]
+  companies:
+    - { company: point72, round: interview }
+  prompt: |
+    By accident the same predictor appears twice in a data set, as two identical columns. You fit a lasso
+    and, separately, a ridge regression, each with a positive penalty small enough that the predictor is
+    still used. What happens to the two coefficients on the identical columns?
+  choices:
+    - { id: a, text: "Lasso has many optimal solutions: any split of one total between the two columns without opposite signs. Ridge has one solution, which splits its total equally." }
+    - { id: b, text: "Lasso has a unique solution, with one coefficient exactly zero. Ridge has one solution, which splits its total equally." }
+    - { id: c, text: "Both have a unique solution, and both split the total equally, because the columns are interchangeable." }
+    - { id: d, text: 'Neither has a unique solution, because $X^\top X$ is singular.' }
+  answer: a
+  explanation: |
+    The fit depends on the two coefficients only through their sum $s = \beta_1 + \beta_2$, so only the
+    penalty can choose the split.
+
+    - **Lasso** pays $|\beta_1| + |\beta_2|$, which equals $|s|$ for every split without opposite signs.
+      All of these have the same fit and the same penalty, so all are optimal. The total $s$ and the
+      predictions are unique.
+    - **Ridge** pays $\beta_1^2 + \beta_2^2$, which for a given sum is smallest when $\beta_1 = \beta_2$.
+
+    The wrong answers:
+
+    - **b** is what software often shows. A coordinate-descent solver fills the first column it visits and
+      leaves the other at zero, but that is the solver's order and not a property of the problem.
+    - **c** uses symmetry, which shows only that swapping the coefficients of a solution gives another
+      solution. Equality follows only if the solution is unique.
+    - **d** is true of ordinary least squares. The ridge penalty adds $\lambda I$ to $X^\top X$, which makes
+      it invertible.
+
+    The elastic net, with some of each penalty, has a unique solution with an equal split.
+  source: { name: "Reported by candidates in Point72 interviews (lasso with two identical predictors); quantvault.org, glassdoor.sg" }

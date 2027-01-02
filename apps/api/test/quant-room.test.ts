@@ -27,7 +27,6 @@ import {
   type Harness,
   sleep,
   startApi,
-  until,
 } from './helpers/harness';
 
 const TOPICS = [
@@ -712,7 +711,7 @@ describe('AI for the host of a quant room', () => {
     await host.post(`/api/pads/${id}/host/round/hint`, { index: 0, rung: 1 });
     await host.put(`/api/pads/${id}/host/notes`, { notes: 'HOSTNOTE watch the units' });
     sock.send({ type: 'chat.send', text: 'About three dollars?', via: 'text' });
-    await until(async () => (await c.get(`/api/pads/${id}`)).json.messages.length >= 2);
+    await sock.waitFor('message.created', (e) => e.message.text === 'About three dollars?');
     const seen = sock.raw.length;
     const res = await host.post(`/api/pads/${id}/host/round/review`, { question: 'Units right?' });
     expect(res.status, res.text).toBe(200);

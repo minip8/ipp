@@ -208,3 +208,42 @@
     The common mistake is to look for an antiderivative (there is no elementary one) or to declare the
     integral divergent because $\ln x$ vanishes at $x = 1$; the numerator vanishes there too.
   source: { name: "Classic integral by differentiating under the integral sign (e.g. Nahin, Inside Interesting Integrals)" }
+
+- id: lac-integrals-008
+  topic: algebra-calculus
+  subtopic: Integrals
+  type: numeric
+  difficulty: hard
+  tags: [recurrence, numerical-stability, integration-by-parts]
+  companies:
+    - { company: radix, round: interview }
+  prompt: |
+    Let $J_n = \displaystyle\int_0^1 x^n e^{-x}\,dx$. Integration by parts gives $J_n = nJ_{n-1} - e^{-1}$, so a program
+    starts from $J_0 = 1 - e^{-1}$ and applies this rule 20 times.
+
+    Suppose the stored $J_0$ is wrong by $10^{-16}$ and everything after it, including $e^{-1}$, is exact. How
+    large is the error in the computed $J_{20}$? Answer to three significant figures.
+  answer: '243.290200817664'
+  answerText: |-
+    $20! \times 10^{-16} \approx 243.29$
+  hints:
+    - Write the recurrence once for the true values and once for the computed values, and subtract.
+    - What happens to the constant $e^{-1}$ in the subtraction?
+  followUps:
+    - 'Without computing it, give bounds for the true $J_{20}$. (It lies between $e^{-1}/21$ and $1/21$.)'
+    - How would you reorganise the computation so that errors shrink?
+    - 'Starting the reversed rule from $J_{40} = 0$, how accurate is $J_{20}$? (The starting error, at most $1/41$, is divided by $40!/20! \approx 3 \times 10^{29}$.)'
+  explanation: |
+    Let $\delta_n$ be the computed value minus the true one. Subtracting the two recurrences cancels $e^{-1}$:
+
+    $$\delta_n = n\,\delta_{n-1} \quad\Longrightarrow\quad \delta_{20} = 20!\;\delta_0 \approx 2.433 \times 10^{18} \times 10^{-16} \approx 243.$$
+
+    The true value is tiny: $0 \le x^{20}e^{-x} \le x^{20}$ gives $J_{20} \le 1/21 < 0.05$. So the program prints
+    pure noise, although the formula is right and every step is exact.
+
+    The cure is to run the rule backwards, $J_{n-1} = (J_n + e^{-1})/n$. Now each step divides the error by $n$.
+    Start from a crude guess such as 0 at a larger $n$, and the error is gone by the time you reach 20.
+
+    The usual wrong answer is about $20 \times 10^{-16}$, from assuming that errors add up step by step. They
+    multiply here. More digits only delay the failure, since $n!$ outgrows any fixed precision.
+  source: { name: "Reported by candidates in Radix Trading interviews (an unstable recurrence for an integral); QuantVault" }

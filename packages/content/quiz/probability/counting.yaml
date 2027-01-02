@@ -263,3 +263,411 @@
     $e^{-n^2/(2d)}$ and the $\sqrt{d}$ scaling, which is what makes the birthday bound matter for
     hashes: a 64-bit hash starts colliding after about $2^{32}$ keys, not $2^{63}$.
   source: { name: "Birthday bound (e.g. Blitzstein and Hwang, Introduction to Probability)" }
+
+- id: prob-counting-009
+  topic: probability
+  subtopic: Counting and combinatorics
+  type: numeric
+  difficulty: hard
+  tags: [permutations, sorting, counting]
+  companies:
+    - { company: jump, round: interview }
+  prompt: |
+    Six cards numbered 1 to 6 are shuffled and laid in a row. You make a single pass from left to
+    right: compare the cards in positions 1 and 2 and swap them if the left one is larger, then do the
+    same with positions 2 and 3, and so on up to positions 5 and 6. What is the probability that the row is
+    now in increasing order?
+  answer: 2/45
+  hints:
+    - During the pass you carry the largest card seen so far to the right. What happens to every other card?
+    - A card that is not being carried moves at most one place to the left. How many larger cards can stand before it at the start?
+    - Count the orders by choosing, for each card, how many larger cards stand before it.
+  followUps:
+    - What is the probability for $n$ cards? (It is $2^{n-1}/n!$.)
+    - How would you describe the orders that two passes put right?
+  explanation: |
+    The pass carries the largest card seen so far to the right. Each card that is overtaken has exactly
+    one larger card moved from its left to its right. So a card with $k \ge 1$ larger cards before it
+    has $k - 1$ afterwards, and the row ends up sorted exactly when every card starts with **at most
+    one** larger card before it.
+
+    To count such orders, place the cards from 6 down to 1. Each new card can go anywhere among the
+    larger ones already placed, and its position fixes how many larger cards stand before it. Card 6
+    has one choice, and each of the other five may have 0 or 1 larger cards before it. That makes
+    $2^5 = 32$ orders, and the probability is $\frac{32}{720} = \frac{2}{45}$.
+
+    A tempting answer is $\frac{16}{720}$: the sorted order and the 15 orders in which a single card
+    stands too early and the other five are in order. It misses orders such as 2 1 4 3 6 5, where one pass makes several
+    separate repairs.
+  source: { name: "Reported by candidates in Jump Trading interviews (sorted after one bubble pass); quantblueprint.com" }
+
+- id: prob-counting-010
+  topic: probability
+  subtopic: Counting and combinatorics
+  type: numeric
+  difficulty: medium
+  tags: [parity, counting, grid]
+  companies:
+    - { company: tower, round: interview }
+  prompt: |
+    Nine cards numbered 2 to 10 are shuffled and dealt into a grid of 3 rows and 3 columns. What is
+    the probability that every row and every column has an even sum?
+  answer: 1/14
+  hints:
+    - Only parity matters. How many of the nine numbers are odd?
+    - How many odd numbers can a row with an even sum hold?
+    - The four odd numbers sit in two rows, two in each. What do the columns then force?
+  followUps:
+    - Use the cards 1 to 9 instead and ask for every row and column sum to be odd. What is the probability? (Also $1/14$.)
+    - Use the cards 1 to 9 and ask for all six sums to be even. Why is that impossible?
+  explanation: |
+    Only the positions of the odd numbers 3, 5, 7 and 9 matter, and all $\binom94 = 126$ sets of four
+    cells are equally likely.
+
+    A sum is even when its line holds an even number of odd cards, so each row has 0 or 2. Four odd
+    cards therefore fill two rows with two each. The same is true of the columns, so the two rows must
+    use the same two columns: the odd cards are at the corners of a rectangle. There are
+    $\binom32 \cdot \binom32 = 9$ ways to choose two rows and two columns, and
+
+    $$P = \frac{9}{126} = \frac1{14}.$$
+
+    A common wrong answer is $\left(\tfrac12\right)^6$, or $\left(\tfrac12\right)^4$ after noticing
+    that the even total settles the last row and the last column. That treats each sum as a fair coin, but the number of odd cards is
+    fixed at four, so the parities of the cells are not independent.
+  source: { name: "Reported by candidates in Tower Research Capital interviews (parity of rows and columns in a random grid); 1point3acres.com" }
+
+- id: prob-counting-011
+  topic: probability
+  subtopic: Counting and combinatorics
+  type: numeric
+  difficulty: medium
+  tags: [urn, without-replacement, irrelevant-information]
+  companies:
+    - { company: virtu, round: interview }
+  prompt: |
+    A bag holds 6 white, 4 black and 5 gold counters. You draw one at a time at random. A gold counter
+    goes straight back into the bag and does not count. White and black counters are kept. You stop
+    when you have kept three. What is the probability that at least two of the three are white?
+  answer: 2/3
+  hints:
+    - Look only at the draws that are kept. Given that a draw is kept, how likely is each remaining white or black counter?
+    - Does the number of gold counters change the colours of the three you keep?
+  followUps:
+    - Replace the 6 white and 4 black by 5 of each. What is the probability, without any calculation? (It is $1/2$, by symmetry.)
+    - What is the expected number of draws, gold ones included, until you have kept three?
+    - Would drawing the three with replacement make the answer larger or smaller? (It would be $0.648$, which is smaller.)
+  explanation: |
+    A gold draw leaves the bag exactly as it was. Given that a draw is not gold, every remaining white
+    or black counter is equally likely. So the three kept counters are a random set of three from the
+    ten that are white or black, and the gold ones can be ignored:
+
+    $$P = \frac{\binom63 + \binom62\binom41}{\binom{10}{3}} = \frac{20 + 60}{120} = \frac23.$$
+
+    One wrong approach puts the gold counters in the denominator and uses $\binom{15}{3}$. Gold
+    counters only make the game last longer. Another is to use $0.6$ for every kept counter, which
+    gives $3(0.6)^2(0.4) + 0.6^3 = 0.648$. That treats the white and black counters as if they were put
+    back too.
+  source: { name: "Reported by candidates in Virtu Financial interviews (urn in which one colour is returned); prachub.com, 1point3acres.com" }
+
+- id: prob-counting-012
+  topic: probability
+  subtopic: Counting and combinatorics
+  type: numeric
+  difficulty: easy
+  tags: [divisibility, inclusion-exclusion, primes]
+  companies:
+    - { company: virtu, round: interview }
+  prompt: |
+    A raffle has tickets numbered 1 to 420, and one is drawn at random. What is the probability that its
+    number is not divisible by any of the whole numbers from 2 to 10?
+  answer: 8/35
+  hints:
+    - If a number is divisible by 6 or by 8, which smaller number also divides it?
+    - Only four divisors matter. What is special about 420 in relation to them?
+  followUps:
+    - Is the answer exactly the same for tickets 1 to 1,000? (No. 228 of them qualify, which is 22.8% and not 22.86%.)
+    - How does the answer change if "2 to 10" becomes "2 to 12"?
+  explanation: |
+    A number with a divisor between 2 and 10 is divisible by one of the primes 2, 3, 5 and 7, so only
+    those four matter. Their product is 210, and 420 is a multiple of it. Over full blocks of 210, the
+    remainders modulo 2, 3, 5 and 7 are exactly uniform and independent, so
+
+    $$P = \frac12 \cdot \frac23 \cdot \frac45 \cdot \frac67 = \frac{8}{35} \approx 22.9\%,$$
+
+    which is 96 tickets out of 420.
+
+    A common mistake is to multiply $\left(1 - \frac1k\right)$ over every $k$ from 2 to 10, which
+    telescopes to $\frac1{10}$. Divisibility by 4 or 6 is not independent of divisibility by 2, so
+    those factors count the same tickets again. Ticket 1 does qualify, because nothing from 2 to 10
+    divides it.
+  source: { name: "Reported by candidates in Virtu Financial interviews (number not divisible by 2 to 10); prachub.com" }
+
+- id: prob-counting-013
+  topic: probability
+  subtopic: Counting and combinatorics
+  type: numeric
+  difficulty: hard
+  tags: [lattice-paths, counting, dynamic-programming]
+  companies:
+    - { company: qrt, round: interview }
+  prompt: |
+    You have no position in two shares, P and Q. You want to end up long 6 of P and short 6 of Q with 12
+    orders, each of which either buys one P or sells one Q. To stay hedged, the number of P bought and the
+    number of Q sold may never differ by more than 2 at any moment. In how many different orders can you
+    place the 12 trades?
+  answer: 486
+  hints:
+    - Follow the difference between P bought and Q sold. Each order moves it by one, and it starts and ends at 0.
+    - After an odd number of orders, which values can the difference have?
+    - Starting from one of those values, how many ways are there to place the next two orders?
+  followUps:
+    - How many sequences are there without the limit? (924.)
+    - What is the count if the difference may be at most 1? (64.)
+    - How would you count them for a limit of 3, or for any limit, by hand or by program?
+  explanation: |
+    Let $D$ be the number of P bought minus the number of Q sold. It moves by $\pm 1$ with each order,
+    starts and ends at 0, and must stay between $-2$ and $2$.
+
+    After an odd number of orders $D$ is odd, so it is $1$ or $-1$. From $D = 1$ the next two orders can
+    go through 2 and back to 1, through 0 to 1, or through 0 to $-1$: always 3 ways, and by symmetry also
+    3 from $D = -1$. The first order has 2 choices. Orders 2 to 11 form five such pairs, and the last
+    order is forced, because it must bring $D$ back to 0:
+
+    $$2 \cdot 3^5 \cdot 1 = 486.$$
+
+    Without the limit the count is $\binom{12}{6} = 924$, and answering that ignores the hedge. Counting
+    $2^{12}$ or $3^6$ forgets that the last order is not free: the two legs must both end at 6.
+  source: { name: "Reported by candidates in Qube Research & Technologies interviews (order sequences between two positions, with a cap); tradermath.org" }
+
+- id: prob-counting-014
+  topic: probability
+  subtopic: Counting and combinatorics
+  type: numeric
+  difficulty: hard
+  tags: [domino-tiling, recurrence, transfer-matrix]
+  companies:
+    - { company: g-research, round: oa }
+  prompt: |
+    In how many ways can a $3 \times 10$ board be covered exactly by fifteen $1 \times 2$ dominoes? Dominoes may be
+    placed along either direction, and coverings that are rotations or reflections of each other count as different.
+  answer: 571
+  hints:
+    - Start with the $3 \times 2$ board. How many coverings does it have?
+    - Look for the first vertical line that no domino crosses. How many coverings have that line at the very end of the board?
+    - For $4, 6, 8, \dots$ columns there are exactly two coverings with no such line inside.
+  followUps:
+    - How many coverings does a $2 \times 10$ board have? (89.)
+    - Turn the sum into a recurrence with two terms, and find the growth rate per two columns.
+    - Why does a $3 \times 9$ board have none?
+  explanation: |
+    Let $a_n$ be the number for a $3 \times 2n$ board, with $a_0 = 1$. Cut each covering at the first vertical line
+    that no domino crosses. By parity this line comes after an even number of columns, $2k$.
+
+    - For $k = 1$ the first block is a $3 \times 2$ board, with 3 coverings.
+    - For each $k \ge 2$ there are exactly 2 blocks with no earlier cut: a vertical domino at each end, in
+      the top two rows (or the bottom two), and staggered horizontal dominoes between.
+
+    Hence $a_n = 3a_{n-1} + 2(a_{n-2} + a_{n-3} + \cdots + a_0)$. Subtracting the same formula for $a_{n-1}$ gives
+
+    $$a_n = 4a_{n-1} - a_{n-2}, \qquad a_0 = 1,\ a_1 = 3,$$
+
+    so the sequence is $1, 3, 11, 41, 153, 571$, and ten columns give $a_5 = 571$.
+
+    The common wrong answer is $3^5 = 243$: it cuts the board into five $3 \times 2$ pieces and misses every
+    covering in which a domino crosses one of those cuts.
+  source: { name: "Reported by candidates in G-Research online assessments (domino tilings of thin boards); G-Research sample paper" }
+
+- id: prob-counting-015
+  topic: probability
+  subtopic: Counting and combinatorics
+  type: numeric
+  difficulty: hard
+  tags: [binomial, conditional-probability, large-deviations]
+  companies:
+    - { company: jane-street, round: interview }
+  prompt: |
+    You toss 140 gold coins and 140 silver coins, all fair. Each gold head scores **3** points and each silver
+    head scores **1** point; tails score nothing. You are told that the total is exactly **510** points.
+
+    What is the most likely number of **gold** heads? Give the exact whole number.
+  answer: 135
+  unit: gold heads
+  hints:
+    - With $a$ gold heads there must be $510 - 3a$ silver heads. How many ways are there to get that?
+    - At the peak, adding one gold head and removing three silver heads barely changes the count. Write that as a ratio.
+    - Let $x$ and $y$ be the fractions of heads among gold and silver. The ratio links the odds $\frac{x}{1-x}$ and $\frac{y}{1-y}$.
+  followUps:
+    - A normal approximation gives about 139 gold and 93 silver heads. Why is it off here, and when would it be good?
+    - What would the relation between the odds be if gold heads scored 2 points? (Gold odds equal silver odds squared.)
+  explanation: |
+    All outcomes are equally likely, so maximise $\binom{140}{a}\binom{140}{b}$ with $3a + b = 510$.
+
+    Raising $a$ by 1 lowers $b$ by 3. With $x = a/140$ and $y = b/140$, this multiplies the count by about
+
+    $$\frac{1-x}{x} \cdot \left(\frac{y}{1-y}\right)^3,$$
+
+    which is 1 at the peak. So the odds of gold are the cube of the odds of silver, subject to
+    $3x + y = \frac{510}{140} = \frac{51}{14}$. Try silver odds 3: $y = \tfrac34$, gold odds 27, $x = \tfrac{27}{28}$,
+    and $3x + y = \tfrac{81}{28} + \tfrac{21}{28} = \tfrac{51}{14}$. It fits, so $a = 135$ and $b = 105$.
+
+    The exact ratios confirm it: going from 134 to 135 multiplies the count by about 1.39, and from 135 to 136
+    by about 0.82.
+
+    The usual answer, 139, treats the heads as jointly normal and shares the 230 surplus points by variance
+    (9 to 1). That works near the mean of 280 points, not this far out, where gold is running out of coins.
+  source: { name: "Reported by candidates in Jane Street interviews (most likely split of a total between two kinds of score); prachub.com, quantblueprint.com" }
+
+- id: prob-counting-016
+  topic: probability
+  subtopic: Counting and combinatorics
+  type: numeric
+  difficulty: medium
+  tags: [lattice-paths, dynamic-programming, compositions]
+  companies:
+    - { company: sig, round: oa }
+  prompt: |
+    Over the next 12 working days you will spend exactly 7 days in the office and 5 at home. You never want three
+    or more days **in a row** in the same place. How many such schedules are there?
+  answer: 114
+  unit: schedules
+  hints:
+    - Think of the schedule as alternating blocks. How long can a block be?
+    - In how many ways can 7 office days be cut into $k$ ordered blocks of 1 or 2 days?
+    - The number of home blocks must be within 1 of the number of office blocks.
+  followUps:
+    - How would you write a program for this with any numbers of days and any limit on the run length? What does it need to remember?
+    - With 5 home days, what is the largest number of office days that is still possible? (12, as 6 blocks of 2.)
+  explanation: |
+    Split the schedule into alternating blocks of length 1 or 2. Cutting $n$ days into $k$ such blocks means
+    choosing which $n - k$ of them are doubles: $\binom{k}{n-k}$ ways.
+
+    | blocks $k$ | 3 | 4 | 5 | 6 | 7 |
+    |---|---|---|---|---|---|
+    | office, 7 days: $o_k$ | 0 | 4 | 10 | 6 | 1 |
+    | home, 5 days: $h_k$ | 3 | 4 | 1 | 0 | 0 |
+
+    Blocks alternate, so the counts are equal (either place may start) or differ by one (the place with more
+    blocks starts and ends):
+
+    - equal: $2(4 \cdot 4 + 10 \cdot 1) = 52$;
+    - one more office block: $o_4 h_3 + o_5 h_4 + o_6 h_5 = 12 + 40 + 6 = 58$;
+    - one more home block: $o_4 h_5 = 4$.
+
+    The total is $52 + 58 + 4 = 114$.
+
+    The usual slips are to forget the factor 2 when the block counts are equal, giving 88, or to leave out the
+    schedules that start and end at home, giving 110.
+  source: { name: "Reported by candidates in SIG online assessments (lattice paths with no three equal steps in a row); prachub.com, saykind.github.io, quantblueprint.com" }
+
+- id: prob-counting-017
+  topic: probability
+  subtopic: Counting and combinatorics
+  type: numeric
+  difficulty: easy
+  tags: [parity, combinations, arithmetic-progression]
+  companies:
+    - { company: sig, round: interview }
+  prompt: |
+    Three different balls are drawn at random from a bag of balls numbered 1 to 15. What is the probability that
+    one of the three numbers is exactly the average of the other two?
+  answer: 7/65
+  answerText: |-
+    $7/65 \approx 0.108$
+  hints:
+    - Which of the three numbers must be the average?
+    - Once you know the smallest and the largest, how much choice is left?
+    - When is the midpoint of two whole numbers a whole number?
+  followUps:
+    - Find a formula for balls numbered 1 to $n$. What does it look like for large $n$? (About $\tfrac{3}{2n}$.)
+    - Given that one number is the average of the others, what is the expected value of that average? (8, by symmetry.)
+  explanation: |
+    The average must be the middle number, so the three numbers are evenly spaced. The smallest and the largest then
+    fix the middle one, which is a whole number exactly when the two ends are both odd or both even.
+
+    From 1 to 15 there are 8 odd and 7 even numbers, so the number of good triples is
+
+    $$\binom82 + \binom72 = 28 + 21 = 49.$$
+
+    There are $\binom{15}{3} = 455$ triples in all, and $\tfrac{49}{455} = \tfrac{7}{65}$.
+
+    A common slip is to take half of all $\binom{15}{2} = 105$ pairs as having equal parity; that gives $52.5$, not
+    a whole number, because odd and even numbers are not equally many here. Another is to multiply by 3 for "any of the three
+    could be the average", which counts every triple three times: only the middle one can be.
+  source: { name: "Reported by candidates in SIG interviews (one number is the average of the others); prachub.com, quantblueprint.com" }
+
+- id: prob-counting-018
+  topic: probability
+  subtopic: Counting and combinatorics
+  type: numeric
+  difficulty: medium
+  tags: [coins, runs, recurrence]
+  companies:
+    - { company: five-rings, round: oa }
+  prompt: |
+    A fair coin is tossed 6 times. What is the expected length of the **longest run of heads**? (If there are no heads, the
+    length is 0.)
+  answer: 69/32
+  answerText: |-
+    $69/32 \approx 2.16$
+  hints:
+    - The expected value is the sum over $k \ge 1$ of the chance that the longest run is at least $k$.
+    - Count the sequences whose longest run of heads is at most $k$. How can such a sequence end?
+    - For at most 1 you get Fibonacci numbers. What replaces them for at most 2?
+  followUps:
+    - Estimate the answer for 1,000 tosses. (About 9 to 10; the length grows like $\log_2 n$.)
+    - How would you compute it exactly for 1,000 tosses in a program?
+  explanation: |
+    Let $c_k$ be the number of the 64 sequences with no run of heads longer than $k$. Such a sequence ends in a
+    tail followed by $0, 1, \dots, k$ heads, so each count for length $n$ is the sum of the previous $k + 1$ counts
+    (and all $2^n$ sequences qualify while $n \le k$):
+
+    | $k$ | 0 | 1 | 2 | 3 | 4 | 5 |
+    |---|---|---|---|---|---|---|
+    | $c_k$ | 1 | 21 | 44 | 56 | 61 | 63 |
+
+    For $k = 2$ the counts for lengths 0 to 6 are 1, 2, 4, 7, 13, 24, 44.
+
+    The longest run exceeds $k$ in $64 - c_k$ sequences, so
+
+    $$E = \frac{63 + 43 + 20 + 8 + 3 + 1}{64} = \frac{138}{64} = \frac{69}{32}.$$
+
+    The tempting answer 3 is the expected number of heads in total, which are rarely all together. Another slip is to
+    add up the chances of a run of length $k$ at each possible place: those events overlap, so the sum is too large.
+  source: { name: "Reported by candidates in Five Rings online assessments (longest run of heads in a fixed number of flips); prachub.com" }
+
+- id: prob-counting-019
+  topic: probability
+  subtopic: Counting and combinatorics
+  type: numeric
+  difficulty: medium
+  tags: [dice, enumeration, leading-digit]
+  companies:
+    - { company: maven, round: oa }
+  prompt: |
+    Three fair six-sided dice are rolled and the three numbers are multiplied. What is the probability that the first
+    (leftmost) digit of the product is a **1**?
+  answer: 65/216
+  answerText: |-
+    $65/216 \approx 0.301$
+  hints:
+    - Which products between 10 and 19, and between 100 and 199, can three dice make?
+    - For each product list the unordered triples first, then count the orders (1, 3 or 6).
+  followUps:
+    - Without counting, would you guess that a first digit of 1 is more or less likely than a first digit of 9? Why?
+    - In many real data sets the first digit is 1 about 30% of the time. Why does multiplying random factors lead there?
+  explanation: |
+    List the possible products and count ordered rolls.
+
+    - **1:** 111, one roll.
+    - **10 to 19:** 10 (6 rolls), 12 (126, 134 and 223, so $6 + 6 + 3 = 15$), 15 (6), 16 (144 and 224, so 6), 18 (136
+      and 233, so 9). Together 42.
+    - **100 to 199:** 100 (3), 108 (3), 120 (6), 125 (1), 144 (3), 150 (3), 180 (3). Together 22.
+
+    The total is $1 + 42 + 22 = 65$ out of $6^3 = 216$.
+
+    Answering $\tfrac19$ assumes that the nine first digits are equally likely. Products spread over several sizes, and small
+    first digits cover a larger share of each size, which is why the result is so near $\log_{10} 2 \approx 0.301$.
+
+    The other common error is to count unordered triples, 17 out of 56: a triple such as 126 can be rolled in six ways and
+    111 in only one.
+  source: { name: "Reported by candidates in Maven online assessments (first digit of a product of dice); prachub.com" }

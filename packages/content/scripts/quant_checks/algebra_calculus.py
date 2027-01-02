@@ -1394,3 +1394,168 @@ def _():
     roots = poly_roots([F(1), F(1), F(1)])
     assert all(abs(z.real + 0.5) < 1e-12 and abs(abs(z.imag) - math.sqrt(3) / 2) < 1e-12 for z in roots)
     return "b"
+
+
+@check("lac-series-008")
+def _():
+    # lists that give the reported totals: entropy summed term by term from the probabilities
+    a, b = [8, 8], [4, 4, 4, 4]
+    for xs, t in ((a, 48), (b, 32)):
+        assert sum(xs) == 16 and sum(x * math.log2(x) for x in xs) == t
+    xs = a + b
+    return Fraction(-sum(x / 32 * math.log2(x / 32) for x in xs))
+
+
+@check("lac-optim-009")
+def _():
+    rng = random.Random(5)
+    pts = [[rng.gauss(0, 1) for _ in range(4)] for _ in range(6)]
+    for _ in range(2000):
+        x = [rng.gauss(0, 2) for _ in range(4)]
+        near = min(range(6), key=lambda i: math.dist(x, pts[i]))
+        top = max(range(6), key=lambda i: sum(u * v for u, v in zip(pts[i], x)) - sum(u * u for u in pts[i]) / 2)
+        assert near == top
+    l1 = lambda x, p: sum(abs(F(u) - v) for u, v in zip(x, p))
+    p, q, a, b = (0, 0), (2, 1), ("0.4", "5"), ("1.4", "0")
+    m = [(F(u) + F(v)) / 2 for u, v in zip(a, b)]
+    assert (l1(a, p), l1(a, q)) == (F("5.4"), F("5.6")) and (l1(b, p), l1(b, q)) == (F("1.4"), F("1.6"))
+    assert m == [F("0.9"), F("2.5")] and (l1(m, p), l1(m, q)) == (F("3.4"), F("2.6"))
+
+
+@check("lac-limits-007")
+def _():
+    # L = sum <G_k, P_k> is affine in each single entry, so a unit difference is its exact derivative
+    rng = random.Random(3)
+    n, d = 4, 2
+    A = [rand_int_matrix(rng, d, d) for _ in range(n)]
+    G = [rand_int_matrix(rng, d, d) for _ in range(n)]
+
+    def prefixes(ms):
+        ps = [identity(d)]
+        for m in ms:
+            ps.append(matmul(ps[-1], m))
+        return ps
+
+    def loss(ms):
+        return sum(dot(u, v) for g, p in zip(G, prefixes(ms)[1:]) for u, v in zip(g, p))
+
+    def bumped(i, r, c):
+        ms = [[list(row) for row in m] for m in A]
+        ms[i][r][c] += 1
+        return ms
+
+    true = [[[loss(bumped(i, r, c)) - loss(A) for c in range(d)] for r in range(d)] for i in range(n)]
+    P = prefixes(A)
+    step = {
+        "a": (lambda R, At: matmul(At, R), lambda R, Pt: matmul(R, Pt)),
+        "b": (lambda R, At: matmul(R, At), lambda R, Pt: matmul(Pt, R)),
+        "c": (lambda R, At: scale(R, 0), lambda R, Pt: matmul(Pt, R)),
+        "d": (lambda R, At: R, lambda R, Pt: matmul(Pt, R)),
+    }
+    right = []
+    for name, (back, grad) in step.items():
+        R, out = G[n - 1], [None] * n
+        for i in range(n - 1, -1, -1):
+            if i < n - 1:
+                R = add(G[i], back(R, transpose(A[i + 1])))
+            out[i] = grad(R, transpose(P[i]))
+        if out == true:
+            right.append(name)
+    assert len(right) == 1
+    return right[0]
+
+
+@check("lac-optim-010")
+def _():
+    e2 = lambda x, y: math.hypot(x[0] - y[0], x[1] - y[1])
+    ds = {
+        "a": lambda x, y: max(abs(x[0] - y[0]), abs(x[1] - y[1])),
+        "b": lambda x, y: float(x != y),
+        "c": lambda x, y: 3 * abs(x[0] - y[0]) + abs(x[1] - y[1]),
+        "d": lambda x, y: min(1.0, e2(x, y)),
+        "e": lambda x, y: math.sqrt(e2(x, y)),
+    }
+    rng = random.Random(1)
+    pts = [(rng.uniform(-3, 3), rng.uniform(-3, 3)) for _ in range(14)]
+    good = set()
+    for name, f in ds.items():
+        for x, y, z in itertools.product(pts, repeat=3):
+            assert f(x, z) <= f(x, y) + f(y, z) + 1e-12 and (f(x, y) > 0) == (x != y)
+        times = lambda c, x: (c * x[0], c * x[1])
+        if all(abs(f(times(c, x), times(c, y)) - abs(c) * f(x, y)) < 1e-9 for x in pts for y in pts for c in (-2, 0.5, 3)):
+            good.add(name)
+    return good
+
+
+@check("lac-limits-008")
+def _():
+    f = lambda x: F(1, x.denominator)  # at a rational; 0 at an irrational
+    x = math.sqrt(2) / 2
+    near = [F(p, q) for q in range(1, 400) for p in range(q + 1)]
+    largest = lambda r: max((f(y) for y in near if abs(float(y) - x) < r), default=0)
+    assert largest(1e-2) > largest(1e-3) > largest(1e-4) and largest(1e-4) < 0.02  # (a): the values die out
+    # (d): the largest value of f in the cell [i/n, (i+1)/n] is 1/q for the smallest q with a fraction p/q in it
+    def upper(n):
+        return sum(1 / next(q for q in itertools.count(1) if -(-i * q // n) * n <= (i + 1) * q) for i in range(n)) / n
+
+    assert upper(2000) < upper(200) / 3 < upper(20) / 9
+    # (e): slopes of size at least 2 arbitrarily close to x
+    for q in (101, 1009, 10007, 100003):
+        y = F(round(x * q), q)
+        assert y.denominator == q and abs(float(f(y)) / (float(y) - x)) >= 2
+    return {"a", "b", "d"}
+
+
+@check("lac-integrals-008")
+def _():
+    inv_e = sum(F((-1) ** k, math.factorial(k)) for k in range(40))
+    true = wrong = 1 - inv_e
+    wrong += F(1, 10**16)
+    for n in range(1, 21):
+        true, wrong = n * true - inv_e, n * wrong - inv_e
+    assert abs(float(true) - simpson(lambda x: x**20 * math.exp(-x), 0, 1)) < 1e-9
+    return wrong - true
+
+
+@check("lac-rank-007")
+def _():
+    # place the 81 entries one by one, remembering only which rows and which columns are in use
+    best = {(0, 0): 0}
+    for i in range(9):
+        for j in range(9):
+            new = dict(best)
+            for (rows, cols), k in best.items():
+                r, c = rows | 1 << i, cols | 1 << j
+                if not r & c and new.get((r, c), -1) < k + 1:
+                    new[r, c] = k + 1
+            best = new
+    A = [[F(int(i < 4 <= j)) for j in range(9)] for i in range(9)]
+    assert matmul(A, A) == scale(A, 0) and sum(map(sum, A)) == max(best.values())
+    return max(best.values())
+
+
+@check("lac-rank-008")
+def _():
+    R = [[0, 0, -1], [0, 1, 0], [1, 0, 0]]
+    assert det(mat(R)) == 1 and matmul(mat(R), transpose(mat(R))) == identity(3)
+    seen = []
+    for name, X in {"a": (-6, 1, 1), "b": (2, 3, 0), "c": (3, 0, 5), "d": (6, 2, 3)}.items():
+        x, y, z = (p + q for p, q in zip(matvec(R, X), (0, 0, 2)))
+        if z > 0 and 0 <= 400 * x / z + 320 < 640 and 0 <= 400 * y / z + 240 < 480:
+            seen.append(name)
+    assert len(seen) == 1
+    return seen[0]
+
+
+@check("lac-optim-012")
+def _():
+    def first_step(g, corrected):
+        m = v = 0.0
+        m, v = 0.9 * m + (1 - 0.9) * g, 0.999 * v + (1 - 0.999) * g * g
+        if corrected:
+            m, v = m / (1 - 0.9), v / (1 - 0.999)
+        return abs(m / math.sqrt(v))
+
+    ratios = [first_step(g, False) / first_step(g, True) for g in (-250.0, 0.003, 7.0)]
+    assert max(ratios) - min(ratios) < 1e-9 and abs(first_step(7.0, True) - 1) < 1e-9
+    return ratios[0]

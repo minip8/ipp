@@ -68,6 +68,8 @@
   difficulty: medium
   type: single
   tags: [padding, struct-layout, alignment]
+  companies:
+    - { company: nvidia, round: interview }
   prompt: |
     On x86-64 Linux (System V ABI: `double` is 8-byte aligned), what are `sizeof(A)` and `sizeof(B)`?
 
@@ -88,6 +90,7 @@
     `B`: `d` at 0, `c` at 8, `e` at 9, then 6 bytes of padding → 16. Ordering members from largest to smallest
     alignment minimizes padding. That matters for cache footprint when you store millions of them. The
     compiler is not allowed to reorder members for you.
+  source: { name: "Reported by candidates in NVIDIA interviews (struct padding and reordering); GeeksforGeeks, Blind" }
 
 - id: cpp-memory-004
   topic: cpp
@@ -295,3 +298,62 @@
     - Linux overcommit lets large mmap requests succeed without physical backing (heuristic refuses only impossible sizes)
     - Touching the pages (value-initialization zeroing) triggers the OOM killer, a SIGKILL with no exception or destructors
     - Depends on overcommit settings; bound sizes, use RLIMIT_AS (bad_alloc) or cgroup limits (contained OOM kill), and pre-allocate
+
+- id: cpp-memory-011
+  topic: cpp
+  subtopic: Memory, alignment and allocation
+  type: short
+  difficulty: medium
+  tags: [offsetof, container-of, struct-layout]
+  companies:
+    - { company: nvidia, round: interview }
+  prompt: |
+    An intrusive list stores its `Link` inside each element:
+
+    ```cpp
+    struct Link { Link* next; };
+    struct Task { char state; int id; Link link; double cost; };
+    ```
+
+    1. On x86-64 Linux, what is the offset of each member of `Task`, and what is `sizeof(Task)`?
+    2. Write a macro that gives the offset of a member without using `offsetof`. Is it valid C++?
+    3. You hold a `Link*` that you know is the `link` of some `Task`. How do you get the `Task*`?
+  reference: |
+    1. `state` is at 0, three bytes of padding follow, `id` is at 4, `link` at 8 and `cost` at 16. The size is 24.
+
+    2. The traditional version is
+
+    ```cpp
+    #define MY_OFFSETOF(T, m) ((std::size_t) &(((T*)0)->m))
+    ```
+
+    It pretends that a `T` lives at address 0, so the address of the member is its offset. Nothing is read, and
+    compilers usually give the expected number, but it is formally undefined behaviour because there is no object at a null pointer.
+    Real code uses `offsetof` from `<cstddef>`, which the compiler implements with a builtin. That is guaranteed only for
+    standard-layout types; for others it is conditionally supported.
+
+    3. Step back by the offset, counting in bytes:
+
+    ```cpp
+    Task* t = reinterpret_cast<Task*>(reinterpret_cast<char*>(p) - offsetof(Task, link));
+    ```
+
+    This is the idea of the Linux kernel's `container_of`.
+  keyPoints:
+    - Offsets 0, 4, 8 and 16, size 24
+    - Null-pointer trick for the offset, and that it is formally undefined
+    - The standard offsetof, meant for standard-layout types
+    - Convert to char pointer before subtracting the offset
+  hints:
+    - Each member starts at a multiple of its own alignment.
+    - If a struct started at address 0, what would the address of a member be?
+    - In what units does pointer subtraction count?
+  followUps:
+    - What are the offsets in a 32-bit build, where pointers are 4 bytes?
+    - What do you gain and lose by declaring the struct packed?
+    - Why does the kernel's version also check the type of the pointer it is given?
+  explanation: |
+    The frequent mistake in part 3 is `p - offsetof(Task, link)` on the `Link*` itself. Pointer arithmetic counts in whole
+    `Link` objects, so that moves back 64 bytes instead of 8. In part 1 the members happen to need only the three bytes after
+    `state`; moving `state` to the very end would make the struct 32 bytes, because the size is rounded up to a multiple of 8.
+  source: { name: "Reported by candidates in NVIDIA interviews (struct layout, then write offsetof); GeeksforGeeks, Blind" }

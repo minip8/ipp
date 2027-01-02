@@ -253,3 +253,224 @@
 
     Ticking b is the most common mistake (independence is assumed without being given); f confuses
     "better on average" with "better most of the time", which matters for any skewed payoff.
+
+- id: prob-expectation-009
+  topic: probability
+  subtopic: Expectation and linearity
+  type: numeric
+  difficulty: medium
+  tags: [indicators, linearity, uniform]
+  companies:
+    - { company: citadel-securities, round: interview }
+  prompt: |
+    Five sensors work independently of each other today, with probabilities $0.9$, $0.8$, $0.7$, $0.6$
+    and $0.2$. An alarm needs at least $C$ working sensors, where $C$ is drawn uniformly from
+    $\{0, 1, 2, 3, 4, 5\}$, independently of the sensors. What is the probability that the alarm has
+    enough working sensors?
+  answer: 7/10
+  hints:
+    - Suppose you already knew that exactly $s$ sensors work. What would the probability be then?
+    - That conditional probability is linear in $s$, so which feature of the distribution of $s$ do you need?
+  followUps:
+    - Now $C$ is fixed at 3. How do you compute the probability, and how does the work grow with the number of sensors?
+    - Does the answer to the question change if the sensors are not independent of each other, with the same five probabilities?
+  explanation: |
+    Let $S$ be the number of working sensors. Given $S = s$, the alarm is satisfied when $C$ is one of
+    $0, 1, \dots, s$, which is $s + 1$ of the 6 equally likely values. So
+
+    $$P(C \le S) = E\!\left[\frac{S + 1}{6}\right] = \frac{E[S] + 1}{6}.$$
+
+    By linearity $E[S] = 0.9 + 0.8 + 0.7 + 0.6 + 0.2 = 3.2$, and the answer is $4.2/6 = 0.7$.
+
+    Only the sum of the probabilities matters, so independence between the sensors is not even used.
+    With a fixed $C$ there is no such shortcut, and you need the whole distribution of $S$, which a
+    table over sensors and counts builds one sensor at a time.
+
+    A common slip is $3.2/6$ or $3.2/5$, which forgets that $C = 0$ is always satisfied.
+  source: { name: "Reported by candidates in Citadel Securities interviews (number of switches on, random threshold); quantblueprint.com" }
+
+- id: prob-expectation-010
+  topic: probability
+  subtopic: Expectation and linearity
+  type: numeric
+  difficulty: easy
+  tags: [binomial, indicator-pairs, second-moment]
+  companies:
+    - { company: jane-street, round: interview }
+  prompt: |
+    Each of 20 people independently chooses tea or coffee, each with probability $1/2$. A prize equal to the
+    number of tea drinkers **multiplied by** the number of coffee drinkers is paid, in dollars. What is its
+    expected value?
+  answer: 95
+  unit: dollars
+  hints:
+    - The product counts pairs of people. Which pairs?
+    - Or write the product using only the number of tea drinkers $T$, and use $E[T^2]$.
+  followUps:
+    - Give an interval that contains the prize with at least 95% probability. (From \$84 to \$100. The prize is $100 - (T - 10)^2$, and $6 \le T \le 14$ has probability about 95.9%.)
+    - Why is that interval not symmetric around 95? (The prize can never exceed 100, and it takes that value when the split is exactly even, the most likely split.)
+    - What is the expectation for $n$ people who choose tea with probability $p$? ($n(n - 1)p(1 - p)$.)
+  explanation: |
+    The product is the number of ordered pairs (tea drinker, coffee drinker). There are $20 \times 19 = 380$
+    ordered pairs of different people, and for each the first chooses tea and the second coffee with
+    probability $\frac14$. By linearity the expectation is $380/4 = 95$.
+
+    As a check, let $T$ be the number of tea drinkers, with mean 10 and variance 5. Then
+    $E[T(20 - T)] = 20 \cdot 10 - (5 + 100) = 95$.
+
+    The usual wrong answer is $10 \times 10 = 100$, the product of the two expectations. That would need the two
+    numbers to be uncorrelated, but they add up to 20, so more of one means fewer of the other. Their
+    covariance is $-5$, exactly the gap. Also, 100 is the largest prize possible, so it could be the average
+    only if the split were always even.
+  source: { name: "Reported by candidates in Jane Street interviews (number of heads times number of tails); quantblueprint.com" }
+
+- id: prob-expectation-011
+  topic: probability
+  subtopic: Expectation and linearity
+  type: numeric
+  difficulty: easy
+  tags: [moment-generating-function, normal-distribution, moments]
+  companies:
+    - { company: akuna, round: oa }
+  prompt: |
+    A random variable $X$ satisfies $E\left[e^{tX}\right] = e^{4.5\,t^2}$ for every real $t$. What is $E[X^2]$?
+  answer: 9
+  hints:
+    - Expand both sides as power series in $t$.
+    - Which coefficient on the left contains $E[X^2]$? Do not forget the factorial.
+  followUps:
+    - What is the distribution of $X$? (Normal with mean 0 and variance 9. A moment generating function that is finite around 0 determines the distribution.)
+    - What is $E[X^4]$? ($3 \times 9^2 = 243$. Compare the coefficients of $t^4$.)
+  explanation: |
+    Expand both sides around $t = 0$:
+
+    $$1 + tE[X] + \frac{t^2}{2}E[X^2] + \cdots = 1 + 4.5\,t^2 + \cdots$$
+
+    Matching the terms in $t$ gives $E[X] = 0$, and matching the terms in $t^2$ gives $E[X^2] = 2 \times 4.5 = 9$.
+
+    You may also recognise the function. A normal variable with mean 0 and variance $\sigma^2$ has
+    $E[e^{tX}] = e^{\sigma^2t^2/2}$, so $\sigma^2 = 9$, and since the mean is 0 this is also $E[X^2]$.
+
+    The common wrong answer is $4.5$, from reading off the coefficient of $t^2$ without the factor $\frac1{2!}$.
+    Differentiating twice and setting $t = 0$ avoids this:
+    the second derivative of $e^{4.5t^2}$ is $(9 + 81t^2)e^{4.5t^2}$, which is 9 at $t = 0$.
+  source: { name: "Reported by candidates in the Akuna online assessment (second moment from a moment generating function); fastprep.io, prachub.com" }
+
+- id: prob-expectation-012
+  topic: probability
+  subtopic: Expectation and linearity
+  type: numeric
+  difficulty: medium
+  tags: [information, coin-tosses, majority]
+  prompt: |
+    Eight fair coins have been tossed where you cannot see them. You may ask **one** yes/no question about the
+    result, of any kind, and you get a true answer. Then you call heads or tails for each of the eight coins. You
+    win \$1 for each correct call and lose \$1 for each wrong one.
+
+    With the best question and the best calls, what are your expected winnings, in dollars?
+  answer: 35/16
+  unit: dollars
+  hints:
+    - If you ask about a single coin, what do you win on average?
+    - Look for a question whose answer says a little about every coin at once.
+    - If you call the majority side for all eight coins, you win the difference between the counts.
+  followUps:
+    - Suppose you are paid only if all eight calls are right. Which question is best now? (Any question with two equally likely answers doubles your chance, from $1/256$ to $1/128$. Asking about one coin is as good as any.)
+    - How do the winnings grow with the number of coins $n$? (About $\sqrt{2n/\pi}$.)
+    - You may ask three questions, one after the other. What would you ask?
+  explanation: |
+    Ask "are there at least four heads?" and call the majority side for every coin. With $H$ heads and $T$ tails you
+    win $|H - T|$ (nothing at 4-4). Its mean is
+
+    $$E|H - T| = 8 \cdot \frac{\binom84}{2^8} = \frac{560}{256} = \frac{35}{16} \approx 2.19.$$
+
+    Nothing does better. Whatever you ask, your calls are one fixed pattern after "yes" and another after "no".
+    Write $x_i = \pm1$ for the coins and $f = \pm1$ for the answer. The best calls earn
+    $\sum_i |E[f x_i]| = E\left[f \sum_i \pm x_i\right]$ for some choice of signs, which is at most
+    $E\left|\sum_i \pm x_i\right|$. By symmetry this is $E|H - T|$ whatever the signs.
+
+    The usual answer is \$1: ask about one coin, get it right and guess the other seven. That spends the whole
+    answer on a single coin, while the majority question tilts all eight a little in your favour.
+  companies:
+    - { company: jane-street, round: interview }
+  source: { name: "Reported by candidates in Jane Street interviews (one yes/no question about many coin flips); quantblueprint.com" }
+
+- id: prob-expectation-013
+  topic: probability
+  subtopic: Expectation and linearity
+  type: numeric
+  difficulty: easy
+  tags: [linearity, indicators, sampling]
+  companies:
+    - { company: sig, round: oa }
+  prompt: |
+    A raffle draws 6 different tickets at random from tickets numbered 1 to 45. What is the expected number of
+    pairs of drawn tickets whose numbers differ by exactly 1? (Drawing 7, 8 and 9 counts as two pairs.)
+  answer: 2/3
+  unit: pairs
+  hints:
+    - How many pairs of neighbouring numbers are there in total?
+    - How likely is it that one given pair, such as 7 and 8, is drawn in full?
+  followUps:
+    - Show that drawing $k$ from $n$ gives $\tfrac{k(k-1)}{n}$.
+    - How likely is it that no two drawn numbers are neighbours? ($\binom{40}{6} / \binom{45}{6} \approx 0.471$.)
+    - Five cards are dealt from a ten-card deck with two cards of each of five ranks. What is the expected number of matching pairs? ($\tfrac{10}{9}$.)
+  explanation: |
+    There are 44 neighbouring pairs, from $(1,2)$ to $(44,45)$. A given pair is drawn in full with probability
+
+    $$\frac{6}{45} \cdot \frac{5}{44} = \frac{1}{66}.$$
+
+    Expectations add up even though the pairs are not independent, so the expected number is
+    $44 \cdot \tfrac{1}{66} = \tfrac23$.
+
+    The same from the other side: there are 15 pairs of drawn tickets, and two random tickets are neighbours with
+    probability $\tfrac{44}{\binom{45}{2}} = \tfrac{2}{45}$, which gives $15 \cdot \tfrac{2}{45} = \tfrac23$.
+
+    A common slip is to use $\left(\tfrac{6}{45}\right)^2$ for a pair, which gives $0.78$: after the first number is
+    drawn only 5 of the other 44 places are left. Trying to find the full distribution first also leads to the
+    answer, but it is far more work than the question needs.
+  source: { name: "Reported by candidates in SIG online assessments (expected neighbouring pairs in a draw); prachub.com, quantblueprint.com" }
+
+- id: prob-expectation-014
+  topic: probability
+  subtopic: Expectation and linearity
+  type: numeric
+  difficulty: hard
+  tags: [wald, stopping-time, multinomial]
+  companies:
+    - { company: optiver, round: oa }
+  prompt: |
+    A fair spinner shows 1, 2 or 3. You keep a **separate** running total for each number: all the 1s, all the 2s
+    and all the 3s. You stop as soon as any one of these three totals reaches **4 or more**.
+
+    What is the expected sum of everything you have spun when you stop?
+  answer: 1744/243
+  answerText: |-
+    $1744/243 \approx 7.177$
+  hints:
+    - How many times can each number come up without ending the game?
+    - If you knew the expected number of spins, how would you get the expected sum?
+    - The expected number of spins is the sum over $n \ge 0$ of the chance that the game is still on after $n$ spins.
+  followUps:
+    - Why is it allowed to multiply the average spin by the expected number of spins, although the stopping time depends on the spins?
+    - How would you estimate the answer for a six-sided die and a limit of 100? Which faces tend to end the game?
+  explanation: |
+    The game is still on while there are at most three 1s, one 2 and one 3. Let $N$ be the number of spins. Then
+    $E[N] = \sum_{n \ge 0} P(N > n)$, and counting sequences within those limits gives
+
+    | $n$ | 0 | 1 | 2 | 3 | 4 | 5 |
+    |---|---|---|---|---|---|---|
+    | sequences still on | 1 | 3 | 7 | 13 | 20 | 20 |
+    | out of | 1 | 3 | 9 | 27 | 81 | 243 |
+
+    For $n = 3$, for example: 111 (1 way), two 1s and a 2 or a 3 ($3 + 3$), one of each (6). After six spins
+    the game is always over. So
+
+    $$E[N] = 2 + \tfrac79 + \tfrac{13}{27} + \tfrac{20}{81} + \tfrac{20}{243} = \tfrac{872}{243} \approx 3.59.$$
+
+    Whether spin $n$ takes place depends only on earlier spins, so each spin that takes place adds 2 on average (Wald's identity), and the
+    expected sum is $2 \cdot \tfrac{872}{243} = \tfrac{1744}{243}$.
+
+    Answering with the expected number of spins that one face alone needs is too high: the three totals race, and the
+    fastest one ends the game.
+  source: { name: "Reported by candidates in Optiver online assessments (separate running totals per die face); fastprep.io" }
