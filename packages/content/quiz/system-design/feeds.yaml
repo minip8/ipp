@@ -1,0 +1,238 @@
+# Market data feeds: gaps, snapshots, several venues, slow clients. Open questions only.
+- id: sd-feeds-001
+  topic: system-design
+  subtopic: Market data feeds
+  type: short
+  difficulty: hard
+  tags: [multicast, sequence-numbers, gap-recovery, snapshot]
+  companies:
+    - { company: tower, round: interview }
+  prompt: |
+    An exchange sends every change of its order books as UDP multicast, twice, on two separate networks. Messages carry a
+    sequence number. It also offers a TCP service that resends up to 1,000 old messages, and a full snapshot of every
+    book each 30 seconds, which names the last message it includes.
+
+    Design the program that receives this and keeps correct books with little delay. When do you wait, when do you ask for
+    missing messages, and when do you start again from a snapshot?
+  reference: |
+    **Normal case.** Read both networks and keep the next expected number N. A message with number N is applied at once,
+    whichever network brought it first. A lower number is a duplicate and is dropped. Thus a packet lost on one network
+    usually costs only the difference in delay between the two, and nothing else has to happen.
+
+    **A gap.** A number above N means that something is missing. Store the message in a ring indexed by sequence number, mark the
+    affected books as stale (all of them, as we cannot know which book the missing message was for), and wait briefly,
+    for about as long as the two networks usually differ plus a margin. Most gaps close by themselves.
+
+    **Ask.** If it stays open, request the missing range over TCP, on another thread, while live messages go on into the
+    ring. When the range is complete, apply it and then the stored messages in order. Use a time limit and few attempts.
+
+    **Snapshot.** If the gap is above 1,000 messages, the ring is about to overflow, the request fails, or the program has just
+    started: store live messages, take the next snapshot, which says up to which number S it is valid, load it, drop
+    everything up to S and apply the rest. The stored messages must reach back to S + 1, otherwise take the next one.
+
+    **Users of the books** see the stale mark and decide for themselves. Ours would normally stop quoting.
+
+    **Little delay.** One thread reads and applies, without locks or allocation. Recovery and logging are elsewhere. Count gaps,
+    duplicates and the time spent stale, for each network. An idle feed needs heartbeats, because otherwise a lost last
+    message goes unnoticed.
+  keyPoints:
+    - Takes each message from whichever network delivers it first, and drops duplicates by sequence number
+    - Detects a gap by the sequence number, and stores later messages without applying them
+    - Waits briefly, then requests the missing range, with live messages still being stored
+    - Falls back to a snapshot for a large gap, a failed request or a start, and replays the stored messages after its number
+    - Marks books as stale during a gap and lets their users react
+    - Keeps recovery off the fast path, or mentions heartbeats for a quiet feed
+  hints:
+    - The exchange sends everything twice. What does that do for a single lost packet?
+    - Message 105 arrives and you expected 103. What may you do with 105?
+    - A snapshot takes a moment to load. What has happened to the book in the meantime?
+  followUps:
+    - Both networks run through the same switch, which drops packets when it is busy. What does that change?
+    - Could you apply messages for other books during a gap? What would the exchange have to add to its messages?
+    - How do you test the recovery, when losses are rare?
+  explanation: |
+    The steps are ordered by cost: the second network is free, a request costs a round trip, and a snapshot costs up to 30
+    seconds of waiting. Good answers say what moves you from one step to the next.
+
+    The usual mistake is in joining the snapshot with the live feed. Loading the snapshot and then continuing with the next live
+    message loses everything that was sent in between, so storing has to start before the snapshot is taken. The second
+    mistake is to go on trading on a book that is known to be incomplete.
+  source: { name: "Reported by candidates in Tower Research interviews (a reliable feed over lossy multicast); prachub.com" }
+
+- id: sd-feeds-002
+  topic: system-design
+  subtopic: Market data feeds
+  type: short
+  difficulty: medium
+  tags: [diff, snapshot, conflation, slow-consumers]
+  companies:
+    - { company: optiver, round: interview }
+  prompt: |
+    A server receives the full state of each product's book several times a second: the best ten prices on each side with
+    their quantities. It forwards all of it to 400 clients, although little changes from one state to the next.
+
+    Design a version that sends each client only what changed. What does a message contain, what does a client get when it
+    joins in the middle, and what happens to a client that reads too slowly?
+  reference: |
+    **Ask first.** May a client miss states in between, or does it need each one? Are connections reliable? I assume TCP, and
+    clients who want the current book, not its history.
+
+    **The difference.** Keep the last book per product and side, as a map from price to quantity. Compare by price, not by
+    position: when a new best price appears, all ten positions shift, and a comparison by position would resend them all. A new
+    price gives "set price, quantity", a changed quantity gives the same message, and a price that is gone gives
+    "remove price". Remove means "no longer among the ten", which is not the same as "cancelled". No change, no message.
+
+    **A message** has the product, a sequence number that grows by one per product, and all changes of both sides from one
+    state together, so a client never shows half of an update, such as a bid above the offer.
+
+    **Joining.** The client gets the full book with its sequence number, and then the changes from the next number on. Taking the
+    book and adding the client to the list happen in one step, so nothing falls in between. A client that sees a
+    jump in the numbers asks for the full book again.
+
+    **Slow clients.** Never let one hold up the others, and never let its queue grow without end. Keep per client only
+    the products that have changed since its last message, each with the book the client last got. When its connection
+    can take more, send the difference between the book it last got and the current one, or simply the full book if that
+    is smaller. That message names the number it starts from and the number it reaches, so the client does not take the
+    jump for a loss. A client that reads nothing for some seconds is disconnected.
+
+    **Cost.** The difference is computed once per state and encoded once, then written to the 399 clients that keep up.
+  keyPoints:
+    - Compares with the last book by price, not by position in the list
+    - Sends set and remove messages, grouped so that one state is applied as a whole
+    - Gives a new client the full book with a sequence number, and continues from that number without a gap
+    - Lets a client detect a missed message and ask for the full book, or says why none can be missed
+    - Handles a slow client by merging its changes to the latest state or disconnecting it, without an unbounded queue
+    - Asks, or states as an assumption, whether clients may miss intermediate states
+  hints:
+    - A new best bid appears and the other nine move down by one place. How many changes is that?
+    - What does a client need before "quantity at 101 is now 40" means anything?
+    - One client reads at half the speed at which you send. What is in its queue after an hour?
+  followUps:
+    - The engineers now say that some clients need every state. What do you change, and what do you ask in return?
+    - Write the function that returns the changes between two sides of a book.
+    - Your server restarts. How do clients notice, and how do they recover?
+  explanation: |
+    The function that computes the difference is short. The design is in the three cases around it: joining late, losing a
+    message and being slow. All three are answered by the same pair, a full book and a sequence number.
+
+    Typical slips: comparing the tenth entry with the tenth entry, sending a removal and an addition as separate
+    messages so that clients briefly show an impossible book, and giving each client a queue that only grows.
+  source: { name: "Reported by candidates in Optiver interviews (sending only the price levels that changed); thewallstreetquants.com" }
+
+- id: sd-feeds-003
+  topic: system-design
+  subtopic: Market data feeds
+  type: short
+  difficulty: medium
+  tags: [aggregation, staleness, fan-out, single-writer]
+  companies:
+    - { company: optiver, round: interview }
+  prompt: |
+    Eight trading venues publish bid and offer prices for the same 2,000 products. Design a service that shows clients, for each
+    product, either the price at each venue or the best bid and offer over all of them, always up to date.
+
+    How do you keep the best price correct and cheap to compute? What do you do when one venue goes silent?
+  reference: |
+    **Receiving.** One handler per venue speaks its protocol, checks sequence numbers, recovers gaps, and turns messages into one
+    common form: venue, product, bid, offer, sizes, the venue's time and our time of arrival. Prices are converted to the
+    same unit and currency, and venue symbols to our product ids.
+
+    **The best price.** Divide the products over a few threads, so each product has exactly one writer and needs no lock. For each
+    product keep eight entries, one per venue. On an update overwrite that venue's entry and look at all eight again: that is
+    a handful of comparisons, simpler than a heap and always right when the best price gets worse. If several venues share
+    the best price, show the sum of their sizes and who they are. Only a changed result is published.
+
+    **A silent venue.** No message can mean no change or a broken line, and only heartbeats tell them apart. If a venue misses
+    its heartbeats, or its handler is repairing a gap, mark its entries as stale. They drop out of the best price and are
+    shown greyed with their age. Otherwise its old price can stay "best" for ever, as the others move away from it.
+    When it comes back, take a fresh snapshot before using it again.
+
+    **A bid above another venue's offer** can be real for a moment, or a sign of stale data. Show it, with a mark, and do not
+    hide it.
+
+    **Serving.** Clients subscribe to products and to one of the two views. They get the current state first, then changes.
+    A slow client gets the latest state for each product, and skips what was in between.
+  keyPoints:
+    - A handler per venue that checks gaps and converts to a common form
+    - Keeps the latest price of each venue and recomputes the best from them, without races, for example with one writer per product
+    - Handles a best price that gets worse or is withdrawn, not only improvements
+    - Detects a silent venue by heartbeats or age, and leaves it out of the best price, visibly
+    - Takes a fresh snapshot before a returning venue counts again
+    - Sends current state then changes, and skips to the latest state for slow clients
+  hints:
+    - The venue with the best bid withdraws it. What do you need to have kept?
+    - How do you tell a quiet market from a broken cable?
+    - What does a venue's last price do to the best price an hour after it stopped sending?
+  followUps:
+    - Clients want to sort all products by the gap between best bid and best offer. Who does the sorting?
+    - Add bars of one minute from the trades of all venues, with each trade counted once, even after a reconnect.
+    - The clocks of two venues differ by 3 ms. Where does that matter, and where does it not?
+  explanation: |
+    With only eight venues the computation is trivial, and a complicated structure for it costs marks. Keeping only the best
+    price, without the other seven, is the real error: as soon as the best one is withdrawn there is nothing to fall back on.
+
+    The silent venue is the heart of the question. A stale price is not neutral. When the market moves it becomes the best bid or
+    offer, so the one wrong entry is exactly the one that everybody sees.
+  source: { name: "Reported by candidates in Optiver interviews (the best price over ten exchanges); glassdoor.co.in, fastprep.io" }
+
+- id: sd-feeds-004
+  topic: system-design
+  subtopic: Market data feeds
+  type: short
+  difficulty: hard
+  tags: [low-latency, wide-area, timestamps, conflation]
+  companies:
+    - { company: drw, round: interview }
+  prompt: |
+    A trading program runs in one data centre and uses prices from five exchanges, which are between 1 ms and 70 ms away, one way.
+    Design the path of the prices from the exchanges to the program.
+
+    What do you do next to each exchange and what centrally? What crosses the long lines? And how should the program treat
+    five views of the world that are of different ages?
+  reference: |
+    **Next to each exchange.** A receiver takes the exchange's feed (often two multicast lines), removes duplicates, and
+    repairs gaps there, where asking again costs microseconds and not up to 140 ms. It stamps each message with a clock
+    synchronised by GPS or PTP, translates it into a compact common format and gives it a sequence number of our own.
+
+    **The long lines.** Send only the products and depth that the program uses. Use two independent routes, with the
+    same messages on both, and take whichever arrives first. A resend over 70 ms is too late to be useful, so for state
+    such as the best price the next message simply replaces the lost one, and the state is repeated every second or so
+    for quiet products. Trades, if the program needs them, must not be skipped, so they have their own stream with
+    recovery. If a line is full, merge to the latest price per product and do not queue: a queue turns a short burst
+    into lasting delay.
+
+    **Centrally.** One process per exchange checks our sequence numbers and keeps the book. The program reads all five from
+    shared memory. Everything received is recorded, with both times, so a replay behaves as the day did.
+
+    **Different ages.** Each price carries the time at the exchange and the time of arrival. The program never sees "now" at the
+    far exchange, only 70 ms ago, and an order takes another 70 ms to get there. It must therefore expect a price to have moved
+    by then. Events are processed in order of arrival, live and in replay alike, and the exchange time is used for
+    measuring, not for waiting for the slowest.
+
+    **Failure.** When an exchange is stale, by heartbeat or by delay above its normal level, the strategies that need it
+    stop or widen and pull their orders there, while the others go on.
+
+    **And ask:** if a strategy trades mainly on one far exchange, should it not run there?
+  keyPoints:
+    - Receives, repairs gaps and timestamps next to each exchange, because a resend over the long line is too slow
+    - Sends a filtered, compact common format, with a second route or other redundancy against loss
+    - Merges to the latest price instead of queueing when a line is full
+    - Carries the time at the source and the time of arrival, and accepts that remote prices are old
+    - Says what strategies do when one exchange is stale, without stopping the others
+    - Records the input for replay, or questions whether the strategy should be central at all
+  hints:
+    - A packet is lost at the far exchange. How long does it take to ask for it from here, and how long from there?
+    - For how long is a queued price worth having?
+    - Your price from the far exchange is 70 ms old. How old is it when your order arrives?
+  followUps:
+    - One of the two routes is a faster but less reliable radio link. What do you send over it?
+    - How do you measure the delay of each part of the path without trusting a single clock?
+    - A strategy compares two exchanges that are 70 ms apart. Which false signals will it see?
+  explanation: |
+    Distance decides the design. What can be done near the exchange should be, because every repair from the centre costs a
+    round trip of up to 140 ms, and the long lines carry as little as possible.
+
+    A usual weak point is the handling of time. Waiting for the slowest exchange in order to have "one consistent picture" makes
+    the whole program as slow as the worst line. The program should act on what it has, know how old each part is, and be
+    tested on recordings in the order in which the messages arrived.
+  source: { name: "Reported by candidates in DRW interviews (market data from many venues to one place); glassdoor.co.uk" }

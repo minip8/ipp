@@ -1,0 +1,128 @@
+# Order handling: no order sent twice, no outcome guessed. Open questions only.
+- id: sd-orders-001
+  topic: system-design
+  subtopic: Order handling
+  type: short
+  difficulty: hard
+  tags: [protocol-design, idempotency, sequence-numbers, order-state]
+  companies:
+    - { company: jane-street, round: interview }
+  prompt: |
+    Design the messages between your trading program and an exchange. You can place an order, cancel it, and learn what
+    happened to it. Keep the set as small as you can.
+
+    The connection can break at any moment. Show that an order is never placed twice and that you always find out its fate.
+    Then add a rule: the program must never be able to sell more than it owns. Where do you check it, and against what?
+  reference: |
+    **From us:** *New* (our order id, product, side, price, quantity) and *Cancel* (our order id). **From the
+    exchange:** *Accepted*, *Rejected* (reason), *Filled* (order id, fill id, quantity, price), *Cancelled* (quantity
+    that was left) and *CancelRejected*. Both sides number their messages, and a log-in opens each connection. A change
+    of price is a cancel and a new order, which keeps the set small, at the cost of a moment without an order. I would
+    add a replace only if that matters.
+
+    **States.** An order is sent, live, or done, and it has a filled quantity. Between sending and the answer it is
+    "sent": possibly live, possibly not. A cancel is only a request, because a fill can cross it on the way, so the
+    order stays live for us until *Cancelled* or its last fill. *CancelRejected* alone does not end it.
+
+    **Never twice.** We choose the id, write the order to disk, then send it. The exchange remembers the ids of the
+    session and the day and answers a repeated id with the present state of the order instead of placing another.
+    Therefore sending again is always safe. A fill has its own id, so a repeated fill is counted once.
+
+    **After a break.** We log in with the number of the last message we stored. The exchange sends everything after it,
+    names the last number it got from us, and takes nothing more from the old connection. An order that is still "sent"
+    was either received, and its answer is on the way, or never arrived, and we may send it again under its id or drop
+    it. Until then the order counts as possibly live, and we do not replace it with a new one under a new id. By
+    agreement the exchange may cancel all our orders when the connection drops, and those cancellations are in the
+    resent messages.
+
+    **Selling.** Before sending, check: owned now ≥ quantity of this sale + what is still open in all earlier sales, including those
+    "sent" and those with a cancel pending. Bought shares count once the fill has arrived, not when the order is placed. Check and
+    reservation are one step, in the one place through which all orders pass.
+  keyPoints:
+    - A small set of messages, with new, cancel, accepted, rejected, fill and cancelled, and no extras without a reason
+    - Order ids chosen by the client and remembered by the exchange, so that a resend does not create a second order
+    - Missed messages are recovered after a reconnect, by sequence numbers or by comparing all orders and fills, and no fill counts twice
+    - Treats an unanswered order as possibly live, and finds out its fate (by a query, a resend under the same id or the resent messages) instead of guessing
+    - Knows that a fill can cross a cancel
+    - Checks a sale against the holding minus all open sales, including unanswered ones, atomically
+  hints:
+    - You sent an order and the line broke before the answer. What do you know, and what do you not know?
+    - Who should choose the order's id, if you need to be able to repeat the message?
+    - You own 100 and have an open order to sell 100. May you send another sale?
+  followUps:
+    - You cancel an order of 100, and the exchange answers with a fill of 60. Which messages can still come?
+    - Two programs of your firm trade the same holding. What happens to your check?
+    - The exchange's own record of your fills differs from yours at the end of the day. Who is right, and what do you do?
+  explanation: |
+    Most of the difficulty is in one state: sent, but not answered. Treat it as possibly live and no order is doubled. Treat it as
+    failed, and a quick resend under a new id makes two orders.
+
+    The rule on selling tests the same thing from another side. Comparing the sale with the holding looks right until two open
+    sales are both filled. The other usual fault is to add messages nobody asked for: each one is a new state to
+    get wrong, and the prompt asks for few.
+  source: { name: "Reported by candidates in Jane Street interviews (the messages between a trading system and an exchange); prachub.com" }
+
+- id: sd-orders-002
+  topic: system-design
+  subtopic: Order handling
+  type: short
+  difficulty: hard
+  tags: [partial-failure, conflation, prioritisation, idempotency]
+  companies:
+    - { company: optiver, round: interview }
+  prompt: |
+    Traders sit in one city and the exchange is in another. Your servers next to the exchange receive 40 Mbit/s of
+    prices, but the line between the cities carries 5 Mbit/s and fails a few times a week for up to a minute. Traders
+    watch prices and place and cancel orders by hand. No order may be placed twice.
+
+    Design the system. What runs at which end, what do you send first when the line is full, and what does a trader see
+    while it is down?
+  reference: |
+    **Who owns what.** The servers next to the exchange own the truth about orders: they hold the connection to the
+    exchange, the state of each order and the risk limits. The office owns nothing but screens and a record of what the
+    traders asked for. An order therefore keeps its state when the line fails.
+
+    **Prices can be skipped.** Send only the products somebody has on a screen, a few times a second, which is as much
+    as a person can read. Keep one slot for each product with its latest state, and overwrite it. When the line has
+    room, send the current content of the slots. Nothing queues, so what arrives is always fresh, and a busy market
+    makes updates rarer, not later.
+
+    **Orders cannot.** They go over their own connection with priority and some reserved bandwidth, which they hardly
+    use. The office gives each order an id, and repeats the request until it is acknowledged. The far end stores the id
+    before it acts, and answers a repeat with the known state. So an order is placed at most once, whatever the line
+    does. A new order also has an expiry of a few seconds (a cancel has none): one that was stuck in an outage must not
+    reach the exchange a minute later at an old price.
+
+    **While the line is down.** The screen shows at once that it is, with the age of the prices, greyed. Orders whose
+    answer is missing are shown as "unknown", neither "failed" nor "working". New orders are refused. At the far end a
+    missing heartbeat starts a rule the trader chose beforehand: leave the orders, or cancel them all after a few
+    seconds. This must not depend on the line.
+
+    **Afterwards** the office fetches the state of all orders and the fills it missed, by sequence number, and only then are
+    new orders allowed. Then prices start from a full picture.
+
+    A second line by another route, even a slow one for orders only, would cover most outages.
+  keyPoints:
+    - Keeps order state and the exchange connection at the exchange end
+    - Sends only the latest prices for the products being watched, overwriting and not queueing
+    - Gives orders priority or a separate channel with reserved capacity
+    - Makes order requests repeatable by id, and lets old requests for new orders expire
+    - Shows the age of prices and an explicit "unknown" state during an outage, without guessing
+    - Has a rule for open orders that works at the exchange end without the line, and a resynchronisation afterwards
+  hints:
+    - Which of the two kinds of message loses its value within a second, and which must never be lost?
+    - The line breaks just after a trader pressed "buy". What can the screen truthfully say?
+    - Who can cancel the open orders while the office is cut off?
+  followUps:
+    - A trader presses "cancel" during the outage. What happens, step by step?
+    - Traders ask for a full record of every price at the end of the day. How do you get it to them?
+    - The line does not fail, but its delay rises from 20 ms to 3 seconds. How do you notice, and what do you do?
+  explanation: |
+    The two kinds of traffic need opposite treatment. An old price is worthless, so it is overwritten. An order must arrive once
+    or be known not to have arrived, so it is stored, repeated and identified. One queue for both gives late prices and
+    orders waiting behind them.
+
+    The question also tests honesty in the user interface. Showing "failed" when the answer is only missing invites the
+    trader to press again, and then there are two orders. "Unknown" is an uncomfortable word on a screen, and the right
+    one.
+  source: { name: "Reported by candidates in Optiver interviews (a trading system over two distant sites); fastprep.io, glassdoor.ca" }

@@ -427,6 +427,36 @@ networking:
     subtopics: [Debugging tools, What happens when you type a URL]
     requires: [net-http, net-sockets]
 
+system-design:
+  - id: sd-services
+    title: Services at scale
+    description: Limits, rollouts, monitoring and a widget on other people's pages.
+    subtopics: [Services at scale]
+    related: [net-load-balancing]
+  - id: sd-data
+    title: Data and file formats
+    description: Comparing two sets of records, and laying a table out on disk.
+    subtopics: [Data and file formats]
+  - id: sd-capacity
+    title: Capacity and performance
+    description: Where the time really goes, and which machine does what.
+    subtopics: [Capacity and performance]
+  - id: sd-ai
+    title: Systems around models
+    description: Serving a model in batches, and agents that act on its output.
+    subtopics: [Systems around models]
+    requires: [sd-services, sd-capacity]
+  - id: sd-feeds
+    title: Market data feeds
+    description: Gaps, snapshots, several venues, and clients that cannot keep up.
+    subtopics: [Market data feeds]
+    related: [net-low-latency]
+  - id: sd-orders
+    title: Order handling
+    description: Orders that are never sent twice and whose outcome is never guessed.
+    subtopics: [Order handling]
+    requires: [sd-feeds]
+
 probability:
   - id: prob-counting
     title: Counting and combinatorics

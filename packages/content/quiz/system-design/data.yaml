@@ -1,0 +1,118 @@
+# Data and file formats: a library that compares records, and a file format. Open questions only.
+- id: sd-data-001
+  topic: system-design
+  subtopic: Data and file formats
+  type: short
+  difficulty: medium
+  tags: [reconciliation, matching, decimal, library-design]
+  companies:
+    - { company: citadel-securities, round: interview }
+  prompt: |
+    At the end of each day you have your own list of trades and the list of the firm you traded with. Design a
+    small library that compares them and reports what agrees, what differs and what is missing on either side.
+
+    Which questions do you ask first? Describe the matching, the result it returns, how you compare amounts, and how you
+    handle clocks that differ and a trade that one side recorded in three parts.
+  reference: |
+    **Ask first.** Do the two sides share a trade id? How far may the clocks be apart? Can one side split a fill
+    that the other reports whole? Is the data complete, or does it stream in? What is an acceptable difference
+    in price? How large are the lists?
+
+    **Matching, in passes from strict to loose.** First by the shared id, where there is one, after adding up parts that
+    carry the same id: a pair with equal fields agrees, and a pair with different fields is a break that names the
+    field. Then, among the rest, group by symbol, side (our buy is their sell) and price. Inside a group, sort by time
+    and pair records with the same quantity whose times lie within the tolerance, nearest first. Last, try sums: if one
+    record of 300 has no partner but three of 100 lie within its window, report them as one match of one to three. Each
+    record is used at most once, and the rules are deterministic, so a rerun gives the same report.
+
+    **Result.** A list of typed items: matched (with the ids on both sides and the pass that found them),
+    different (with field, our value, their value), missing on their side, missing on ours. Never just true or
+    false, because a person has to act on it. The quantities of all items must add up to the two inputs.
+
+    **Numbers.** Prices and amounts are integers in the smallest unit, or exact decimals, never binary floating
+    point. Times are in UTC with a stated precision.
+
+    **Cost.** With hashing by key and sorting inside groups it is O(n log n). Trying sums is limited to small
+    windows, because finding a subset with a given sum is expensive in general.
+  keyPoints:
+    - Asks about the key, the time tolerance, split fills and whether the data is complete before designing
+    - Matches by id first, then by other fields such as symbol, side and price, with a time window
+    - Handles one record against several parts by comparing sums of quantities
+    - Returns typed results that say what differs, and where a trade is missing
+    - Uses exact amounts, not floating point
+    - Uses each record once and gives the same report on every run
+  hints:
+    - If both sides stored the same id, what is left to do?
+    - Without an id, which fields should be equal exactly, and which only roughly?
+    - Who reads the result, and what do they need in order to fix a difference?
+  followUps:
+    - The records now stream in all day. When may you call a trade missing?
+    - Two identical trades happened in the same second, and the other side has only one. What do you report?
+    - Return the ten largest trades of the day by amount without sorting all of them.
+  explanation: |
+    This is a design question where most of the marks are in the questions asked. Somebody who starts coding
+    a join on the trade id finds out about split fills and clock differences too late.
+
+    Two slips are common. Comparing amounts in floating point reports breaks that do not exist. And a greedy
+    match by time alone pairs the wrong records when several similar trades are close together, which is why the
+    strict pass comes first and the loose ones only see what is left.
+  source: { name: "Reported by candidates in Citadel Securities interviews (a library that reconciles two sets of trades); prachub.com" }
+
+- id: sd-data-002
+  topic: system-design
+  subtopic: Data and file formats
+  type: short
+  difficulty: hard
+  tags: [file-formats, columnar, encoding, checksums]
+  companies:
+    - { company: jump, round: interview }
+  prompt: |
+    Design a file format for a table of 200 million sensor readings with the columns time, device, kind and value.
+    Typical queries read one or two columns for a range of times. The readings arrive in order of time. The file is
+    written once, from start to end, and read many times.
+
+    Describe the layout, how a reader finds what it needs, the encoding of each column, and how a reader notices a
+    file that is damaged, half-written or of another version.
+  reference: |
+    **Layout.** Split the rows into groups of, say, one million. Inside a group each column is stored on its own, as
+    one chunk, so reading one column skips the bytes of the others. After the last group comes a footer with the
+    schema, the format version and, for every chunk, its offset, length, encoding, checksum, number of values and
+    smallest and largest value. The file ends with the length of the footer and a magic number.
+
+    **Why at the end?** The writer knows offsets and minima only after writing the chunks, and it writes from start to
+    end. The reader takes the last few bytes, then the footer, then only the chunks it wants.
+
+    **Finding rows.** The readings are in order of time, so the smallest and largest time of each group rule out
+    almost all groups for a range. The device column gains less from this unless the rows are also sorted by it.
+
+    **Encodings.** Time: differences between neighbours, packed into few bits. Device and kind: a dictionary of the
+    distinct values and small integer codes, with runs stored as value and count. Value: plain 8-byte numbers, or an
+    XOR with the one before. Then a general compressor over the chunk, if the extra processing time is worth it.
+
+    **Damage.** Each chunk and the footer have a checksum, verified on reading. A file without the closing magic number
+    is unfinished. Write to a temporary name, flush to disk, then rename, so a reader never sees half a file. An unknown
+    version or a schema that differs from the expected one is an error, not a guess.
+  keyPoints:
+    - Stores each column separately within groups or blocks of rows, so that unneeded columns are skipped
+    - A footer at the end holding schema, offsets and statistics, found from the last bytes, because the writer streams
+    - Smallest and largest values per chunk let a reader skip groups outside the range of times
+    - Chooses encodings that fit each column, such as differences for time and a dictionary for device or kind
+    - Checksums for damage, and a closing marker or rename for a half-written file
+    - A version or schema check
+  hints:
+    - Which bytes does a query for one column have to read if rows are stored one after another?
+    - The writer cannot go back. Where can it put the list of offsets?
+    - What do neighbouring values in the time column have in common?
+  followUps:
+    - How large should a row group be? What goes wrong at 1,000 rows, and at 200 million?
+    - A column is added next year. Which old and new readers still work?
+    - Which tests would you write first?
+  explanation: |
+    The design follows from three facts in the prompt: queries read few columns, the data is in order of time, and
+    the writer makes one pass. Columns in groups answer the first, statistics the second and a footer the third.
+    Real formats such as Parquet and ORC have this shape for the same reasons.
+
+    A common weak point is storing each column once for the whole file, with no groups. That needs all the data in
+    memory, or several passes, when writing, and gives a reader nothing to skip by. Another is forgetting to
+    describe what a reader does with a file whose writer crashed.
+  source: { name: "Reported by candidates in Jump interviews (a small columnar file format); prachub.com" }

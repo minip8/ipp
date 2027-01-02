@@ -260,7 +260,7 @@ function SetupPanel({
           <p className="mt-2 text-center text-xs text-fg-muted" data-testid="setup-summary">
             {selected.length === 0
               ? 'Select one or more topics first.'
-              : `${chosen.map((t) => t.title).join(', ')} · ${setupSummary(matching, setup)}${minutes ? ` · ${minutes} min` : ''}`}
+              : `${chosen.map((t) => t.title).join(', ')} · ${setupSummary(matching, setup, chosen)}${minutes ? ` · ${minutes} min` : ''}`}
           </p>
         </div>
       </div>

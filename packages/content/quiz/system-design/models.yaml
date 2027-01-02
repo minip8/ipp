@@ -1,0 +1,120 @@
+# Systems around models: batched serving and agents. Open questions only.
+- id: sd-ai-001
+  topic: system-design
+  subtopic: Systems around models
+  type: short
+  difficulty: hard
+  tags: [batching, queueing, backpressure, fault-isolation]
+  companies:
+    - { company: anthropic, round: interview }
+  prompt: |
+    A service labels photos with a model. Callers send one photo each and wait for the answer. A worker takes 80 ms
+    for a batch, whether it holds 1 photo or 32, and 32 is the most it can hold. At the peak 2,000 photos arrive
+    each second, and nearly all answers must be back within 250 ms.
+
+    When does a batch leave, how many workers do you need, and what do you do with more photos than they can handle? How
+    does each answer reach its caller? What happens when a worker dies in the middle of a batch, and when one photo
+    crashes every batch it is in?
+  reference: |
+    **Capacity.** A worker does 12.5 batches a second, so at most 400 photos a second. 2,000 need 5 workers with
+    every batch full. With room for bursts and a lost worker I would run about 8, which is 63% full on average.
+
+    **When a batch leaves.** All requests join one queue. A free worker takes what is there as soon as 32 are waiting or the
+    oldest has waited about 20 ms. At the peak 32 photos arrive in 16 ms, so batches fill up, and at quiet times nobody waits
+    for more than the 20 ms. If all workers are busy the queue grows by itself and batches get fuller. A photo then takes the
+    wait, up to 80 ms until a worker is free, and 80 ms of work: about 180 ms at worst while the queue keeps up.
+
+    **Answers.** Each request has an id and a promise held by the front end that owns the connection. The batch carries the
+    ids, and the worker returns a result or an error for each. A caller who gave up is dropped before the batch is made.
+
+    **Too much load.** The queue is bounded. When the expected wait no longer fits into 250 ms, refuse at once with "try
+    again later": an answer after the limit is wasted work.
+
+    **A dead worker.** The batch is leased. If no result comes within, say, 120 ms, its photos go to the front of the
+    queue once more, as one batch, if there is time. Labelling has no side effects, so doing it twice is harmless.
+
+    **A poisonous photo.** The first crash looks like a dead worker, so the photos are tried once more, with no others among
+    them. If that fails too, split the batch in halves and try again: five further rounds isolate 1 of 32. Or run its photos one
+    by one, on a worker set aside for it. Fail only the guilty one, and remember its hash. The others may be late, which
+    "nearly all" allows. Check size and format before the queue.
+  keyPoints:
+    - Works out 400 photos a second per worker, 5 workers at the least and more for bursts and failures
+    - Sends a batch when it is full, when the oldest request has waited a short time, or as soon as a worker is free
+    - Returns results by request id to the front end that holds the connection
+    - Bounds the queue and refuses work that can no longer be answered in time
+    - Retries the photos of a dead worker, with a limit, which is safe because labelling has no side effects
+    - Isolates a photo that crashes its batch by splitting or running alone, so that the others succeed
+  hints:
+    - How many photos a second does one worker manage if every batch is full?
+    - What does waiting for a fuller batch gain, and what does it cost, at 2,000 and at 20 photos a second?
+    - A batch of 32 has crashed twice. What do you know, and how do you find out more cheaply?
+  followUps:
+    - The time of a batch now grows with its largest photo. How do you choose what goes together?
+    - Some callers can wait an hour. How do you serve them on the same workers?
+    - You have four models, and only one fits into the memory of a worker at a time. What changes?
+  explanation: |
+    The sums come first, because they show that batching is not optional here: one photo at a time would need 160
+    workers. They also give the time a batch may wait.
+
+    Failure is where answers differ. Retrying a whole failed batch for ever lets one bad photo stop the service, and failing the
+    whole batch punishes 31 callers for it. Queues without a limit are the other classic: under overload every answer
+    arrives just too late, and the service does full work for nothing.
+  source: { name: "Reported by candidates in Anthropic interviews (a batched inference service); prachub.com" }
+
+- id: sd-ai-002
+  topic: system-design
+  subtopic: Systems around models
+  type: short
+  difficulty: hard
+  tags: [agents, tool-use, evaluation, human-approval]
+  companies:
+    - { company: meta, round: interview }
+  prompt: |
+    Support engineers get 3,000 tickets a day. Design an assistant built on a language model that reads a ticket,
+    investigates it in logs, dashboards and past tickets, and proposes a cause and a next step.
+
+    Which parts need a model, and which do not? How does it work through a ticket, what may it do by itself, and how do
+    you know whether it is any good?
+  reference: |
+    **Without a model:** collecting the customer, version and region from the ticket's fields, finding open incidents for that
+    service, detecting duplicates by an exact error code, permissions, and limits. This is cheaper, faster and can be tested.
+
+    **With a model:** understanding free text, choosing what to look at next, and weighing the evidence. A small model sorts
+    tickets first, and only those that need an investigation go to a larger one.
+
+    **The loop.** The model gets the collected facts and a few tools with narrow inputs: search the logs of this service for a
+    time range, read a dashboard, search past tickets. It picks a tool, reads the result and goes on, up to a limit of,
+    say, 15 steps and a fixed cost per ticket. Then it must conclude or hand over with what it has found. A fixed
+    sequence is easier to test and suits known kinds of ticket; the loop is for the rest. Its notes are kept with the ticket, so a
+    person can carry on from there.
+
+    **Actions.** Reading needs no approval. Anything a customer sees, or that changes a system, is a proposal that a
+    person approves. Ticket text and logs are data written by strangers and may contain instructions, so permissions are
+    enforced in the tools and not in the prompt, with the rights of the engineer who owns the ticket.
+
+    **Checking.** Every claim must cite a log line or ticket, and code verifies that it exists. To judge the whole, take some
+    hundred solved tickets with known causes, and measure how often the cause is right, how often it says "not sure",
+    and the cost. Run this before each change of prompt or model. Live, track how often engineers accept the proposal
+    and how long a ticket takes, and read a sample each week.
+  keyPoints:
+    - Keeps lookups, permissions and limits in ordinary code, and uses the model for free text and for deciding what to examine
+    - Describes a loop, or a fixed sequence for known cases, over a few narrow tools with limits on steps and cost, and a way to hand over to a person
+    - Requires approval for actions that change something or reach a customer
+    - Treats ticket and log text as untrusted, and enforces permissions outside the model
+    - Requires evidence that can be checked for each claim
+    - Measures quality on solved tickets before release, and by acceptance and time saved afterwards
+  hints:
+    - For which steps could you write an exact rule today?
+    - What is the worst thing a ticket could ask the assistant to do?
+    - You have years of solved tickets. What can you do with them before the first release?
+  followUps:
+    - It costs too much for each ticket. What do you look at, and in which order?
+    - The same mistake comes back every week. How would the assistant learn from the corrections?
+    - Engineers now accept its proposals without reading them. Is that a problem, and what would you do?
+  explanation: |
+    The question looks as if it were about the model, but what is marked is everything around it: which steps need no model,
+    what stops a run, who approves, and how you would notice that it got worse.
+
+    "We write a good prompt and check the output" is the weak version. Output that sounds right is exactly what these models
+    produce when they are wrong, so the design needs evidence that code can verify and a set of cases with known answers.
+  source: { name: "Reported by candidates in Meta interviews (designing an agent that triages tickets); prachub.com" }

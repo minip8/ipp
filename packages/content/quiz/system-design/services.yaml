@@ -1,0 +1,234 @@
+# Services at scale: limits, rollouts, monitoring, widgets. Open questions only.
+- id: sd-services-001
+  topic: system-design
+  subtopic: Services at scale
+  type: short
+  difficulty: medium
+  tags: [rate-limiting, budgets, reservations]
+  companies:
+    - { company: google, round: interview }
+  prompt: |
+    A company lets its developers and their automated agents call a language model. Each person has a
+    daily token budget, and so do their team and the whole company. What a call costs is known only when
+    it finishes, and one agent run can make hundreds of calls.
+
+    Design the service that decides whether a call may start. Explain how you avoid overspending, and
+    what happens when a caller crashes in the middle of a call, or when your service is down.
+  reference: |
+    **Reserve, then settle.** Before a call, estimate its largest cost: the input tokens, which can be
+    counted, plus the output limit set on the request. Reserve that amount against the person, the team and
+    the company in one atomic step, and refuse the call if any of the three would go over. When the call
+    ends, replace the reservation by the actual usage and release the rest.
+
+    **Crashes.** Every reservation has an id and an expiry a little longer than the longest allowed call. A
+    caller that dies never settles, so the reservation lapses. Settling is idempotent by that id, so a retry
+    does not charge twice. The model gateway, not the client, should report usage, so a dead client's
+    tokens are still counted. If the gateway itself died, the provider's usage records show what to charge.
+
+    **State.** Keep the counters in a fast store that can update three of them atomically, such as a script on
+    the one shard that holds them. Write settled usage to a durable log, from which the counters can be rebuilt.
+    The company counter is the hot one: hand out slices of it to gateways if it becomes a bottleneck.
+
+    **Long runs.** Give a run its own budget, and check before every call, so it stops between calls with a
+    clear error and the time the budget resets.
+
+    **If the limiter is down,** choose on purpose: allow calls for a few minutes under a small local cap, and
+    settle them later.
+  keyPoints:
+    - Reserves an upper estimate before the call and settles to the actual usage afterwards, because the cost is unknown at the start
+    - Checks person, team and company together and atomically, so that concurrent calls cannot overspend any of them, or only by a small known amount
+    - Reservations expire, or are settled for the caller, so that a crashed caller does not hold budget for ever
+    - Settling is idempotent, so that a retry does not charge twice
+    - Limits a long agent run, for example by a budget for the run checked before each call
+    - Says what happens when the limiter itself is unavailable
+  hints:
+    - What do you know about the cost before the call, and what is the most it can be?
+    - Two calls of the same team start at the same moment. What stops both from taking the last tokens?
+    - A caller reserves budget and then loses power. Who gives the budget back?
+  followUps:
+    - The estimates are usually five times the real usage, so teams are refused while budget is left. What do you change?
+    - The company counter is updated by every call and becomes the bottleneck. How do you split it, and what do you give up?
+    - How would you let a team borrow from tomorrow's budget?
+  explanation: |
+    The point that separates this from an ordinary request limiter is that the cost arrives after the
+    decision. Checking only past usage lets a burst of calls start together and overshoot, and charging the
+    estimate without correcting it wastes budget. Reserving and settling handles both, and then expiry and
+    idempotency follow from asking what happens when either step is lost.
+
+    A weaker answer describes a token bucket per user and stops. Good ones mention the order of the checks,
+    what is atomic, and which way the system fails.
+  source: { name: "Reported by candidates in Google interviews (a limiter for the tokens that AI agents consume); prachub.com" }
+
+- id: sd-services-002
+  topic: system-design
+  subtopic: Services at scale
+  type: short
+  difficulty: hard
+  tags: [configuration, rollout, ordering, versioning]
+  companies:
+    - { company: google, round: interview }
+  prompt: |
+    Design a service that sends configuration to agents in 30 regions. A change goes out in stages, and an
+    operator can roll it back at any time. The network may delay, repeat and reorder messages, and a region
+    can be cut off for hours.
+
+    Version 7 is being rolled out, goes wrong, and is rolled back to version 6. In one region the message
+    carrying version 7 is delayed and arrives after the rollback. Make sure it cannot win, and describe how
+    a stage is widened.
+  reference: |
+    **Order actions, not contents.** Every action gets the next number from one sequence, and points at an
+    immutable piece of content: action 101 says "use content 7", and the rollback is action 102, "use content
+    6". An agent stores the highest action number it has applied and ignores anything that is not higher. The late message
+    is 101, so it loses. Comparing content versions would do the opposite, because 7 is larger than 6.
+
+    **Desired state.** The service stores, for each region, the latest action number and its content, in a
+    strongly consistent store. Agents pull this state at intervals and on reconnecting, and a push only tells
+    them to pull sooner. A region that was cut off for hours asks for the current state and skips everything in
+    between. It keeps running on its last good configuration, saved on disk, in the meantime.
+
+    **Stages.** One small region first, then a few, then the rest. Widen only when enough agents report the new
+    action number as applied, and error rates and latency have stayed close to those of regions without the
+    change for long enough to see real traffic. Stop and roll back automatically when they do not. Regions
+    that cannot be reached are shown as unknown, and do not count as healthy.
+
+    **Safety.** Content is validated before the first stage and its checksum is checked by the agent.
+  keyPoints:
+    - Gives every action, including a rollback, a new increasing number, pointing at content or publishing the old content as a new version
+    - Agents remember the highest number applied and ignore lower ones, so the delayed message loses
+    - Agents fetch the current desired state on reconnecting and need not replay the actions they missed
+    - Widens a stage only on evidence of health, for long enough, and rolls back automatically otherwise
+    - Treats an unreachable region as unknown, and lets it run on its last good configuration
+  hints:
+    - What would an agent have to compare to know that the message it just received is old?
+    - Is a rollback a step back in history, or a new event?
+    - A region has been offline for three hours. What is the least it has to be told?
+  followUps:
+    - The service that hands out the sequence numbers fails over to a replica. What must be true of the replica?
+    - Two operators act at the same moment, one widening and one rolling back. What happens?
+    - Some configuration only makes sense together with a new program version. How do you order the two?
+  explanation: |
+    The whole question turns on one idea: a rollback is a new event with a higher number, not a return to an
+    old one. Candidates who let agents keep "the highest version" send the broken configuration out again.
+    Timestamps have the same weakness when clocks differ.
+
+    The second half is about evidence. "Wait ten minutes, then continue" is not a health check: say what is
+    measured, against what, and what an unreachable region means.
+  source: { name: "Reported by candidates in Google interviews (configuration rollout and rollback across regions); prachub.com" }
+
+- id: sd-services-003
+  topic: system-design
+  subtopic: Services at scale
+  type: short
+  difficulty: medium
+  tags: [monitoring, scheduling, timeouts, backoff]
+  companies:
+    - { company: google, round: interview }
+  prompt: |
+    Design a service that asks every machine of a fleet for its CPU, memory, disk and application health once
+    every 5 minutes. There are 1,000 machines today, and there will be 100,000. A healthy machine answers in
+    about 200 ms, and a request to a dead one runs into a 5 second time limit.
+
+    How many requests are in flight at a time with 100,000 machines if 2% are dead? Then describe the design,
+    and how you tell an unhealthy machine from a broken collector.
+  reference: |
+    **Load.** 100,000 machines in 300 seconds is about 333 requests a second. Of these 98% take 0.2 s and 2%
+    take 5 s, so on average about 333 × (0.98 × 0.2 + 0.02 × 5) ≈ 99 are in flight. That is easy for a few
+    collectors using asynchronous I/O. But if a quarter of the fleet goes dark, the same sum gives about 470, so
+    the pool needs a limit and some room.
+
+    **Design.** Divide the machines among collectors by consistent hashing over a registry, with leases, so that
+    another collector takes over the share of one that dies. Give each machine its own fixed offset inside the
+    5 minutes, so the requests are spread out instead of starting together. Each collector has a bounded pool.
+    A failed request is retried once or twice with a growing, randomised delay, and never beyond the next round.
+    Results go through a queue to a time-series store, tagged with the time of collection.
+
+    **Unhealthy or unknown.** "The machine says its disk is full" and "the machine did not answer" are different
+    results, and "we did not ask" is a third. Alert on a machine after several missed rounds, not after one. If
+    many machines fail at once on the same collector, or in the same network segment, raise one alert on that
+    instead. Have a second collector, elsewhere, confirm.
+
+    **Watching itself.** Each collector reports how many requests it was due to make and how many it made. An
+    independent check raises an alarm when the reports stop.
+  keyPoints:
+    - Works out about 333 requests a second and about 100 in flight, with the dead machines making up a third of it
+    - Spreads requests over the interval and bounds the number in flight
+    - Divides the fleet among collectors, with takeover when one fails
+    - Uses time limits, and retries that are few and spaced out, or leaves a failure to the next round
+    - Keeps "unhealthy", "no answer" and "not asked" apart, and waits for several misses before alerting
+    - Monitors the collectors themselves
+  hints:
+    - Requests per second times the average time each takes gives the number in flight.
+    - What happens in the first second of each round if nothing spreads the requests?
+    - If a thousand machines go silent in the same minute, what is the likeliest cause?
+  followUps:
+    - Write the loop of one collector, with a bounded number of requests in flight and a clean stop.
+    - Would you have the machines push their figures instead? What gets easier, and what gets harder?
+    - It is 2 a.m. and the graphs of one region have been flat for an hour. What do you look at first?
+  explanation: |
+    The arithmetic settles the size of the problem: 2% dead machines account for about a third of the load,
+    which is why the time limit matters and not only the number of machines. Many answers jump to a large
+    distributed system that 333 small requests a second do not need.
+
+    The part that shows experience is the treatment of missing data. A dashboard that draws silence as health,
+    or wakes someone for each of a thousand machines behind one broken switch, is worse than no dashboard.
+  source: { name: "Reported by candidates in Google interviews (collecting health figures from a growing fleet); fastprep.io" }
+
+- id: sd-services-004
+  topic: system-design
+  subtopic: Services at scale
+  type: short
+  difficulty: medium
+  tags: [caching, cdn, counters, idempotency]
+  companies:
+    - { company: pdt, round: interview }
+  prompt: |
+    Design an "I cooked this" button that recipe sites can put on their own pages. It shows how many people
+    have pressed it, counts each person at most once per recipe, and can be taken back. The pages are viewed
+    50 million times a day, and the button is pressed about a million times a day.
+
+    How do you serve it quickly, how do you count, and what does a recipe page look like when your service is
+    slow or down?
+  reference: |
+    **Load.** 50 million views a day is about 580 a second on average and perhaps 3,000 at the peak, against
+    about 12 presses a second. Reads dominate, and a count that is a minute old is fine, so the work is caching.
+
+    **On the page.** A small script, loaded asynchronously from a CDN, draws the button in a frame of our own
+    origin, so the host page cannot press it for the reader and our styles do not clash. It reserves its space at
+    once, so nothing moves when it arrives. The count comes from a CDN-cached address per recipe, kept for about
+    a minute.
+
+    **A press.** A write says "person P, recipe R, state on", so sending it twice changes nothing. The pair (P, R)
+    is a unique key in the store, divided by recipe. Each press also carries a counter that the button increases, and
+    a lower one is ignored, so that a late retry of "on" cannot undo a newer "off". Only an actual change of state adds or removes one from the
+    total. The total is updated from a stream of these changes, in batches, and can be recomputed from the
+    pairs. A very popular recipe gets several partial counters that are added up on reading.
+
+    **Who is a person?** Signed in readers have an account. For others it is a cookie, which can be cleared and is
+    often blocked inside a frame, so "once" is approximate there. Limit the rate per address and discard bursts.
+
+    **When we are down.** The script has a short time limit and never blocks the recipe. Without an answer the
+    button shows no number, or the last one the browser has. A press is shown at once, retried, and undone
+    visibly if it fails.
+  keyPoints:
+    - Sees that reads outnumber presses by about 50 to 1, and serves the count from a cache or CDN with a short lifetime
+    - Loads asynchronously and isolated from the host page, so that a slow service does not slow the page
+    - Makes a press idempotent, with one record per person and recipe
+    - Keeps a total that changes only when a person's state changes, and that can be rebuilt from the records
+    - Discusses how a person is recognised, and admits that "once" is only approximate for readers without an account
+    - Describes what the page shows when the service is slow or down
+  hints:
+    - How many views are there for each press? What does that say about where the work is?
+    - The same press reaches you twice because the phone retried. What should happen?
+    - Whose page is it, and what may your script never do to it?
+  followUps:
+    - A reader presses the button and reloads, but the cached count does not include them. What do you do?
+    - A site owner wants ten thousand presses by tomorrow and pays for them. How do you notice?
+    - How do you change the script without breaking the sites that embed it?
+  explanation: |
+    The interesting constraint is that the button lives on somebody else's page. Its worst failure is not a
+    wrong count but a recipe that loads slowly because of us, so the answer should start from loading, isolation
+    and the empty state, and only then reach the database.
+
+    Counting by adding one for each request is the usual slip: retries and double clicks inflate it, and taking a
+    press back becomes impossible. Storing the state per person and recipe makes all three simple.
+  source: { name: "Reported by candidates in PDT Partners interviews (a reaction button embedded in other sites); glassdoor.co.uk, tradermath.org" }
