@@ -281,6 +281,8 @@
   type: short
   difficulty: medium
   tags: [risk-aversion, utility, making-markets]
+  companies:
+    - { company: virtu, round: interview }
   prompt: |
     A contract pays **\$1,000,000 times** the roll of a fair die. Your firm's capital is \$10,000,000.
     How much would you pay for one contract? Would your answer change for a contract paying \$1 times
@@ -317,7 +319,7 @@
     Strong answers separate the two questions (fair value, then how much risk you can take) and say
     what changes with the size of the bet. A bad outcome on a good-value trade is not a mistake;
     sizing it so that the bad outcome hurts too much is.
-  source: { name: "Jane Street, Probability and Markets (making markets exercises)", url: "https://www.janestreet.com/static/pdfs/trading-interview.pdf" }
+  source: { name: "Jane Street, Probability and Markets (making markets exercises); also reported by candidates in Virtu interviews (a million dollars a dot, played once); glassdoor.com, quantvault.org", url: "https://www.janestreet.com/static/pdfs/trading-interview.pdf" }
 
 - id: bmm-sizing-010
   topic: betting-market-making
@@ -713,3 +715,43 @@
     gained, but if the last card is black you have not. Betting a little before then protects you in
     exactly the orders where waiting earns nothing.
   source: { name: "Reported by candidates in Da Vinci interviews (betting on the colour of cards from a small known deck, guaranteed wealth); glassdoor.com" }
+
+- id: bmm-sizing-019
+  topic: betting-market-making
+  subtopic: Bet sizing, Kelly and risk
+  type: numeric
+  difficulty: hard
+  tags: [dynamic-programming, card-betting, risk-neutral]
+  prompt: |
+    A shuffled deck of 4 red and 4 black cards is turned over one card at a time. Before each card you may
+    stake any part of your current money, at even odds, that the card is **red**. You may not bet on black,
+    and you may always stake nothing. You start with \$70 and have seen every card turned so far.
+
+    You want the largest possible **expected** final wealth and do not care about risk. What is it, in
+    dollars?
+  answer: 163
+  unit: dollars
+  hints:
+    - Expected wealth is linear in the stake. What does that say about the best size of a bet?
+    - At what moment is a bet on red completely safe?
+    - If you wait until the black cards are gone, you double once for each red card still to come.
+  followUps:
+    - Now you may bet on either colour. What final wealth can you guarantee? ($70 \cdot 2^8 / \binom{8}{4} = 256$ dollars, whatever the order of the cards.)
+    - With an ordinary deck of 26 and 26, what is the multiple for red only? (About 5.04, against 9.08 with both colours.)
+    - How would your play change if you maximised expected log wealth?
+  explanation: |
+    Expected wealth is linear in each stake, so staking nothing or everything is always best. Backward
+    induction over (reds left, blacks left) shows that while a black card remains, staking nothing is never
+    worse. Once the blacks are gone every card is red, so you stake everything and double each time.
+
+    So the multiple is $2^K$, where $K$ is the number of reds after the last black. Of the $\binom84 = 70$
+    orders, $\binom{7-k}{3}$ have $K = k$: that is 35, 20, 10, 4 and 1 for $k = 0, \ldots, 4$. Hence
+
+    $$70 \cdot \frac{35 + 2 \cdot 20 + 4 \cdot 10 + 8 \cdot 4 + 16 \cdot 1}{70} = 163.$$
+
+    A common mistake is to stake everything as soon as red is the likelier colour. That bet has a positive
+    expectation, but it risks the money you could double for certain at the end of the deck. Another is to
+    quote 256, which needs bets on both colours.
+  companies:
+    - { company: de-shaw, round: interview }
+  source: { name: "Reported by candidates in D. E. Shaw interviews (betting only on red through a known deck); quantvault.org" }

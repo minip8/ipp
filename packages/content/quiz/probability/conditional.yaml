@@ -478,3 +478,115 @@
     The same argument shows that the XOR of any number of independent bits is fair as soon as one of them
     is.
   source: { name: "Reported by candidates in Qube Research & Technologies interviews (XOR of a fair coin and a trick coin); tradermath.org" }
+
+- id: prob-conditional-015
+  topic: probability
+  subtopic: Conditional probability and Bayes
+  type: single
+  difficulty: easy
+  tags: [dependence, bounds, union]
+  companies:
+    - { company: jane-street, round: interview }
+  prompt: |
+    On a given day, data feed A drops out at some point with probability $0.35$, and feed B with probability
+    $0.25$. You know nothing about how the two are related.
+
+    What is the tightest range that is certain to contain the probability that **at least one** feed drops out?
+  choices:
+    - { id: a, text: 'From $0.35$ to $0.60$' }
+    - { id: b, text: 'Exactly $0.5125$' }
+    - { id: c, text: 'From $0$ to $0.60$' }
+    - { id: d, text: 'From $0.25$ to $0.60$' }
+    - { id: e, text: 'From $0.35$ to $1$' }
+  answer: a
+  explanation: |
+    Use $P(A \cup B) = P(A) + P(B) - P(A \cap B)$. Everything depends on the overlap.
+
+    - **Largest overlap:** B drops out only on days when A does, for example because they share a cable. Then
+      the overlap is $0.25$ and the union is $0.35$. It can never be lower, since it contains A.
+    - **Smallest overlap:** the two never fail on the same day. This is possible because $0.35 + 0.25 \le 1$,
+      and the union is then $0.60$. It can never be higher than the sum.
+
+    Every value between is reachable by mixing the two. In general the range runs from $\max(p, q)$ to
+    $\min(1, p + q)$.
+
+    Answer b, $1 - 0.65 \cdot 0.75$, assumes independence, which was not given; it is one point inside the range.
+    Answers c and d have a lower end that is too low: the union cannot be less likely than feed A alone.
+    Answer e forgets the upper bound given by the sum.
+  source: { name: "Reported by candidates in Jane Street interviews (chance of rain at some point over two days, no independence); prachub.com, quantblueprint.com" }
+
+- id: prob-conditional-016
+  topic: probability
+  subtopic: Conditional probability and Bayes
+  type: numeric
+  difficulty: easy
+  tags: [bayes, independence, complement]
+  companies:
+    - { company: sig, round: interview }
+  prompt: |
+    Two sensors watch the same door. Whenever somebody passes, each sensor notices with probability $\tfrac14$,
+    independently of the other, and the alarm rings if at least one of them notices.
+
+    Somebody passes and the alarm rings. What is the probability that **both** sensors noticed?
+  answer: 1/7
+  hints:
+    - How likely is it that the alarm rings at all? Use the complement.
+    - If both sensors notice, the alarm certainly rings. What does that make the numerator?
+  followUps:
+    - How many such sensors do you need for the alarm to ring at least 95% of the time? (11, since $0.75^{10} \approx 0.056$ and $0.75^{11} \approx 0.042$.)
+    - You are told instead that the **first** sensor noticed. How likely is it now that both did?
+  explanation: |
+    The alarm stays silent only if both sensors miss, so
+
+    $$P(\text{rings}) = 1 - \left(\tfrac34\right)^2 = \tfrac{7}{16}.$$
+
+    Both notice with probability $\left(\tfrac14\right)^2 = \tfrac{1}{16}$, and then the alarm rings for sure:
+
+    $$P(\text{both} \mid \text{rings}) = \frac{1/16}{7/16} = \frac17.$$
+
+    In 16 typical passes, one is noticed by both, six by exactly one, and nine by neither. The alarm singles out the
+    first seven.
+
+    The usual wrong answer is $\tfrac14$, from "one of them noticed, so the other did with probability $\tfrac14$".
+    That would be right if you knew *which* sensor noticed. Here you know only that at least one did, and the case
+    of exactly one can happen in two ways. Adding $\tfrac14 + \tfrac14 = \tfrac12$ for the alarm counts the case of
+    both twice, and leads to $\tfrac18$.
+  source: { name: "Reported by candidates in SIG interviews (two independent shots, then Bayes); glassdoor.com, quantblueprint.com" }
+
+- id: prob-conditional-017
+  topic: probability
+  subtopic: Conditional probability and Bayes
+  type: numeric
+  difficulty: medium
+  tags: [bayes, cubes, symmetry]
+  companies:
+    - { company: sig, round: interview }
+  prompt: |
+    The outside of a $4 \times 4 \times 4$ wooden cube is painted, and the cube is cut into 64 small cubes. One
+    small cube is picked at random and rolled onto a table, so that each of its faces is equally likely to end up
+    underneath. You see the **five** faces that are not underneath, and **none of them is painted**.
+
+    What is the probability that the hidden face is unpainted too?
+  answer: 2/3
+  hints:
+    - Which kinds of small cube can show five clean faces?
+    - How many small cubes have no paint at all, and how many have exactly one painted face?
+    - For a cube with one painted face, how likely is it that this face is the hidden one?
+  followUps:
+    - You see only the top face, and it is unpainted. How likely is it that the cube has no paint at all? ($\tfrac16$.)
+    - Redo the original question for a cube cut into $n^3$ pieces. What happens as $n$ grows?
+  explanation: |
+    Only two kinds of small cube can show five clean faces:
+
+    - **No paint:** the inner $2 \times 2 \times 2$ block, 8 cubes. They always show five clean faces.
+    - **One painted face:** 4 in the middle of each of the 6 sides, 24 cubes. They show five clean faces only when the
+      painted one is underneath, with probability $\tfrac16$.
+
+    Edge and corner cubes have at least two painted faces, and only one can hide. So
+
+    $$P(\text{no paint} \mid \text{five clean}) = \frac{8 \cdot 1}{8 \cdot 1 + 24 \cdot \tfrac16} = \frac{8}{12} = \frac23.$$
+
+    The usual wrong answer is $\tfrac{8}{32} = \tfrac14$: it counts the cubes that *could* look like this and forgets that
+    the one-face cubes would usually have shown their paint. Answering "almost certainly" goes wrong the other way, because there are three
+    times as many one-face cubes to begin with.
+  source: { name: "Reported by candidates in SIG interviews (small cube from a painted cube, seen from outside); quantblueprint.com" }

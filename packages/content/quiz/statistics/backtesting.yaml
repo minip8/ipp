@@ -482,3 +482,60 @@
     puts a larger share of positives among its top scores, but it is not a rule. It is why a precision-recall curve
     is jagged, while the curve of the true positive rate against the false positive rate never goes down.
   source: { name: "Reported by candidates in Google DeepMind interviews (what a lower threshold does to precision and recall); TensorTonic" }
+
+- id: stat-backtesting-013
+  topic: statistics
+  subtopic: Model validation and backtesting
+  type: short
+  difficulty: hard
+  tags: [censoring, quantile-loss, time-series-split, forecasting]
+  prompt: |
+    A company rents electric scooters from a rack at a ferry terminal. A van refills the rack once, every night. For one year you have the
+    time of every rental, the number of scooters in the rack at each minute, the weather and the ferry timetable. You are asked to forecast tomorrow's
+    demand, hour by hour, so that the van can leave the right number of scooters.
+
+    A missed rental costs the company 4 times as much as a scooter that stands unused for the day. Explain what you would predict, how you would handle hours when
+    the rack was empty, how you would test the model, and how the forecast becomes a number of scooters.
+  reference: |
+    **Target.** The aim is *demand*, the number of people who wanted a scooter, and the data show *rentals*. In hours when the rack was empty rentals are
+    a lower bound: the demand is censored. Training on raw rentals teaches the model that busy days are quiet, the van leaves too few scooters, and the error feeds itself.
+
+    **Handling empty hours.** Use the minute-by-minute stock. Either model the arrival rate (Poisson or negative binomial) with the minutes in stock as
+    exposure, or use a likelihood with $P(D \ge \text{rentals})$ for the hours that sold out. Simply dropping those hours biases the forecast down, because they are the busy ones.
+
+    **Model.** Begin with a baseline: the average for that hour and weekday. Then add ferry arrivals, season, holidays and weather. Use the weather
+    *forecast* available the night before and not the weather that occurred. A regression for counts or boosted trees is enough for one rack and one year.
+
+    **Testing.** Split by time: train on the past, test on the following weeks, and roll forward. Random folds leak information between neighbouring hours.
+    Compare with the baseline, and score the forecast with the loss that matters, on days without sell-outs or with the censored likelihood.
+
+    **Decision.** With one refill a day, the quantity that matters is the largest net number of scooters taken out during the day, allowing for returns. Stock up to the quantile
+
+    $$\frac{4}{4 + 1} = 0.8$$
+
+    of that quantity's distribution. So the model must give a distribution and not only a mean. Hourly quantiles cannot be added up, so simulate whole days. It is good enough to
+    use when it costs less than the current rule in a backtest and then in a trial.
+  keyPoints:
+    - Separates demand from observed rentals and treats hours with an empty rack as censored
+    - Gives a workable correction, such as exposure time in stock or a censored likelihood, and does not just drop the hours or use them as they are
+    - Uses only information available the night before, including forecast weather
+    - Validates forward in time against a simple seasonal baseline
+    - Turns the costs into the 80% quantile, 4 over 4 plus 1, and so needs a distribution and not just a mean
+  hints:
+    - What does the data show for an hour in which the rack was empty the whole time?
+    - Which facts will you really have when the van is loaded at night?
+    - If one more scooter has an even chance of being used, is it worth adding at these costs?
+  followUps:
+    - How would you estimate the demand that was lost on a day when the rack was empty from 9 in the morning?
+    - How would you check that the 80% quantile is right? (Count how often the quantity exceeds it on test days. It should be about one day in five.)
+    - A second rack opens 200 metres away. What happens to your model?
+  explanation: |
+    Censoring is the point most answers miss. The model fits the rentals well, the backtest looks fine, since it is scored on the same censored data, and the rack
+    still runs out every sunny morning.
+
+    The second point is the link to the decision. One more scooter is worth adding while $4 \cdot P(\text{it is used}) > 1 \cdot P(\text{it is not})$, that is while the chance
+    that demand exceeds the stock is above $\tfrac15$. That is the 80% quantile. A forecast with the smallest squared error gives the mean, which leaves the rack short far
+    more often than the costs justify.
+  companies:
+    - { company: two-sigma, round: interview }
+  source: { name: "Reported by candidates in Two Sigma interviews (forecasting hourly demand at one rental station); prachub.com, dev.to" }

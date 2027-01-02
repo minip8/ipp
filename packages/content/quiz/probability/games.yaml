@@ -157,6 +157,8 @@
   type: numeric
   difficulty: medium
   tags: [cards, backward-induction, optimal-stopping]
+  companies:
+    - { company: jane-street, round: interview }
   prompt: |
     A deck of 2 red and 2 black cards is shuffled and turned over one card at a time. Each red card
     pays you \$1 and each black card costs you \$1. You may stop at any moment (including before the
@@ -188,7 +190,7 @@
     The game is worth something even though the deck is balanced, because you can stop when you are
     ahead: the stopping rule uses information as it arrives. The common wrong answer is 0, from "the
     deck sums to zero"; that is the value of any rule fixed in advance, not of an adaptive one.
-  source: { name: "Red-black card game (widely asked; e.g. Zhou, A Practical Guide to Quantitative Finance Interviews)" }
+  source: { name: "Red-black card game (widely asked; e.g. Zhou, A Practical Guide to Quantitative Finance Interviews); also reported by candidates in Jane Street interviews (stop drawing from a jar, then a full deck); quantblueprint.com" }
 
 - id: prob-games-007
   topic: probability
@@ -482,3 +484,413 @@
     The usual wrong answer is $\tfrac{3}{10}$, which is the share of bluffs among the raises, not the
     probability of raising a queen. Never bluffing is worth 0, because the opponent then folds to every raise.
   source: { name: "Reported by candidates in Five Rings interviews (how often to raise an ace and a queen against an opponent who knows your probabilities); glassdoor.co.uk, tradermath.org" }
+
+- id: prob-games-014
+  topic: probability
+  subtopic: Games and optimal stopping
+  type: numeric
+  difficulty: easy
+  tags: [uniform, swap, threshold]
+  prompt: |
+    Two spinners each stop at a point uniformly distributed between 0 and 60, independently. You see only
+    your own number and your friend sees only theirs. You may then insist on exchanging numbers; your
+    friend has no say and makes no choice. Whoever ends with the larger number wins.
+
+    With your best strategy, what is the probability that you win?
+  answer: 3/4
+  hints:
+    - Given that yours shows $x$, how likely is it that keeping wins? And exchanging?
+    - Average the better of the two over all $x$.
+  followUps:
+    - What if each exchange costs you and a win is worth \$1? For a fee of 20 cents, when do you exchange? (When $1 - u - 0.2 > u$, so when $u < 0.4$, a reading below 24.)
+    - What if your friend is offered the same choice before you, and you are told what they decided?
+  explanation: |
+    Scale the numbers to $[0, 1]$. If yours is $u$, keeping wins with probability $u$ (your friend's number
+    is below it) and exchanging wins with probability $1 - u$. So exchange when $u < \tfrac12$, a reading
+    below 30, and you win with probability $\max(u, 1 - u)$. Averaging over $u$,
+
+    $$\int_0^1 \max(u, 1 - u)\,du = 2\int_{1/2}^1 u\,du = \frac34.$$
+
+    A common wrong answer is $\tfrac12$, from the argument that the two numbers are symmetric and so
+    exchanging cannot matter. That is true of an exchange made without looking. Seeing your own number is
+    information, and it is worth a quarter here.
+  companies:
+    - { company: citadel-securities, round: interview }
+  source: { name: "Reported by candidates in Citadel Securities interviews (forced swap of uniform numbers); quantblueprint.com" }
+
+- id: prob-games-015
+  topic: probability
+  subtopic: Games and optimal stopping
+  type: numeric
+  difficulty: medium
+  tags: [alternating-game, threshold, recursion]
+  prompt: |
+    Thirteen cards carry the whole numbers from $-6$ to $6$, one each. Two players take turns, you first. On a
+    turn the player draws a card at random and either **accepts** it, so that the opponent pays them that many
+    dollars (a negative card means they pay the opponent) and the game ends, or **declines**, puts the card
+    back and passes the turn. There is no limit on the number of turns, and a game that never ends pays
+    nothing.
+
+    Both players maximise their own expected winnings. What is the game worth to you, in dollars?
+  answer: 10/9
+  unit: dollars
+  hints:
+    - After you decline, your opponent is in exactly the position you were in.
+    - If the game is worth $V$ to the player about to draw, what is declining worth?
+    - Guess which cards are accepted, solve for $V$, then check the guess.
+  followUps:
+    - Which negative cards do you accept, and why would you ever accept a loss? (Only $-1$. Declining hands over a position worth $10/9$ to the opponent, which is worse.)
+    - How does the value change if the game is called off for nothing after two turns? (The last turn is worth $\tfrac{21}{13}$ to your opponent, so you accept $-1$ or better and get $\tfrac{20}{13} - \tfrac{5}{13}\cdot\tfrac{21}{13} = \tfrac{155}{169}$.)
+  explanation: |
+    Let $V$ be the value to the player about to draw. Declining gives the opponent that same position, so it is
+    worth $-V$. Accept $x$ when $x \ge -V$, hence
+
+    $$V = E[\max(x, -V)].$$
+
+    Suppose $1 < V < 2$. Then the cards $-1, 0, 1, \ldots, 6$ are accepted, with sum 20, and the five cards
+    $-6, \ldots, -2$ are declined: $13V = 20 - 5V$, so $V = \tfrac{20}{18} = \tfrac{10}{9}$. This lies between 1
+    and 2, so the guess is consistent. The right-hand side falls as $V$ rises, so there is no other solution.
+
+    The usual mistake is to accept only cards of 0 or more. That gives $13V = 21 - 6V$ and $V = \tfrac{21}{19}$,
+    which is a little less. Passing the turn is not free, so a small loss now beats giving the opponent the
+    first choice.
+  companies:
+    - { company: jane-street, round: interview }
+  source: { name: "Reported by candidates in Jane Street interviews (alternating draws, accept or pass); prachub.com" }
+
+- id: prob-games-016
+  topic: probability
+  subtopic: Games and optimal stopping
+  type: numeric
+  difficulty: medium
+  tags: [dice, optimal-stopping, backward-induction]
+  prompt: |
+    A stall at a school fair has a fair eight-sided die with the numbers 1 to 8. You throw it, and you may then throw again
+    **up to twice**, deciding each time after you have seen the number. Every new throw replaces the one before, so you
+    cannot go back to an earlier number. The stall pays you the last number thrown, in dollars, and throwing again is free.
+
+    With the best strategy, what is your expected payout?
+  answer: 97/16
+  answerText: $97/16 = 6.0625$ dollars
+  unit: dollars
+  hints:
+    - Start from the end. What is the last throw worth, if you get that far?
+    - Keep a number only if it beats the value of throwing again.
+    - The bar for keeping the first number is not the same as the bar for keeping the second.
+  followUps:
+    - What is the game worth if you may throw again up to three times? ($\tfrac{411}{64} \approx 6.42$ dollars. You now keep only a 7 or an 8 on the first throw.)
+    - You may now be paid the best of all three throws. What is that worth? ($\tfrac{207}{32} \approx 6.47$ dollars.)
+    - The stall pays a million dollars for each point and you may play only once. What would you pay to play, and how does that change if you can play many times?
+  explanation: |
+    Work backwards.
+
+    - **Third throw:** worth the average, $4.5$.
+    - **Second throw:** keep 5, 6, 7 or 8 and replace anything lower. With two throws left the game is worth
+      $\frac{5 + 6 + 7 + 8}{8} + \frac48 \cdot 4.5 = 3.25 + 2.25 = 5.5$.
+    - **First throw:** the alternative is now worth $5.5$, so keep only 6, 7 or 8:
+
+    $$\frac{6 + 7 + 8}{8} + \frac58 \cdot 5.5 = 2.625 + 3.4375 = \frac{97}{16}.$$
+
+    A common mistake is to use the same bar twice and keep a 5 on the first throw as well. That gives
+    $3.25 + \frac48 \cdot 5.5 = 6$, a little less, because a 5 is worth less than the two throws you give up for it.
+    Another is to take the average of the best of three throws, about 6.47. That needs the right to go back to an
+    earlier number.
+  companies:
+    - { company: virtu, round: interview }
+  source: { name: "Reported by candidates in Virtu interviews (a die with up to two re-rolls); glassdoor.com, quantvault.org" }
+
+- id: prob-games-017
+  topic: probability
+  subtopic: Games and optimal stopping
+  type: numeric
+  difficulty: hard
+  tags: [dice, optimal-stopping, backward-induction]
+  companies:
+    - { company: jane-street, round: interview }
+  prompt: |
+    A counter starts at 0. Each turn you roll a fair **four-sided** die (faces 1 to 4) and move the counter
+    forward by the roll. Before any roll you may stop and be paid the counter's position in dollars. If the
+    counter ever **lands on a multiple of 8** (8, 16, 24, ...), the game ends and you are paid nothing;
+    jumping over a multiple of 8 is safe.
+
+    You maximise your expected payout. What is the smallest position at which you should stop?
+  answer: 12
+  hints:
+    - From which positions can the next roll not hurt you at all?
+    - From a position where the next roll can hurt, compare stopping with the average of the values one roll ahead.
+    - To value 13, 14 and 15 you need the values just past 16, where you roll on for free until 20.
+  followUps:
+    - Between 12 and 20, where do you stop and where do you roll? (Stop at 12 and 13, roll at 14, 15, 17, 18 and 19.)
+    - Why is it right to stop at 13 but to take the risk at 15?
+    - How would you compute the value of the whole game by machine, and where would you start the recursion? (It is worth about \$7.82.)
+  explanation: |
+    Work backwards. From 9, 10 and 11 no roll can reach 16, so roll. By the same argument roll at 17, 18 and
+    19, and stop at 20 to 23, where the bust risk is $\tfrac14$ of a large total. That gives
+
+    $$V_{19} = 21.5,\quad V_{18} = 21.125,\quad V_{17} \approx 20.91.$$
+
+    Before 16, every roll risks $\tfrac14$:
+
+    - $V_{15} = \tfrac14(0 + V_{17} + V_{18} + V_{19}) \approx 15.88 > 15$, so roll.
+    - $V_{14} \approx \tfrac14(15.88 + 0 + 20.91 + 21.13) \approx 14.48 > 14$, so roll.
+    - At 13, rolling gives about $12.82 < 13$, so stop.
+    - At 12, rolling gives $\tfrac14(13 + 14.48 + 15.88 + 0) \approx 10.84 < 12$, so stop.
+
+    Below 8 the stake is small against the 12 or more waiting past 8, and rolling is best everywhere. So 12 is
+    the first stopping position.
+
+    Answering 20 misses that 12 is already worth protecting. Answering 9 or 10 stops while the next roll is free.
+  source: { name: "Reported by candidates in Jane Street interviews (roll and add, some totals wipe you out); prachub.com, quantblueprint.com" }
+
+- id: prob-games-018
+  topic: probability
+  subtopic: Games and optimal stopping
+  type: numeric
+  difficulty: medium
+  tags: [dice, optimal-stopping, backward-induction]
+  companies:
+    - { company: jane-street, round: interview }
+  prompt: |
+    A fair **ten-sided** die (1 to 10) is on the table, showing a **4**. You have exactly **5 turns**. On each
+    turn you do one of two things:
+
+    - collect the number showing, in dollars, and leave the die as it is; or
+    - reroll the die and collect nothing that turn.
+
+    You see every result before the next turn. What is the largest expected total you can collect?
+  answer: 1263/50
+  answerText: |-
+    $1263/50 = 25.26$ dollars
+  unit: dollars
+  hints:
+    - If collecting is right now, is there ever a reason to reroll later?
+    - Let $R_m$ be the value of $m$ remaining turns just before a fresh face is seen. What is $R_1$?
+    - With $m$ turns left and face $x$, compare $mx$ with $R_{m-1}$.
+  followUps:
+    - Which faces would make you collect at once with 5 turns left? (6 or more, because $5x$ must beat 25.26.)
+    - With 100 turns, how does the cut-off move as turns run out, and how would you find the best single fixed cut-off?
+  explanation: |
+    Once it is right to collect it stays right, because fewer turns are left to profit from a better face. So
+    with $m$ turns left and face $x$ you choose between $mx$ and a reroll worth $R_{m-1}$, where $R_m$ is the
+    value of $m$ turns with a fresh random face:
+
+    - $R_1 = 5.5$.
+    - $R_2$: keep $x \ge 3$, as $2x > 5.5$. $R_2 = \frac{2 \cdot 52 + 2 \cdot 5.5}{10} = 11.5$.
+    - $R_3$: keep $x \ge 4$. $R_3 = \frac{3 \cdot 49 + 3 \cdot 11.5}{10} = 18.15$.
+    - $R_4$: keep $x \ge 5$. $R_4 = \frac{4 \cdot 45 + 4 \cdot 18.15}{10} = 25.26$.
+
+    Now the 4 is showing with 5 turns left: collecting gives 20, rerolling gives 25.26, so reroll.
+
+    Two common slips: 22, from rerolling once and then collecting whatever appears ($4 \times 5.5$), and 20,
+    from never rerolling. The first ignores that you may reroll again when the new face is poor.
+  source: { name: "Reported by candidates in Jane Street interviews (collect the face or reroll, fixed number of turns); janestreet.com, chingismaksimov.github.io" }
+
+- id: prob-games-019
+  topic: probability
+  subtopic: Games and optimal stopping
+  type: numeric
+  difficulty: medium
+  tags: [dice, geometric-distribution, expectation]
+  companies:
+    - { company: jane-street, round: interview }
+  prompt: |
+    Thirty people queue up to spin a wheel, once each, in order. The pot starts empty. Each spin is independent:
+
+    - with probability $0.7$ the spinner must add \$1 to the pot, and the next person spins;
+    - with probability $0.3$ the spinner takes the whole pot, and the game is over for everybody.
+
+    People behind the winner neither pay nor receive anything. Which place in the queue has the highest
+    expected profit? (First place is 1.)
+  answer: 6
+  hints:
+    - What is in the pot when the person in place $k$ spins, if they get to spin at all?
+    - Write the expected profit of place $k$ as (chance of spinning) times (expected profit of a spin).
+    - Compare place $k+1$ with place $k$ as a ratio.
+  followUps:
+    - Which places would you refuse to take even for free? (1, 2 and 3; place 4 already has a positive expectation.)
+    - The expected profits of all thirty places do not quite add up to 0. Where does the rest of the money go?
+  explanation: |
+    Place $k$ gets to spin only if the $k-1$ people before all paid, which has probability $0.7^{k-1}$, and
+    then the pot holds $k-1$ dollars. With $m = k - 1$, the expected profit is
+
+    $$f(m) = 0.7^m\,(0.3m - 0.7).$$
+
+    The values rise and then decay:
+
+    | place | 4 | 5 | 6 | 7 |
+    |---|---|---|---|---|
+    | expected profit | 0.069 | 0.120 | 0.134 | 0.129 |
+
+    The ratio $\frac{f(m+1)}{f(m)} = 0.7 \cdot \frac{0.3m - 0.4}{0.3m - 0.7}$ compares places with a positive
+    expectation ($m \ge 3$), and is above 1 exactly when $m < \frac{14}{3}$, so the peak is at $m = 5$, place 6.
+
+    Choosing place 4 comes from stopping at the first place with a positive expectation. Choosing a place near
+    the back looks only at the size of the pot and forgets that the game has almost surely ended by then.
+  source: { name: "Reported by candidates in Jane Street interviews (best place in a queue for a growing pot); prachub.com" }
+
+- id: prob-games-020
+  topic: probability
+  subtopic: Games and optimal stopping
+  type: numeric
+  difficulty: medium
+  tags: [urn, optimal-stopping, symmetry]
+  companies:
+    - { company: jane-street, round: interview }
+  prompt: |
+    A bag holds 11 gold tokens, 40 blank tokens and 1 black token. You draw tokens one at a time without
+    replacement. Each gold token is worth \$1, blanks are worth nothing, and if you draw the black token you lose
+    everything and the game ends. You may stop whenever you like and keep what you have collected.
+
+    Playing to maximise it, what is your expected payout?
+  answer: 3
+  unit: dollars
+  hints:
+    - Does a blank ever change your decision?
+    - Suppose you plan to stop at $k$ gold tokens. Where must the black token be for you to succeed?
+    - Ignore the blanks. The black token is equally likely to be in any of 12 places among the gold ones.
+  followUps:
+    - At how many gold tokens do you stop, and is the choice unique? (At 6; with 11 gold tokens no other number does as well.)
+    - With a second black token in the bag, does the stopping point move up or down?
+  explanation: |
+    Blanks change neither your money nor the order of the other tokens, so delete them. That leaves 11 gold
+    tokens and 1 black one in random order.
+
+    If you plan to stop at $k$ gold tokens, you succeed when the black one comes after the first $k$ gold ones.
+    It is equally likely to be in any of 12 positions, and $12 - k$ of them are good, so the plan is worth
+
+    $$k \cdot \frac{12 - k}{12}.$$
+
+    This is largest at $k = 6$: $6 \cdot \tfrac{6}{12} = 3$. Planning ahead loses nothing, because the only news
+    before you stop is "no black token yet", which the plan already assumes.
+
+    A check at the margin: holding 5 with 6 gold left, another useful draw gains 1 with chance $\tfrac67$ and
+    loses 5 with chance $\tfrac17$, so draw. Holding 6 with 5 left it gains $\tfrac56$ and loses $\tfrac66$, so stop.
+
+    The usual mistake is to count the blanks as dilution of the risk. They dilute the gold by the same factor.
+  source: { name: "Reported by candidates in Jane Street interviews (urn with one token that wipes you out); quantblueprint.com" }
+
+- id: prob-games-021
+  topic: probability
+  subtopic: Games and optimal stopping
+  type: numeric
+  difficulty: hard
+  tags: [envelopes, conditional-probability, optimal-decision]
+  companies:
+    - { company: sig, round: interview }
+  prompt: |
+    A whole number $x$ is drawn uniformly from 1 to 60. One envelope gets $x$ dollars and another gets $2x$
+    dollars. You know all this. You pick one of the two envelopes at random, open it, and may then either keep it
+    or swap it for the other.
+
+    Using the best rule, what is your expected payout?
+  answer: 457/8
+  answerText: |-
+    $457/8 = 57.125$ dollars
+  unit: dollars
+  hints:
+    - For which amounts can you be certain which envelope you hold?
+    - You see an even amount of at most 60. How likely is it to be the smaller one?
+    - Find the payout for each $x$ in both cases, holding the smaller envelope or the larger one.
+  followUps:
+    - What would "always swap" earn, and "never swap"? (\$45.75 each, by symmetry.)
+    - Why does the argument "the other envelope is worth 1.25 times this one, so always swap" fail here?
+    - If $x$ were continuous and uniform on 0 to 60, how likely is an amount below 60 to be the smaller one? (Twice as likely as the larger one.)
+  explanation: |
+    - **Above 60:** you hold the larger envelope. Keep it.
+    - **Odd, at most 60:** you hold the smaller one. Swap.
+    - **Even, at most 60:** $y$ comes from $x = y$ or from $x = y/2$, equally likely beforehand. Swapping gives $2y$
+      or $y/2$ with equal chances, an average of $1.25y$. Swap.
+
+    So the rule is to swap exactly when you see 60 or less. Now average over $x$:
+
+    - holding the smaller envelope (chance $\tfrac12$), you always swap and get $2x$;
+    - holding the larger one, you see $2x$. If $x > 30$ you keep $2x$; if $x \le 30$ you swap and get only $x$.
+
+    The sum of 1 to 60 is 1830, of 1 to 30 is 465, and of 31 to 60 is 1365:
+
+    $$\frac{1}{60}\left[\tfrac12 (2 \cdot 1830) + \tfrac12 (465 + 2 \cdot 1365)\right] = \frac{1830 + 1597.5}{60} = 57.125.$$
+
+    The common wrong answer, 45.75, is what you get by always swapping or never swapping. A rule that uses the
+    amount you see does better, because large amounts are evidence that you hold the larger envelope.
+  source: { name: "Reported by candidates in SIG interviews (two envelopes with a known prior); prachub.com" }
+
+- id: prob-games-022
+  topic: probability
+  subtopic: Games and optimal stopping
+  type: numeric
+  difficulty: hard
+  tags: [uniform, optimal-stopping, one-step-lookahead]
+  prompt: |
+    An empty bucket holds 1 litre. Each time you press a button, a random amount of water, uniform between 0 and 1 litre, is added,
+    independently of the earlier amounts. You may stop at any time and are paid \$1 per litre in the bucket. If it ever
+    overflows, you are paid nothing.
+
+    You maximise your expected payout. At what level should you stop pressing? Give it to three decimal places, in litres.
+  answer: '0.41421356'
+  answerText: |-
+    $\sqrt2 - 1 \approx 0.414$ litres
+  tolerance: { abs: 0.001 }
+  unit: litres
+  hints:
+    - Compare stopping now with pressing exactly once more and then stopping.
+    - From level $x$, which amounts leave the bucket below the rim, and what is the level then?
+    - Once one more press is not worth it, can it become worth it again at a higher level?
+  followUps:
+    - Every bucket that has not overflowed earns an extra \$0.50. Where is the cut-off now? ($\tfrac{\sqrt{13} - 3}{2} \approx 0.303$.)
+    - You play against a rival with their own bucket, neither sees the other's level, and the higher level wins. Would you stop earlier or later than here, and how would you find out?
+  explanation: |
+    At level $x$, one more press brings the level to $x + u$ with $u$ uniform. You are paid only if $u \le 1 - x$, so
+    pressing once and then stopping is worth
+
+    $$\int_0^{1-x} (x + u)\, du = \frac{1 - x^2}{2}.$$
+
+    Stopping now is worth $x$. The two are equal when $x^2 + 2x - 1 = 0$, that is at $x = \sqrt2 - 1 \approx 0.414$. Below this
+    level a further press is better, and above it stopping is.
+
+    Looking one press ahead is enough, because the level never goes down: once you are past the cut-off you stay
+    past it, so there is no reason to press once in order to press again.
+
+    The common wrong answer is $0.5$, from "press while the bucket is more likely to survive than not". At
+    $0.5$ you would risk losing 0.5 with probability one half, to gain 0.25 on average otherwise.
+  source: { name: "Simpler one-player version of a puzzle published by Jane Street; janestreet.com" }
+
+- id: prob-games-023
+  topic: probability
+  subtopic: Games and optimal stopping
+  type: numeric
+  difficulty: hard
+  tags: [equilibrium, threshold, uniform]
+  prompt: |
+    Two contestants sit in separate booths. Each gets a random score, uniform between 0 and 100, and may either
+    keep it or discard it for one new score from the same distribution, which is then final. All scores are
+    independent, and neither contestant learns anything about the other before the end. The higher final score
+    wins.
+
+    Both play optimally. Below what first score should a contestant discard it? Answer to one decimal place.
+  answer: '61.8034'
+  tolerance: { abs: 0.06 }
+  hints:
+    - Each contestant wants the best chance of winning, which is not the same as the highest average score.
+    - If your opponent discards below $d$, what is the chance that their final score is below $x$?
+    - At the cut-off, keeping and discarding win equally often. In equilibrium both use the same cut-off.
+  followUps:
+    - Your opponent always keeps the first score. What is your best cut-off, and how often do you win? (50, and $\tfrac58$.)
+    - What is the average final score in equilibrium, and what is the best average a contestant could reach? (61.8 and 62.5.)
+    - The contest now has many players and only the best score wins. Does the cut-off go up or down?
+  explanation: |
+    Scale scores to $[0, 1]$ and let the opponent discard below $d$. Their final score is below $x$ with probability
+
+    $$F(x) = d\,x + \max(0, x - d).$$
+
+    Keeping $x$ wins with probability $F(x)$. Discarding wins with the average of $F$ over a fresh score,
+    $\tfrac d2 + \tfrac{(1 - d)^2}{2}$. In a symmetric equilibrium you are indifferent at $x = d$, where
+    $F(d) = d^2$:
+
+    $$d^2 = \frac d2 + \frac{(1 - d)^2}{2} \quad\Longrightarrow\quad d^2 + d - 1 = 0,$$
+
+    so $d = \tfrac{\sqrt5 - 1}{2} \approx 0.618$, a score of 61.8.
+
+    The usual answer is 50: discard anything below average. That maximises the expected score, but the aim is to
+    beat an opponent who has also had a second chance. Their final score is usually above 50, so a first score of 55 wins
+    less often than a fresh one does.
+  source: { name: "Simpler version of a two-player puzzle published by Jane Street; janestreet.com" }

@@ -164,6 +164,8 @@
   type: single
   difficulty: medium
   tags: [dice, order-statistics, expectation]
+  companies:
+    - { company: optiver, round: interview }
   prompt: |
     Two fair dice are rolled. Which has the larger expected value: the **smaller** of the two numbers,
     or the **absolute difference** between them?
@@ -181,7 +183,7 @@
     So the smaller number wins. A quick consistency check: $E[\max] + E[\min] = 7$ and
     $E[\max] - E[\min] = E|X - Y|$, so $E|X - Y| = 7 - 2E[\min]$. Choice c is a guess that the two
     are "the same kind of quantity"; b comes from overestimating how often the dice are far apart.
-  source: { name: "Widely reported interview question (Glassdoor)" }
+  source: { name: "Widely reported interview question (Glassdoor); also reported by candidates in Optiver interviews (smaller die or the gap); glassdoor.ca, quantblueprint.com" }
 
 - id: prob-symmetry-007
   topic: probability
@@ -454,3 +456,154 @@
     longer at a uniformly random place among the rest. It tends to come early, and that blocks more of
     the small cards.
   source: { name: "Reported by candidates in WorldQuant interviews (record maxima in a shuffled list with a tie); prachub.com" }
+
+- id: prob-symmetry-014
+  topic: probability
+  subtopic: Symmetry and order statistics
+  type: single
+  difficulty: easy
+  tags: [symmetry, sampling, counting]
+  companies:
+    - { company: jane-street, round: interview }
+  prompt: |
+    You take two sweets at random, without replacement, and win if they have the same flavour. You may take them
+    from one of three bags:
+
+    - **Large:** 10 lemon and 10 mint.
+    - **Small:** 5 lemon and 5 mint.
+    - **Mystery:** 10 sweets picked at random from a bag of 10 lemon and 10 mint, without telling you the split.
+
+    Which bag gives the best chance of winning?
+  choices:
+    - { id: a, text: "Large only" }
+    - { id: b, text: "Small only" }
+    - { id: c, text: "Mystery only" }
+    - { id: d, text: "Large and Mystery, which are equally good" }
+    - { id: e, text: "All three are equally good" }
+  answer: d
+  explanation: |
+    After the first sweet, count the partners that match it. In the large bag 9 of the remaining 19 match, so
+    the chance is $\tfrac{9}{19} \approx 0.474$. In the small bag it is $\tfrac49 \approx 0.444$.
+
+    For the mystery bag, two sweets drawn at random from a random ten are simply two random sweets from the
+    original twenty: every pair is equally likely to end up in your hand. So the chance is $\tfrac{9}{19}$
+    again, the same as for the large bag.
+
+    Choosing the small bag forgets that taking one sweet away hurts its own flavour more when there are few
+    sweets. Answer a treats the mystery bag as if it held exactly 5 of each.
+    Its split varies, and an uneven split makes a match more likely, which lifts the average from $\tfrac49$ to
+    $\tfrac{9}{19}$. Answer c goes too far: the unevenness only restores what was lost by having fewer sweets.
+  source: { name: "Reported by candidates in Jane Street interviews (two matching colours from a full, half or random half deck); quantblueprint.com" }
+
+- id: prob-symmetry-015
+  topic: probability
+  subtopic: Symmetry and order statistics
+  type: numeric
+  difficulty: medium
+  tags: [tournament, symmetry, sequential-placement]
+  companies:
+    - { company: optiver, round: oa }
+  prompt: |
+    Sixteen players enter a knockout tournament with four rounds. The bracket is drawn completely at random, and in every match the
+    stronger player wins. What is the probability that the second-best and the third-best player meet in a **semi-final**?
+  answer: 16/105
+  answerText: |-
+    $16/105 \approx 0.152$
+  hints:
+    - Cut the bracket into two halves and four quarters. Where must the two players be to meet in a semi-final?
+    - Who can stop them from getting there?
+    - Place the second-best player first, then the third-best, then the best.
+  followUps:
+    - How likely is it that they meet in the final? (0. Why?)
+    - How likely is it that the two best players meet in the final? ($\tfrac{8}{15}$.)
+    - Work out the chance that the second-best and the third-best meet at all.
+  explanation: |
+    Semi-finals are played between the winners of the two quarters in the same half. So the second-best and the
+    third-best must be in different quarters of one half, and both must win their quarter. Only a stronger player can stop
+    them, and the only one stronger than either, apart from each other, is the best player.
+
+    Place them one after another in the 16 slots:
+
+    - second-best: anywhere;
+    - third-best: one of the 4 slots in the other quarter of the same half, out of 15 left;
+    - best: one of the 8 slots in the other half, out of 14 left.
+
+    $$\frac{4}{15} \cdot \frac{8}{14} = \frac{16}{105} \approx 0.152.$$
+
+    Answering $\tfrac{4}{15}$ leaves out the best player, who would knock one of them out from anywhere in
+    the same half. Multiplying by $\tfrac12$ instead of $\tfrac{8}{14}$ treats the best player as independent of the slots
+    already taken.
+  source: { name: "Reported by candidates in Optiver online assessments (two given ranks meet in a given round); fastprep.io" }
+
+- id: prob-symmetry-016
+  topic: probability
+  subtopic: Symmetry and order statistics
+  type: numeric
+  difficulty: easy
+  tags: [symmetry, permutations, last-item]
+  companies:
+    - { company: five-rings, round: interview }
+  prompt: |
+    A loader has 7 red crates and 3 blue crates to put on a truck, one at a time. All orders of the ten crates are
+    equally likely. What is the probability that **all the red crates** are on the truck before the last blue one is loaded?
+  answer: 3/10
+  hints:
+    - Look at the end of the sequence, not at the beginning.
+    - Which colour must the very last crate have?
+  followUps:
+    - Suppose instead that a fair coin picks the colour of each crate while both colours are left. How likely is it now that the reds are finished first? ($\tfrac{23}{256} \approx 0.09$.)
+    - Why are the two answers so different?
+    - There are also 5 green crates. How likely is it that red finishes first, then blue, then green?
+  explanation: |
+    The reds are finished before the blues exactly when the very last crate is blue. All orders are equally likely,
+    so the last crate is equally likely to be any of the ten, and three of those are blue:
+
+    $$P = \frac{3}{10}.$$
+
+    Following the process from the front leads to a long sum over how many blue crates have been loaded when the
+    seventh red goes on. It gives the same number.
+
+    The usual wrong answer is $\tfrac{7}{10}$, from thinking that the larger group is more likely to finish first. It is the
+    other way round: there are more red crates, so one of them is more likely to be left at the end. Another wrong answer is
+    $\tfrac{23}{256}$, which belongs to a different process, where a coin picks the colour each time. Random order of the *crates* and a random
+    choice of *colour* are not the same, so it is worth asking which is meant.
+  source: { name: "Reported by candidates in Five Rings interviews (which of two orders is filled first); glassdoor.co.in" }
+
+- id: prob-symmetry-017
+  topic: probability
+  subtopic: Symmetry and order statistics
+  type: numeric
+  difficulty: hard
+  tags: [uniform, permutations, alternating-game]
+  prompt: |
+    Two players take turns to press a button that shows a random number, uniform between 0 and 1 and independent
+    each time. Every number must be **lower than the one before it**. The first player whose number is not lower loses. The
+    very first number is always allowed.
+
+    What is the probability that the player who starts wins? Give it to three decimal places.
+  answer: '0.63212056'
+  answerText: |-
+    $1 - 1/e \approx 0.632$
+  tolerance: { abs: 0.001 }
+  hints:
+    - What has to be true of the first $n$ numbers for the game to be still on after them?
+    - How many of the orders of $n$ different numbers are decreasing?
+    - The starter wins if the game ends on an even turn.
+  followUps:
+    - What is the expected number of presses in a game? ($e$.)
+    - The last number shown is $x$ and it is your turn. What is your chance of winning? ($1 - e^{-x}$.)
+    - With three players, where a player who fails drops out and the last one left wins, what do you need to keep track of?
+  explanation: |
+    The game is still on after $n$ presses exactly when the first $n$ numbers are in decreasing order. All
+    $n!$ orders are equally likely, so this has probability $\tfrac{1}{n!}$. The game therefore ends on press $n$ with
+    probability $\tfrac{1}{(n-1)!} - \tfrac{1}{n!}$.
+
+    The starter makes the odd presses, so the starter wins when the game ends on an even press:
+
+    $$\left(1 - \frac{1}{2!}\right) + \left(\frac{1}{3!} - \frac{1}{4!}\right) + \cdots = 1 - \left(\frac{1}{2!} - \frac{1}{3!} + \frac{1}{4!} - \cdots\right) = 1 - \frac1e.$$
+
+    The last step uses $e^{-1} = \tfrac{1}{2!} - \tfrac{1}{3!} + \tfrac{1}{4!} - \cdots$.
+
+    Answering $\tfrac12$ is the usual mistake. It comes from seeing only that the second press is a coin flip. That flip already
+    decides half of all games for the starter, whose own first press is free, and the starter also wins a share of the longer games.
+  source: { name: "Two-player version of an elimination puzzle published by Jane Street; janestreet.com" }

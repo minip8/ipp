@@ -334,3 +334,166 @@
     probability $\frac16$ each. The shortcut gives up, up, down, down probability $\frac14$, and up, down,
     up, down only $\frac18$. It favours paths that use up one kind early.
   source: { name: "Reported by candidates in Radix Trading interviews (sampling a returning random walk uniformly); quantvault.org" }
+
+- id: prob-random-walks-010
+  topic: probability
+  subtopic: Random walks and martingales
+  type: numeric
+  difficulty: medium
+  tags: [gamblers-ruin, bold-play, first-step]
+  companies:
+    - { company: sig, round: oa }
+  prompt: |
+    You have 3 chips and need exactly 5. Each bet is at even money and wins with probability $\tfrac13$,
+    independently. You always bet **everything you have**, except when a smaller bet is enough to reach 5: then you
+    bet only what you need. You stop at 5 chips or at 0.
+
+    What is the probability that you reach 5?
+  answer: 29/77
+  answerText: |-
+    $29/77 \approx 0.377$
+  hints:
+    - How much do you bet with 3 chips, and where can that bet take you?
+    - List every number of chips you can pass through. There are only four.
+    - Write one equation for each and substitute round the loop.
+  followUps:
+    - If you bet 1 chip at a time instead, the chance is $\tfrac{7}{31} \approx 0.226$. Why does betting big help when the odds are against you?
+    - What changes if each bet wins with probability $\tfrac12$? (Every sensible strategy then gives $\tfrac35$.)
+  explanation: |
+    Let $P_n$ be the chance of success with $n$ chips.
+
+    - With 3, bet 2: $P_3 = \tfrac13 + \tfrac23 P_1$.
+    - With 1, bet 1: $P_1 = \tfrac13 P_2$.
+    - With 2, bet 2: $P_2 = \tfrac13 P_4$.
+    - With 4, bet 1: $P_4 = \tfrac13 + \tfrac23 P_3$.
+
+    So $P_1 = \tfrac19 P_4 = \tfrac{1}{27} + \tfrac{2}{27} P_3$. Substitute into the first line:
+
+    $$P_3 = \tfrac13 + \tfrac{2}{81} + \tfrac{4}{81} P_3 \quad\Longrightarrow\quad \tfrac{77}{81} P_3 = \tfrac{29}{81} \quad\Longrightarrow\quad P_3 = \tfrac{29}{77}.$$
+
+    Two slips are common. Answering $\tfrac13$ treats the first bet as the end of the game, but after losing it
+    you still have 1 chip. Answering $\tfrac{29}{81}$ follows the path back to 3 chips and then drops the last
+    term, although returning to the start gives you the same chance again.
+  source: { name: "Reported by candidates in SIG online assessments (bold play to a target); prachub.com" }
+
+- id: prob-random-walks-011
+  topic: probability
+  subtopic: Random walks and martingales
+  type: numeric
+  difficulty: medium
+  tags: [doubling-strategy, gamblers-ruin, expectation]
+  companies:
+    - { company: optiver, round: oa }
+  prompt: |
+    You have \$15 and bet at even money on a game that you win with probability $0.45$ each time, independently. You bet
+    \$1 first and double the stake after every loss. You stop at your first win, or when you can no longer
+    cover the next bet.
+
+    What is your expected profit in dollars? Give it to four decimal places.
+  answer: '-0.4641'
+  tolerance: { abs: 0.0001 }
+  unit: dollars
+  hints:
+    - How many losses in a row can you afford, and what have you lost by then?
+    - If you win at any point, what is your profit?
+    - There are only two possible final results. Find the chance of the bad one.
+  followUps:
+    - What is the answer for a fair coin, and how could you have known it without a calculation? (0.)
+    - With \$63 instead of \$15, does the expected profit get better or worse? (Worse, about $-0.77$.)
+    - The win chance is 0.55 instead. Is doubling now a good way to use the edge?
+  explanation: |
+    The stakes are 1, 2, 4 and 8, which add up to 15, so you can afford four losses in a row. If you win at any of the
+    four bets, you recover the earlier losses and end \$1 ahead. Otherwise you have lost all \$15.
+
+    Four losses have probability $0.55^4 \approx 0.0915$, so
+
+    $$E = 1 \cdot (1 - 0.55^4) - 15 \cdot 0.55^4 = 1 - 16 \cdot 0.55^4 = 1 - 1.1^4 = -0.4641.$$
+
+    The form $1 - (2q)^k$, with $q$ the chance of losing a bet, shows the pattern: the sign depends only on
+    whether a single bet is good or bad. Each bet loses 10% of its stake on average, and the expected total
+    staked is \$4.64.
+
+    The tempting answer is close to $+1$, because you end ahead about 91% of the time. That ignores the size of the rare loss. Answering
+    $-0.1$ counts only the first \$1 bet.
+  source: { name: "Reported by candidates in Optiver online assessments (doubling up from a finite bankroll); prachub.com, fastprep.io" }
+
+- id: prob-random-walks-012
+  topic: probability
+  subtopic: Random walks and martingales
+  type: numeric
+  difficulty: hard
+  tags: [random-walk, parity, gamblers-ruin]
+  companies:
+    - { company: drw, round: oa }
+  prompt: |
+    Nine plates stand in a circle, each with \$18 on it. A single counter starts on one of them, and you take that
+    plate's money at once. From then on your opponent and you take turns, **the opponent first**. On each turn the
+    counter moves one plate clockwise or anticlockwise, with probability $\tfrac12$ each, and whoever made the move takes the
+    money on the plate it lands on, if there is any left.
+
+    When all the plates are empty, what is the expected total you have taken?
+  answer: 82
+  unit: dollars
+  hints:
+    - The visited plates always form one unbroken arc. Where on it is the counter just after somebody has taken money?
+    - With $k$ plates visited, the next new plate is either 1 step away or beyond the far end, $k$ steps away. How likely is each?
+    - Who takes the next plate depends only on whether the number of moves until then is odd or even.
+  followUps:
+    - What is the answer for $n$ plates when $n$ is odd? (You expect $\tfrac12(n + \tfrac1n)$ plates.)
+    - What happens when the number of plates is even?
+  explanation: |
+    When $k$ plates are empty they form an arc, and the counter is at one end of it. The next new plate is 1 step
+    away on the near side or $k$ steps away on the far side. For a fair walk the far side comes first with
+    probability $\tfrac{1}{k+1}$.
+
+    The number of moves is odd if the near side comes first, and has the parity of $k$ if the far side does. So:
+
+    - $k$ odd: an odd number of moves, and the other player takes the next plate.
+    - $k$ even: the same player takes it with probability $\tfrac{1}{k+1}$, otherwise the other one.
+
+    Let $d_k$ be the chance that you take plate $k$ minus the chance that the opponent does. Then $d_1 = 1$,
+    $d_{k+1} = -d_k$ for odd $k$, and $d_{k+1} = -\tfrac{k-1}{k+1} d_k$ for even $k$:
+
+    $$1,\ -1,\ \tfrac13,\ -\tfrac13,\ \tfrac15,\ -\tfrac15,\ \tfrac17,\ -\tfrac17,\ \tfrac19.$$
+
+    They add up to $\tfrac19$. You expect $\tfrac12\left(9 + \tfrac19\right) = \tfrac{41}{9}$ plates, worth $\tfrac{41}{9} \cdot 18 = 82$ dollars.
+
+    Answering 90 (five plates of nine) assumes that the players strictly alternate, and 81 assumes that the head start is worth nothing.
+  source: { name: "Reported by candidates in DRW online assessments (money around a ring, random steps); prachub.com" }
+
+- id: prob-random-walks-013
+  topic: probability
+  subtopic: Random walks and martingales
+  type: numeric
+  difficulty: medium
+  tags: [random-walk, gamblers-ruin, expected-time]
+  companies:
+    - { company: drw, round: oa }
+  prompt: |
+    Two stacks hold 4 and 9 trays. Every minute a waiter takes one tray from a stack chosen by a fair coin, and then puts it on a
+    stack chosen by another fair coin (possibly the one it came from).
+
+    What is the expected number of minutes until one of the stacks is empty at the end of a minute?
+  answer: 72
+  unit: minutes
+  hints:
+    - In how many of the four equally likely outcomes of a minute does anything change?
+    - Look only at the minutes in which something changes. What is the first stack doing?
+    - How long does a fair walk starting at 4 take to reach 0 or 13?
+  followUps:
+    - How likely is it that the smaller stack is the one that empties? ($\tfrac{9}{13}$.)
+    - For a fixed number of trays, which starting split lasts longest?
+  explanation: |
+    In half of the minutes the tray goes back to its own stack and nothing changes. In the other half the first
+    stack gains or loses one tray, with equal chances. So its height is a fair walk that moves only every second minute on
+    average.
+
+    For a fair walk from 4 with ends at 0 and $4 + 9 = 13$, the expected number of moves is the product of the
+    distances to the two ends, $4 \cdot 9 = 36$. (If $T(i)$ is the expected number of moves from height $i$, then
+    $T(i) = 1 + \tfrac12 T(i-1) + \tfrac12 T(i+1)$ with $T(0) = T(13) = 0$, which $T(i) = i(13 - i)$ solves.)
+
+    Each move takes 2 minutes on average, so the answer is $2 \cdot 36 = 72$.
+
+    The common slip is 36, which forgets the idle minutes. Another is to guess a number near $4^2 = 16$ from the
+    shorter stack alone. The rare long walks towards the far end raise the average a lot.
+  source: { name: "Reported by candidates in DRW online assessments (two lines exchanging items until one is empty); prachub.com" }

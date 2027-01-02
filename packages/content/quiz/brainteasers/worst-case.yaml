@@ -303,6 +303,10 @@
   type: numeric
   difficulty: hard
   tags: [tournament, comparisons, lower-bound]
+  companies:
+    - { company: de-shaw, round: interview }
+    - { company: point72, round: interview }
+    - { company: nvidia, round: interview }
   prompt: |
     64 players enter a tennis tournament. In any match the stronger player always wins, and no two
     players are equally strong. What is the smallest number of matches that **guarantees** you can
@@ -333,7 +337,7 @@
     In general the answer is $n + \lceil \log_2 n \rceil - 2$. The common wrong answers are 126 (two
     separate knockouts, $63 + 62$) and 63 (assuming the losing finalist is second best, which is false
     when the two strongest meet early).
-  source: { name: "Second-best in a tournament (Schreier, 1932; Kislitsyn, 1964; e.g. Knuth, The Art of Computer Programming, Vol. 3)" }
+  source: { name: "Second-best in a tournament (Schreier, 1932; Kislitsyn, 1964; e.g. Knuth, The Art of Computer Programming, Vol. 3); also reported by candidates in D. E. Shaw, Point72 and NVIDIA interviews (the best two of n with the fewest comparisons); quantvault.org, prachub.com, geeksforgeeks.org" }
 
 - id: bt-worst-case-009
   topic: brainteasers
@@ -370,3 +374,86 @@
     leave the rooms you give up empty. Ties save nothing here: against a single helper a tie costs half as
     much as a win and is worth half as much, so four wins and two ties also cost 10.
   source: { name: "Reported by candidates in IMC interviews (least budget that wins an election); PracHub, FastPrep" }
+
+- id: bt-worst-case-010
+  topic: brainteasers
+  subtopic: Optimisation and worst case
+  type: numeric
+  difficulty: medium
+  tags: [expected-value, ordering, exchange-argument]
+  prompt: |
+    Two money boxes start empty. You have exactly 20 presses of a machine, and each press is one of two kinds:
+
+    - **feed**: the machine drops a \$1 coin of its own into one of the boxes, chosen by a fair coin flip;
+    - **empty**: the machine picks a box by a fair coin flip and hands you everything in it.
+
+    All flips are independent. You are not shown which box was fed, and you choose the whole sequence of
+    presses in advance. Coins still in the boxes at the end are lost. What is the largest expected amount you
+    can collect, in dollars?
+  answer: 15
+  unit: dollars
+  hints:
+    - Suppose you have fixed the number of each kind of press. Does the order matter?
+    - A coin is collected unless every later "empty" press picks the other box.
+    - With $q$ "empty" presses at the end you collect $(20 - q)(1 - 2^{-q})$ on average.
+  followUps:
+    - How does the best number of "empty" presses grow with the number of presses? (Roughly like its base-2 logarithm.)
+    - You may now choose which box to empty, but still not which is fed. What is the best you can do? (18 dollars, with 18 feeds and then one emptying of each box.)
+  explanation: |
+    A coin dropped in before $m$ "empty" presses is lost only if all $m$ pick the other box, so it is collected
+    with probability $1 - 2^{-m}$. Moving a feed earlier can only raise its $m$, so all the feeds come first.
+    With $q$ presses used for emptying, the expected total is
+
+    $$(20 - q)\left(1 - 2^{-q}\right).$$
+
+    This is 14.875 for $q = 3$, exactly 15 for $q = 4$ and about 14.53 for $q = 5$. Each further press costs a
+    whole feed and saves ever less, so the best is $q = 4$.
+
+    A common mistake is to collect as you go, for fear of leaving money behind. An early "empty" press costs
+    the same one press and covers fewer coins. Another is to stop at two presses, one per box: the second pick
+    repeats the first half of the time.
+  companies:
+    - { company: jane-street, round: interview }
+  source: { name: "Reported by candidates in Jane Street interviews (two boxes, place or take); prachub.com" }
+
+- id: bt-worst-case-011
+  topic: brainteasers
+  subtopic: Optimisation and worst case
+  type: numeric
+  difficulty: medium
+  tags: [growth, integer-optimisation, dynamic-programming]
+  prompt: |
+    A drawing program starts with an empty line and has three buttons: **star** adds one star to the line,
+    **copy** stores a copy of the whole line (replacing whatever was stored before), and **paste** adds the
+    stored stars to the end of the line.
+
+    What is the smallest number of button presses that gives a line of **at least 1,200** stars?
+  answer: 20
+  unit: presses
+  hints:
+    - One copy followed by $k$ pastes takes $k + 1$ presses. What does it do to the length?
+    - The presses are split into groups, and the length is the product of the group sizes.
+    - For a fixed sum, which group sizes give the largest product?
+  followUps:
+    - What is the longest line you can make with 19 presses? (972 stars, from five groups of 3 and one of 4.)
+    - About how many presses does a line of a million stars need? (38, since $3^{12} \cdot 2 = 1{,}062{,}882$, while 37 presses give at most $3^{11} \cdot 4 = 708{,}588$.)
+    - Copy now takes two presses. How do the best group sizes change?
+  explanation: |
+    Begin with $a$ presses of **star**, which give $a$ stars. After that, one copy and $k$ pastes take $k + 1$ presses
+    and multiply the length by $k + 1$. So a plan is a list of group sizes: the presses are their sum and the
+    length is their product.
+
+    For a given sum, the product is largest with groups of 3, using a 2 or a 4 (or two 2s) for the remainder, since
+    a group of 5 or more is improved by splitting it ($5 < 2 \cdot 3$).
+
+    - 19 presses: $3^5 \cdot 4 = 972$, just short.
+    - 20 presses: $3^6 \cdot 2 = 1458$.
+
+    So 20 are needed. Pressing star again later, or pasting an older copy, adds less than these groups do.
+
+    The usual attempt doubles the line each time with one copy and one paste. That takes two presses per factor of
+    2 and needs at least 21 in all, for example $5 \cdot 2^8 = 1280$. One copy with two pastes triples the line in three presses, which is faster, as
+    $3^{1/3} > 2^{1/2}$.
+  companies:
+    - { company: jane-street, round: interview }
+  source: { name: "Reported by candidates in Jane Street interviews (fewest steps with type, copy and paste); quantblueprint.com, prachub.com" }

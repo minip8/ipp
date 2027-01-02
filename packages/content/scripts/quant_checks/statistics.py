@@ -1982,3 +1982,36 @@ def _():
     recall_falls, precision_rises = ("recall", -1) in moves, ("precision", 1) in moves
     assert ("precision", -1) in moves
     return {(False, False): "a", (True, True): "b", (False, True): "c", (True, False): "d"}[recall_falls, precision_rises]
+
+
+@check("stat-estimation-017")
+def _():
+    # Repeat both surveys on an island with as many goats as each of them estimated.
+    import random
+    import statistics
+
+    rng = random.Random(11)
+
+    def recapture():
+        hits = sum(g < 50 for g in rng.sample(range(300), 60))
+        return 51 * 61 / (hits + 1) - 1
+
+    def squares():
+        return 20 * sum(rng.random() < 0.05 for _i in range(360))
+
+    a = statistics.pstdev([recapture() for _i in range(4000)])
+    b = statistics.pstdev([squares() for _i in range(4000)])
+    assert 60 < a < 90 and 75 < b < 92, (a, b)
+    va, vb = 77.46**2, 84.85**2
+    assert abs((300 / va + 360 / vb) / (1 / va + 1 / vb) - 327) < 1
+    assert abs((1 / va + 1 / vb) ** -0.5 - 57) < 1
+
+
+@check("stat-backtesting-013")
+def _():
+    # Cheapest stock for a made-up demand distribution sits at its 80% quantile.
+    demand = [(3 * i * i + 7 * i) % 101 for i in range(1000)]
+    cost = {s: sum(4 * max(d - s, 0) + max(s - d, 0) for d in demand) for s in range(102)}
+    best = min(cost, key=cost.get)
+    below = lambda s: sum(d <= s for d in demand) / len(demand)
+    assert below(best) >= 0.8 > below(best - 1)

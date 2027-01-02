@@ -2021,3 +2021,670 @@ def _():
 
     assert tilings(2, 10) == 89 and tilings(3, 2) == 3 and tilings(3, 9) == 0
     return tilings(3, 10)
+
+
+@check("prob-games-014")
+def _():
+    def win(rng, cut):
+        mine, other = 60 * rng.random(), 60 * rng.random()
+        return (mine > other) != (mine < cut)
+
+    res = simulate(lambda rng: win(rng, 30), n=150_000)
+    for cut in (20, 40):
+        assert simulate(lambda rng: win(rng, cut), n=40_000).mean < res.mean
+    return res
+
+
+@check("prob-games-015")
+def _():
+    # Limit the game to n turns and let n grow.
+    v = 0.0
+    for _i in range(200):
+        v = sum(max(x, -v) for x in range(-6, 7)) / 13
+    two = Fraction(0)
+    for _i in range(2):
+        two = sum((max(Fraction(x), -two) for x in range(-6, 7)), Fraction(0)) / 13
+    assert two == Fraction(155, 169)
+    return v
+
+
+@check("prob-expectation-012")
+def _():
+    def best(n, answers):
+        # answers: one value per outcome; call each coin by its majority within each answer.
+        outs = list(itertools.product((1, -1), repeat=n))
+        tot = 0
+        for a in (0, 1):
+            grp = [o for o, v in zip(outs, answers) if v == a]
+            tot += sum(abs(sum(o[i] for o in grp)) for i in range(n))
+        return Fraction(tot, 2**n)
+
+    # Every possible question about 3 coins: none beats the majority question.
+    top = max(best(3, [q >> i & 1 for i in range(8)]) for q in range(256))
+    assert top == best(3, [int(sum(o) > 0) for o in itertools.product((1, -1), repeat=3)])
+    return best(8, [int(sum(o) >= 0) for o in itertools.product((1, -1), repeat=8)])
+
+
+@check("prob-games-016")
+def _():
+    # Every pair of bars for the first two throws, each played out over all 512 triples.
+    triples = list(itertools.product(range(1, 9), repeat=3))
+
+    def payout(first, second):
+        return Fraction(sum(a if a >= first else b if b >= second else c for a, b, c in triples), 512)
+
+    res = {(i, j): payout(i, j) for i in range(1, 10) for j in range(1, 10)}
+    best = max(res.values())
+    assert [k for k, v in res.items() if v == best] == [(6, 5)] and res[5, 5] == 6
+    assert Fraction(sum(map(max, triples)), 512) == Fraction(207, 32)
+    four = max(
+        Fraction(sum(a * 512 if a >= bar else best * 512 for a in range(1, 9)), 8 * 512) for bar in range(1, 10)
+    )
+    assert four == Fraction(411, 64)
+    return best
+
+
+@check("prob-games-017")
+def _():
+    # Backward recursion over positions, started far beyond any position that matters.
+    top = 400
+    value = {t: Fraction(0 if t % 8 == 0 else t) for t in range(top, top + 5)}
+    stops = []
+    for t in range(top - 1, -1, -1):
+        if t and t % 8 == 0:
+            value[t] = Fraction(0)
+            continue
+        roll = sum(value[t + k] for k in range(1, 5)) / 4
+        value[t] = max(Fraction(t), roll)
+        if t >= roll:
+            stops.append(t)
+    stops.sort()
+    assert [t for t in stops if t < 24] == [12, 13, 20, 21, 22, 23]
+    assert abs(float(value[0]) - 7.82) < 0.005
+    return stops[0]
+
+
+@check("prob-games-018")
+def _():
+    # Full state (turns left, face), with a choice on every turn: no assumption that collecting is for good.
+    @lru_cache(None)
+    def best(turns: int, face: int) -> Fraction:
+        if turns == 0:
+            return Fraction(0)
+        reroll = sum(best(turns - 1, f) for f in range(1, 11)) / 10
+        return max(face + best(turns - 1, face), reroll)
+
+    assert best(5, 6) == 30 and best(5, 5) > 25
+    return best(5, 4)
+
+
+@check("prob-games-019")
+def _():
+    # Play the queue forward, tracking the chance that the game is still on and the pot.
+    alive, profit = Fraction(1), []
+    for pot in range(30):
+        profit.append(alive * (Fraction(3, 10) * pot - Fraction(7, 10)))
+        alive *= Fraction(7, 10)
+    assert [p > 0 for p in profit[:4]] == [False, False, False, True]
+    best = max(profit)
+    assert profit.count(best) == 1
+    return profit.index(best) + 1
+
+
+@check("prob-symmetry-014")
+def _():
+    def match(bag) -> Fraction:
+        return prob(lambda p: p[0] == p[1], itertools.combinations(bag, 2))
+
+    large, small = match("L" * 10 + "M" * 10), match("L" * 5 + "M" * 5)
+    mystery = sum(
+        Fraction(math.comb(10, k) * math.comb(10, 10 - k), math.comb(20, 10)) * match("L" * k + "M" * (10 - k))
+        for k in range(11)
+    )
+    assert large == mystery > small
+    return "d"
+
+
+@check("prob-counting-015")
+def _():
+    ways = {a: math.comb(140, a) * math.comb(140, 510 - 3 * a) for a in range(141) if 0 <= 510 - 3 * a <= 140}
+    best = max(ways.values())
+    assert list(ways.values()).count(best) == 1
+    return next(a for a, w in ways.items() if w == best)
+
+
+@check("prob-conditional-015")
+def _():
+    # Every joint table on a grid of 0.01 with the given margins.
+    unions = []
+    for both in range(101):
+        cells = (both, 35 - both, 25 - both, 100 - 60 + both)
+        if min(cells) >= 0:
+            unions.append(100 - cells[3])
+    assert (min(unions), max(unions)) == (35, 60)
+    return "a"
+
+
+@check("prob-games-020")
+def _():
+    # Decide after every token, blanks included.
+    @lru_cache(None)
+    def value(gold: int, blank: int) -> Fraction:
+        held, left = 11 - gold, gold + blank + 1
+        go = Fraction(0)
+        if gold:
+            go += Fraction(gold, left) * value(gold - 1, blank)
+        if blank:
+            go += Fraction(blank, left) * value(gold, blank - 1)
+        return max(Fraction(held), go)
+
+    return value(11, 40)
+
+
+@check("prob-games-021")
+def _():
+    # For each amount seen, take the better of keeping and swapping.
+    seen: dict[int, list[Fraction]] = {}
+    w = Fraction(1, 120)
+    for x in range(1, 61):
+        for mine, other in ((x, 2 * x), (2 * x, x)):
+            keep_swap = seen.setdefault(mine, [Fraction(0), Fraction(0)])
+            keep_swap[0] += w * mine
+            keep_swap[1] += w * other
+    assert all((swap > keep) == (amount <= 60) for amount, (keep, swap) in seen.items())
+    assert sum(k for k, _ in seen.values()) == sum(s for _, s in seen.values()) == Fraction(183, 4)
+    return sum(max(v) for v in seen.values())
+
+
+@check("prob-counting-016")
+def _():
+    count = 0
+    for office in itertools.combinations(range(12), 7):
+        days = [d in office for d in range(12)]
+        count += all(not days[i] == days[i + 1] == days[i + 2] for i in range(10))
+    return count
+
+
+@check("prob-random-walks-010")
+def _():
+    def system(p: Fraction, bet) -> Fraction:
+        a, b = [], []
+        for n in range(1, 5):
+            row = [Fraction(int(m == n)) for m in range(1, 5)]
+            rhs = Fraction(0)
+            for chance, to in ((p, n + bet(n)), (1 - p, n - bet(n))):
+                if to == 5:
+                    rhs += chance
+                elif to:
+                    row[to - 1] -= chance
+            a.append(row)
+            b.append(rhs)
+        return solve(a, b)[2]
+
+    third = Fraction(1, 3)
+    assert system(third, lambda n: 1) == Fraction(7, 31)
+    assert system(Fraction(1, 2), lambda n: min(n, 5 - n)) == Fraction(3, 5)
+    return system(third, lambda n: min(n, 5 - n))
+
+
+@check("prob-continuous-014")
+def _():
+    # Integrate over the order's start the length of matching buyer starts (piecewise linear: midpoints are exact).
+    def meet(a: int, b: int) -> Fraction:
+        total = Fraction(0)
+        for half in range(1, 120, 2):
+            s = Fraction(half, 2)
+            total += min(s + a, 60) - max(s - b, 0)
+        return total / 3600
+
+    assert meet(15, 15) == Fraction(7, 16)
+    shuttle = sum(min(Fraction(h, 2) + 15, 30) for h in range(1, 60, 2)) / 3600
+    assert shuttle == Fraction(7, 32)
+    return meet(10, 20)
+
+
+@check("prob-expectation-013")
+def _():
+    # Scan 1 to 45, keeping how many tickets are drawn and whether the previous number was.
+    state = {(0, False): (1, 0)}
+    for _n in range(45):
+        nxt: dict = {}
+        for (k, last), (ways, pairs) in state.items():
+            for take in (False, True):
+                if k + take > 6:
+                    continue
+                w, p = nxt.get((k + take, take), (0, 0))
+                nxt[(k + take, take)] = (w + ways, p + pairs + (ways if take and last else 0))
+        state = nxt
+    ways = sum(state[(6, last)][0] for last in (False, True))
+    pairs = sum(state[(6, last)][1] for last in (False, True))
+    assert ways == math.comb(45, 6)
+    assert abs(math.comb(40, 6) / ways - 0.471) < 0.0005
+    hands = list(itertools.combinations([r for r in range(5) for _c in range(2)], 5))
+    assert Fraction(sum(5 - len(set(h)) for h in hands), len(hands)) == Fraction(10, 9)
+    return Fraction(pairs, ways)
+
+
+@check("prob-conditional-016")
+def _():
+    passes = [(a, b) for a in range(4) for b in range(4)]
+    rings = [(a, b) for a, b in passes if a == 0 or b == 0]
+    assert next(n for n in range(1, 50) if Fraction(3, 4) ** n <= Fraction(1, 20)) == 11
+    return prob(lambda o: o == (0, 0), rings)
+
+
+@check("prob-counting-017")
+def _():
+    triples = list(itertools.combinations(range(1, 16), 3))
+    good = [t for t in triples if any(3 * x == sum(t) for x in t)]
+    assert sum(t[1] for t in good) == 8 * len(good)
+    return Fraction(len(good), len(triples))
+
+
+@check("prob-first-step-012")
+def _():
+    # Unfold the distribution over the last two moves until almost nothing is left.
+    live, wins, moves = {"": Fraction(1)}, {"UDU": Fraction(0), "UUD": Fraction(0)}, Fraction(0)
+    for n in range(1, 200):
+        nxt: dict = {}
+        for s, p in live.items():
+            for c in "UD":
+                t = s + c
+                if t in wins:
+                    wins[t] += p / 2
+                    moves += n * p / 2
+                else:
+                    nxt[t[-2:]] = nxt.get(t[-2:], Fraction(0)) + p / 2
+        live = nxt
+    assert abs(float(moves) - 6) < 1e-9
+    return float(wins["UDU"])
+
+
+@check("prob-first-step-013")
+def _():
+    return prob(lambda o: sum(o) % 7 == 0, dice(5))
+
+
+@check("prob-conditional-017")
+def _():
+    hidden_clean = five_clean = top_clean = no_paint_top = 0
+    for cell in itertools.product(range(4), repeat=3):
+        faces = [x == side for x in cell for side in (0, 3)]
+        for hidden in range(6):
+            if not any(f for i, f in enumerate(faces) if i != hidden):
+                five_clean += 1
+                hidden_clean += not faces[hidden]
+            if not faces[hidden]:
+                top_clean += 1
+                no_paint_top += not any(faces)
+    assert Fraction(no_paint_top, top_clean) == Fraction(1, 6)
+    return Fraction(hidden_clean, five_clean)
+
+
+@check("prob-symmetry-015")
+def _():
+    # Only the three best players matter: put them in every triple of slots and play the matches.
+    def meeting_round(a: int, b: int) -> int:
+        r = 1
+        while a // 2**r != b // 2**r:
+            r += 1
+        return r
+
+    semi = top_two_final = total = 0
+    for first, second, third in itertools.permutations(range(16), 3):
+        total += 1
+        r = meeting_round(second, third)
+        semi += r == 3 and min(meeting_round(first, second), meeting_round(first, third)) > r
+        top_two_final += meeting_round(first, second) == 4
+    assert Fraction(top_two_final, total) == Fraction(8, 15)
+    return Fraction(semi, total)
+
+
+@check("prob-expectation-014")
+def _():
+    # Walk the tree of totals and add the actual sum at every leaf.
+    @lru_cache(None)
+    def final_sum(totals: tuple) -> Fraction:
+        if max(totals) >= 4:
+            return Fraction(sum(totals))
+        return sum(final_sum(tuple(t + (i + 1) * (i == j) for i, t in enumerate(totals))) for j in range(3)) / 3
+
+    return final_sum((0, 0, 0))
+
+
+@check("prob-random-walks-011")
+def _():
+    def play(money: int, p: Fraction) -> Fraction:
+        start = money
+
+        def go(cash: int, stake: int) -> Fraction:
+            if stake > cash:
+                return Fraction(cash - start)
+            return p * (cash + stake - start) + (1 - p) * go(cash - stake, 2 * stake)
+
+        return go(money, 1)
+
+    assert play(15, Fraction(1, 2)) == 0
+    assert abs(float(play(63, Fraction(9, 20))) + 0.77) < 0.005
+    return play(15, Fraction(9, 20))
+
+
+@check("prob-discrete-015")
+def _():
+    visit = [1.0] + [0.0] * 1999
+    for t in range(1, 2000):
+        visit[t] = sum(visit[t - k] for k in range(1, 9) if t >= k) / 8
+    last = {k: sum(visit[t] for t in range(2000 - k, 2000)) / 8 for k in range(1, 9)}
+    assert abs(sum(last.values()) - 1) < 1e-9
+    assert abs(sum(k * p for k, p in last.items()) - 17 / 3) < 1e-6
+    final = {j: sum(visit[2000 + j - k] for k in range(j + 1, 9)) / 8 for j in range(8)}
+    assert max(final, key=lambda j: final[j]) == 0 and abs(final[0] - 2 / 9) < 1e-6
+    return last[8]
+
+
+@check("prob-continuous-015")
+def _():
+    # Area of the region by exact integration in thin strips of the larger number (Richardson on midpoints).
+    def area(n: int) -> Fraction:
+        return sum(2 * Fraction(2 * i + 1, 2 * n) ** 2 / 2 for i in range(n)) / n
+
+    exact = (4 * area(200) - area(100)) / 3
+    grid = 600
+    hits = sum(2 * min(x, y) * grid < max(x, y) ** 2 for x in range(grid) for y in range(grid))
+    assert abs(hits / grid**2 - float(exact)) < 0.005
+    return exact
+
+
+@check("prob-first-step-014")
+def _():
+    # Push the distribution forward night by night, absorbing at Cole.
+    half, third, quarter = 0.5, 1 / 3, 0.25
+
+    def nights(arden: float, brook: float, cole: float) -> float:
+        total, n = 0.0, 1
+        total += cole
+        while arden + brook > 1e-16:
+            n += 1
+            cole = quarter * arden + third * brook
+            arden, brook = half * arden + third * brook, quarter * arden + third * brook
+            total += n * cole
+        return total
+
+    back = nights(half, 0.0, half)
+    share = [1.0, 0.0, 0.0]
+    for _n in range(300):
+        a, b, c = share
+        share = [a / 2 + b / 3 + c / 2, a / 4 + b / 3, a / 4 + b / 3 + c / 2]
+    assert abs(back - 17 / 6) < 1e-9 and abs(share[2] - 6 / 17) < 1e-9
+    return nights(half, quarter, quarter)
+
+
+@check("prob-first-step-015")
+def _():
+    def rolls(n: int) -> Fraction:
+        a, b = [], []
+        for r in range(1, n):
+            row = [Fraction(int(r == s)) for s in range(1, n)]
+            for f in DIE:
+                if (r + f) % n:
+                    row[(r + f) % n - 1] -= Fraction(1, 6)
+            a.append(row)
+            b.append(Fraction(1))
+        t = [Fraction(0)] + solve(a, b)
+        return 1 + sum(t[f % n] for f in DIE) / 6
+
+    assert rolls(3) == 3 and rolls(4) == 4
+    return rolls(9)
+
+
+@check("prob-random-walks-012")
+def _():
+    # Distribution over (plates visited, position in the arc, who moves), pushed move by move.
+    def yours(n: int) -> float:
+        live, got = {(1, 0, False): 1.0}, 1.0
+        while live:
+            nxt: dict = {}
+            for (k, pos, you), p in live.items():
+                for step in (-1, 1):
+                    q = pos + step
+                    if 0 <= q < k:
+                        state = (k, q, not you)
+                    else:
+                        got += p / 2 * you
+                        if k + 1 == n:
+                            continue
+                        state = (k + 1, 0 if q < 0 else k, not you)
+                    nxt[state] = nxt.get(state, 0.0) + p / 2
+            live = nxt if sum(nxt.values()) > 1e-13 else {}
+        return got
+
+    assert abs(yours(5) - (5 + 1 / 5) / 2) < 1e-9
+    return 18 * Fraction(yours(9)).limit_denominator(1000)
+
+
+@check("prob-continuous-016")
+def _():
+    # Integrate the two normal densities over discs, one coordinate numerically and the other by erf.
+    def inside(r: float, sigma: float, n: int = 400) -> float:
+        def f(angle: float) -> float:
+            x, y = r * math.sin(angle), r * math.cos(angle)
+            density = math.exp(-x * x / (2 * sigma**2)) / (sigma * math.sqrt(2 * math.pi))
+            return density * math.erf(y / (sigma * math.sqrt(2))) * y
+
+        h = math.pi / n
+        ends = f(-math.pi / 2) + f(math.pi / 2)
+        return h / 3 * (ends + sum((4 if i % 2 else 2) * f(-math.pi / 2 + i * h) for i in range(1, n)))
+
+    lo, hi = 0.1, 5.0
+    for _n in range(60):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if inside(1, mid) > 0.5 else (lo, mid)
+    one, two = inside(1, lo), inside(2, lo)
+    assert abs(inside(math.sqrt(math.log2(10)), lo) - 0.9) < 1e-9
+    return 10 * one + 4 * (two - one)
+
+
+@check("prob-random-walks-013")
+def _():
+    a, b = [], []
+    for i in range(1, 13):
+        row = [Fraction(int(i == j)) for j in range(1, 13)]
+        for taken, put in itertools.product((0, 1), repeat=2):
+            j = i - (taken == 0) + (put == 0)
+            if 0 < j < 13:
+                row[j - 1] -= Fraction(1, 4)
+        a.append(row)
+        b.append(Fraction(1))
+    return solve(a, b)[3]
+
+
+@check("prob-first-step-016")
+def _():
+    # Count sequences of each length that end with each pattern for the first time.
+    live, chance, tosses = {"": 1}, {"THT": Fraction(0), "TTH": Fraction(0)}, {"THT": Fraction(0), "TTH": Fraction(0)}
+    for n in range(1, 200):
+        nxt: dict = {}
+        for s, ways in live.items():
+            for c in "HT":
+                t = s + c
+                if t in chance:
+                    chance[t] += Fraction(ways, 2**n)
+                    tosses[t] += Fraction(n * ways, 2**n)
+                else:
+                    nxt[t[-2:]] = nxt.get(t[-2:], 0) + ways
+        live = nxt
+    assert abs(float(tosses["TTH"] / chance["TTH"]) - 19 / 3) < 1e-9
+    assert abs(float(chance["THT"]) - 1 / 3) < 1e-9
+    return float(tosses["THT"] / chance["THT"])
+
+
+@check("prob-counting-018")
+def _():
+    total = sum(max(len(r) for r in "".join(s).split("T")) for s in itertools.product("HT", repeat=6))
+    return Fraction(total, 64)
+
+
+@check("prob-symmetry-016")
+def _():
+    orders = list(itertools.combinations(range(10), 3))  # places of the blue crates
+    first = [max(set(range(10)) - set(blue)) < max(blue) for blue in orders]
+
+    @lru_cache(None)
+    def coin(red: int, blue: int) -> Fraction:
+        if not red or not blue:
+            return Fraction(int(not red))
+        return (coin(red - 1, blue) + coin(red, blue - 1)) / 2
+
+    assert coin(7, 3) == Fraction(23, 256)
+    return Fraction(sum(first), len(orders))
+
+
+@check("prob-first-step-017")
+def _():
+    # States are the current run: 1 or 2 heads, 1 to 3 tails.
+    runs = [("H", 1), ("H", 2), ("T", 1), ("T", 2), ("T", 3)]
+    a, b = [], []
+    for side, length in runs:
+        row = [Fraction(int(r == (side, length))) for r in runs]
+        rhs = Fraction(0)
+        for toss in "HT":
+            new = (toss, length + 1 if toss == side else 1)
+            if new == ("H", 3):
+                rhs += Fraction(1, 2)
+            elif new != ("T", 4):
+                row[runs.index(new)] -= Fraction(1, 2)
+        a.append(row)
+        b.append(rhs)
+    win = solve(a, b)
+    return (win[0] + win[2]) / 2
+
+
+@check("prob-counting-019")
+def _():
+    triples = list(itertools.combinations_with_replacement(DIE, 3))
+    assert sum(str(math.prod(t))[0] == "1" for t in triples) == 17 and len(triples) == 56
+    return prob(lambda o: str(math.prod(o))[0] == "1", dice(3))
+
+
+@check("prob-discrete-016")
+def _():
+    # Count colour sequences with no repeat before the end, by length.
+    fresh, even, mean_spins = 4, Fraction(0), Fraction(0)
+    for n in range(2, 400):
+        ends = Fraction(fresh, 4**n)
+        fresh *= 3
+        even += ends if n % 2 == 0 else 0
+        mean_spins += n * ends
+    assert abs(float(mean_spins) - 5) < 1e-9
+    return float(even)
+
+
+@check("prob-games-022")
+def _():
+    # Full dynamic programme on a grid of levels, filled from the rim down.
+    def cutoff(bonus: float, n: int = 20_000) -> float:
+        h, area, later = 1 / n, 0.0, 1 + bonus
+        for i in range(n - 1, -1, -1):
+            stop = i * h + bonus
+            press = area + h * later
+            if press > stop:
+                return (i + 1) * h
+            area += h * (stop + later) / 2
+            later = stop
+        return 0.0
+
+    assert abs(cutoff(0.5) - (math.sqrt(13) - 3) / 2) < 2e-4
+    return cutoff(0.0)
+
+
+@check("prob-symmetry-017")
+def _():
+    def starter_wins(rng) -> int:
+        last, n = rng.random(), 1
+        while True:
+            n += 1
+            x = rng.random()
+            if x >= last:
+                return int(n % 2 == 0)
+            last = x
+
+    return simulate(starter_wins, 300_000)
+
+
+@check("prob-continuous-017")
+def _():
+    # Iterate the integral equation on a grid, without solving it.
+    n = 1000
+    f = [1.0] * (n + 1)
+    for _n in range(80):
+        tail = [0.0] * (n + 1)
+        for i in range(1, n + 1):
+            tail[i] = tail[i - 1] + (f[n - i] + f[n - i + 1]) / (2 * n)
+        f = [1 - t / 2 for t in tail]  # a push has density 1/2
+    return f[n // 2]
+
+
+@check("prob-first-step-018")
+def _():
+    # Grow the dry chambers level by level until they die out or are far too many to die out.
+    def survives(rng) -> int:
+        dry = int(rng.random() < 0.8)
+        while 0 < dry < 25:
+            dry = sum(rng.random() < 0.8 for _ in range(2 * dry))
+        return int(dry > 0)
+
+    return simulate(survives, 40_000)
+
+
+@check("prob-games-023")
+def _():
+    # Exact winning chance of cut-off a against cut-off d, then the cut-off that is hardest to exploit.
+    def win(a, d):
+        pts = sorted({0.0, a, d, 1.0})
+        tot = 0.0
+        for lo, hi in zip(pts, pts[1:]):
+            mid = (lo + hi) / 2
+            dens = a + (1 if mid > a else 0)
+            f = lambda x: d * x + (x - d if mid > d else 0)
+            tot += dens * f(mid) * (hi - lo)
+        return tot
+
+    def argbest(f, lo, hi):
+        for _i in range(60):
+            p, q = lo + (hi - lo) / 3, hi - (hi - lo) / 3
+            if f(p) < f(q):
+                lo = p
+            else:
+                hi = q
+        return (lo + hi) / 2
+
+    assert abs(argbest(lambda a: win(a, 0.0), 0.0, 1.0) - 0.5) < 1e-5 and abs(win(0.5, 0.0) - 5 / 8) < 1e-12
+    lo, hi = 0.3, 0.9
+    for _i in range(40):
+        d = (lo + hi) / 2
+        if argbest(lambda a: win(a, d), 0.0, 1.0) > d:
+            lo = d
+        else:
+            hi = d
+    return 100 * lo
+
+
+@check("prob-continuous-018")
+def _():
+    def trial(rng):
+        # A random direction: the height is uniform on [-1, 1]. All points are on one side of some plane
+        # through the centre exactly when that holds for a plane through two of them.
+        pts = []
+        for _i in range(5):
+            z, t = 2 * rng.random() - 1, 2 * math.pi * rng.random()
+            s = math.sqrt(1 - z * z)
+            pts.append((s * math.cos(t), s * math.sin(t), z))
+        for i, j in itertools.combinations(range(5), 2):
+            a, b = pts[i], pts[j]
+            n = (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+            sides = {n[0] * p[0] + n[1] * p[1] + n[2] * p[2] > 0 for k, p in enumerate(pts) if k not in (i, j)}
+            if len(sides) == 1:
+                return True
+        return False
+
+    return simulate(trial, n=60_000)

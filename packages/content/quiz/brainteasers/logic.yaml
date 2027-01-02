@@ -437,3 +437,81 @@
     one fruit is too little information, missing that the "all labels wrong" rule does most of the
     work.
   source: { name: "Mislabelled boxes (classic; e.g. Zhou, A Practical Guide to Quantitative Finance Interviews)" }
+
+- id: bt-logic-011
+  topic: brainteasers
+  subtopic: Logic and deduction
+  type: single
+  difficulty: hard
+  tags: [voting, cyclic-preferences, agenda]
+  prompt: |
+    A club of 99 members picks one of three holiday destinations: Lakes, Mountains or Seaside. Every member ranks
+    all three with no ties. In these rankings each destination is placed **first by exactly 33 members** and
+    **second by exactly 33 members**.
+
+    The vote is a knockout. First Mountains against Seaside, then the winner against Lakes. Each time every
+    member votes for the one they rank higher, and the majority wins. What can you say about the result?
+  choices:
+    - { id: a, text: 'Lakes always wins' }
+    - { id: b, text: 'Lakes always loses' }
+    - { id: c, text: 'Any of the three can win, depending on the rankings' }
+    - { id: d, text: 'Every head-to-head vote is as close as it can be, 50 to 49, and either side can win' }
+  answer: a
+  explanation: |
+    There are six possible rankings. Equal counts in first and second place (and so in third) force them to fall
+    into two cycles, with the three rankings in a cycle equally common: L>M>S, M>S>L, S>L>M with $x$ members
+    each, and L>S>M, S>M>L, M>L>S with $y$ each. Here $3x + 3y = 99$, so $x + y = 33$ and $x \ne y$.
+
+    - If $x > y$, then L beats M, M beats S and S beats L, each by $2x + y$ votes to $x + 2y$. Mountains wins the first vote and
+      then loses to Lakes.
+    - If $y > x$, every result is reversed. Seaside wins the first vote and then loses to Lakes.
+
+    So Lakes always wins. Each destination beats one rival and loses to the other, and the first round removes
+    exactly the one that would have beaten Lakes.
+
+    The equal counts make the vote look fair, which suggests that anyone can win. The counts are symmetric, but the
+    order of the votes is not: whoever sits out the first round wins.
+  companies:
+    - { company: sig, round: interview }
+  source: { name: "Reported by candidates in SIG interviews (is a knockout vote between three candidates fair); prachub.com" }
+
+- id: bt-logic-012
+  topic: brainteasers
+  subtopic: Logic and deduction
+  type: numeric
+  difficulty: medium
+  tags: [truth-and-lies, case-analysis, integers]
+  prompt: |
+    Amal, Bea and Coen have each won a different number of chess trophies, and each has won at least one. All three
+    know all the numbers. When one of them speaks to another, the statement is **true if the listener has more**
+    trophies than the speaker and **false if the listener has fewer**. You overhear:
+
+    - Bea, to Amal: "I have exactly 3 more trophies than you."
+    - Amal, to Bea: "I have exactly 7 more trophies than Coen."
+    - Coen, to Bea: "You have exactly 9 trophies."
+
+    How many trophies does Amal have?
+  answer: 8
+  unit: trophies
+  hints:
+    - Can Bea's statement be true, given who she is speaking to?
+    - Once you know who has more, Amal or Bea, you know whether Amal's statement is true.
+  followUps:
+    - Which of the three statements would you have to change for the puzzle to have more than one solution?
+    - Write a statement that Bea could never make to Amal under this rule, whatever the numbers.
+  explanation: |
+    Start with Bea's statement. If it were true, Bea would have more than Amal; but true statements are only made to
+    someone who has more than the speaker. So it is false, and a false statement goes to someone with fewer:
+    **Bea has more than Amal**, by some number other than 3.
+
+    Amal is therefore speaking to someone with more, so Amal's statement is true: Amal has 7 more than Coen. That gives the
+    order Bea, Amal, Coen. Coen also speaks to someone with more, so Coen's statement is true and Bea has 9.
+
+    Amal has fewer than 9 and exactly 7 more than Coen, who has at least 1. So Coen has 1 and **Amal has 8**. Bea's
+    lie checks: 9 is 1 more than 8, not 3 more.
+
+    The common slip is to read "false" as "the opposite is true" and conclude that Bea has fewer than Amal. The lie is
+    only about the exact figure of 3.
+  companies:
+    - { company: sig, round: oa }
+  source: { name: "Reported by candidates in SIG interviews (statements that are true or false depending on the listener); prachub.com, lodely.com, quantblueprint.com" }

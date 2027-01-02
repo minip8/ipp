@@ -433,3 +433,42 @@
     the decision that it lets you change. Another mistake is to count the value of only one side: you can
     sell on a low card as well as buy on a high one.
   source: { name: "Reported by candidates in Optiver interviews (trading a nine-card total against computer players, and what a look at one more card is worth); quanttracks.com, prachub.com" }
+
+- id: bmm-games-012
+  topic: betting-market-making
+  subtopic: Trading games
+  type: numeric
+  difficulty: medium
+  tags: [dice, game-theory, expected-value]
+  companies:
+    - { company: jane-street, round: interview }
+  prompt: |
+    You and a rival each name a different whole number from 1 to 12. You name yours first and the rival hears
+    it. Then a fair **twelve-sided** die is rolled, and whoever is closer to the roll is paid **the number
+    rolled**, in dollars. If you are equally close, the payment is split equally.
+
+    The rival will choose the number that maximises their own expected payment. Which number should you name?
+  answer: 9
+  hints:
+    - Once you have named a number, which two replies should the rival consider?
+    - A rival just above you wins every roll above your number. What is that worth?
+    - Compare the sum of the faces up to $a$ with the sum of the faces above $a$.
+  followUps:
+    - Would you rather go first or second? (First, \$3.50 against \$3.00 on average.)
+    - What changes if the winner is paid a fixed \$10 instead? (The centre matters again, so name 6 or 7, and the two players are level.)
+    - On a 20-sided die with the same rules, is it better to go first or second?
+  explanation: |
+    The rival's best reply sits right next to you, on one side or the other. If you name $a$, a rival on
+    $a + 1$ collects every face above $a$, and a rival on $a - 1$ collects every face below $a$.
+
+    The faces add up to 78, so you want both sides to be worth as little as possible to the rival:
+
+    - Name 9: the rival gets $1 + \cdots + 8 = 36$ below or $10 + 11 + 12 = 33$ above. They take 36, and you keep 42.
+    - Name 8: the rival takes $9 + 10 + 11 + 12 = 42$, and you keep 36.
+    - Name 10: the rival takes $1 + \cdots + 9 = 45$, and you keep 33.
+
+    So name 9, worth $\frac{42}{12} = 3.5$ dollars to you.
+
+    The usual answer is 6 or 7, the middle of the die. That maximises the chance of winning, but the high rolls
+    pay more, so the balance point is where the *money* splits in half, not the probability.
+  source: { name: "Reported by candidates in Jane Street interviews (closest guess is paid the roll); quantblueprint.com" }

@@ -492,3 +492,55 @@
 
     Hedging with futures removes the market move only. The width of the quote is the price for the rest.
   source: { name: "Reported by candidates in Old Mission interviews (pricing, hedging and quoting an ETF while its underlying market is closed); intervyo.co.uk, tradermath.org" }
+
+- id: bmm-quoting-013
+  topic: betting-market-making
+  subtopic: Making a two-sided market
+  type: short
+  difficulty: medium
+  tags: [fermi, quoting, updating]
+  prompt: |
+    Estimate the number of dentists working in the Netherlands, a country of about 18 million people, and check the estimate by a
+    second route. Then make me a two-sided market on the number, for a contract that pays \$1 per thousand dentists. I may know more than
+    you do.
+
+    I buy at your offer. What is your next market, and why?
+  reference: |
+    **First route, demand.** Say three quarters of 18 million people see a dentist, about twice a year: 27 million visits. A dentist sees perhaps 12 patients a
+    day on 200 days: 2,400 visits a year. That gives $27{,}000{,}000 / 2{,}400 \approx 11{,}000$.
+
+    **Second route, patients per dentist.** A practice with one full-time dentist might look after 2,000 people. That gives
+    9,000 if all work full time, and more with part-timers, say 9,000 to 12,000.
+
+    The two agree within their errors. My central value is about 10,500, and my 80% range is 7,500 to 14,000.
+
+    **Market.** The contract is worth about \$10.50 to me. I quote **\$9.00 bid, \$12.00 offered**. The width reflects my uncertainty of about \$2.50 either way, and
+    the chance that you know the number.
+
+    **After you buy at 12.** I am short one contract, and your purchase says that you probably value it above 12. I raise my central value, to
+    about 11.75, and quote **\$10.25 bid, \$13.25 offered**. My old offer is no longer on show. If you buy again I move up again by a similar or larger step, because a second purchase at a higher price
+    is stronger evidence. If you now sell at 10.25, I have made \$1.75 on the round trip and I move my centre back down.
+  keyPoints:
+    - Breaks the number into factors with stated values and reaches roughly 5,000 to 20,000
+    - Checks it by a second route that does not reuse the same assumptions
+    - Quotes a bid below and an offer above the central value, with a width that fits the stated uncertainty
+    - Moves both the bid and the offer up after being lifted, because the buyer may know more
+    - Keeps making a two-sided market and says how the size of the move depends on how informed the buyer seems
+  hints:
+    - How many visits does the population make in a year, and how many can one dentist handle?
+    - How sure are you? Let that decide how far apart your prices are.
+    - What does my decision to buy at your offer say about what I think the number is?
+  followUps:
+    - I now ask for a market in 100 contracts. What do you change?
+    - I tell you that I work for a dental supplier. How does your market change before I trade?
+    - You may ask me one yes/no question before you quote. Which one?
+  explanation: |
+    The estimate sets the middle of the market, the uncertainty sets the width, and the trade is information. All three must fit together: someone who says
+    "7,500 to 14,000" and then quotes 10.4 at 10.6 does not believe their own range.
+
+    The common mistakes come after the trade. Leaving the market where it was lets an informed buyer take the same price again. Moving only the
+    offer leaves a low bid that no longer matches what you believe. Widening a long way in both directions avoids the
+    risk but stops being a market. The exact number matters little, as long as each step and each move has a reason.
+  companies:
+    - { company: jane-street, round: interview }
+  source: { name: "Reported by candidates in Jane Street interviews (estimate an unfamiliar quantity, then trade on it); prachub.com, quantblueprint.com" }

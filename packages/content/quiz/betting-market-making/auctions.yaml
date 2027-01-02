@@ -80,6 +80,8 @@
   type: numeric
   difficulty: medium
   tags: [first-price-auction, bidding, optimisation]
+  companies:
+    - { company: point72, round: interview }
   prompt: |
     An item is worth \$80 to you. In a sealed-bid auction against a single rival, the highest bid wins
     and pays its own bid. You know the rival's bid is uniformly distributed between \$0 and \$100,
@@ -103,7 +105,7 @@
 
     The common wrong answer is 80, bidding your value, which guarantees zero profit in a first-price
     auction (bidding your value is right in a second-price auction, where you do not pay your own bid).
-  source: { name: "First-price auction best response (standard auction theory)" }
+  source: { name: "First-price auction best response (standard auction theory); also reported by candidates in Point72 interviews (first-price bid against a uniform rival); prachub.com" }
 
 - id: bmm-auctions-004
   topic: betting-market-making
@@ -111,6 +113,8 @@
   type: single
   difficulty: easy
   tags: [second-price-auction, vickrey, dominant-strategy]
+  companies:
+    - { company: point72, round: interview }
   prompt: |
     In a sealed-bid **second-price** auction, the highest bidder wins but pays the second-highest bid.
     An item is worth exactly \$100 to you; the other bidders have their own private values, which you
@@ -132,7 +136,7 @@
     over to a second-price auction is the usual mistake. With a common value (the item is worth the same
     unknown amount to everyone), you would still shade for the winner's curse, but that is a different
     question.
-  source: { name: "Vickrey (1961), Counterspeculation, auctions, and competitive sealed tenders" }
+  source: { name: "Vickrey (1961), Counterspeculation, auctions, and competitive sealed tenders; also reported by candidates in Point72 interviews (best bid in a second-price auction); prachub.com" }
 
 - id: bmm-auctions-005
   topic: betting-market-making

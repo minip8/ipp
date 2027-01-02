@@ -585,3 +585,60 @@
       first decimal place.
     - **d**: the factor $n/(n - 1)$ changes the result by 0.01%, which is not the problem here.
   source: { name: "Reported by candidates in Radix interviews (variance of large numbers in floating point); quantvault.org" }
+
+- id: stat-estimation-017
+  topic: statistics
+  subtopic: Estimators and maximum likelihood
+  type: short
+  difficulty: medium
+  tags: [capture-recapture, sampling, standard-error, combining-estimates]
+  prompt: |
+    Wild goats live on a small island, and nobody knows how many. You cannot see them all at once. Describe at least two
+    different ways to estimate the number, and say what the main error of each is. Then use these figures:
+
+    - 50 goats are caught, marked and released. A week later 60 goats are caught, and 10 of them carry a mark.
+    - In a separate survey, 20 map squares are picked at random from the 400 that cover the island, and 18 goats are counted in them.
+
+    What does each method give, roughly how uncertain is each, and how would you combine them?
+  reference: |
+    **Mark and recapture.** The marked share of the second catch estimates the marked share of all goats:
+    $10/60 \approx 50/N$, so $\hat N = 300$. The error comes mostly from the small count of 10 marked goats. Its relative
+    size is a little under $1/\sqrt{10} \approx 32\%$, and the usual formula gives a standard error of about 77. It assumes that marked goats mix
+    back in, are as easy to catch as others, keep their marks, and that few goats are born or die in between. If caught goats
+    become shy, too few marks turn up and the estimate is **too high**.
+
+    **Counting squares.** 20 of 400 squares is 5% of the area, so $\hat N = 18/0.05 = 360$. With a Poisson count the relative
+    error is $1/\sqrt{18} \approx 24\%$, about 85 goats. Goats move in herds, so the counts vary more than Poisson and the real error is
+    larger. Goats that are hidden or counted twice add a bias.
+
+    **Other routes:** droppings or grazing per area divided by the amount per goat, or aerial photographs.
+
+    **Combining.** The two have different sources of error, so a weighted average is better than either. With weights
+    proportional to $1/\text{variance}$ it is about 327, with a standard error near 57. I would give the squares less weight
+    than that, because of herding. If the two had been far apart compared with their errors, I would look for a broken
+    assumption and not average them.
+  keyPoints:
+    - Mark and recapture gives 50 times 60 over 10, which is 300
+    - Scaling the sampled squares gives 18 over 5%, which is 360
+    - Gives a rough error for each from the small counts (about 77 and about 85, or 25 to 30% of each)
+    - Names an assumption that can bias each method, such as trap-shy animals or herding
+    - Combines them with weights set by the inverse of the variance, and treats a large disagreement as a sign of a broken assumption
+  hints:
+    - What share of the whole population was marked after the first catch?
+    - In each method, which small count does the estimate rest on?
+    - How do you average two estimates when one is more precise than the other?
+  followUps:
+    - Which of the two would you trust more, and what would change your mind?
+    - You can afford one more day of work. Where does it reduce the error most?
+    - In the second catch no goat carries a mark. What can you say about the number?
+  explanation: |
+    Each method turns a count into a total through a known fraction: the marked share, or the share of the area. The
+    precision is set by the small count that results (10 marks, 18 goats) and not by the number of animals handled, so a relative error of
+    $1/\sqrt{\text{count}}$ is a good first guess.
+
+    Weak answers give 300 and 360 with no error, or treat the sampling error as the whole error. Bias does not shrink with more data: trap-shy
+    goats push the first estimate up however many are caught. A good answer uses two methods because their biases are unrelated, so that
+    agreement between them means something.
+  companies:
+    - { company: worldquant, round: interview }
+  source: { name: "Reported by candidates in WorldQuant interviews (estimate the number of animals in several ways); tradermath.org" }

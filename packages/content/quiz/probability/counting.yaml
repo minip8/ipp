@@ -476,3 +476,198 @@
     The common wrong answer is $3^5 = 243$: it cuts the board into five $3 \times 2$ pieces and misses every
     covering in which a domino crosses one of those cuts.
   source: { name: "Reported by candidates in G-Research online assessments (domino tilings of thin boards); G-Research sample paper" }
+
+- id: prob-counting-015
+  topic: probability
+  subtopic: Counting and combinatorics
+  type: numeric
+  difficulty: hard
+  tags: [binomial, conditional-probability, large-deviations]
+  companies:
+    - { company: jane-street, round: interview }
+  prompt: |
+    You toss 140 gold coins and 140 silver coins, all fair. Each gold head scores **3** points and each silver
+    head scores **1** point; tails score nothing. You are told that the total is exactly **510** points.
+
+    What is the most likely number of **gold** heads? Give the exact whole number.
+  answer: 135
+  unit: gold heads
+  hints:
+    - With $a$ gold heads there must be $510 - 3a$ silver heads. How many ways are there to get that?
+    - At the peak, adding one gold head and removing three silver heads barely changes the count. Write that as a ratio.
+    - Let $x$ and $y$ be the fractions of heads among gold and silver. The ratio links the odds $\frac{x}{1-x}$ and $\frac{y}{1-y}$.
+  followUps:
+    - A normal approximation gives about 139 gold and 93 silver heads. Why is it off here, and when would it be good?
+    - What would the relation between the odds be if gold heads scored 2 points? (Gold odds equal silver odds squared.)
+  explanation: |
+    All outcomes are equally likely, so maximise $\binom{140}{a}\binom{140}{b}$ with $3a + b = 510$.
+
+    Raising $a$ by 1 lowers $b$ by 3. With $x = a/140$ and $y = b/140$, this multiplies the count by about
+
+    $$\frac{1-x}{x} \cdot \left(\frac{y}{1-y}\right)^3,$$
+
+    which is 1 at the peak. So the odds of gold are the cube of the odds of silver, subject to
+    $3x + y = \frac{510}{140} = \frac{51}{14}$. Try silver odds 3: $y = \tfrac34$, gold odds 27, $x = \tfrac{27}{28}$,
+    and $3x + y = \tfrac{81}{28} + \tfrac{21}{28} = \tfrac{51}{14}$. It fits, so $a = 135$ and $b = 105$.
+
+    The exact ratios confirm it: going from 134 to 135 multiplies the count by about 1.39, and from 135 to 136
+    by about 0.82.
+
+    The usual answer, 139, treats the heads as jointly normal and shares the 230 surplus points by variance
+    (9 to 1). That works near the mean of 280 points, not this far out, where gold is running out of coins.
+  source: { name: "Reported by candidates in Jane Street interviews (most likely split of a total between two kinds of score); prachub.com, quantblueprint.com" }
+
+- id: prob-counting-016
+  topic: probability
+  subtopic: Counting and combinatorics
+  type: numeric
+  difficulty: medium
+  tags: [lattice-paths, dynamic-programming, compositions]
+  companies:
+    - { company: sig, round: oa }
+  prompt: |
+    Over the next 12 working days you will spend exactly 7 days in the office and 5 at home. You never want three
+    or more days **in a row** in the same place. How many such schedules are there?
+  answer: 114
+  unit: schedules
+  hints:
+    - Think of the schedule as alternating blocks. How long can a block be?
+    - In how many ways can 7 office days be cut into $k$ ordered blocks of 1 or 2 days?
+    - The number of home blocks must be within 1 of the number of office blocks.
+  followUps:
+    - How would you write a program for this with any numbers of days and any limit on the run length? What does it need to remember?
+    - With 5 home days, what is the largest number of office days that is still possible? (12, as 6 blocks of 2.)
+  explanation: |
+    Split the schedule into alternating blocks of length 1 or 2. Cutting $n$ days into $k$ such blocks means
+    choosing which $n - k$ of them are doubles: $\binom{k}{n-k}$ ways.
+
+    | blocks $k$ | 3 | 4 | 5 | 6 | 7 |
+    |---|---|---|---|---|---|
+    | office, 7 days: $o_k$ | 0 | 4 | 10 | 6 | 1 |
+    | home, 5 days: $h_k$ | 3 | 4 | 1 | 0 | 0 |
+
+    Blocks alternate, so the counts are equal (either place may start) or differ by one (the place with more
+    blocks starts and ends):
+
+    - equal: $2(4 \cdot 4 + 10 \cdot 1) = 52$;
+    - one more office block: $o_4 h_3 + o_5 h_4 + o_6 h_5 = 12 + 40 + 6 = 58$;
+    - one more home block: $o_4 h_5 = 4$.
+
+    The total is $52 + 58 + 4 = 114$.
+
+    The usual slips are to forget the factor 2 when the block counts are equal, giving 88, or to leave out the
+    schedules that start and end at home, giving 110.
+  source: { name: "Reported by candidates in SIG online assessments (lattice paths with no three equal steps in a row); prachub.com, saykind.github.io, quantblueprint.com" }
+
+- id: prob-counting-017
+  topic: probability
+  subtopic: Counting and combinatorics
+  type: numeric
+  difficulty: easy
+  tags: [parity, combinations, arithmetic-progression]
+  companies:
+    - { company: sig, round: interview }
+  prompt: |
+    Three different balls are drawn at random from a bag of balls numbered 1 to 15. What is the probability that
+    one of the three numbers is exactly the average of the other two?
+  answer: 7/65
+  answerText: |-
+    $7/65 \approx 0.108$
+  hints:
+    - Which of the three numbers must be the average?
+    - Once you know the smallest and the largest, how much choice is left?
+    - When is the midpoint of two whole numbers a whole number?
+  followUps:
+    - Find a formula for balls numbered 1 to $n$. What does it look like for large $n$? (About $\tfrac{3}{2n}$.)
+    - Given that one number is the average of the others, what is the expected value of that average? (8, by symmetry.)
+  explanation: |
+    The average must be the middle number, so the three numbers are evenly spaced. The smallest and the largest then
+    fix the middle one, which is a whole number exactly when the two ends are both odd or both even.
+
+    From 1 to 15 there are 8 odd and 7 even numbers, so the number of good triples is
+
+    $$\binom82 + \binom72 = 28 + 21 = 49.$$
+
+    There are $\binom{15}{3} = 455$ triples in all, and $\tfrac{49}{455} = \tfrac{7}{65}$.
+
+    A common slip is to take half of all $\binom{15}{2} = 105$ pairs as having equal parity; that gives $52.5$, not
+    a whole number, because odd and even numbers are not equally many here. Another is to multiply by 3 for "any of the three
+    could be the average", which counts every triple three times: only the middle one can be.
+  source: { name: "Reported by candidates in SIG interviews (one number is the average of the others); prachub.com, quantblueprint.com" }
+
+- id: prob-counting-018
+  topic: probability
+  subtopic: Counting and combinatorics
+  type: numeric
+  difficulty: medium
+  tags: [coins, runs, recurrence]
+  companies:
+    - { company: five-rings, round: oa }
+  prompt: |
+    A fair coin is tossed 6 times. What is the expected length of the **longest run of heads**? (If there are no heads, the
+    length is 0.)
+  answer: 69/32
+  answerText: |-
+    $69/32 \approx 2.16$
+  hints:
+    - The expected value is the sum over $k \ge 1$ of the chance that the longest run is at least $k$.
+    - Count the sequences whose longest run of heads is at most $k$. How can such a sequence end?
+    - For at most 1 you get Fibonacci numbers. What replaces them for at most 2?
+  followUps:
+    - Estimate the answer for 1,000 tosses. (About 9 to 10; the length grows like $\log_2 n$.)
+    - How would you compute it exactly for 1,000 tosses in a program?
+  explanation: |
+    Let $c_k$ be the number of the 64 sequences with no run of heads longer than $k$. Such a sequence ends in a
+    tail followed by $0, 1, \dots, k$ heads, so each count for length $n$ is the sum of the previous $k + 1$ counts
+    (and all $2^n$ sequences qualify while $n \le k$):
+
+    | $k$ | 0 | 1 | 2 | 3 | 4 | 5 |
+    |---|---|---|---|---|---|---|
+    | $c_k$ | 1 | 21 | 44 | 56 | 61 | 63 |
+
+    For $k = 2$ the counts for lengths 0 to 6 are 1, 2, 4, 7, 13, 24, 44.
+
+    The longest run exceeds $k$ in $64 - c_k$ sequences, so
+
+    $$E = \frac{63 + 43 + 20 + 8 + 3 + 1}{64} = \frac{138}{64} = \frac{69}{32}.$$
+
+    The tempting answer 3 is the expected number of heads in total, which are rarely all together. Another slip is to
+    add up the chances of a run of length $k$ at each possible place: those events overlap, so the sum is too large.
+  source: { name: "Reported by candidates in Five Rings online assessments (longest run of heads in a fixed number of flips); prachub.com" }
+
+- id: prob-counting-019
+  topic: probability
+  subtopic: Counting and combinatorics
+  type: numeric
+  difficulty: medium
+  tags: [dice, enumeration, leading-digit]
+  companies:
+    - { company: maven, round: oa }
+  prompt: |
+    Three fair six-sided dice are rolled and the three numbers are multiplied. What is the probability that the first
+    (leftmost) digit of the product is a **1**?
+  answer: 65/216
+  answerText: |-
+    $65/216 \approx 0.301$
+  hints:
+    - Which products between 10 and 19, and between 100 and 199, can three dice make?
+    - For each product list the unordered triples first, then count the orders (1, 3 or 6).
+  followUps:
+    - Without counting, would you guess that a first digit of 1 is more or less likely than a first digit of 9? Why?
+    - In many real data sets the first digit is 1 about 30% of the time. Why does multiplying random factors lead there?
+  explanation: |
+    List the possible products and count ordered rolls.
+
+    - **1:** 111, one roll.
+    - **10 to 19:** 10 (6 rolls), 12 (126, 134 and 223, so $6 + 6 + 3 = 15$), 15 (6), 16 (144 and 224, so 6), 18 (136
+      and 233, so 9). Together 42.
+    - **100 to 199:** 100 (3), 108 (3), 120 (6), 125 (1), 144 (3), 150 (3), 180 (3). Together 22.
+
+    The total is $1 + 42 + 22 = 65$ out of $6^3 = 216$.
+
+    Answering $\tfrac19$ assumes that the nine first digits are equally likely. Products spread over several sizes, and small
+    first digits cover a larger share of each size, which is why the result is so near $\log_{10} 2 \approx 0.301$.
+
+    The other common error is to count unordered triples, 17 out of 56: a triple such as 126 can be rolled in six ways and
+    111 in only one.
+  source: { name: "Reported by candidates in Maven online assessments (first digit of a product of dice); prachub.com" }

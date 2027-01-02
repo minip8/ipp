@@ -335,3 +335,57 @@
     makes a true 100% interval infinitely wide for a normal belief. A sensible reply to that request uses
     hard limits instead: not below zero, and not above what the hours in your rowing years allow.
   source: { name: "Reported by candidates in Da Vinci interviews (a market on something from your CV with intervals at three confidence levels); tradermath.org" }
+
+- id: bmm-calibration-010
+  topic: betting-market-making
+  subtopic: Confidence intervals and calibration
+  type: short
+  difficulty: hard
+  tags: [estimation, confidence-interval, hazard-rate]
+  prompt: |
+    Let $x$ be the smallest positive whole number for which the digits of $x^x$ contain **7531** as four digits in a row. You have pen and
+    paper but no computer.
+
+    Name a range of the form $[n, 2n]$ that you think is most likely to contain $x$, and say how confident you are. Then say which odds you would
+    want before betting on it.
+  reference: |
+    Treat the digits as random. A given position shows 7531 with chance $10^{-4}$, so the first hit should come when about
+    $10^4$ digits have been seen in total.
+
+    **Digits seen.** $x^x$ has about $x \log_{10} x$ digits: 85 for $x = 50$ and 200 for $x = 100$. The running total up to $x$ is
+    close to $\tfrac{x^2}{2}(\log_{10} x - 0.2)$: about 1,900 at 50, 5,500 at 80, 9,000 at 100, 22,000 at 150 and 42,000 at 200.
+
+    **Chance of no hit up to $x$.** This is about $e^{-\text{total}/10000}$: 83% at 50, 58% at 80, 41% at 100, 11% at 150 and 1.5% at 200.
+    The median is near 90.
+
+    **Range.** For $[70, 140]$ the chance is about $e^{-0.40} - e^{-1.9} \approx 0.67 - 0.15 = 0.52$. Moving $n$ to 60 or 80 changes it by only
+    one to three points, while $[100, 200]$ has about 40%. So I would name **about [70, 140], with a little over 50% confidence**.
+
+    **Betting.** At 52% I am indifferent near even money. My model is rough, so I would want a margin, say 1.2 to 1 in my favour, and would bet small. I
+    would not accept a bet at 9 to 1 on: a factor of 2 is not a 90% interval here. That one runs from about 30 to 170.
+
+    (The actual value is 113.)
+  keyPoints:
+    - Each digit position matches with chance about 1 in 10,000, so about 10,000 digits are needed in total
+    - x^x has about x log10 x digits, and these are added up over all numbers up to x
+    - Places the typical value near 100, roughly between 60 and 150
+    - Names a range close to [70, 140] and gives a confidence of around 50%, not 90%
+    - Turns the confidence into odds, with a margin for an uncertain model
+  hints:
+    - How many digits does $x^x$ have? Try $x = 100$.
+    - How many random digits do you expect to read before a given block of four appears?
+    - Add up the digits of all the numbers $x^x$ up to a given $x$, and ask how likely it is that nothing has appeared yet.
+  followUps:
+    - I offer you even money on your range, and you may choose the side. What do you do, and does my offer tell you anything?
+    - How would the range move for a block of five digits? (About three times as far, since ten times as many digits are needed and the total grows a little faster than $x^2$.)
+    - Why are the last digits of $x^x$ not really random, and does it matter here?
+  explanation: |
+    The question tests two things: a model that gives the scale, and an honest statement of how wide the uncertainty is. The first hit of a rare pattern
+    has a hazard rate, here the number of digits in $x^x$ divided by 10,000, which keeps growing. That gives a spread of a factor of
+    5 or 6 between the 5% and 95% points, so no range $[n, 2n]$ can hold much more than half of the probability.
+
+    The common error is to find "about 100" and then claim 80 or 90% for $[70, 140]$. Another is to use the digits of $x^x$ alone and ask when it
+    reaches 10,000, near $x = 3{,}000$, which forgets that all the smaller numbers have had their chance too.
+  companies:
+    - { company: jane-street, round: interview }
+  source: { name: "Reported by candidates in Jane Street interviews (first power to contain a given block of digits, with a range to bet on); quantblueprint.com" }

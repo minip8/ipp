@@ -495,3 +495,77 @@
     If no coin is fair and no $p_i$ is 0 or 1, every factor is smaller than 1 in size, so the
     probability approaches $\tfrac12$ as you add coins with similar biases, but never reaches it.
   source: { name: "Reported by candidates in Millennium interviews (parity of the number of heads with biased coins); glassdoor.com" }
+
+- id: prob-discrete-015
+  topic: probability
+  subtopic: Discrete distributions
+  type: numeric
+  difficulty: hard
+  tags: [renewal, size-bias, dice]
+  companies:
+    - { company: optiver, round: interview }
+  prompt: |
+    You roll a fair **eight-sided** die (1 to 8) again and again and add up the results, until the total is at least
+    2,000. What is the probability that the **last** roll is an 8? Give a fraction, or a decimal to three places.
+  answer: 2/9
+  tolerance: { abs: 0.001 }
+  answerText: |-
+    $2/9 \approx 0.222$
+  hints:
+    - Is a large roll or a small roll more likely to be the one that jumps over the line?
+    - Far from the start, how likely is the running total to land on any given number?
+    - From how many different totals just below 2,000 does a roll of $k$ finish the game?
+  followUps:
+    - Which final total is the most likely, and how likely is it? (Exactly 2,000, also with probability about $\tfrac29$.)
+    - What is the expected value of the last roll? (About $\tfrac{17}{3}$, well above the average roll of 4.5.)
+  explanation: |
+    After many rolls the running total visits any given number with the same probability, $c = \tfrac{1}{4.5}$, because the
+    total advances by 4.5 per roll on average.
+
+    The last roll is $k$ when the total was $2000 - k, \dots, 1999$ and then a $k$ came up. That is $k$ possible
+    starting totals, so
+
+    $$P(\text{last roll} = k) \approx k \cdot c \cdot \tfrac18 = \frac{k}{36}.$$
+
+    These add up to 1, as they should, and for $k = 8$ the chance is $\tfrac{8}{36} = \tfrac29$.
+
+    The usual wrong answer is $\tfrac18$, from "every roll is fair". Every roll is, but the last one is not a typical
+    roll: it is chosen because it crossed the line, and an 8 covers eight times as many crossing places as a 1.
+    The same effect makes a bus passenger who turns up at a random time land in a longer gap than average.
+  source: { name: "Reported by candidates in Optiver interviews (the die roll that crosses a large total); glassdoor.co.uk, quantblueprint.com" }
+
+- id: prob-discrete-016
+  topic: probability
+  subtopic: Discrete distributions
+  type: numeric
+  difficulty: easy
+  tags: [geometric-distribution, parity, series]
+  companies:
+    - { company: maven, round: oa }
+  prompt: |
+    A fair spinner has four equal sectors, each of a different colour. You spin it until the same colour comes up **twice in a row**. What is
+    the probability that the total number of spins is **even**?
+  answer: 4/7
+  answerText: |-
+    $4/7 \approx 0.571$
+  hints:
+    - After the first spin, how likely is each further spin to end the game?
+    - Let $p$ be the probability that the game ends after an odd number of further spins.
+  followUps:
+    - What is the expected number of spins? (5.)
+    - What is the answer for a fair coin, and what does it tend to with more and more colours? ($\tfrac23$, and then $\tfrac12$.)
+  explanation: |
+    The first spin can never end the game. Each later spin matches the one before it with probability $\tfrac14$,
+    independently of everything earlier. So the number of *further* spins is geometric, and the total is even
+    exactly when that number is odd.
+
+    Let $p$ be the chance that it is odd. Either the next spin ends the game, or it does not and the remaining
+    number must be even:
+
+    $$p = \tfrac14 + \tfrac34(1 - p) \quad\Longrightarrow\quad \tfrac74 p = 1 \quad\Longrightarrow\quad p = \tfrac47.$$
+
+    The series gives the same: $\tfrac14\left(1 + \tfrac{9}{16} + \left(\tfrac{9}{16}\right)^2 + \cdots\right) = \tfrac{1/4}{7/16}$.
+
+    The usual wrong answers are $\tfrac12$, which overlooks that an even total gets the first chance to happen (at spin 2), and
+    $\tfrac37$, which comes from forgetting the first spin and asking for an even number of further spins.
+  source: { name: "Reported by candidates in Maven online assessments (even number of flips until two agree); prachub.com" }

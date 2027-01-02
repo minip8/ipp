@@ -460,3 +460,82 @@
     The common wrong answers are 200, which forgets odd squares such as $9^9 = (3^9)^2$, and $220$, which adds all
     20 squares up to 400 and counts the even ones twice.
   source: { name: "Reported by candidates in WorldQuant online assessments (when n to the n is a perfect square); TraderMath" }
+
+- id: bt-numbers-015
+  topic: brainteasers
+  subtopic: Number puzzles and quick insight
+  type: numeric
+  difficulty: medium
+  tags: [divisors, perfect-squares, toggling]
+  prompt: |
+    A garden has 200 lanterns numbered 1 to 200, all off. On night $d$, for $d = 1, 2, \ldots, 200$, the gardener presses the
+    switch of every lantern whose number is a multiple of $d$, which turns it on if it was off and off if it was on.
+
+    Right after night 100 there is a fault: every lantern that is **on** at that moment stays on for good, whatever is done to
+    its switch. Lanterns that are off still work normally. How many lanterns are on after night 200?
+  answer: 110
+  unit: lanterns
+  hints:
+    - After night 100, how many times has lantern $n$ been switched? Treat $n \le 100$ and $n > 100$ separately.
+    - For $n > 100$, which divisors of $n$ have not been used yet?
+    - Which numbers have an odd number of divisors?
+  followUps:
+    - How many would be on without the fault? (14, the perfect squares up to 200.)
+    - The fault happens after night 50 instead. Which lanterns become hard to count, and why?
+    - Give the answer for $2m$ lanterns with a fault after night $m$. ($m + \lfloor\sqrt m\rfloor$.)
+  explanation: |
+    Lantern $n$ is switched once for each divisor of $n$, and the number of divisors is odd exactly when $n$ is a perfect square.
+
+    - **$n \le 100$:** all divisors have been used by night 100. The 10 squares are on and get stuck on. The other 90 are
+      off and are never touched again.
+    - **$n > 100$:** every divisor except $n$ itself is at most $n/2 \le 100$, so exactly one switch is still to come. A
+      non-square has an even number of divisors, so after night 100 it has been switched an odd number of times: it is on
+      and stuck. A square (121, 144, 169, 196) is off after night 100, and its last switch on night $n$ turns it on.
+
+    So all 100 lanterns above 100 end up on, and the total is $100 + 10 = 110$.
+
+    The usual answer is 14, the number of squares, which ignores the fault. Another is $10 + 96 = 106$, which counts only the
+    lanterns stuck at night 100 and forgets the four squares that are switched on later.
+  companies:
+    - { company: imc, round: oa }
+  source: { name: "Reported by candidates in IMC online assessments (toggling by multiples, with a lock part-way); fastprep.io" }
+
+- id: bt-numbers-016
+  topic: brainteasers
+  subtopic: Number puzzles and quick insight
+  type: numeric
+  difficulty: easy
+  tags: [magic-triangle, double-counting, arrangement]
+  prompt: |
+    Nine circles are arranged in a triangle: one at each corner and two more along each side, so that every side has four
+    circles, corners included. You put each of the numbers 1 to 9 in one circle so that all three sides have the same total.
+
+    What is the **largest** total that is possible?
+  answer: 23
+  hints:
+    - Add up the three sides. Which numbers are counted twice?
+    - How large can the sum of the three corners be?
+    - Check that the largest value can really be reached by filling in the sides.
+  followUps:
+    - What is the smallest possible total, and how do you fill the triangle? (17, with 1, 2, 3 at the corners. Between 1 and 2 put 5 and 9, between 2 and 3 put 4 and 8, between 1 and 3 put 6 and 7.)
+    - How can you turn any solution with total $s$ into one with total $40 - s$? (Replace every number $n$ by $10 - n$.)
+  explanation: |
+    Add the three sides. Every number is counted once and each corner once more, so for a common total $s$
+
+    $$3s = 45 + (\text{sum of the corners}).$$
+
+    The corners add up to at most $9 + 8 + 7 = 24$, so $s \le 69/3 = 23$.
+
+    It can be reached. With corners 9, 8 and 7 the pairs between them must add up to
+
+    - 6 between 9 and 8: use 1 and 5;
+    - 7 between 9 and 7: use 3 and 4;
+    - 8 between 8 and 7: use 2 and 6.
+
+    These use each of 1 to 6 once, so the answer is 23.
+
+    Candidates who start by trying numbers often stop at 20, the total for an average arrangement, or state the bound
+    without showing a filling. The bound alone does not prove that 23 is possible.
+  companies:
+    - { company: flow-traders, round: interview }
+  source: { name: "Reported by candidates in Flow Traders interviews (digits around a triangle with equal sides); glassdoor.co.in" }
