@@ -13,6 +13,10 @@ After any change run `pnpm --filter @ipp/content check`, then `pnpm db:seed`. Fo
   pass the candidate a callback (`local-minimum`) or drive a C++ type (`vector`); it needs a
   `starter.<ext>`. It returns what the candidate's code returned, never a verdict such as `"ok"`:
   expected and actual are shown to the candidate. If many answers are valid, make each test have one.
+- Problems with real threads (copy `blocking-queue`) have a harness that starts the threads and returns what it
+  saw. It waits for what a correct solution will do, with a long deadline, and never expects that something has
+  happened after a fixed sleep. Judge the typical wrong versions too, several times each. A wrong memory order
+  cannot be shown this way.
 - Give every visible sample an `explanation` of why the expected output is right, without hinting at
   the approach. `tests.json` is generated: edit `gen_tests.py` and run it.
 - The judge keeps only imports, definitions and top-level assignments of a Python file: build lookup

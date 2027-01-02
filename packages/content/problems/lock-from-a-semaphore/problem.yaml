@@ -1,0 +1,41 @@
+slug: lock-from-a-semaphore
+title: Lock From a Semaphore
+difficulty: medium
+category: data-structure
+languages: [cpp, python]
+tags: [threads, semaphore, mutex, design]
+companies:
+  - { company: qualcomm, round: interview, match: reported }
+signature:
+  className: OwnedLockCheck
+  kind: design
+  ctorParams: []
+  methods:
+    - name: addTogether
+      params:
+        - { name: threads, type: int }
+        - { name: rounds, type: int }
+      returns: int
+    - name: lockAgain
+      params:
+        - { name: times, type: int }
+      returns: { list: int }
+    - name: unlockByStranger
+      params: []
+      returns: { list: int }
+    - name: unlockWithoutLock
+      params:
+        - { name: times, type: int }
+        - { name: threads, type: int }
+      returns: { list: int }
+    - name: handOver
+      params:
+        - { name: threads, type: int }
+        - { name: rounds, type: int }
+      returns: int
+    - name: spinsWhileWaiting
+      params: []
+      returns: bool
+limits: { timeMs: 2000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Qualcomm interviews (a mutex from a semaphore, and what it lacks, such as an owner and locking twice); jointaro.com
