@@ -50,6 +50,7 @@ export const QUIZ_FIXTURE = [
     id: 'tq-short',
     type: 'short',
     prompt: 'Explain RAII',
+    companies: [{ company: 'optiver', round: 'interview', match: 'reported' }],
     explanation: 'EXPLAIN-SHORT',
     reference: 'REFERENCE-SHORT',
     keyPoints: ['destructor releases'],

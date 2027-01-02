@@ -1,5 +1,5 @@
 /**
- * Companies a coding problem has been reported at, from candidates' interview reports.
+ * Companies a coding problem or quiz question has been reported at, from candidates' interview reports.
  *
  * A tag says the problem (or one like it) came up at the company, never that it is the company's
  * own question: titles and statements are always in our own words, and a problem's `source` says
@@ -151,6 +151,12 @@ export const ProblemCompanies = z
     message: 'a company and round may be listed only once',
   });
 
+/** A quiz question is tagged only where it was itself reported: nothing shows a `similar` one. */
+export const ReportedCompanies = ProblemCompanies.refine(
+  (cs) => cs.every((c) => c.match === 'reported'),
+  { message: 'a quiz question can only be tagged as reported' },
+);
+
 const ROUND_LABEL: Record<CompanyRound, string> = { oa: 'OA', interview: 'interview' };
 
 export function companyTagLabel(c: Pick<ProblemCompany, 'company' | 'round'>): string {
@@ -162,6 +168,12 @@ export function companyTagTitle(c: ProblemCompany): string {
   return c.match === 'similar'
     ? `Close to a problem candidates reported in ${where}`
     : `Reported by candidates in ${where}`;
+}
+
+/** Whether a word of a search (lower case) is in the company's name. */
+export function companyHasWord(company: CompanySlug, word: string): boolean {
+  const { name, short } = COMPANY_INFO[company];
+  return `${name}\n${short}`.toLowerCase().includes(word);
 }
 
 export function companiesOf(problems: readonly { companies: readonly ProblemCompany[] }[]) {

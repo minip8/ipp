@@ -1,5 +1,5 @@
 'use client';
-import type { QuizBankItem } from '@ipp/contracts';
+import { COMPANY_INFO, type CompanySlug, type QuizBankItem } from '@ipp/contracts';
 import {
   ArrowRightIcon,
   ChevronLeftIcon,
@@ -33,6 +33,7 @@ import { isTyping } from './attempt';
 import {
   type BankFilters,
   bankHref,
+  type CompanyFilter,
   type DifficultyFilter,
   STATUS_LABEL,
   type StatusCounts,
@@ -69,6 +70,7 @@ export function BankToolbar({
   filters,
   query,
   counts,
+  companies,
   starredCount,
   onChange,
   onQuery,
@@ -79,6 +81,8 @@ export function BankToolbar({
   filters: BankFilters;
   query: string;
   counts: StatusCounts;
+  /** From `companyOptions`. */
+  companies: readonly CompanySlug[];
   /** Undefined when the stars could not be loaded. */
   starredCount: number | undefined;
   onChange: (patch: Partial<BankFilters>) => void;
@@ -204,6 +208,24 @@ export function BankToolbar({
           </SelectContent>
         </Select>
       </div>
+      {companies.length > 0 && (
+        <Select
+          value={filters.company}
+          onValueChange={(v) => onChange({ company: v as CompanyFilter })}
+        >
+          <SelectTrigger aria-label="Company" className="max-sm:h-10 sm:w-44">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Any company</SelectItem>
+            {companies.map((c) => (
+              <SelectItem key={c} value={c}>
+                {COMPANY_INFO[c].name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )}
       {onClear && (
         <Button variant="ghost" size="sm" className="max-sm:h-9" onClick={onClear}>
           <XIcon /> Clear filters

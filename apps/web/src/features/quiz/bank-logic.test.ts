@@ -1,6 +1,6 @@
 import type { PublicQuizQuestion, QuizBankItem } from '@ipp/contracts';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_FILTERS, filterItems } from './bank-logic';
+import { companyOptions, DEFAULT_FILTERS, filterItems } from './bank-logic';
 
 const q = (id: string, over: Partial<PublicQuizQuestion> = {}): PublicQuizQuestion => ({
   id,
@@ -15,6 +15,7 @@ const q = (id: string, over: Partial<PublicQuizQuestion> = {}): PublicQuizQuesti
   ],
   code: null,
   unit: null,
+  companies: [],
   ...over,
 });
 const item = (
@@ -51,5 +52,18 @@ describe('filtering and grouping', () => {
     expect(
       ids(filterItems(items, { ...DEFAULT_FILTERS, difficulty: 'hard', type: 'single' })),
     ).toEqual(['p2', 's3']);
+  });
+  it('filters by company and finds questions by its name', () => {
+    const tagged = [
+      item('c1', 'unanswered', {
+        companies: [{ company: 'jane-street', round: 'interview', match: 'reported' }],
+      }),
+      ...items,
+    ];
+    const jane = { ...DEFAULT_FILTERS, company: 'jane-street' } as const;
+    expect(ids(filterItems(tagged, jane))).toEqual(['c1']);
+    expect(ids(filterItems(tagged, { ...DEFAULT_FILTERS, q: 'jane c1' }))).toEqual(['c1']);
+    expect(companyOptions(tagged, 'all')).toEqual(['jane-street']);
+    expect(companyOptions(items, 'jane-street')).toEqual(['jane-street']);
   });
 });

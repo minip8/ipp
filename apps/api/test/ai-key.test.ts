@@ -389,6 +389,7 @@ describe('no operator key', () => {
         prompt: 'p',
         explanation: '',
         tags: [],
+        companies: [],
         type: 'short' as const,
         reference: 'r',
         keyPoints: ['a'],

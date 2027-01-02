@@ -23,6 +23,7 @@ const single: PublicQuizQuestion = {
   ],
   code: null,
   unit: null,
+  companies: [],
 };
 const multiple: PublicQuizQuestion = { ...single, id: 'q-multi', type: 'multiple' };
 const output: PublicQuizQuestion = {

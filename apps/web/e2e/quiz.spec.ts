@@ -998,6 +998,17 @@ test.describe('question bank', () => {
     );
   });
 
+  test('filters by company and shows where a question was reported', async ({ page }) => {
+    await setup(page);
+    await page.goto(BANK);
+    await page.getByRole('combobox', { name: 'Company' }).click();
+    await page.getByRole('option', { name: 'Optiver' }).click();
+    await expect(page).toHaveURL(/company=optiver$/);
+    await expect(page.getByTestId('bank-summary')).toHaveText('1 subtopic · 1 question matches');
+    await page.getByTestId('bank-subtopics').getByRole('link').click();
+    await expect(page.getByTestId('company-tag')).toHaveText('Optiver interview');
+  });
+
   test('filters by difficulty and type; empty, unknown and missing states', async ({ page }) => {
     await setup(page);
     await page.goto(BANK);

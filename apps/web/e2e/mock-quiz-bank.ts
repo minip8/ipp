@@ -1,5 +1,6 @@
 import {
   type AnswerFeedback,
+  companyHasWord,
   QuizBank,
   type QuizBankItem,
   QuizBankQuestion,
@@ -62,9 +63,13 @@ export class MockQuizBank {
   search({ track, q }: QuizSearchQuery, topics: QuizTopic[]) {
     const words = searchWords(q);
     const found = [...this.questions, ...this.quant, ...this.extra].filter((question) => {
-      const { subtopic, prompt, code, choices } = question;
+      const { subtopic, prompt, code, choices, companies } = question;
       const text = [subtopic, prompt, code?.source, ...(choices ?? []).map((c) => c.text)];
-      return words.every((w) => text.join('\n').toLowerCase().includes(w));
+      return words.every(
+        (w) =>
+          text.join('\n').toLowerCase().includes(w) ||
+          companies.some((c) => companyHasWord(c.company, w)),
+      );
     });
     return QuizSearchResults.parse({
       topics: topics
