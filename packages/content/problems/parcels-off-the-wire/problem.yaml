@@ -1,0 +1,63 @@
+slug: parcels-off-the-wire
+title: Parcels Off the Wire
+difficulty: medium
+category: implementation
+languages: [cpp]
+tags: [parsing, memory-management, iterator]
+companies:
+  - { company: hrt, round: oa, match: reported }
+signature:
+  className: WireCheck
+  kind: design
+  ctorParams: []
+  methods:
+    - name: parse
+      params:
+        - { name: hex, type: string }
+      returns: { list: string }
+    - name: single
+      params:
+        - { name: number, type: int }
+        - { name: text, type: string }
+      returns: { list: string }
+    - name: numbers
+      params:
+        - { name: values, type: { array: int } }
+      returns: string
+    - name: flags
+      params:
+        - { name: values, type: { array: int } }
+      returns: string
+    - name: letters
+      params:
+        - { name: text, type: string }
+      returns: string
+    - name: words
+      params:
+        - { name: words, type: { array: string } }
+      returns: string
+    - name: grid
+      params:
+        - { name: rows, type: { array: { array: int } } }
+      returns: string
+    - name: window
+      params:
+        - { name: values, type: { array: int } }
+      returns: string
+    - name: positions
+      params:
+        - { name: words, type: { array: string } }
+      returns: string
+    - name: pairs
+      params:
+        - { name: numbers, type: { array: int } }
+        - { name: names, type: { array: string } }
+      returns: string
+    - name: ledger
+      params:
+        - { name: names, type: { array: string } }
+        - { name: amounts, type: { array: int } }
+      returns: string
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Hudson River Trading online assessments (a parser for length-prefixed records in a raw buffer, and a template that prints any container); prachub.com, quantvault.org

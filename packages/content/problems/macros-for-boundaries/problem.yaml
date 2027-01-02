@@ -1,0 +1,53 @@
+slug: macros-for-boundaries
+title: Two Macros for Boundaries
+difficulty: easy
+category: implementation
+languages: [cpp]
+tags: [bit-manipulation, math]
+companies:
+  - { company: nvidia, round: interview, match: reported }
+signature:
+  className: MacroCheck
+  kind: design
+  ctorParams: []
+  methods:
+    - name: up
+      params:
+        - { name: x, type: long }
+        - { name: a, type: int }
+      returns: long
+    - name: down
+      params:
+        - { name: x, type: long }
+        - { name: a, type: int }
+      returns: long
+    - name: upOfChoice
+      params:
+        - { name: big, type: bool }
+        - { name: x, type: long }
+        - { name: y, type: long }
+        - { name: k, type: int }
+      returns: long
+    - name: downOfUnion
+      params:
+        - { name: x, type: long }
+        - { name: y, type: long }
+        - { name: k, type: int }
+      returns: long
+    - name: gap
+      params:
+        - { name: x, type: long }
+        - { name: a, type: int }
+      returns: long
+    - name: unused
+      params:
+        - { name: total, type: long }
+        - { name: x, type: long }
+        - { name: a, type: int }
+      returns: long
+    - name: evaluations
+      params: []
+      returns: { list: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in NVIDIA interviews (a macro that rounds a size up to a power-of-two alignment); aced.io

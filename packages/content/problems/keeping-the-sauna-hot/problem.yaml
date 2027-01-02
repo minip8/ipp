@@ -1,0 +1,26 @@
+slug: keeping-the-sauna-hot
+title: Keeping the Sauna Hot
+difficulty: medium
+category: implementation
+tags: [design, simulation, bit-manipulation, binary-search]
+companies:
+  - { company: tesla, round: oa, match: similar }
+signature:
+  className: SaunaStove
+  kind: design
+  ctorParams:
+    - { name: firstBit, type: int }
+    - { name: width, type: int }
+    - { name: table, type: { array: { array: int } } }
+    - { name: coldBelow, type: int }
+    - { name: hotAbove, type: int }
+    - { name: steady, type: int }
+  methods:
+    - name: frame
+      params:
+        - { name: bytes, type: { array: int } }
+      returns: { list: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+languages: [cpp, python]
+source:
+  name: Reported by candidates in Tesla online assessments for embedded software (bit manipulation, a state machine and interpolation in C); teamblind.com, prachub.com, glassdoor.com

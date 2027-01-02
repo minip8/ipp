@@ -1,0 +1,29 @@
+slug: leaving-the-line
+title: Leaving the Line
+difficulty: easy
+category: dsa
+languages: [cpp, python]
+tags: [linked-list]
+companies:
+  - { company: nvidia, round: interview, match: reported }
+signature:
+  className: LineCheck
+  kind: design
+  ctorParams:
+    - { name: tickets, type: { array: int } }
+  methods:
+    - name: leave
+      params:
+        - { name: i, type: int }
+      returns: int
+    - name: join
+      params:
+        - { name: ticket, type: int }
+      returns: void
+    - name: line
+      params: []
+      returns: { list: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in NVIDIA interviews (delete a node of a singly linked list without the head; compare LeetCode 237); jointaro.com
+  url: https://leetcode.com/problems/delete-node-in-a-linked-list/

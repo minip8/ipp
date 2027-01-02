@@ -1,0 +1,22 @@
+slug: a-clock-in-two-halves
+title: A Clock in Two Halves
+difficulty: medium
+category: implementation
+languages: [cpp, python]
+tags: [bit-manipulation, simulation]
+companies:
+  - { company: apple, round: interview, match: reported }
+signature:
+  className: ClockCheck
+  kind: design
+  ctorParams: []
+  methods:
+    - name: timeOutsideCall
+      params:
+        - { name: high, type: long }
+        - { name: low, type: long }
+        - { name: ticks, type: { array: long } }
+      returns: long
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Apple interviews (a 64-bit counter that can only be read as two 32-bit registers); glassdoor.com, jointaro.com
