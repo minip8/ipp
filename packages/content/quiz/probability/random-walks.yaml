@@ -5,6 +5,8 @@
   type: short
   difficulty: medium
   tags: [gamblers-ruin, martingale, first-step-analysis]
+  companies:
+    - { company: worldquant, round: oa }
   prompt: |
     A gambler starts with $i$ dollars and bets \$1 at a time on a fair coin, stopping when she reaches
     $N$ dollars or goes broke ($0 < i < N$). Show, in two different ways, that the probability she
@@ -35,7 +37,7 @@
     quantity whose expectation does not change. Candidates who use optional stopping should be able
     to say why it applies; the same argument with an unbounded target ("stop when ahead") gives
     nonsense, which is the subject of the doubling-strategy question.
-  source: { name: "Gambler's ruin (e.g. Zhou, A Practical Guide to Quantitative Finance Interviews)" }
+  source: { name: "Gambler's ruin (e.g. Zhou, A Practical Guide to Quantitative Finance Interviews); also reported by candidates in WorldQuant assessments (which level a fair walk hits first); tradermath.org, glassdoor.com" }
 
 - id: prob-random-walks-002
   topic: probability
@@ -43,6 +45,8 @@
   type: numeric
   difficulty: medium
   tags: [gamblers-ruin, expected-duration, martingale]
+  companies:
+    - { company: worldquant, round: oa }
   prompt: |
     A gambler starts with \$30 and bets \$1 at a time on a fair coin until she has \$100 or is broke.
     What is the expected number of bets?
@@ -65,7 +69,7 @@
 
     Common wrong answers are 70 or 30 (the distance to one barrier, as if each bet moved her
     towards it) and $70^2$ or $30^2$ (from the square-root law, but with only one barrier).
-  source: { name: "Gambler's ruin duration (e.g. Zhou, A Practical Guide to Quantitative Finance Interviews)" }
+  source: { name: "Gambler's ruin duration (e.g. Zhou, A Practical Guide to Quantitative Finance Interviews); also reported by candidates in WorldQuant assessments (expected hitting time of a fair walk); tradermath.org, glassdoor.com" }
 
 - id: prob-random-walks-003
   topic: probability
@@ -240,3 +244,93 @@
     it to optional stopping: no stopping rule turns a fair game into a favourable one unless it
     exploits unbounded wealth or time.
   source: { name: "The martingale betting system (e.g. Williams, Probability with Martingales)" }
+
+- id: prob-random-walks-008
+  topic: probability
+  subtopic: Random walks and martingales
+  type: numeric
+  difficulty: hard
+  tags: [gamblers-ruin, recursion, golden-ratio]
+  companies:
+    - { company: g-research, round: oa }
+  prompt: |
+    You have \$3 and play the same game again and again, for as long as you have any money. Each round a
+    fair coin is tossed: on heads you gain \$2, on tails you lose \$1. What is the probability that you
+    ever run out of money? Give your answer to three significant figures.
+  answer: 0.236068
+  answerText: '$\sqrt5 - 2 \approx 0.236$'
+  tolerance: { abs: 0.001 }
+  hints:
+    - Let $q$ be the probability of ever being \$1 poorer than you are now. How does the probability of losing \$3 depend on $q$?
+    - Condition on the first toss to get an equation for $q$.
+    - The equation has the root $q = 1$. Which root is the right one, and why?
+  followUps:
+    - What is the probability if you start with \$50? (About $3.6 \times 10^{-11}$.)
+    - How does the answer change if heads gains only \$1?
+    - Find a number $r$ so that $r$ to the power of your wealth is a martingale, and use it to get the same result.
+  explanation: |
+    You can lose only \$1 at a time, so to lose \$3 you must fall by \$1 three separate times. Each fall
+    has the same probability $q$, independently, so the answer is $q^3$.
+
+    After one toss you are either \$1 down, or \$2 up and then need to fall by \$3:
+
+    $$q = \tfrac12 + \tfrac12 q^3 \quad\Longrightarrow\quad (q - 1)(q^2 + q - 1) = 0.$$
+
+    The game gains \$0.50 a round on average, so you drift upwards and may never fall: $q < 1$. That
+    leaves $q = \frac{\sqrt5 - 1}{2} \approx 0.618$, and $q^3 = \sqrt5 - 2 \approx 0.236$.
+
+    One wrong answer is 1, from "a gambler who never stops always goes broke". That holds for a fair or
+    an unfavourable game, and this one is favourable. Another is $\frac18$, the probability of three tails
+    at once, which leaves out all the longer ways to go broke.
+  source: { name: "G-Research sample quant exam (ruin when heads wins two and tails loses one); gresearch.com" }
+
+- id: prob-random-walks-009
+  topic: probability
+  subtopic: Random walks and martingales
+  type: short
+  difficulty: medium
+  tags: [random-walk, sampling, exchangeability]
+  companies:
+    - { company: radix, round: interview }
+  prompt: |
+    You want a random path of $2n$ steps, each $+1$ or $-1$, that starts and ends at 0, such that every
+    path of this kind is equally likely. Generating free paths and discarding those that miss 0 is too
+    slow. Give a method that discards nothing. Then give one that produces the steps one at a time and
+    stores only a couple of counters, and show that it is uniform.
+  reference: |
+    A path that returns to 0 has exactly $n$ steps up and $n$ down, so there are $\binom{2n}{n}$ of them.
+
+    **With memory.** Write down $n$ values $+1$ and $n$ values $-1$ and shuffle them uniformly. Every
+    arrangement is equally likely.
+
+    **With two counters.** Keep $u$ and $d$, the numbers of up and down steps still to be made, both $n$
+    at the start. At each step go up with probability $\frac{u}{u+d}$ and down otherwise, and reduce the
+    counter used. This is drawing from the shuffled list one item at a time.
+
+    **Why it is uniform.** The probability of a given path is a product of $2n$ fractions. The
+    denominators are $2n, 2n-1, \dots, 1$. The numerators for the up steps are $n, n-1, \dots, 1$ in
+    that order, and the same holds for the down steps. So every path has probability
+
+    $$\frac{n!\,n!}{(2n)!} = \frac{1}{\binom{2n}{n}}.$$
+  keyPoints:
+    - A returning path has exactly n up steps and n down steps
+    - Shuffling n ups and n downs gives a uniform path with no rejection
+    - In one pass, step up with probability (ups left)/(steps left), which needs only two counters
+    - The product of the step probabilities is n! n!/(2n)! for every path, whatever the order of its steps
+  hints:
+    - How many of the $2n$ steps go up?
+    - Imagine the shuffled list face down. What is the probability that the next item is an up step?
+    - Multiply the probabilities along one path. Do the numerators depend on the order?
+  followUps:
+    - What goes wrong if you toss a fair coin for each step until one kind is used up, and then fill in the other kind?
+    - How would you sample a path that ends at $+4$ instead of 0?
+    - Roughly what share of free paths of $2n$ steps returns to 0? (About $1/\sqrt{\pi n}$.)
+  explanation: |
+    The step probability corrects itself: after more ups than downs, a down step becomes more likely,
+    and the path is pulled back to 0 exactly at the end.
+
+    The tempting shortcut is to toss a fair coin until one kind of step runs out and then force the rest.
+    It always ends at 0 but is not uniform. With $n = 2$ there are six paths, which should have
+    probability $\frac16$ each. The shortcut gives up, up, down, down probability $\frac14$, and up, down,
+    up, down only $\frac18$. It favours paths that use up one kind early.
+  source: { name: "Reported by candidates in Radix Trading interviews (sampling a returning random walk uniformly); quantvault.org" }

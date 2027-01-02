@@ -57,6 +57,9 @@
   type: single
   difficulty: medium
   tags: [reverse-regression, correlation, r-squared]
+  companies:
+    - { company: two-sigma, round: interview }
+    - { company: g-research, round: oa }
   prompt: |
     Regressing $y$ on $x$ (with an intercept) gives slope 0.8, and the correlation of $x$ and $y$ is
     0.6. What is the slope when you regress $x$ on $y$?
@@ -82,7 +85,7 @@
     inverse, which is regression to the mean in both directions. The two slopes also share the sign
     of the covariance, so slopes such as $(2, 0.6)$ (product above 1) or $(-1, 0.5)$ (opposite signs)
     cannot come from one data set.
-  source: { name: "Quant, FM and Data Science Interview Compilation (LSU)", url: "https://www.math.lsu.edu/~smolinsk/Quant_Interview_Prep.pdf" }
+  source: { name: "Quant, FM and Data Science Interview Compilation (LSU); also reported by candidates in Two Sigma interviews and the G-Research assessment (slope of the reverse regression); prachub.com, quanttracks.com, gresearch.com", url: "https://www.math.lsu.edu/~smolinsk/Quant_Interview_Prep.pdf" }
 
 - id: stat-regression-004
   topic: statistics
@@ -90,6 +93,9 @@
   type: short
   difficulty: medium
   tags: [duplicated-data, standard-errors, t-statistic]
+  companies:
+    - { company: de-shaw, round: interview }
+    - { company: tower, round: interview }
   prompt: |
     By mistake, every row of a regression's data set is included twice, so OLS is run on $2n$ rows
     instead of $n$. What happens to the coefficients, to $R^2$, to the standard errors and to the
@@ -124,7 +130,7 @@
     The question looks trivial but tests whether the candidate knows which parts of the output come
     from the point estimate and which from the assumed amount of information. The practical link to
     overlapping observations is what interviewers are after.
-  source: { name: "Widely reported interview question (attributed to Citadel on interview-prep sites)" }
+  source: { name: "Widely reported interview question (attributed to Citadel on interview-prep sites); also reported by candidates in D. E. Shaw and Tower interviews (every row of the data duplicated); ophyai.com, quantvault.org, quantblueprint.com" }
 
 - id: stat-regression-005
   topic: statistics
@@ -209,6 +215,9 @@
   type: single
   difficulty: hard
   tags: [r-squared, multiple-regression, suppressor-variable]
+  companies:
+    - { company: citadel-securities, round: interview }
+    - { company: de-shaw, round: interview }
   prompt: |
     On the same observations, the regression of $y$ on $x_1$ (with an intercept) has $R^2 = 0.1$, and
     the regression of $y$ on $x_2$ has $R^2 = 0.2$. What values can $R^2$ take for the regression of
@@ -239,7 +248,7 @@
     - **b** assumes the combined fit can never beat the sum. Suppressor effects break that.
     - **d** forgets that adding a regressor cannot lower $R^2$.
     - **e** ignores both facts.
-  source: { name: "Widely reported research-screen question (Voleon, reported on interview-prep sites)" }
+  source: { name: "Widely reported research-screen question (Voleon, reported on interview-prep sites); also reported by candidates in Citadel Securities and D. E. Shaw interviews (range of the joint R-squared from two single regressions); quantblueprint.com, quantvault.org" }
 
 - id: stat-regression-008
   topic: statistics
@@ -445,3 +454,337 @@
     regressing on residuals. Many candidates say that adding a regressor always lowers standard errors
     (confusing it with $R^2$, which never falls) or always raises them.
   source: { name: "Frisch-Waugh-Lovell theorem (standard; e.g. Greene, Econometric Analysis)" }
+
+- id: stat-regression-013
+  topic: statistics
+  subtopic: Linear regression
+  type: numeric
+  difficulty: medium
+  tags: [r-squared, no-intercept, goodness-of-fit]
+  companies:
+    - { company: tower, round: interview }
+  prompt: |
+    You fit $y = \beta x$ **without an intercept** by least squares to the three points $(1, 6)$,
+    $(2, 5)$ and $(3, 4)$. A program then reports
+    $$R^2 = 1 - \frac{\sum_i (y_i - \hat y_i)^2}{\sum_i (y_i - \bar y)^2}.$$
+    What value does it report?
+  answer: -19/2
+  hints:
+    - The slope without an intercept is $\sum x_i y_i / \sum x_i^2$.
+    - The denominator is the error of always predicting $\bar y$. Is the fitted line allowed to do that?
+  followUps:
+    - What is the range of in-sample $R^2$ with an intercept? (From 0 to 1, since the constant prediction $\bar y$ is one of the lines available.)
+    - And on new data, even with an intercept? (At most 1, with no lower limit.)
+    - Some programs divide by $\sum y_i^2$ when there is no intercept. What does that give here? ($1 - 21/77 = 8/11$, which cannot be compared with an ordinary $R^2$.)
+  explanation: |
+    The slope is $\hat\beta = \frac{1 \cdot 6 + 2 \cdot 5 + 3 \cdot 4}{1 + 4 + 9} = \frac{28}{14} = 2$, so the
+    fitted values are 2, 4 and 6 and the residuals are 4, 1 and $-2$. Their squares add up to 21. The mean of
+    $y$ is 5 and the squared deviations from it add up to 2. Hence
+
+    $$R^2 = 1 - \frac{21}{2} = -\frac{19}{2}.$$
+
+    The usual belief that $R^2$ lies between 0 and 1 holds in sample only when the model includes an
+    intercept. Then least squares could always choose the flat line at $\bar y$, so it cannot do worse
+    than that. Without an intercept the line must pass through the origin, and here the data slope down
+    from 6 while the fitted line slopes up, so it is far worse than the mean. $R^2$ is then no longer the
+    squared correlation either, which is 1 for these points.
+  source: { name: "Reported by candidates in Tower interviews (how low R-squared can go, with and without an intercept); 1point3acres.com, quantvault.org, quantblueprint.com" }
+
+- id: stat-regression-014
+  topic: statistics
+  subtopic: Linear regression
+  type: numeric
+  difficulty: easy
+  tags: [no-intercept, sufficient-statistics, streaming]
+  companies:
+    - { company: two-sigma, round: oa }
+  prompt: |
+    Two machines each fit $y = \beta x$ (no intercept) by least squares to their own part of a data set.
+    Machine A has 40 observations with $\sum x_i^2 = 10$ and finds slope 2. Machine B has 10 observations
+    with $\sum x_i^2 = 30$ and finds slope 3. What is the least-squares slope on all 50 observations together?
+  answer: 11/4
+  hints:
+    - Write the slope as a ratio of two sums over the data.
+    - Each machine's $\sum x_i y_i$ can be recovered from what you are given.
+  followUps:
+    - What does a new observation with $x = 0$ and $y = 7$ do to the slope? (Nothing. It adds 0 to both sums.)
+    - Which sums must each machine keep if the model has an intercept? (The count, $\sum x$, $\sum y$, $\sum x^2$ and $\sum xy$.)
+    - Why not average the ratios $y_i/x_i$? (It gives the same weight to points with tiny $x$, whose ratios are very noisy. It is best only if the error's standard deviation grows in proportion to $x$.)
+  explanation: |
+    Without an intercept, $\hat\beta = \frac{\sum x_i y_i}{\sum x_i^2}$. So each machine's $\sum x_i y_i$ is its
+    slope times its $\sum x_i^2$: 20 for A and 90 for B. Sums over the whole data set just add:
+
+    $$\hat\beta = \frac{20 + 90}{10 + 30} = \frac{110}{40} = \frac{11}{4}.$$
+
+    The combined slope is the average of the two slopes weighted by $\sum x_i^2$, not by the number of
+    observations. Weighting by counts gives $\frac{40 \cdot 2 + 10 \cdot 3}{50} = 2.2$, and a plain average gives
+    2.5. Both are wrong because points far from $x = 0$ say more about the slope than points near it: B's
+    10 observations carry three times as much information as A's 40. This is also why the slope can be
+    updated on a stream by storing only two running sums.
+  source: { name: "Reported by candidates in the Two Sigma online assessment (no-intercept regression in batches and on a stream); prachub.com, quanttracks.com, fastprep.io" }
+
+- id: stat-regression-015
+  topic: statistics
+  subtopic: Linear regression
+  type: numeric
+  difficulty: hard
+  tags: [forward-selection, partial-correlation, r-squared]
+  companies:
+    - { company: two-sigma, round: oa }
+  prompt: |
+    You predict river level $y$ from rain gauges $A$, $B$ and $C$ by greedy forward selection: at each
+    step, add the gauge that gives the highest $R^2$ on the training data (linear regression with an
+    intercept). The training correlations with $y$ are $0.8$ for $A$, $0.7$ for $B$ and $0.5$ for $C$. Between
+    gauges they are $0.9$ for $A$ and $B$, and $0.1$ both for $A$ and $C$ and for $B$ and $C$. What is $R^2$
+    after **two** steps?
+  answer: 9/11
+  answerText: |-
+    $\frac{9}{11} \approx 0.818$
+  hints:
+    - Which gauge goes in first? After that, what matters about a candidate is what it adds to the first one.
+    - For two regressors, $R^2 = \dfrac{r_1^2 + r_2^2 - 2r_1r_2r_{12}}{1 - r_{12}^2}$.
+  followUps:
+    - Is greedy selection sure to find the best pair? (No. Two gauges can be weak alone and strong together, and greedy search never tries that pair unless one of them goes in first.)
+    - Why would you choose by error on later, held-out dates and not by training $R^2$? (Training $R^2$ never falls when a variable is added, so it cannot tell you when to stop.)
+  explanation: |
+    The first step takes $A$, with $R^2 = 0.8^2 = 0.64$. For the second step compare the two pairs:
+
+    $$R^2_{AB} = \frac{0.64 + 0.49 - 2(0.8)(0.7)(0.9)}{1 - 0.81} = \frac{0.122}{0.19} \approx 0.642,$$
+    $$R^2_{AC} = \frac{0.64 + 0.25 - 2(0.8)(0.5)(0.1)}{1 - 0.01} = \frac{0.81}{0.99} = \frac{9}{11} \approx 0.818.$$
+
+    So $C$ goes in, although $B$ has the higher correlation with $y$. Gauge $B$ is nearly a copy of $A$: given $A$
+    we would already expect its correlation with $y$ to be $0.8 \times 0.9 = 0.72$, and it is $0.70$, so it adds
+    almost nothing.
+
+    Taking the two gauges with the largest correlations gives $0.642$. Adding squared correlations
+    for $A$ and $C$ gives $0.64 + 0.25 = 0.89$, which would need the two gauges to be uncorrelated.
+  source: { name: "Reported by candidates in the Two Sigma online assessment (choosing towns to predict a temperature by forward selection); prachub.com, quanttracks.com, fastprep.io" }
+
+- id: stat-regression-016
+  topic: statistics
+  subtopic: Linear regression
+  type: short
+  difficulty: medium
+  tags: [collinearity, feature-scaling, diagnostics, ridge]
+  companies:
+    - { company: two-sigma, round: interview }
+  prompt: |
+    A linear regression on 500,000 rows and 80 features returns 77 coefficients between $-3$ and 3, and
+    three of about $+900{,}000$, $-700{,}000$ and $+400{,}000$. What could cause this, how would you tell the
+    causes apart, and would you change the model?
+  reference: |
+    A coefficient is large relative to the units of its feature, so first multiply each one by the standard
+    deviation of its feature. That gives its typical contribution to the prediction.
+
+    **Small units.** If the three features have tiny standard deviations (the rate per second of a
+    rare event, a delay of microseconds recorded in seconds), the contributions are ordinary and nothing is wrong. Standardise the features
+    to make this visible.
+
+    **Near-collinearity.** If the contributions are still huge, look at the signs: large positive and
+    negative terms that cancel suggest the three features are almost linearly dependent. Check the
+    condition number, or regress each feature on the others and look for an $R^2$ near 1. Correlations
+    between pairs can miss a relation among three. Refit on random halves of the data: the separate
+    coefficients swing and their combined contribution hardly moves.
+
+    **Bad rows.** A feature that is zero almost everywhere, or a few rows with wrong values, can fix a
+    coefficient on its own. Inspect the rows with the highest leverage and refit without them.
+
+    **What to do.** For units, rescale and leave the fit alone. For collinearity, drop or combine features
+    or use ridge regression if the coefficients are to be interpreted, or if the model will be used where
+    the relation between the features may break. Predictions on data like the training data may already be
+    fine. For bad rows, correct the data.
+  keyPoints:
+    - Multiplies each coefficient by its feature's standard deviation, or standardises, before calling it large
+    - Near-collinearity with cancelling signs as a leading cause
+    - Tests it with a condition number, variance inflation factors or refits on resampled data
+    - Also checks for bad, rare or high-leverage rows
+    - The remedy depends on the cause, and stable predictions can coexist with unstable coefficients
+  hints:
+    - In what units is each feature measured?
+    - The signs are mixed. What if the three contributions almost cancel in every row?
+  followUps:
+    - The coefficients stay large after standardising, and predictions are stable across resamples while the coefficients swing. What do you conclude? (Near-collinearity. The data determine the combination and not its parts.)
+    - Does having 500,000 rows protect you from collinearity? (It reduces every standard error, but not the ratio by which collinearity inflates it, and exact dependence stays unidentified at any size.)
+  explanation: |
+    There are two very different stories behind a large coefficient. In one, the feature is measured in
+    tiny units and the number is harmless: changing units by a factor of a million changes the coefficient
+    by a million and no prediction. In the other, the features almost repeat each other, and least squares
+    uses huge opposite coefficients to fit noise in their small differences. Coefficient times standard
+    deviation separates them at once.
+
+    The common mistake is to reach for regularisation immediately. Ridge on unscaled features would
+    shrink a perfectly good small-unit feature to nothing, because its coefficient has to be large to have
+    any effect. Diagnose first, standardise, and only then decide whether to penalise.
+  source: { name: "Reported by candidates in Two Sigma interviews (a few huge regression coefficients); prachub.com" }
+
+- id: stat-regression-017
+  topic: statistics
+  subtopic: Linear regression
+  type: numeric
+  difficulty: medium
+  tags: [weighted-least-squares, factor-model, residual-return]
+  companies:
+    - { company: point72, round: oa }
+  prompt: |
+    A one-factor risk model says that on a given day each stock's return is its exposure times the factor's
+    return plus a residual, with no intercept. The factor's return is estimated by weighted least squares
+    on three stocks:
+
+    | Stock | Weight | Exposure | Return |
+    |---|---|---|---|
+    | P | 4 | 1 | 2% |
+    | Q | 1 | 2 | 1% |
+    | R | 2 | $-1$ | $-3$% |
+
+    Stock S was not used in the estimate. Its exposure is $1.5$ and its return that day is 3%. What is S's
+    residual return, in basis points (hundredths of a percent)?
+  answer: 60
+  unit: basis points
+  hints:
+    - Which $f$ minimises $\sum_i w_i (r_i - b_i f)^2$?
+    - Once $f$ is known, the residual of any stock is its return minus its exposure times $f$.
+  followUps:
+    - Write the estimate for several factors. ($f = (B^\top W B)^{-1} B^\top W r$, where $B$ holds the exposures and $W$ is the diagonal matrix of weights.)
+    - When is the estimate unstable or undefined? (When the exposure columns are nearly or exactly dependent over the stocks with positive weight, for example a market column plus a full set of sector dummies.)
+    - How would you choose the weights? (Inverse residual variances are best if known. The square root of market value is a common stand-in.)
+  explanation: |
+    Setting the derivative of $\sum w_i(r_i - b_i f)^2$ to zero gives
+
+    $$f = \frac{\sum w_i b_i r_i}{\sum w_i b_i^2} = \frac{4(1)(2) + 1(2)(1) + 2(-1)(-3)}{4(1) + 1(4) + 2(1)} = \frac{16}{10} = 1.6\%.$$
+
+    The residual of S is $3\% - 1.5 \times 1.6\% = 0.6\%$, which is 60 basis points.
+
+    S plays no part in estimating $f$, and its residual needs only its own exposure and return. This is
+    normal practice: factor returns are estimated on liquid stocks and applied to a wider list.
+
+    Ignoring the weights gives $f = \frac{2 + 2 + 3}{1 + 4 + 1} = \frac76\%$ and a residual of 125 basis points.
+    Averaging the ratios $r_i/b_i$ is another common slip: it overstates the influence of stocks with small
+    exposure, which say little about the factor.
+  source: { name: "Reported by candidates in the Point72 online assessment (factor returns and residuals from an estimation universe); prachub.com" }
+
+- id: stat-regression-018
+  topic: statistics
+  subtopic: Linear regression
+  type: numeric
+  difficulty: medium
+  tags: [r-squared, conditional-expectation, uniform-region]
+  companies:
+    - { company: millennium, round: interview }
+  prompt: |
+    A point $(X, Y)$ is uniformly distributed over the triangle with corners $(0, 0)$, $(6, 0)$ and $(6, 2)$.
+    What is the $R^2$ of the best linear prediction of $Y$ from $X$ (with an intercept, for the whole
+    distribution and not a sample)?
+  answer: 1/4
+  hints:
+    - For a given $X = x$, over which values does $Y$ range, and what is its mean?
+    - If the conditional mean is a straight line, it is also the best linear prediction.
+  followUps:
+    - What is the best linear prediction of $X$ from $Y$? ($3 + \frac32 Y$. Its slope times $\frac16$ is again $\frac14$.)
+    - For a general triangle, is the conditional mean of $Y$ given $X$ always a straight line? (No. It bends at the middle corner unless one side is vertical, so the best line is then only an approximation.)
+  explanation: |
+    Given $X = x$, $Y$ is uniform on $[0, x/3]$, so $E[Y \mid X = x] = x/6$. This is linear, so the best linear
+    prediction is $\hat Y = X/6$ and $R^2 = \operatorname{Var}(X/6)/\operatorname{Var}(Y)$.
+
+    $X$ has density $x/18$ on $[0, 6]$: $E[X] = 4$, $E[X^2] = 18$, $\operatorname{Var}(X) = 2$.
+    $Y$ has density $1 - y/2$ on $[0, 2]$: $E[Y] = \frac23$, $E[Y^2] = \frac23$, $\operatorname{Var}(Y) = \frac29$. Hence
+
+    $$R^2 = \frac{2/36}{2/9} = \frac14.$$
+
+    Stretching either axis does not change a correlation, so every right triangle with its legs along
+    the axes gives the same value.
+
+    A tempting wrong answer is a high $R^2$, since the line gives the conditional mean exactly. But $R^2$
+    measures how much of the variance of $Y$ is explained, not whether the shape of the line is right.
+    The spread of $Y$ around the line is wide here.
+  source: { name: "Reported by candidates in Millennium interviews (regression when the point is uniform on a triangle); quantvault.org" }
+
+- id: stat-regression-019
+  topic: statistics
+  subtopic: Linear regression
+  type: numeric
+  difficulty: easy
+  tags: [beta, idiosyncratic-risk, normal-distribution, fat-tails]
+  companies:
+    - { company: g-research, round: oa }
+  prompt: |
+    A stock closed yesterday at \$50. Its return today is $1.5$ times the market's return plus a
+    stock-specific part that is normal with mean 0 and standard deviation $1.5\%$, independent of the market.
+    The market has gained 2% today. What is the probability that the stock closes at \$53 or higher? Answers
+    within 0.2 percentage points are accepted.
+  answer: 0.0227501
+  answerText: |-
+    $P(Z \ge 2) \approx 0.0228$
+  tolerance: { abs: 0.002 }
+  hints:
+    - The market's move is known. What is left to be random?
+    - How many standard deviations of the stock-specific part lie between the expected close and \$53?
+  followUps:
+    - What does the model say about a close of \$55 or higher, and do you believe it? (A 7% surprise is 4.7 standard deviations, about 1 in 650,000. Real stock-specific returns have fat tails, from earnings or takeover news, so the true chance is far higher.)
+    - Suppose you did not know the market's return, only that its daily standard deviation is 1%. What is the stock's total volatility? ($\sqrt{1.5^2 + 1.5^2} \approx 2.12\%$.)
+  explanation: |
+    Given the market's 2% gain, the stock's expected return is $1.5 \times 2\% = 3\%$, an expected close of
+    \$51.50. A close of \$53 is a return of 6%, so the stock-specific part must be at least 3%:
+
+    $$P\left(Z \ge \frac{6 - 3}{1.5}\right) = P(Z \ge 2) \approx 2.3\%.$$
+
+    Forgetting the market's move gives $6/1.5 = 4$ standard deviations and a probability near zero. Adding
+    the market's volatility to the stock-specific volatility is the opposite mistake: the market's return
+    has already been observed, so it contributes no uncertainty.
+
+    The normal assumption is reasonable two standard deviations out. Further out it fails badly, because
+    large stock-specific moves come from news, and news days do not belong to the same narrow normal
+    distribution as ordinary days.
+  source: { name: "Reported by candidates in the G-Research online assessment (beta, stock-specific volatility and a tail price); gresearch.com" }
+
+- id: stat-regression-020
+  topic: statistics
+  subtopic: Linear regression
+  type: short
+  difficulty: medium
+  tags: [ols, derivation, gauss-markov]
+  companies:
+    - { company: radix, round: interview }
+  prompt: |
+    You fit $y_i = \alpha + \beta x_i + \varepsilon_i$ to $n$ observations by least squares. Derive the formulas for
+    $\hat\alpha$ and $\hat\beta$. Then say what you have to assume for (i) the formulas to make sense, (ii) $\hat\beta$ to
+    be unbiased, and (iii) $\operatorname{Var}(\hat\beta) = \sigma^2 / \sum_i (x_i - \bar x)^2$ to hold.
+  reference: |
+    Minimise $Q(a, b) = \sum_i (y_i - a - bx_i)^2$.
+
+    $\partial Q/\partial a = 0$ gives $\sum_i (y_i - a - bx_i) = 0$, so $\hat\alpha = \bar y - \hat\beta\bar x$: the line
+    passes through the point of means. Substitute this, so that the residual is
+    $(y_i - \bar y) - b(x_i - \bar x)$, and set $\partial Q/\partial b = 0$:
+
+    $$\hat\beta = \frac{\sum_i (x_i - \bar x)(y_i - \bar y)}{\sum_i (x_i - \bar x)^2},$$
+
+    the sample covariance over the sample variance of $x$. $Q$ is a convex quadratic, so this is the minimum.
+
+    1. **The formula:** only that the $x_i$ are not all equal. Nothing about the errors.
+    2. **Unbiased:** the model is linear as written and $E[\varepsilon_i \mid x_1, \dots, x_n] = 0$. Then
+       $\hat\beta = \beta + \sum_i (x_i - \bar x)\varepsilon_i / \sum_i (x_i - \bar x)^2$ has mean $\beta$.
+    3. **The variance:** in addition, errors with the same variance $\sigma^2$ and no correlation with each other,
+       given the $x_i$.
+
+    Normal errors are needed only for exact t-tests in small samples.
+  keyPoints:
+    - Setting the derivative in the intercept to zero puts the line through the means
+    - Slope is the covariance of x and y over the variance of x
+    - Existence needs only variation in x
+    - Unbiasedness needs errors with mean zero given x
+    - The variance formula also needs constant variance and uncorrelated errors; normality only for exact tests
+  hints:
+    - Differentiate with respect to the intercept first. What does it say about the residuals?
+    - Write $\hat\beta - \beta$ as a weighted sum of the errors.
+  followUps:
+    - 'How is $\hat\beta$ related to the correlation of $x$ and $y$?'
+    - With many regressors, how would you compute the coefficients without inverting a matrix?
+    - 'If you did have to invert a matrix by Gauss-Jordan elimination, why swap rows to get a large pivot, and what does the elimination cost? (Order $n^3$; looking for the pivots adds only order $n^2$.)'
+    - Which assumption fails for returns measured over overlapping windows, and what does that do to the standard errors?
+  explanation: |
+    The derivation is calculus; the assumptions are where answers go wrong. The common mistake is to list
+    normality, constant variance and independence as conditions for least squares to work. The estimates exist for
+    any data in which $x$ varies, and they are unbiased even if the errors are correlated, have changing variance or
+    are not normal. What fails then is the usual standard error. The assumption that matters for the slope itself,
+    errors with mean zero given $x$, cannot be checked from the residuals, since they are uncorrelated with $x$ by
+    construction.
+  source: { name: "Reported by candidates in Radix Trading interviews (derive the estimators of simple regression); Glassdoor, QuantVault" }

@@ -499,6 +499,8 @@
   type: short
   difficulty: medium
   tags: [memory-bound, compute-bound, roofline, perf-counters]
+  companies:
+    - { company: amd, round: interview }
   prompt: |
     How would you determine whether a hot loop is limited by memory bandwidth or latency rather than
     by computation, and why does it matter which?
@@ -529,6 +531,7 @@
     The frequency experiment is a particularly practical trick. Distinguish also between bandwidth-bound
     (streaming, many misses in flight) and latency-bound (dependent misses such as pointer chasing),
     which need different fixes.
+  source: { name: "Reported by candidates in AMD interviews (compute-bound or memory-bound, roofline); Glassdoor" }
 
 - id: arch-walk-017
   topic: computer-architecture
@@ -536,6 +539,8 @@
   type: short
   difficulty: medium
   tags: [gpu, simt, throughput, latency-hiding]
+  companies:
+    - { company: arm, round: interview }
   prompt: |
     How does a GPU's architecture differ from a CPU's, and what kinds of work suit it?
   reference: |
@@ -561,3 +566,4 @@
   explanation: |
     Branch divergence and host-device transfer cost are the two practical points most often missed. A
     common wrong answer is that GPUs are simply "faster CPUs with more cores".
+  source: { name: "Reported by candidates in Arm interviews (which workloads suit a GPU); PracHub" }

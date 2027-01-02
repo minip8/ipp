@@ -150,6 +150,8 @@
   type: short
   difficulty: medium
   tags: [gram-matrix, rank, regression]
+  companies:
+    - { company: sig, round: interview }
   prompt: |
     Show that for any real $n \times p$ matrix $X$, $\operatorname{rank}(X^\top X) = \operatorname{rank}(X)$.
     What does this tell you about when $X^\top X$ is invertible, and where does the argument use the
@@ -185,4 +187,82 @@
     proved anything. The reverse inclusion needs the trick of multiplying by $v^\top$ to turn a vector
     equation into a squared length. Saying where the proof needs real numbers is what separates a
     strong answer: it is the reason statisticians write $X^* X$ for complex data.
-  source: { name: "Standard result (e.g. Strang, Introduction to Linear Algebra)" }
+  source: { name: "Standard result (e.g. Strang, Introduction to Linear Algebra); also reported by candidates in Susquehanna interviews (a real matrix and its Gram product have equal rank); PracHub" }
+
+- id: lac-rank-007
+  topic: algebra-calculus
+  subtopic: Rank and linear systems
+  type: numeric
+  difficulty: hard
+  tags: [nilpotent, nonnegative-matrix, extremal]
+  companies:
+    - { company: sig, round: interview }
+  prompt: |
+    $A$ is a $9 \times 9$ matrix whose entries are all greater than or equal to 0, and $A^2 = 0$. What is the largest
+    possible number of strictly positive entries in $A$?
+  answer: 20
+  hints:
+    - 'Write out entry $(i, j)$ of $A^2$. When can a sum of non-negative terms be zero?'
+    - Can row $k$ and column $k$ both contain a positive entry?
+  followUps:
+    - What is the answer for an $n \times n$ matrix?
+    - 'If negative entries are allowed, how many entries can be non-zero? (All of them: take $uv^\top$ with $v^\top u = 0$ and no zero in $u$ or $v$.)'
+    - How large can the rank of such a matrix be?
+  explanation: |
+    $(A^2)_{ij} = \sum_k a_{ik}a_{kj}$ is a sum of non-negative terms, so every term must be 0. Hence for each $k$,
+    either column $k$ of $A$ is entirely zero or row $k$ is: otherwise some $a_{ik} > 0$ and $a_{kj} > 0$ would make
+    $(A^2)_{ij}$ positive.
+
+    So the indices with a non-zero row, say $r$ of them, and the indices with a non-zero column are disjoint sets.
+    Positive entries sit only in those $r$ rows and in at most $9 - r$ columns, so there are at most
+
+    $$r(9 - r) \le 4 \cdot 5 = 20.$$
+
+    Filling a block of 4 rows by the other 5 columns with ones gives $A^2 = 0$ and reaches 20. In general the
+    answer is $\lfloor n^2/4 \rfloor$.
+
+    The common wrong answer is $36$, all entries above the diagonal. Such a matrix satisfies $A^9 = 0$, but its
+    square is not 0, because $a_{12}a_{23} > 0$.
+  source: { name: "Reported by candidates in Susquehanna interviews (non-negative matrix that squares to zero); QuantBlueprint" }
+
+- id: lac-rank-008
+  topic: algebra-calculus
+  subtopic: Rank and linear systems
+  type: single
+  difficulty: medium
+  tags: [pinhole-camera, rotation, projection]
+  companies:
+    - { company: apple, round: interview }
+  prompt: |
+    A pinhole camera maps a world point $X$ to camera coordinates $(x_c, y_c, z_c)^\top = RX + t$, with the camera
+    looking along its positive $z_c$ axis, and then to the pixel
+
+    $$u = 400\,\frac{x_c}{z_c} + 320, \qquad v = 400\,\frac{y_c}{z_c} + 240.$$
+
+    The image is the region $0 \le u < 640$, $0 \le v < 480$. Here
+
+    $$R = \begin{pmatrix} 0 & 0 & -1 \\ 0 & 1 & 0 \\ 1 & 0 & 0 \end{pmatrix}, \qquad t = \begin{pmatrix} 0 \\ 0 \\ 2 \end{pmatrix}.$$
+
+    Nothing blocks the view. Which of these world points appears in the image?
+  choices:
+    - { id: a, text: '$(-6, 1, 1)$' }
+    - { id: b, text: '$(2, 3, 0)$' }
+    - { id: c, text: '$(3, 0, 5)$' }
+    - { id: d, text: '$(6, 2, 3)$' }
+  answer: d
+  explanation: |
+    For $X = (X_1, X_2, X_3)$ the camera coordinates are $(-X_3,\ X_2,\ X_1 + 2)$. Two tests are needed: the point is in
+    front of the camera ($z_c > 0$), and its pixel is inside the image.
+
+    - **(a)** $(-1, 1, -4)$. The formula gives $(u, v) = (420, 140)$, which is inside the image, but $z_c < 0$: the
+      point is behind the camera. Dividing by a negative depth still gives a pixel, which is why the sign must be
+      checked first.
+    - **(b)** $(0, 3, 4)$ gives $v = 540$, below the image.
+    - **(c)** $(-5, 0, 5)$ gives $u = -80$, left of the image. Leaving out the rotation gives $u \approx 491$,
+      $v = 240$ and makes it look visible.
+    - **(d)** $(-3, 2, 8)$ gives $(u, v) = (170, 340)$: visible.
+
+    In practice a third test is needed, occlusion: another surface may lie on the same ray at a smaller depth. $R$,
+    $t$ and the focal length cannot tell you that; compare $z_c$ with a depth image at $(u, v)$. Also check whether
+    the given pose maps world to camera, as here, or camera to world, which must be inverted first.
+  source: { name: "Reported by candidates in Apple interviews (can this camera see the point); PracHub" }

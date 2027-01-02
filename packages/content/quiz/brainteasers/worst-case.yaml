@@ -334,3 +334,39 @@
     separate knockouts, $63 + 62$) and 63 (assuming the losing finalist is second best, which is false
     when the two strongest meet early).
   source: { name: "Second-best in a tournament (Schreier, 1932; Kislitsyn, 1964; e.g. Knuth, The Art of Computer Programming, Vol. 3)" }
+
+- id: bt-worst-case-009
+  topic: brainteasers
+  subtopic: Optimisation and worst case
+  type: numeric
+  difficulty: medium
+  tags: [blotto, allocation, lower-bound]
+  companies:
+    - { company: imc, round: interview }
+  prompt: |
+    Two teams compete for nine rooms by placing helpers in them. A room goes to the team with more helpers in it, and
+    to nobody if the numbers are equal. The team with more rooms wins.
+
+    Your rival has already placed 12 helpers, as evenly as possible: 2 in each of three rooms and 1 in each of the
+    other six. You can see this. What is the smallest number of helpers with which you can win?
+  answer: 10
+  unit: helpers
+  hints:
+    - What does it cost to win a room, and what does it cost to tie one?
+    - Let $k$ be the rooms you win and $j$ the rooms you tie. Write the winning condition with $k$ and $j$.
+  followUps:
+    - Does the answer depend on how many helpers the rival has, as long as no room is empty?
+    - The rival has 12 helpers and may place them as they like. Should they spread them evenly?
+  explanation: |
+    Every room holds at least one of the rival's helpers. Tying a room costs at least 1 and winning one costs at least
+    2. If you win $k$ rooms and tie $j$, you lose the other $9 - k - j$, and you need
+
+    $$k > 9 - k - j \quad\Longleftrightarrow\quad 2k + j \ge 10.$$
+
+    But $2k + j$ is also the least you can have spent, so fewer than 10 helpers can never win. Ten are enough: put 2 in
+    each of five rooms where the rival has 1. You win five rooms and lose four.
+
+    The usual wrong answer is 13, one more than the rival. You do not need more helpers in total, because you can
+    leave the rooms you give up empty. Ties save nothing here: against a single helper a tie costs half as
+    much as a win and is worth half as much, so four wins and two ties also cost 10.
+  source: { name: "Reported by candidates in IMC interviews (least budget that wins an election); PracHub, FastPrep" }

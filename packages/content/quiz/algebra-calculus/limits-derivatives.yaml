@@ -196,3 +196,82 @@
     $r = 0.2$, $\ln 1.2 \approx 0.1823$ against $0.2 - 0.02 = 0.18$, so the third-order term already
     matters.
   source: { name: "Standard approximation for log returns (e.g. Hull, Options, Futures, and Other Derivatives)" }
+
+- id: lac-limits-007
+  topic: algebra-calculus
+  subtopic: Limits, derivatives and approximations
+  type: single
+  difficulty: hard
+  tags: [matrix-calculus, backpropagation, chain-rule]
+  companies:
+    - { company: openai, round: interview }
+  prompt: |
+    $A_1, \dots, A_n$ are real $d \times d$ matrices, $P_0 = I$ and $P_k = P_{k-1}A_k$, so $P_k = A_1A_2\cdots A_k$. A
+    scalar loss $L$ depends on all the products $P_1, \dots, P_n$. You are given $G_k$, the matrix of partial
+    derivatives of $L$ with respect to the entries of $P_k$ with the other products held fixed (same layout as
+    $P_k$).
+
+    You want $\partial L/\partial A_i$ for every $i$ in one backward sweep, starting from $R_n = G_n$. Which
+    recurrence is right?
+  choices:
+    - { id: a, text: '$R_i = G_i + A_{i+1}^\top R_{i+1}$ and $\partial L/\partial A_i = R_i P_{i-1}^\top$' }
+    - { id: b, text: '$R_i = G_i + R_{i+1}A_{i+1}^\top$ and $\partial L/\partial A_i = P_{i-1}^\top R_i$' }
+    - { id: c, text: '$R_i = G_i$ and $\partial L/\partial A_i = P_{i-1}^\top R_i$' }
+    - { id: d, text: '$R_i = G_i + R_{i+1}$ and $\partial L/\partial A_i = P_{i-1}^\top R_i$' }
+  answer: b
+  explanation: |
+    Let $R_i$ be the total derivative of $L$ with respect to $P_i$, counting its effect on all later products.
+    Use the inner product $\langle X, Y \rangle = \operatorname{tr}(X^\top Y)$.
+
+    A change $dP_i$ acts directly through $G_i$, and through $dP_{i+1} = dP_i\,A_{i+1}$. Since
+    $\langle R_{i+1}, dP_i\,A_{i+1} \rangle = \langle R_{i+1}A_{i+1}^\top, dP_i \rangle$,
+
+    $$R_i = G_i + R_{i+1}A_{i+1}^\top.$$
+
+    A change $dA_i$ gives $dP_i = P_{i-1}\,dA_i$, and
+    $\langle R_i, P_{i-1}\,dA_i \rangle = \langle P_{i-1}^\top R_i, dA_i \rangle$, so
+    $\partial L/\partial A_i = P_{i-1}^\top R_i$. The sweep costs $O(nd^3)$, the same as the forward pass.
+
+    - **(a)** puts the factors on the wrong sides. It is the rule for products built up on the left,
+      $P_k = A_kP_{k-1}$.
+    - **(c)** ignores that $A_i$ also enters every later product.
+    - **(d)** adds the later gradients without passing them back through $A_{i+1}$.
+
+    For $d = 1$ the order does not matter, so a check on scalars would not expose (a). Check with $d \ge 2$.
+  source: { name: "Reported by candidates in OpenAI interviews (prefix matrix products and their gradients); PracHub" }
+
+- id: lac-limits-008
+  topic: algebra-calculus
+  subtopic: Limits, derivatives and approximations
+  type: multiple
+  difficulty: hard
+  tags: [continuity, riemann-integral, rationals]
+  companies:
+    - { company: xtx, round: interview }
+  prompt: |
+    Define $f$ on $[0, 1]$ by $f(x) = 0$ if $x$ is irrational, and $f(x) = 1/q$ if $x = p/q$ is rational and in lowest
+    terms with $q \ge 1$ (so $f(0) = f(1) = 1$). Which statements are true? Select all that apply.
+  choices:
+    - { id: a, text: '$f$ is continuous at every irrational point.' }
+    - { id: b, text: '$f$ is discontinuous at every rational point.' }
+    - { id: c, text: '$f$ is discontinuous everywhere, because every interval contains both rationals and irrationals.' }
+    - { id: d, text: '$f$ is Riemann integrable on $[0, 1]$, with integral 0.' }
+    - { id: e, text: '$f$ is differentiable at every irrational point.' }
+  answer: [a, b, d]
+  explanation: |
+    The key fact: for any $\varepsilon > 0$ only finitely many points of $[0, 1]$ have $f(x) \ge \varepsilon$, since
+    they are fractions with denominator at most $1/\varepsilon$.
+
+    - **(a) True.** Around an irrational $x$, take an interval small enough to miss all of those points. There
+      $|f| < \varepsilon$, and $f(x) = 0$.
+    - **(b) True.** At $p/q$ the value is $1/q > 0$, but irrationals arbitrarily close have value 0.
+    - **(c) False.** The argument works for the function that is 1 on the rationals and 0 elsewhere. Here the
+      values at rationals near an irrational point shrink to 0.
+    - **(d) True.** Cover the finitely many points with $f \ge \varepsilon$ by intervals of tiny total length;
+      elsewhere $f < \varepsilon$. Upper sums go to 0, and lower sums are 0.
+    - **(e) False.** At an irrational $x$ the derivative could only be 0, as irrationals give slope 0. But for
+      every $q$ there is a $p$ with $|x - p/q| \le \frac{1}{2q}$; for prime $q$ that fraction is in lowest terms
+      (once $q$ is large), and the slope has size at least $\frac{1/q}{1/(2q)} = 2$.
+
+    The reverse, a function continuous exactly at the rationals, does not exist (Baire category theorem).
+  source: { name: "Reported by candidates in XTX Markets interviews (where the popcorn function is discontinuous); Glassdoor" }

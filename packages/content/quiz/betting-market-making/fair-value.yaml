@@ -258,3 +258,162 @@
     controls the decision will use it against them on *either* side. A choice embedded in a contract is
     an option, and you have to know who owns it before you can price it.
   source: { name: "Jane Street, Probability and Markets (making markets exercises)", url: "https://www.janestreet.com/static/pdfs/trading-interview.pdf" }
+
+- id: bmm-fair-value-009
+  topic: betting-market-making
+  subtopic: Fair value and expected value
+  type: numeric
+  difficulty: medium
+  tags: [coins, expectation, parity, invariants]
+  companies:
+    - { company: jane-street, round: interview }
+  prompt: |
+    Six fair coins are tossed, and you are paid \$1 for each one that ends up heads. Before the toss you
+    may buy a tool: once the coins have landed, it lets you pick any two coins, see them and turn
+    **both** of them over, as many times as you like and with a new choice of two each time. What is the
+    most you should pay for the tool, if you only care about the average?
+  answer: 5/2
+  answerText: |-
+    $\tfrac52$ dollars, that is \$2.50
+  unit: dollars
+  hints:
+    - What is the game worth without the tool?
+    - How can the number of heads change when two coins are turned over?
+    - Something about the number of heads never changes. What is the best you can reach in each case?
+  followUps:
+    - Instead of the tool, you may toss again any set of coins you choose, once. What is that worth? (\$1.50, since each coin ends up heads with probability 3/4.)
+    - Another tool tosses again any two coins you pick, as often as you like. What is it worth? (\$3. You reach six heads with certainty.)
+    - And if that second tool only works on two coins that both show tails?
+    - What is the turning tool worth with seven coins?
+  explanation: |
+    Turning over two coins changes the number of heads by $+2$, $0$ or $-2$, so its parity never
+    changes. If the number of heads is even, you can turn pairs of tails until all six are heads. If it
+    is odd, you can get down to a single tail, and no further: turning that tail with a head leaves one
+    tail again. So you finish with 6 or with 5.
+
+    With fair coins the number of heads is even with probability $\tfrac12$ (the last coin decides it,
+    whatever the others show). The game with the tool is worth $\tfrac{6 + 5}{2} = 5.50$, against $3$
+    without it, and the tool is worth \$2.50.
+
+    The usual wrong answer is \$3, from assuming that unlimited use always brings six heads. Another is
+    to treat the two parities as unequally likely because there are seven possible counts, four of them even.
+  source: { name: "Reported by candidates in Jane Street interviews (pricing a game on coin flips and then extra tools that turn or re-toss two coins); prachub.com, quantblueprint.com" }
+
+- id: bmm-fair-value-010
+  topic: betting-market-making
+  subtopic: Fair value and expected value
+  type: numeric
+  difficulty: medium
+  tags: [coins, variance, expectation, making-markets]
+  companies:
+    - { company: drw, round: interview }
+  prompt: |
+    A fair coin is flipped 60 times. A contract pays, in dollars, the number of heads **multiplied by**
+    the number of tails. The first 20 flips have been shown: 14 heads and 6 tails. What is the contract's
+    fair value now?
+  answer: 874
+  unit: dollars
+  hints:
+    - Write both counts in terms of the number $X$ of heads in the last 40 flips.
+    - The mean of a product is not the product of the means here. What is missing?
+    - What is the variance of $X$?
+  followUps:
+    - Make me a market on the number of heads in 100 flips. What are your centre and your standard deviation? (50 and 5.)
+    - What was the product worth before any flip? (885.)
+    - Would you rather be long or short this contract if you expected the coin to be slightly biased, without knowing which way?
+  explanation: |
+    Let $X$ be the heads in the last 40 flips, with mean 20 and variance 10. The final counts are $14 + X$
+    heads and $46 - X$ tails. They add up to 60, so with $H$ for the final number of heads the contract pays $H(60 - H)$, where
+    $E[H] = 34$ and $\operatorname{Var}(H) = 10$:
+
+    $$E[H(60 - H)] = 34 \times 26 - \operatorname{Var}(H) = 884 - 10 = 874.$$
+
+    The usual wrong answer is 884, the product of the expected counts. Heads and tails are not
+    independent: each extra head is one tail fewer, so their covariance is $-10$. Another is 900, from
+    30 of each, which ignores what has been shown.
+
+    The product is largest at 30 and 30 and falls off on both sides, so the holder is **short variance**:
+    for a given average, the more the remaining flips can vary, the less the contract is worth. Before the first flip the same formula gives
+    $900 - 15 = 885$.
+  source: { name: "Reported by candidates in DRW interviews (a market on heads in a run of flips, shown in batches, then on heads times tails); tradermath.org, glassdoor.com" }
+
+- id: bmm-fair-value-011
+  topic: betting-market-making
+  subtopic: Fair value and expected value
+  type: numeric
+  difficulty: medium
+  tags: [central-limit-theorem, straddle, variance, making-markets]
+  companies:
+    - { company: da-vinci, round: interview }
+  prompt: |
+    Twelve numbers are drawn independently, each uniform on the whole numbers 1 to 10. A contract pays the
+    **distance** between their sum and 66, in dollars (a sum of 60 or of 72 pays \$6). Without a
+    calculator, estimate the contract's fair value. An answer within 25 cents is accepted.
+  answer: 7.9665532
+  answerText: |-
+    About \$7.97 (the normal estimate is \$7.94)
+  tolerance: { abs: 0.25 }
+  unit: dollars
+  hints:
+    - What is the mean of the sum? What is its standard deviation?
+    - The variance of one number uniform on $1, \dots, n$ is $\frac{n^2 - 1}{12}$.
+    - For a normal variable the average distance from the mean is about 0.8 standard deviations.
+  followUps:
+    - Make me a two-sided market on it. Is your risk larger on the bid or on the offer?
+    - The first six numbers add up to 33. Is the contract now worth more or less than before? (Less, about \$5.60.)
+    - Which option position does this contract resemble, and which Greek would you watch?
+  explanation: |
+    Each number has mean 5.5 and variance $\frac{99}{12} = 8.25$. The sum has mean 66, so the contract
+    pays the distance from the mean, and variance $12 \times 8.25 = 99$: a standard deviation of almost 10.
+    The sum is close to normal, and for a normal variable
+    $E|X - \mu| = \sigma\sqrt{2/\pi} \approx 0.8\sigma$, so fair value is about
+
+    $$0.798 \times 9.95 \approx 7.94.$$
+
+    The exact value, from the full distribution, is 7.97.
+
+    The usual wrong answer is 0, because the sum is 66 on average. Distances do not cancel. Another is 10,
+    the standard deviation itself. That is the root of the mean square, which gives large
+    distances extra weight and is always at least the mean distance.
+
+    The contract is a straddle struck at 66: its value is proportional to the volatility that is left, so it loses value as
+    numbers near their average are shown.
+  source: { name: "Reported by candidates in Da Vinci interviews (a market on the distance of a sum of cards from its mean); glassdoor.com" }
+
+- id: bmm-fair-value-012
+  topic: betting-market-making
+  subtopic: Fair value and expected value
+  type: numeric
+  difficulty: easy
+  tags: [value-of-information, options, expected-value]
+  companies:
+    - { company: sig, round: interview }
+  prompt: |
+    An old violin is by a famous maker with probability 15%, and is then worth \$60,000. Otherwise it is
+    worth \$2,000. An expert will examine it and say for certain which it is. You can buy the right to
+    decide **after** the expert has spoken whether to pay \$12,000 for the violin. What is that right
+    worth, in dollars, if you are risk-neutral?
+  answer: 7200
+  unit: dollars
+  hints:
+    - What do you do after each of the two verdicts?
+    - How much do you gain in the case in which you buy?
+  followUps:
+    - Would you buy the violin for \$12,000 without the expert? What is it worth then? (\$10,700, so no.)
+    - How much would you pay for the expert's opinion if the violin were on sale at \$10,000 and you could decide afterwards?
+    - The expert is right only 90% of the time. What changes?
+    - What are the strike, the underlying and the expiry of this option?
+  explanation: |
+    If the violin is genuine you pay \$12,000 for something worth \$60,000 and gain \$48,000. If not, you
+    decline and gain nothing. The right is worth
+
+    $$0.15 \times 48{,}000 + 0.85 \times 0 = 7{,}200.$$
+
+    It is a call option on the violin with a strike of \$12,000.
+
+    The usual wrong answer is 0, or even $-1{,}300$: the violin is worth
+    $0.15 \times 60{,}000 + 0.85 \times 2{,}000 = 10{,}700$ on average, which is less than \$12,000. That is
+    the value of an obligation to buy. With the right to decline you avoid the loss of \$10,000 that
+    comes with a probability of 85%, and $-1{,}300 + 0.85 \times 10{,}000 = 7{,}200$. Options are worth more
+    than the matching forward for exactly this reason.
+  source: { name: "Reported by candidates in SIG interviews (an option to buy a painting after an expert has inspected it); quantblueprint.com" }

@@ -75,6 +75,8 @@
   subtopic: Caches
   type: single
   difficulty: easy
+  companies:
+    - { company: nvidia, round: interview }
   prompt: |
     `double a[4096][4096];` is stored row-major (C/C++). Which loop order makes the best use of the cache when summing all elements?
     ```cpp
@@ -99,7 +101,7 @@
     - Compilers *can* interchange loops but it is not guaranteed (and for a floating-point reduction, reordering changes rounding, so it is usually not done without fast-math).
     - The array is 4096² × 8 B = 128 MiB, far bigger than any L3.
   tags: [cache, spatial-locality, loop-order]
-  source: { name: "Bryant & O'Hallaron, CS:APP, ch. 6 (locality)" }
+  source: { name: "Bryant & O'Hallaron, CS:APP, ch. 6 (locality); also reported by candidates in NVIDIA interviews (row-major against column-major sum); GeeksforGeeks" }
 
 - id: arch-cache-005
   topic: computer-architecture
@@ -176,6 +178,8 @@
   subtopic: Caches
   type: short
   difficulty: medium
+  companies:
+    - { company: arm, round: interview }
   prompt: |
     Two threads each increment their own `long` counter in a loop. The counters are adjacent fields of one struct.
     The program runs *slower* with two threads than with one. Explain what is happening, how you would confirm it, and how to fix it.
@@ -196,7 +200,7 @@
     Note that the variables are not logically shared, so no data race exists and the results are correct — only performance suffers.
     On Intel parts the L2 spatial prefetcher fetches lines in 128-byte-aligned pairs, which is why some code pads to 128 bytes.
   tags: [cache, false-sharing, coherence, multithreading]
-  source: { name: "Linux perf-c2c man page", url: "https://man7.org/linux/man-pages/man1/perf-c2c.1.html" }
+  source: { name: "Linux perf-c2c man page; also reported by candidates in Arm interviews (two cores writing to one struct); Glassdoor", url: "https://man7.org/linux/man-pages/man1/perf-c2c.1.html" }
 
 - id: arch-cache-009
   topic: computer-architecture

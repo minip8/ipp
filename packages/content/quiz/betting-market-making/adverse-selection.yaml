@@ -374,3 +374,84 @@
     measure it. Markouts are the standard tool on real desks, and segmenting them is how firms decide
     which flow to quote tightly.
   source: { name: "Adverse selection and markouts (e.g. Jane Street, Probability and Markets, adverse selection section)", url: "https://www.janestreet.com/static/pdfs/trading-interview.pdf" }
+
+- id: bmm-adverse-selection-011
+  topic: betting-market-making
+  subtopic: Adverse selection and updating after trades
+  type: numeric
+  difficulty: easy
+  tags: [adverse-selection, bidding, conditional-expectation]
+  companies:
+    - { company: imc, round: interview }
+  prompt: |
+    A used lathe is in poor condition with probability 60% and in good condition with probability 40%. A
+    poor one is worth \$500 to you and a good one \$1,000. The seller knows which it is. They accept any
+    offer of at least \$200 for a poor one and of at least \$600 for a good one. You make a single
+    offer and cannot tell the condition. What is your expected profit with the best offer, in dollars?
+  answer: 180
+  unit: dollars
+  hints:
+    - Only two offers are worth considering. Which ones, and why?
+    - For each of them, who accepts, and what do you get?
+  followUps:
+    - Your offer of \$200 is accepted. What do you now believe about the lathe?
+    - How likely must a good lathe be before \$600 is the better offer? (More than one half.)
+    - The condition varies continuously instead, and is worth 1.5 times as much to you as to the seller. What changes?
+  explanation: |
+    Any offer between the two thresholds buys the same lathes as the threshold below it and costs more,
+    so compare only \$200 and \$600.
+
+    - **\$200:** only the poor one is sold. Profit $0.6 \times (500 - 200) = 180$.
+    - **\$600:** both are sold. Profit $0.6 \times (500 - 600) + 0.4 \times (1{,}000 - 600) = -60 + 160 = 100$.
+
+    The best offer is \$200, worth **\$180**.
+
+    The usual wrong route takes the average worth, $0.6 \times 500 + 0.4 \times 1{,}000 = 700$, sees that it is
+    above \$600 and stops there. That offer does make money, but less. Another mistake is to work out
+    \$200 as $700 - 200 = 500$, which forgets that the owner of a good lathe refuses. Acceptance is
+    information: after a deal at \$200 you know that you have bought the poor one, while acceptance at
+    \$600 tells you nothing.
+  source: { name: "Reported by candidates in IMC interviews (one offer for an item whose quality only the seller knows); fastprep.io, prachub.com" }
+
+- id: bmm-adverse-selection-012
+  topic: betting-market-making
+  subtopic: Adverse selection and updating after trades
+  type: numeric
+  difficulty: medium
+  tags: [adverse-selection, making-markets, conditional-expectation]
+  companies:
+    - { company: imc, round: interview }
+  prompt: |
+    A contract pays \$1 for every boat that enters a small harbour today. The number will be 2, 5 or 11,
+    each equally likely. A customer asks for your offer on one contract. With probability $1/2$, whatever
+    the number is, they already know it, and then they buy only if the contract is worth more than your offer.
+    Otherwise they know nothing and buy at any price. You cannot tell which. What is the lowest offer, in
+    dollars, at which you do not lose money on average?
+  answer: 29/4
+  answerText: |-
+    $\tfrac{29}{4} = 7.25$ dollars
+  unit: dollars
+  hints:
+    - What is the contract worth on average before anyone trades?
+    - Suppose your offer is between 5 and 11. When does an informed customer buy?
+    - Weigh the loss against the informed customer with the gain from the other one.
+  followUps:
+    - What is a contract worth that pays \$1 for each boat above the fifth? (\$2.)
+    - The customer certainly knows the number. What do you offer, and what do you say?
+    - Your offer at 7.25 is lifted. What is fair value now, and where do you quote next? (Fair value is now 7.25.)
+    - What is your break-even bid against a seller of the same two kinds?
+  explanation: |
+    Fair value before any trade is $\frac{2 + 5 + 11}{3} = 6$. Try an offer $a$ between 5 and 11. The
+    informed customer buys only when the number is 11, so your expected profit is
+
+    $$\tfrac12 (a - 6) + \tfrac12 \cdot \tfrac13 (a - 11) = \tfrac23 a - \tfrac{29}{6},$$
+
+    which is zero at $a = \tfrac{29}{4} = 7.25$. The value lies between 5 and 11, as assumed. Any offer of 5 or
+    less loses more, so this is the lowest.
+
+    The usual wrong answer is 6, fair value, which loses $\tfrac56$ of a dollar on average: you break even
+    against the uninformed and lose 5 whenever an informed customer buys. Another is $8.50$, the average
+    of 6 and 11. It gives the two kinds of buyer equal weight, but an informed customer buys only one
+    time in three, so a buyer is three times as likely to be uninformed. Weighted properly,
+    $\frac{3 \times 6 + 11}{4} = 7.25$.
+  source: { name: "Reported by candidates in IMC interviews (a market on a day's catch with three outcomes, a threshold version and a better-informed buyer); fastprep.io, tradermath.org" }

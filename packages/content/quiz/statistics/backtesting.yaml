@@ -295,3 +295,190 @@
     is the key number, and comparing the live result with the backtest run over the same period is the
     practical step that separates implementation problems from a changed market.
   source: { name: "Common quant-research interview discussion (backtest haircuts; Harvey and Liu, Backtesting, 2015)" }
+
+- id: stat-backtesting-009
+  topic: statistics
+  subtopic: Model validation and backtesting
+  type: short
+  difficulty: medium
+  tags: [prediction-horizon, overlapping-labels, transaction-costs, sample-size]
+  companies:
+    - { company: citadel-securities, round: interview }
+  prompt: |
+    You are asked for two forecasting models on the same 500 stocks with three years of data: one predicts
+    the next 2 minutes of return, the other the next 10 trading days. How do the two projects differ in
+    data, features, model, validation and trading?
+  reference: |
+    **Sample size.** Three years hold roughly 750 days of about 195 two-minute intervals, so well over
+    100,000 times per stock. The same history holds only about 75 separate 10-day periods. Stocks move
+    together, so 500 names do not multiply either number by 500.
+
+    **Noise and features.** At 2 minutes, prices carry bid-ask bounce and stale quotes, and the useful
+    features come from the order book, recent trades and related instruments. At 10 days, those effects
+    are gone and features are slower: momentum or reversal, earnings, valuation, positioning. Market and
+    sector moves dominate, so predict the residual return.
+
+    **Model.** The short horizon can support a flexible model, retrained often, with time-of-day effects
+    handled. The long horizon needs few features, strong shrinkage and prior economic reasons.
+
+    **Validation.** Both need splits in time order. Ten-day labels sampled daily overlap by nine days, so
+    leave a gap between training and test data and correct standard errors for the overlap.
+
+    **Trading.** The part of a 2-minute move that can be predicted is small, often less than the spread, so
+    costs, queue position and latency decide whether a forecast is worth anything. Over 10 days costs matter less per trade,
+    and capacity, borrowing and risk-factor exposure matter more.
+  keyPoints:
+    - Far fewer independent observations at the long horizon, and stocks on the same date are not independent
+    - Microstructure noise and order-book features at the short horizon, slower features at the long one
+    - More flexible models are defensible at the short horizon, strong regularisation at the long one
+    - Overlapping 10-day labels need a gap in validation and corrected standard errors
+    - Costs and latency dominate at 2 minutes, capacity and factor risk at 10 days
+  hints:
+    - How many non-overlapping 10-day periods are there in three years?
+    - Compare the size of a typical move over each horizon with the bid-ask spread.
+  followUps:
+    - The 2-minute model has an $R^2$ of 0.5%, the 10-day model 2%. Which would you rather trade, and what else do you need to know?
+    - Can the 2-minute forecast help someone who trades the 10-day signal? (Yes, for timing the execution of trades already decided.)
+  explanation: |
+    The difference that drives most of the others is the number of independent observations: about 75
+    periods against more than 100,000. With 75, an honest test can only confirm a strong effect, so the
+    model must be simple and the hypothesis chosen in advance. With 100,000, statistical significance is
+    easy and economic significance is the problem, because the predictable part of the move is often
+    smaller than the cost of trading it. A common mistake is to sample 10-day returns every day and count 750
+    observations per stock. Neighbouring labels share nine of their ten days, so this adds little
+    information and makes t-statistics far too large.
+  source: { name: "Reported by candidates in Citadel Securities interviews (modelling returns at a short and a long horizon); prachub.com" }
+
+- id: stat-backtesting-010
+  topic: statistics
+  subtopic: Model validation and backtesting
+  type: short
+  difficulty: hard
+  tags: [momentum, factor-regression, newey-west, multiple-testing]
+  companies:
+    - { company: two-sigma, round: interview }
+  prompt: |
+    Someone claims that stocks which did well over the past year keep doing well over the next month, and
+    that known risk factors do not explain it. Design a study to test the claim, from the definition of
+    the signal to your decision on whether to trade it.
+  reference: |
+    **Signal and data.** At each month end rank stocks by their return over the past twelve months,
+    leaving out the most recent month, where short-term reversal works the other way. Use the stocks
+    listed and tradable at that date, including those delisted later, with their delisting returns. Fix
+    the definition before looking at results.
+
+    **Portfolio test.** Buy the top decile, sell the bottom decile, hold for a month and repeat. This gives
+    one return per month and no overlap. Regress it on the returns of the known factors (market, size,
+    value and so on, without a momentum factor). The claim is about the **intercept**, the average return
+    the factors leave over. If holding periods are longer and overlap, use standard errors that allow for
+    autocorrelation, such as Newey-West.
+
+    **Cross-sectional test.** Each month regress next-month returns on the signal and on the stocks' factor
+    exposures, then test the average of the monthly slopes (Fama-MacBeth). This respects the fact that
+    stocks on one date move together.
+
+    **Honesty.** Count the variants tried, by you and by others: momentum is among many published signals,
+    so ask for a t-statistic well above 2. Check subperiods, other markets and the years after publication.
+
+    **Trading.** Subtract spreads, market impact and the cost of borrowing the losers. Estimate the size at
+    which impact uses up the profit. Look at the worst months, because momentum crashes when beaten-down
+    stocks rebound.
+  keyPoints:
+    - A precise signal built only from information known at the time, on a universe without survivorship bias
+    - A long-short portfolio or monthly cross-sectional regressions, treating the month and not the stock-month as the observation
+    - Tests the intercept after regressing on known factors
+    - Handles overlapping holding periods with corrected standard errors or by avoiding overlap
+    - Allows for multiple testing and checks out of sample
+    - Net of costs, with capacity and crash risk, before deciding to trade
+  hints:
+    - What exactly is one independent observation in your study?
+    - How do you separate "momentum" from simply holding risky stocks in a rising market?
+    - How many signals were tried before this one was shown to you?
+  followUps:
+    - The long-short return has a t-statistic of 2.2, which drops to 1.1 when you add factors. What do you conclude? (Much of the average return is pay for known exposures. What is left is not distinguishable from zero, which is not proof that it is zero.)
+    - The factor set includes a momentum factor. What does the intercept mean now? (Whether your version adds anything to standard momentum, which is a different claim.)
+  explanation: |
+    The claim has two parts, and each needs its own test. That winners keep winning is a statement about
+    the average return of a long-short portfolio. That risk factors do not explain it is a statement about
+    the intercept of that portfolio's return on the factors.
+
+    The most damaging mistake is to pool all stock-months and run one regression with ordinary standard
+    errors. Returns in the same month share common shocks, so 3,000 stocks over 240 months give something
+    much closer to 240 observations than to 720,000, and the t-statistic comes out several times too large.
+    Monthly portfolios or Fama-MacBeth slopes avoid this. The second is to stop at a significant intercept
+    before costs: momentum has high turnover and its short side is often expensive to borrow.
+  source: { name: "Reported by candidates in Two Sigma interviews (testing whether momentum is a real alpha); prachub.com" }
+
+- id: stat-backtesting-011
+  topic: statistics
+  subtopic: Model validation and backtesting
+  type: numeric
+  difficulty: hard
+  tags: [overfitting, r-squared, model-comparison]
+  companies:
+    - { company: aqr, round: interview }
+  prompt: |
+    On 7,526 observations, a linear regression of returns on 25 factors and an intercept has an in-sample
+    $R^2$ of 4%. A colleague adds 75 more factors and gets 5%, "a quarter better". Suppose the extra
+    factors are pure noise: independent normal draws, unrelated to the returns and to the first 25
+    factors. What $R^2$ would you expect from the larger model **on average**, given the 4% of the smaller
+    one? Give a decimal or percentage to three significant figures.
+  answer: 31/625
+  answerText: |-
+    $0.04 + 0.96 \times \frac{75}{7500} = 4.96\%$
+  hints:
+    - How many residual degrees of freedom does the smaller model leave?
+    - What share of the remaining variation does one useless regressor explain on average?
+  followUps:
+    - Which model would you use? (The smaller one on this evidence. The gain of 1 point is almost exactly what noise would give, 0.96 points.)
+    - What would change your mind? (A better result on later data that neither model has seen, by a margin larger than its standard error and after trading costs.)
+    - How would you use all 100 factors if you believed many of them carry a little information? (Shrink them, for example with ridge regression, with the penalty chosen on splits in time order.)
+  explanation: |
+    The smaller model uses 26 parameters, which leaves $7526 - 26 = 7500$ residual degrees of freedom. Random
+    regressors point in random directions within that space, so each explains on average $1/7500$ of the
+    remaining variation, and 75 of them explain $75/7500 = 1\%$ of it. The remaining variation is 96%
+    of the total, so the expected $R^2$ is
+
+    $$0.04 + 0.96 \times 0.01 = 0.0496.$$
+
+    The colleague's 5% is therefore no evidence that the extra factors help.
+
+    The common mistake is to answer 4%, since noise "explains nothing". That holds out of sample, where
+    the noise factors would in fact make things worse, but in sample $R^2$ never falls when regressors are
+    added. "A quarter better" also hides how small the change is: one point of $R^2$ for four times as
+    many factors.
+  source: { name: "Reported by candidates in AQR interviews (a 25-factor model against a better-fitting 100-factor one); tradermath.org, tryexponent.com" }
+
+- id: stat-backtesting-012
+  topic: statistics
+  subtopic: Model validation and backtesting
+  type: single
+  difficulty: easy
+  tags: [precision, recall, decision-threshold]
+  companies:
+    - { company: google, round: interview }
+  prompt: |
+    A model gives every case a score and flags the cases whose score is at least a threshold. On one fixed test set
+    you **lower** the threshold, and more cases are flagged. Recall is the share of true positives that are flagged,
+    and precision is the share of flagged cases that are truly positive. What must happen?
+  choices:
+    - { id: a, text: 'Recall cannot fall, and precision cannot rise.' }
+    - { id: b, text: 'Recall and precision can each move either way.' }
+    - { id: c, text: 'Recall cannot fall; precision can move either way.' }
+    - { id: d, text: 'Precision cannot rise; recall can move either way.' }
+  answer: c
+  explanation: |
+    Every case flagged before is still flagged.
+
+    **Recall** is (flagged positives) / (all positives). The denominator is fixed by the test set and the numerator
+    can only grow, so recall rises or stays the same.
+
+    **Precision** is (flagged positives) / (all flagged). Both parts can grow. It falls if the newly flagged cases
+    contain a smaller share of positives than the earlier ones, and rises if they contain a larger share. For
+    example, suppose the highest score belongs to a negative case and the second highest to a positive one. Flagging
+    one case gives precision 0; flagging two gives $\tfrac12$.
+
+    The common answer is (a), "precision and recall trade off". That is the usual tendency, because a sensible model
+    puts a larger share of positives among its top scores, but it is not a rule. It is why a precision-recall curve
+    is jagged, while the curve of the true positive rate against the false positive rate never goes down.
+  source: { name: "Reported by candidates in Google DeepMind interviews (what a lower threshold does to precision and recall); TensorTonic" }

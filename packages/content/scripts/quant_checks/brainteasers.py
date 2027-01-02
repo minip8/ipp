@@ -1563,3 +1563,79 @@ def _():
 @check("bt-estimation-005")
 def _():
     return math.log(2) / math.log(1.06)
+
+
+@check("bt-numbers-011")
+def _():
+    # every set of half-integer weights whose two smallest and two largest readings fit, tested in full
+    want = [2 * r for r in (8, 12, 14, 17, 19, 23, 25, 27, 31, 36)]
+    found = set()
+    for a in range(-100, 101):
+        b, c = want[0] - a, want[1] - a
+        if not a <= b <= c:
+            continue
+        for d in range(c, want[-1] // 2 + 1):
+            w = (a, b, c, d, want[-1] - d)
+            if sorted(x + y for x, y in itertools.combinations(w, 2)) == want:
+                found.add(w)
+    assert found == {(6, 10, 18, 28, 44)}
+    return Fraction(max(found.pop()), 2)
+
+
+@check("bt-numbers-012")
+def _():
+    def f(x):
+        k = 1
+        while x % k == 0:
+            k += 1
+        return k
+
+    assert f(9) == 2 and f(12) == 5
+    return sum(f(x) for x in range(1, 1001))
+
+
+@check("bt-numbers-013")
+def _():
+    # count the settings by the residue of their score, one dial at a time
+    counts = {1: 1}
+    for _ in range(30):
+        new = defaultdict(int)
+        for r, c in counts.items():
+            for digit in range(10):
+                new[r * (digit or 1) % 100] += c
+        counts = new
+    assert sum(counts.values()) == 10**30
+    return sum(r * c for r, c in counts.items()) % 100
+
+
+@check("bt-numbers-014")
+def _():
+    return sum(math.isqrt(n**n) ** 2 == n**n for n in range(1, 401))
+
+
+@check("bt-games-011")
+def _():
+    splits = [s for s in itertools.product(range(7), repeat=3) if sum(s) == 6]
+
+    def score(mine, other):
+        return sum((a > b) - (a < b) for a, b in zip(mine, other))
+
+    def chance(mine):
+        return Fraction(sum(score(mine, o) > 0 for o in splits), len(splits))
+
+    assert max(chance(s) for s in splits) == chance((2, 2, 2)) == Fraction(12, 28)
+    assert sum(score((3, 2, 1), o) < 0 for o in splits) == 4 and sum(score((3, 2, 1), o) == 0 for o in splits) == 13
+    return chance((3, 2, 1))
+
+
+@check("bt-worst-case-009")
+def _():
+    cheapest = {0: 0}  # rooms won minus rooms lost -> fewest helpers
+    for rival in [2] * 3 + [1] * 6:
+        new = {}
+        for lead, cost in cheapest.items():
+            for mine in range(4):
+                k = lead + (mine > rival) - (mine < rival)
+                new[k] = min(new.get(k, 99), cost + mine)
+        cheapest = new
+    return min(cost for lead, cost in cheapest.items() if lead > 0)

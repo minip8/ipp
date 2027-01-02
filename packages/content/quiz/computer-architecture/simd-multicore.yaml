@@ -521,3 +521,149 @@
     This is the design used in well-known low-latency queues (e.g. Rigtorp's SPSCQueue, the LMAX Disruptor's padded sequences).
   tags: [coherence, false-sharing, spsc-queue, lock-free, low-latency]
   source: { name: "Erik Rigtorp, SPSCQueue", url: "https://github.com/rigtorp/SPSCQueue" }
+
+- id: arch-mo-016
+  topic: computer-architecture
+  subtopic: Multicore and SMT
+  type: single
+  difficulty: medium
+  tags: [gpu, shared-memory, bank-conflict, stride]
+  companies:
+    - { company: nvidia, round: interview }
+  prompt: |
+    On-chip shared memory on an NVIDIA GPU is divided into 32 banks. Consecutive 4-byte words lie in consecutive banks, and
+    each bank can serve one word per cycle. In one instruction, the 32 threads of a warp read a shared `float` array `s`, where thread
+    `i` reads `s[24 * i]` (the array is large enough). Into how many conflict-free passes must the hardware split this read?
+  choices:
+    - { id: a, text: "1" }
+    - { id: b, text: "4" }
+    - { id: c, text: "8" }
+    - { id: d, text: "24" }
+  answer: c
+  explanation: |
+    Thread `i` uses bank `24 * i mod 32`. That runs through 0, 24, 16, 8 and then repeats, so only 4 banks are used. The 32 threads
+    are spread evenly over them, 8 per bank, all asking for different words. A bank serves one word at a time, so the read takes
+    **8** passes.
+
+    In general the number of passes for a stride is the greatest common divisor of the stride and 32. Any odd stride is
+    conflict-free, and a stride of 32 is the worst case: every thread hits the same bank.
+
+    - (a) would need 32 different banks.
+    - (b) is the number of banks in use, not the number of threads waiting at each.
+    - (d) assumes that the cost grows with the stride. Stride 24 is worse than stride 25.
+
+    Several threads reading the *same* word do not conflict, since the word is sent to all of them. The usual fix for walking
+    down a column is to pad each row of even length by one element, which makes the stride odd; changing the layout or transposing the access also works.
+  source: { name: "Reported by candidates in NVIDIA interviews (shared-memory bank conflicts and how to remove them); Nowcoder. Facts from the NVIDIA CUDA C++ Best Practices Guide" }
+
+- id: arch-mo-017
+  topic: computer-architecture
+  subtopic: Multicore and SMT
+  type: short
+  difficulty: hard
+  tags: [gpu, tensor-memory-accelerator, asynchronous-copy]
+  companies:
+    - { company: nvidia, round: interview }
+  prompt: |
+    NVIDIA's Hopper GPUs added a hardware unit, the Tensor Memory Accelerator (TMA), that copies blocks of data between global and
+    shared memory. What does it save compared with having each thread of a block issue its own asynchronous copies, how does a
+    kernel use it, and when would you expect little or no gain?
+  reference: |
+    **What it saves.** With per-thread asynchronous copies, every thread computes addresses and issues copies of at most 16 bytes
+    each. With TMA, one thread issues a single instruction for a whole tile, from 1 up to 5 dimensions, and the unit works out the addresses. That
+    frees the other threads' instruction slots, and the registers that held their addresses, for computing. Neither method passes the data itself
+    through registers, so that is a gain only over ordinary loads and stores. TMA also copies from shared to global memory and
+    between the shared memories of blocks in one cluster, and it can multicast one tile from global memory to several blocks of a cluster.
+
+    **How a kernel uses it.** For multi-dimensional tiles the host describes the array (address, sizes, strides, element type, tile
+    shape) in a tensor map, which is passed to the kernel. One elected thread tells a barrier in shared memory how many bytes to
+    expect and starts the copy. The hardware counts the arriving bytes into the barrier, and any thread that needs the tile waits on it. Usually two
+    or more buffers are used, so that the next tile loads while the current one is processed.
+
+    **When to expect little.** When the kernel is limited by arithmetic and its loads already overlap with the work; when global-memory bandwidth is the limit,
+    since TMA does not add any (a multicast can still help if several blocks would otherwise fetch the same tile); when accesses are small, scattered or depend on the data, so there is no regular tile to describe; and when the
+    data would be used once straight from registers and has no reason to be in shared memory.
+  keyPoints:
+    - One thread issues a large multi-dimensional copy and the hardware generates the addresses
+    - Saves instruction slots and address registers; per-thread asynchronous copies already keep the data out of registers
+    - Tensor map describes the array, one thread issues, completion is tracked in bytes by a shared-memory barrier
+    - Overlap of copy and compute through two or more buffers
+    - Little gain to expect for compute-bound, bandwidth-bound or irregular access
+  hints:
+    - Count the instructions needed to bring a 64 KB tile into shared memory with each method.
+    - How does a thread that did not start the copy learn that it has finished?
+    - Which limits of a kernel does a faster way of issuing copies leave untouched?
+  followUps:
+    - Why does the unit offer to rearrange (swizzle) the data as it lands in shared memory? (To avoid bank conflicts when the tile is then read in another direction.)
+    - How would you choose the number of buffers?
+    - Attention over a cache stored in scattered pages needs many small pieces. How would you use the unit there, if at all?
+  explanation: |
+    The common mistake is to call it a faster memory. Bandwidth and latency of global memory are unchanged; what is saved is issue
+    slots, address arithmetic and the registers for it, and that matters when those keep the arithmetic units from being fed. The other gap in many answers
+    is completion: starting the copy returns at once, and reading the tile before the barrier completes may read old data.
+  source: { name: "Reported by candidates in NVIDIA interviews (what the tensor memory accelerator does and when it helps); PracHub. Facts from the NVIDIA Hopper Tuning Guide and CUDA Programming Guide" }
+
+- id: arch-mo-018
+  topic: computer-architecture
+  subtopic: Multicore and SMT
+  type: single
+  difficulty: medium
+  tags: [gpu, memory-bandwidth, coalescing, shared-memory]
+  companies:
+    - { company: qualcomm, round: interview }
+  prompt: |
+    A GPU kernel adds two large matrices element by element: thread `i` reads `a[i]` and `b[i]` from global memory and writes `c[i]`.
+    Neighbouring threads use neighbouring elements. A colleague suggests first copying tiles of `a` and `b` into on-chip shared
+    (local) memory, waiting at a barrier, and then adding from there. What should you expect?
+  choices:
+    - { id: a, text: "A large speed-up, because shared memory is much faster than global memory" }
+    - { id: b, text: "No speed-up, and probably a small loss: each element is used once, so the global traffic is the same and the copy and barrier are extra work" }
+    - { id: c, text: "A speed-up of about two, because the two global reads are replaced by one" }
+    - { id: d, text: "A speed-up, because the simple version cannot combine the reads of neighbouring threads" }
+  answer: b
+  explanation: |
+    Count the traffic to global memory. Each element of `a` and `b` must be read once and each element of `c` written once, in both versions. One
+    addition per three memory accesses is very little arithmetic, so for large matrices the limit is normally global-memory bandwidth, and staging
+    does not reduce what has to cross that bus. It adds shared-memory writes and reads and a barrier.
+
+    - **(a)** is the tempting answer. Fast on-chip memory pays when data is *reused*: a blocked matrix multiplication or a filter whose
+      neighbouring windows overlap reads each staged element many times.
+    - **(c)** is wrong because both inputs still have to be fetched.
+    - **(d)** is wrong because neighbouring threads reading neighbouring addresses is exactly the pattern the hardware merges into wide
+      memory transactions.
+
+    A related question: if every thread needs the same read-only value, do not have each thread load it from global memory. Pass it as a kernel argument or constant, or
+    compute it once before the kernel starts, which can save both time and power.
+  source: { name: "Reported by candidates in Qualcomm interviews (which kernel wins for elementwise matrix addition); PracHub" }
+
+- id: arch-mo-019
+  topic: computer-architecture
+  subtopic: Multicore and SMT
+  type: single
+  difficulty: easy
+  tags: [gpu, graphics-pipeline, rasterisation]
+  companies:
+    - { company: arm, round: interview }
+  prompt: |
+    A program asks the GPU to draw one triangle that covers about 5,000 pixels. In which order does the standard graphics
+    pipeline do the work, and about how often does each programmable shader run (one sample per pixel, nothing hidden)?
+  choices:
+    - { id: a, text: "Rasterise, then vertex shader (about 5,000 runs), then clip, then fragment shader (3 runs), then blend" }
+    - { id: b, text: "Vertex shader (3 runs), then fragment shader (3 runs), then rasterise, then blend" }
+    - { id: c, text: "Vertex shader (3 runs), then clip and rasterise, then fragment shader (about 5,000 runs), then depth test and blend" }
+    - { id: d, text: "Fragment shader (about 5,000 runs), then vertex shader (3 runs), then rasterise, then blend" }
+  answer: c
+  explanation: |
+    1. The **vertex shader** runs once per corner and computes its position in clip space, plus values such as colour or texture coordinates.
+    2. Fixed hardware assembles the triangle, **clips** it against the view volume, does the perspective division and maps it to the screen.
+    3. The **rasteriser** finds which pixels the triangle covers and interpolates the corner values for each, giving one fragment per pixel.
+    4. The **fragment shader** runs for each fragment, about 5,000 times, and computes its colour.
+    5. The **depth test** drops hidden fragments and the rest are **blended** into the image. Hardware often does the depth test before shading when that cannot change the
+       result, to avoid wasted work.
+
+    (b) is the common mix-up: the fragment shader needs the interpolated values that only rasterisation produces. The jump from 3 runs to
+    5,000 is why the work per pixel often dominates when triangles are large, and the work suits a GPU: the fragments of a triangle are independent and run the same code.
+
+    The real number of runs is a little higher, since pixels are shaded in 2 x 2 groups along the edges. Tile-based GPUs, common in phones,
+    typically process the geometry of a whole render pass first and then shade it tile by tile; the logical order for each triangle stays the same.
+  source: { name: "Reported by candidates in Arm interviews (how a GPU renders a triangle); PracHub" }

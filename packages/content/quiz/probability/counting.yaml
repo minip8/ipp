@@ -263,3 +263,216 @@
     $e^{-n^2/(2d)}$ and the $\sqrt{d}$ scaling, which is what makes the birthday bound matter for
     hashes: a 64-bit hash starts colliding after about $2^{32}$ keys, not $2^{63}$.
   source: { name: "Birthday bound (e.g. Blitzstein and Hwang, Introduction to Probability)" }
+
+- id: prob-counting-009
+  topic: probability
+  subtopic: Counting and combinatorics
+  type: numeric
+  difficulty: hard
+  tags: [permutations, sorting, counting]
+  companies:
+    - { company: jump, round: interview }
+  prompt: |
+    Six cards numbered 1 to 6 are shuffled and laid in a row. You make a single pass from left to
+    right: compare the cards in positions 1 and 2 and swap them if the left one is larger, then do the
+    same with positions 2 and 3, and so on up to positions 5 and 6. What is the probability that the row is
+    now in increasing order?
+  answer: 2/45
+  hints:
+    - During the pass you carry the largest card seen so far to the right. What happens to every other card?
+    - A card that is not being carried moves at most one place to the left. How many larger cards can stand before it at the start?
+    - Count the orders by choosing, for each card, how many larger cards stand before it.
+  followUps:
+    - What is the probability for $n$ cards? (It is $2^{n-1}/n!$.)
+    - How would you describe the orders that two passes put right?
+  explanation: |
+    The pass carries the largest card seen so far to the right. Each card that is overtaken has exactly
+    one larger card moved from its left to its right. So a card with $k \ge 1$ larger cards before it
+    has $k - 1$ afterwards, and the row ends up sorted exactly when every card starts with **at most
+    one** larger card before it.
+
+    To count such orders, place the cards from 6 down to 1. Each new card can go anywhere among the
+    larger ones already placed, and its position fixes how many larger cards stand before it. Card 6
+    has one choice, and each of the other five may have 0 or 1 larger cards before it. That makes
+    $2^5 = 32$ orders, and the probability is $\frac{32}{720} = \frac{2}{45}$.
+
+    A tempting answer is $\frac{16}{720}$: the sorted order and the 15 orders in which a single card
+    stands too early and the other five are in order. It misses orders such as 2 1 4 3 6 5, where one pass makes several
+    separate repairs.
+  source: { name: "Reported by candidates in Jump Trading interviews (sorted after one bubble pass); quantblueprint.com" }
+
+- id: prob-counting-010
+  topic: probability
+  subtopic: Counting and combinatorics
+  type: numeric
+  difficulty: medium
+  tags: [parity, counting, grid]
+  companies:
+    - { company: tower, round: interview }
+  prompt: |
+    Nine cards numbered 2 to 10 are shuffled and dealt into a grid of 3 rows and 3 columns. What is
+    the probability that every row and every column has an even sum?
+  answer: 1/14
+  hints:
+    - Only parity matters. How many of the nine numbers are odd?
+    - How many odd numbers can a row with an even sum hold?
+    - The four odd numbers sit in two rows, two in each. What do the columns then force?
+  followUps:
+    - Use the cards 1 to 9 instead and ask for every row and column sum to be odd. What is the probability? (Also $1/14$.)
+    - Use the cards 1 to 9 and ask for all six sums to be even. Why is that impossible?
+  explanation: |
+    Only the positions of the odd numbers 3, 5, 7 and 9 matter, and all $\binom94 = 126$ sets of four
+    cells are equally likely.
+
+    A sum is even when its line holds an even number of odd cards, so each row has 0 or 2. Four odd
+    cards therefore fill two rows with two each. The same is true of the columns, so the two rows must
+    use the same two columns: the odd cards are at the corners of a rectangle. There are
+    $\binom32 \cdot \binom32 = 9$ ways to choose two rows and two columns, and
+
+    $$P = \frac{9}{126} = \frac1{14}.$$
+
+    A common wrong answer is $\left(\tfrac12\right)^6$, or $\left(\tfrac12\right)^4$ after noticing
+    that the even total settles the last row and the last column. That treats each sum as a fair coin, but the number of odd cards is
+    fixed at four, so the parities of the cells are not independent.
+  source: { name: "Reported by candidates in Tower Research Capital interviews (parity of rows and columns in a random grid); 1point3acres.com" }
+
+- id: prob-counting-011
+  topic: probability
+  subtopic: Counting and combinatorics
+  type: numeric
+  difficulty: medium
+  tags: [urn, without-replacement, irrelevant-information]
+  companies:
+    - { company: virtu, round: interview }
+  prompt: |
+    A bag holds 6 white, 4 black and 5 gold counters. You draw one at a time at random. A gold counter
+    goes straight back into the bag and does not count. White and black counters are kept. You stop
+    when you have kept three. What is the probability that at least two of the three are white?
+  answer: 2/3
+  hints:
+    - Look only at the draws that are kept. Given that a draw is kept, how likely is each remaining white or black counter?
+    - Does the number of gold counters change the colours of the three you keep?
+  followUps:
+    - Replace the 6 white and 4 black by 5 of each. What is the probability, without any calculation? (It is $1/2$, by symmetry.)
+    - What is the expected number of draws, gold ones included, until you have kept three?
+    - Would drawing the three with replacement make the answer larger or smaller? (It would be $0.648$, which is smaller.)
+  explanation: |
+    A gold draw leaves the bag exactly as it was. Given that a draw is not gold, every remaining white
+    or black counter is equally likely. So the three kept counters are a random set of three from the
+    ten that are white or black, and the gold ones can be ignored:
+
+    $$P = \frac{\binom63 + \binom62\binom41}{\binom{10}{3}} = \frac{20 + 60}{120} = \frac23.$$
+
+    One wrong approach puts the gold counters in the denominator and uses $\binom{15}{3}$. Gold
+    counters only make the game last longer. Another is to use $0.6$ for every kept counter, which
+    gives $3(0.6)^2(0.4) + 0.6^3 = 0.648$. That treats the white and black counters as if they were put
+    back too.
+  source: { name: "Reported by candidates in Virtu Financial interviews (urn in which one colour is returned); prachub.com, 1point3acres.com" }
+
+- id: prob-counting-012
+  topic: probability
+  subtopic: Counting and combinatorics
+  type: numeric
+  difficulty: easy
+  tags: [divisibility, inclusion-exclusion, primes]
+  companies:
+    - { company: virtu, round: interview }
+  prompt: |
+    A raffle has tickets numbered 1 to 420, and one is drawn at random. What is the probability that its
+    number is not divisible by any of the whole numbers from 2 to 10?
+  answer: 8/35
+  hints:
+    - If a number is divisible by 6 or by 8, which smaller number also divides it?
+    - Only four divisors matter. What is special about 420 in relation to them?
+  followUps:
+    - Is the answer exactly the same for tickets 1 to 1,000? (No. 228 of them qualify, which is 22.8% and not 22.86%.)
+    - How does the answer change if "2 to 10" becomes "2 to 12"?
+  explanation: |
+    A number with a divisor between 2 and 10 is divisible by one of the primes 2, 3, 5 and 7, so only
+    those four matter. Their product is 210, and 420 is a multiple of it. Over full blocks of 210, the
+    remainders modulo 2, 3, 5 and 7 are exactly uniform and independent, so
+
+    $$P = \frac12 \cdot \frac23 \cdot \frac45 \cdot \frac67 = \frac{8}{35} \approx 22.9\%,$$
+
+    which is 96 tickets out of 420.
+
+    A common mistake is to multiply $\left(1 - \frac1k\right)$ over every $k$ from 2 to 10, which
+    telescopes to $\frac1{10}$. Divisibility by 4 or 6 is not independent of divisibility by 2, so
+    those factors count the same tickets again. Ticket 1 does qualify, because nothing from 2 to 10
+    divides it.
+  source: { name: "Reported by candidates in Virtu Financial interviews (number not divisible by 2 to 10); prachub.com" }
+
+- id: prob-counting-013
+  topic: probability
+  subtopic: Counting and combinatorics
+  type: numeric
+  difficulty: hard
+  tags: [lattice-paths, counting, dynamic-programming]
+  companies:
+    - { company: qrt, round: interview }
+  prompt: |
+    You have no position in two shares, P and Q. You want to end up long 6 of P and short 6 of Q with 12
+    orders, each of which either buys one P or sells one Q. To stay hedged, the number of P bought and the
+    number of Q sold may never differ by more than 2 at any moment. In how many different orders can you
+    place the 12 trades?
+  answer: 486
+  hints:
+    - Follow the difference between P bought and Q sold. Each order moves it by one, and it starts and ends at 0.
+    - After an odd number of orders, which values can the difference have?
+    - Starting from one of those values, how many ways are there to place the next two orders?
+  followUps:
+    - How many sequences are there without the limit? (924.)
+    - What is the count if the difference may be at most 1? (64.)
+    - How would you count them for a limit of 3, or for any limit, by hand or by program?
+  explanation: |
+    Let $D$ be the number of P bought minus the number of Q sold. It moves by $\pm 1$ with each order,
+    starts and ends at 0, and must stay between $-2$ and $2$.
+
+    After an odd number of orders $D$ is odd, so it is $1$ or $-1$. From $D = 1$ the next two orders can
+    go through 2 and back to 1, through 0 to 1, or through 0 to $-1$: always 3 ways, and by symmetry also
+    3 from $D = -1$. The first order has 2 choices. Orders 2 to 11 form five such pairs, and the last
+    order is forced, because it must bring $D$ back to 0:
+
+    $$2 \cdot 3^5 \cdot 1 = 486.$$
+
+    Without the limit the count is $\binom{12}{6} = 924$, and answering that ignores the hedge. Counting
+    $2^{12}$ or $3^6$ forgets that the last order is not free: the two legs must both end at 6.
+  source: { name: "Reported by candidates in Qube Research & Technologies interviews (order sequences between two positions, with a cap); tradermath.org" }
+
+- id: prob-counting-014
+  topic: probability
+  subtopic: Counting and combinatorics
+  type: numeric
+  difficulty: hard
+  tags: [domino-tiling, recurrence, transfer-matrix]
+  companies:
+    - { company: g-research, round: oa }
+  prompt: |
+    In how many ways can a $3 \times 10$ board be covered exactly by fifteen $1 \times 2$ dominoes? Dominoes may be
+    placed along either direction, and coverings that are rotations or reflections of each other count as different.
+  answer: 571
+  hints:
+    - Start with the $3 \times 2$ board. How many coverings does it have?
+    - Look for the first vertical line that no domino crosses. How many coverings have that line at the very end of the board?
+    - For $4, 6, 8, \dots$ columns there are exactly two coverings with no such line inside.
+  followUps:
+    - How many coverings does a $2 \times 10$ board have? (89.)
+    - Turn the sum into a recurrence with two terms, and find the growth rate per two columns.
+    - Why does a $3 \times 9$ board have none?
+  explanation: |
+    Let $a_n$ be the number for a $3 \times 2n$ board, with $a_0 = 1$. Cut each covering at the first vertical line
+    that no domino crosses. By parity this line comes after an even number of columns, $2k$.
+
+    - For $k = 1$ the first block is a $3 \times 2$ board, with 3 coverings.
+    - For each $k \ge 2$ there are exactly 2 blocks with no earlier cut: a vertical domino at each end, in
+      the top two rows (or the bottom two), and staggered horizontal dominoes between.
+
+    Hence $a_n = 3a_{n-1} + 2(a_{n-2} + a_{n-3} + \cdots + a_0)$. Subtracting the same formula for $a_{n-1}$ gives
+
+    $$a_n = 4a_{n-1} - a_{n-2}, \qquad a_0 = 1,\ a_1 = 3,$$
+
+    so the sequence is $1, 3, 11, 41, 153, 571$, and ten columns give $a_5 = 571$.
+
+    The common wrong answer is $3^5 = 243$: it cuts the board into five $3 \times 2$ pieces and misses every
+    covering in which a domino crosses one of those cuts.
+  source: { name: "Reported by candidates in G-Research online assessments (domino tilings of thin boards); G-Research sample paper" }

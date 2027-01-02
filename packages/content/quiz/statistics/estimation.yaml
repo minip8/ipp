@@ -5,6 +5,8 @@
   type: short
   difficulty: medium
   tags: [bessel-correction, sample-variance, bias]
+  companies:
+    - { company: two-sigma, round: interview }
   prompt: |
     Why does the usual sample variance divide by $n - 1$ rather than $n$? Is the resulting sample
     standard deviation an unbiased estimate of $\sigma$, and is $n - 1$ the "best" divisor?
@@ -41,7 +43,7 @@
     many of them, and the MSE point separates those who know that unbiasedness is a choice, not a
     virtue in itself. A clean answer writes the decomposition above, which makes the missing
     $\sigma^2$ visible.
-  source: { name: "Bessel's correction (standard; e.g. Casella and Berger, Statistical Inference)" }
+  source: { name: "Bessel's correction (standard; e.g. Casella and Berger, Statistical Inference); also reported by candidates in Two Sigma interviews (why the sample variance divides by n - 1); prachub.com, quanttracks.com" }
 
 - id: stat-estimation-002
   topic: statistics
@@ -166,6 +168,9 @@
   type: numeric
   difficulty: medium
   tags: [inverse-variance-weighting, combining-estimates]
+  companies:
+    - { company: de-shaw, round: interview }
+    - { company: g-research, round: interview }
   prompt: |
     Two independent, unbiased estimates of the same quantity are 10.0, with standard deviation 0.3,
     and 10.4, with standard deviation 0.4. You combine them as $w \cdot 10.0 + (1 - w) \cdot 10.4$,
@@ -192,7 +197,7 @@
     The common wrong answers are 10.2 (equal weights) and weights proportional to the inverse
     standard deviations ($w = 4/7$, giving about 10.171). Inverse-variance weighting is how signals,
     forecasts or analysts' estimates are combined when their errors are independent.
-  source: { name: "Inverse-variance weighting (standard; a common interview question about two scales)" }
+  source: { name: "Inverse-variance weighting (standard; a common interview question about two scales); also reported by candidates in D. E. Shaw and G-Research interviews (best combination of unequal measurements); ophyai.com, quantvault.org, glassdoor.co.uk" }
 
 - id: stat-estimation-007
   topic: statistics
@@ -399,3 +404,184 @@
     average away while variance does, which is why unbiasedness matters for estimates that will be
     pooled.
   source: { name: "Standard example (e.g. Lehmann and Casella, Theory of Point Estimation)" }
+
+- id: stat-estimation-012
+  topic: statistics
+  subtopic: Estimators and maximum likelihood
+  type: numeric
+  difficulty: medium
+  tags: [cauchy, quantiles, robust-estimation]
+  companies:
+    - { company: openai, round: interview }
+  prompt: |
+    A lighthouse stands at an unknown distance $h$ km from a long straight shore. It sends out single
+    flashes, each in an independent direction that is uniform over the half circle facing the shore.
+    Sensors record where each flash hits the shore, as a coordinate $x$ in km. After a very large number
+    of flashes, a quarter of the hits lie below $x = 3$ and a quarter lie above $x = 11$. What is $h$?
+  answer: 4
+  unit: km
+  hints:
+    - Let $x_0$ be the point of the shore nearest the lighthouse, and write a hit in terms of $x_0$, $h$ and the angle of the flash.
+    - Which angles are the lower and upper quartiles of a uniform angle on $(-90°, 90°)$?
+  followUps:
+    - Why not estimate $x_0$ by the average of the hits? (The mean of a Cauchy distribution does not exist, and the average of $n$ hits is as spread out as one hit.)
+    - How would you test whether recorded hits follow this law? (Compare distribution functions or quantiles, for example with a Kolmogorov-Smirnov test. Comparing means or variances is useless here.)
+    - How would you improve on the quartile estimate? (Maximise the likelihood in $x_0$ and $h$ numerically, starting from the median and half the interquartile range.)
+  explanation: |
+    Let $\theta$ be the angle from the perpendicular to the shore, uniform on $(-\pi/2, \pi/2)$. The flash
+    lands at $x = x_0 + h\tan\theta$. Since $\tan$ is increasing, quartiles map to quartiles: the quartiles
+    of $\theta$ are $\pm\pi/4$, and $\tan(\pi/4) = 1$, so the quartiles of $x$ are $x_0 - h$ and $x_0 + h$.
+
+    $$x_0 - h = 3, \quad x_0 + h = 11 \quad\Rightarrow\quad x_0 = 7, \; h = 4.$$
+
+    The hits follow a Cauchy distribution with density $\frac{h}{\pi(h^2 + (x - x_0)^2)}$. A common
+    mistake is to match $h$ to the standard deviation of the hits. The Cauchy has neither a mean nor a
+    variance, so the sample versions never settle down, however much data you collect. Another is to
+    report 8, the whole interquartile range, instead of half of it.
+  source: { name: "Reported by candidates in OpenAI interviews (light source above a line, recovering its position); prachub.com" }
+
+- id: stat-estimation-013
+  topic: statistics
+  subtopic: Estimators and maximum likelihood
+  type: numeric
+  difficulty: medium
+  tags: [median, mixture, robust-estimation, binomial]
+  companies:
+    - { company: hrt, round: interview }
+  prompt: |
+    Each of 5 independent sensors reports an unknown level $\mu$. With probability $1/3$ a sensor reports
+    exactly $\mu$; otherwise its reading is normal with mean $\mu$ and variance 1. You cannot tell which
+    sensors were exact. What is the probability that the **median** of the 5 readings equals $\mu$ exactly?
+  answer: 47/81
+  answerText: |-
+    $\frac{47}{81} \approx 0.580$
+  hints:
+    - For one sensor, what are the chances of a reading below $\mu$, exactly $\mu$ and above $\mu$?
+    - The median is above $\mu$ exactly when at least three readings are above $\mu$.
+  followUps:
+    - What is the probability that the mean equals $\mu$ exactly? (Only if all five are exact, $1/243$.)
+    - What does the median do as the number of sensors grows? (A miss on one side needs half the readings there, when only a third are expected, so the chance of any error at all falls exponentially. The mean's error falls only like $1/\sqrt n$.)
+    - Could you do better than the median if you know this model? (With continuous noise, any value that appears twice is $\mu$ with probability 1, so report a repeated value if there is one.)
+  explanation: |
+    One reading is below $\mu$, exactly $\mu$ or above $\mu$ with probability $1/3$ each, since the normal
+    readings split evenly. The median is above $\mu$ exactly when at least 3 of the 5 readings are:
+
+    $$P(\text{above}) = \frac{\binom53 2^2 + \binom54 2 + 1}{3^5} = \frac{40 + 10 + 1}{243} = \frac{51}{243}.$$
+
+    By symmetry the median is below $\mu$ with the same probability, and both cannot happen, so
+
+    $$P(\text{median} = \mu) = 1 - \frac{102}{243} = \frac{141}{243} = \frac{47}{81}.$$
+
+    A common mistake is to ask for at least three exact readings, which gives only $51/243 \approx 0.21$.
+    One exact reading is enough if the others fall evenly on both sides. The example also shows why "the
+    mean is best" depends on normal data: here the mean has variance $\frac{2/3}{5}$ and is almost never
+    exact, while the median is exact more than half the time.
+  source: { name: "Reported by candidates in Hudson River Trading interviews (mean or median when some samples are exact); prachub.com" }
+
+- id: stat-estimation-014
+  topic: statistics
+  subtopic: Estimators and maximum likelihood
+  type: numeric
+  difficulty: medium
+  tags: [design-of-experiments, weighing-design, variance-reduction]
+  companies:
+    - { company: virtu, round: interview }
+  prompt: |
+    A digital two-pan balance shows the total weight in the left pan minus the total weight in the right
+    pan, plus an independent error with mean 0 and variance 4 g² at every use. You have two parcels and may
+    use the balance only **twice**. Each parcel can go in either pan or be left out. You want unbiased
+    estimates of both weights, each with the same variance, as small as possible. What is that variance?
+  answer: 2
+  unit: g²
+  hints:
+    - Weighing each parcel once alone gives variance 4 for each. Can one use tell you something about both parcels?
+    - Try both parcels in the same pan first. What second weighing would let you solve for both weights?
+  followUps:
+    - Are the errors of the two estimates correlated? (No. They are half the sum and half the difference of two independent errors with equal variance, so their covariance is 0.)
+    - You have four parcels and four weighings. How small can the variance be? (1 g². Use four patterns of plus and minus that are orthogonal to each other, so every parcel is on the balance every time.)
+  explanation: |
+    Put both parcels in the left pan, then one in each pan. The readings are
+    $S = a + b + e_1$ and $D = a - b + e_2$. Then
+
+    $$\hat a = \frac{S + D}{2}, \quad \hat b = \frac{S - D}{2}, \quad \operatorname{Var}(\hat a) = \operatorname{Var}(\hat b) = \frac{4 + 4}{4} = 2.$$
+
+    No plan does better. Each parcel appears in at most two readings, each time with coefficient $+1$ or $-1$,
+    so even if the other parcel's weight were known, averaging two readings would give variance $4/2 = 2$.
+
+    The obvious plan, each parcel alone once, gives variance 4, because each weighing says nothing about the
+    other parcel. Weighing the sum and then one parcel alone is worse still for the second parcel: its
+    estimate is a difference of two readings, with variance 8. What matters is that both parcels are
+    measured in both uses.
+  source: { name: "Reported by candidates in Virtu interviews (two lengths from two noisy measurements); quantvault.org" }
+
+- id: stat-estimation-015
+  topic: statistics
+  subtopic: Estimators and maximum likelihood
+  type: numeric
+  difficulty: hard
+  tags: [blue, correlated-errors, minimum-variance]
+  companies:
+    - { company: de-shaw, round: interview }
+  prompt: |
+    Two unbiased gauges measure the same pressure. Gauge $A$'s error has standard deviation 1, gauge $B$'s
+    has standard deviation 2, and the two errors have correlation $0.8$. You report
+    $(1 - w)A + wB$. Which $w$ gives the smallest variance? ($w$ may be any real number.)
+  answer: -1/3
+  hints:
+    - Write the variance of $(1 - w)A + wB$, including the covariance term.
+    - Nothing forces $w$ to lie between 0 and 1. What would a negative weight on $B$ do to an error the gauges share?
+  followUps:
+    - What is the variance at the best $w$? ($0.8$, against 1 for gauge $A$ alone.)
+    - At which correlation is $B$ worthless? (At $0.5$, the ratio of the standard deviations, where $w = 0$.)
+    - How does this extend to $n$ gauges with error covariance matrix $\Sigma$? (Weights proportional to $\Sigma^{-1}\mathbf 1$, scaled to add up to 1.)
+  explanation: |
+    The covariance of the errors is $0.8 \cdot 1 \cdot 2 = 1.6$, so
+
+    $$V(w) = (1 - w)^2 + 4w^2 + 2w(1 - w) \cdot 1.6 = 1 + 1.2w + 1.8w^2.$$
+
+    Setting $V'(w) = 1.2 + 3.6w = 0$ gives $w = -\frac13$, and $V = 0.8$.
+
+    The negative weight is correct. When the errors are strongly correlated, $B$'s error is mostly a
+    magnified copy of $A$'s: $B - A$ is large and positive when both gauges read too high. Subtracting a third
+    of that gap from $A$ cancels part of the shared error.
+
+    The usual wrong answer is $w = \frac15$, from weights proportional to $1/\sigma^2$. That rule is right
+    only for uncorrelated errors. Here it gives a variance of $1.312$, worse than ignoring $B$ altogether.
+    Restricting $w$ to $[0, 1]$ gives $w = 0$ and throws away useful information.
+  source: { name: "Reported by candidates in D. E. Shaw interviews (best combination of two noisy scales with correlated errors); ophyai.com, quantvault.org" }
+
+- id: stat-estimation-016
+  topic: statistics
+  subtopic: Estimators and maximum likelihood
+  type: single
+  difficulty: hard
+  tags: [numerical-stability, variance, floating-point, welford]
+  companies:
+    - { company: radix, round: interview }
+  prompt: |
+    A clock writes 10,000 timestamps of the form $2^{30} + U_i$ seconds, with $U_i$ independent and uniform
+    on $(0, 1)$, as double-precision numbers (53 significant bits). You compute the variance in double
+    precision as the mean of the squares minus the square of the mean. The true variance is $1/12$. What
+    should you expect?
+  choices:
+    - { id: a, text: "A meaningless result, which may be zero, negative or far too large. Subtracting the first timestamp from all of them before using the same formula fixes it." }
+    - { id: b, text: "A meaningless result. Nothing can be done, because the stored timestamps have already lost their fractional parts." }
+    - { id: c, text: 'About $1/12$, correct to many digits, since doubles carry about 16 significant digits.' }
+    - { id: d, text: 'Slightly less than $1/12$. Multiplying by $n/(n - 1)$ fixes it.' }
+  answer: a
+  explanation: |
+    The squares are about $2^{60}$. Doubles of that size are $2^{60 - 52} = 256$ apart, so each square is
+    rounded to a multiple of 256, and the running sum, about $2^{73}$, is rounded more coarsely still. The
+    formula then subtracts two numbers near $2^{60}$ whose true difference is $1/12$. That difference is
+    thousands of times smaller than the spacing, so only rounding error is left.
+
+    The data are fine: near $2^{30}$ doubles are $2^{-22}$ apart, so each $U_i$ is stored to about six
+    decimal places. Variance does not change when a constant is subtracted, and after subtracting the
+    first timestamp all numbers are below 1 in size and nothing large cancels. Welford's running update,
+    or a first pass for the mean, works as well.
+
+    - **b** becomes true only near $2^{52}$, where doubles are 1 apart.
+    - **c** is right about the inputs, but 16 digits of a number near $10^{18}$ do not reach the
+      first decimal place.
+    - **d**: the factor $n/(n - 1)$ changes the result by 0.01%, which is not the problem here.
+  source: { name: "Reported by candidates in Radix interviews (variance of large numbers in floating point); quantvault.org" }

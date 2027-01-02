@@ -231,6 +231,8 @@
   type: short
   difficulty: hard
   tags: [records, exchangeability, harmonic-numbers]
+  companies:
+    - { company: worldquant, round: interview }
   prompt: |
     $X_1, X_2, \dots, X_n$ are independent with the same continuous distribution. Call $X_k$ a
     **record** if it is larger than all of $X_1, \dots, X_{k-1}$ ($X_1$ is always a record). What is
@@ -264,4 +266,191 @@
     equally likely to be any of them. Candidates often think records come at a steady rate, or that
     the answer depends on the distribution. The follow-up has a nice answer: the record indicators
     are in fact independent, which is what makes the variance $\sum \frac1k(1 - \frac1k)$.
-  source: { name: "Record values (Rényi; e.g. Blitzstein and Hwang, Introduction to Probability)" }
+  source: { name: "Record values (Rényi; e.g. Blitzstein and Hwang, Introduction to Probability); also reported by candidates in WorldQuant interviews (expected number of record maxima); prachub.com" }
+
+- id: prob-symmetry-009
+  topic: probability
+  subtopic: Symmetry and order statistics
+  type: numeric
+  difficulty: medium
+  tags: [records, harmonic-numbers, linearity]
+  companies:
+    - { company: virtu, round: interview }
+  prompt: |
+    Eight robots with eight different top speeds stand in a random order on a long single-lane track,
+    all facing the same way, and start at the same moment. Whenever a robot catches a slower one ahead
+    of it, it knocks the slower one off the track and carries on at its own speed. The track is long
+    enough for every catch to happen. What is the expected number of robots still on the track at the
+    end?
+  answer: 761/280
+  unit: robots
+  hints:
+    - Which robots can knock out a given robot, those ahead of it or those behind it?
+    - Number the robots from the back. When does the $k$-th from the back survive?
+    - Add up the survival probabilities.
+  followUps:
+    - What is the probability that exactly one robot is left?
+    - Roughly how many survive out of 1,000 robots? (About 7.5.)
+    - Suppose a slow robot blocks the faster ones behind it instead, so that they queue up. What is the expected number of queues?
+  explanation: |
+    A robot is knocked out if any robot behind it is faster. If the faster one is itself removed first,
+    then an even faster robot has taken its place. So a robot survives exactly when it is the fastest
+    among itself and everyone behind it.
+
+    The $k$-th robot from the back is the fastest of those $k$ with probability $\frac1k$, because all
+    orders are equally likely. By linearity the expected number of survivors is
+
+    $$1 + \frac12 + \frac13 + \cdots + \frac18 = \frac{761}{280} \approx 2.72.$$
+
+    Many people answer 1, because "the fastest removes everyone". The fastest removes only the robots
+    ahead of it. Those that start behind it are never in its path, and the same argument applies again
+    to them.
+  source: { name: "Reported by candidates in Virtu Financial interviews (expected survivors in a line of sharks); prachub.com, quantvault.org" }
+
+- id: prob-symmetry-010
+  topic: probability
+  subtopic: Symmetry and order statistics
+  type: numeric
+  difficulty: hard
+  tags: [birthday-problem, spacings, uniform]
+  companies:
+    - { company: virtu, round: interview }
+  prompt: |
+    Each of 120 machines sends one report a day, at a time of day chosen once, uniformly at random and
+    independently of the other machines, on a continuous clock. Treat the day as a circle, so that 23:59
+    and 00:01 are two minutes apart. What is the expected time between the two reports that are closest
+    together? Answer in seconds.
+  answer: 6
+  unit: seconds
+  hints:
+    - The 120 times cut the circle into 120 gaps. What is the average gap?
+    - What is the probability that every gap is longer than $x$? Shorten each gap by $x$ and see how much of the day is left.
+    - Integrate that probability over $x$.
+  followUps:
+    - What is the probability that some two reports are less than 3 seconds apart? (About 39%.)
+    - How does this relate to the fact that 23 people are enough for a shared birthday to be more likely than not?
+    - How many machines are needed before the expected closest gap is under 1 second?
+  explanation: |
+    Let $T$ be the day and $n = 120$. The $n$ gaps around the circle add up to $T$. All of them exceed
+    $x$ with probability $\left(1 - \frac{nx}{T}\right)^{n-1}$: fix one time, and the other $n-1$ must
+    fit in what remains after taking $x$ out of every gap. Therefore
+
+    $$E[\text{smallest gap}] = \int_0^{T/n} \left(1 - \frac{nx}{T}\right)^{n-1} dx = \frac{T}{n^2} = \frac{86400}{14400} = 6 \text{ seconds}.$$
+
+    The average gap is $T/n = 12$ minutes, and that is the usual wrong guess for the scale. The
+    smallest of $n$ gaps is $n$ times shorter than the average one. The birthday problem shows the same
+    effect: what counts is the number of pairs, which grows like $n^2/2$. With 7,140 pairs, some pair
+    is almost certain to be very close.
+  source: { name: "Reported by candidates in Virtu Financial interviews (closest pair of birthdays in continuous time); prachub.com" }
+
+- id: prob-symmetry-011
+  topic: probability
+  subtopic: Symmetry and order statistics
+  type: numeric
+  difficulty: hard
+  tags: [graphs, linearity, symmetry]
+  companies:
+    - { company: two-sigma, round: interview }
+  prompt: |
+    Ten offices are joined in pairs by 45 cables, one for every pair. The cables have independent random
+    capacities from the same continuous distribution. Each office names as its favourite the office at
+    the other end of its highest-capacity cable. What is the expected number of pairs of offices that
+    name each other?
+  answer: 45/17
+  unit: pairs
+  hints:
+    - Use one indicator for each cable.
+    - For offices A and B to name each other, which cables must the cable AB beat?
+    - How many cables touch A or B, counting AB itself once?
+  followUps:
+    - What does the answer approach, as a share of the offices, when there are very many of them? (About $n/4$ pairs, so half of the offices are in such a pair.)
+    - Why does the distribution of the capacities not matter?
+    - Must there always be at least one such pair?
+  explanation: |
+    Offices A and B name each other exactly when cable AB has the highest capacity of all cables that
+    touch A or B. Each office has 9 cables and AB is shared, so there are $9 + 9 - 1 = 17$ of them. The
+    capacities are independent with the same continuous distribution, so each of the 17 is equally
+    likely to be the highest, and the probability is $\frac1{17}$. By linearity over the 45 cables,
+
+    $$E = \frac{45}{17} \approx 2.65.$$
+
+    The common wrong answer is $45 \cdot \frac19 \cdot \frac19 = \frac59$, which treats "A names B" and
+    "B names A" as independent. They are strongly linked: if A names B, cable AB is probably a
+    high-capacity one, and that makes it likely to be the best at B too. In fact
+    $P(\text{B names A} \mid \text{A names B}) = \frac{1/17}{1/9} = \frac{9}{17}$.
+  source: { name: "Reported by candidates in Two Sigma interviews (mutual favourites in a randomly weighted graph); prachub.com, dev.to" }
+
+- id: prob-symmetry-012
+  topic: probability
+  subtopic: Symmetry and order statistics
+  type: numeric
+  difficulty: hard
+  tags: [broken-stick, order-statistics, uniform]
+  companies:
+    - { company: g-research, round: oa }
+  prompt: |
+    A rope 18 metres long is cut at two points chosen independently and uniformly along its length. What
+    is the expected length of the longest of the three pieces?
+  answer: 11
+  unit: metres
+  hints:
+    - Start with the shortest piece. What is the probability that all three pieces are longer than $x$?
+    - Cut the length of the shortest piece off all three. How is what remains divided?
+  followUps:
+    - What are the expected lengths of the other two pieces? (2 and 5 metres.)
+    - What are the expected longest and shortest pieces with $n$ pieces? (As fractions of the rope, $\frac1n\left(1 + \frac12 + \dots + \frac1n\right)$ and $\frac1{n^2}$.)
+    - You cut once at random and then cut the longer part at random. Is the expected longest piece longer or shorter than before?
+  explanation: |
+    Take the rope as length 1. All three pieces are longer than $x$ with probability $(1 - 3x)^2$, so the
+    shortest has mean $\int_0^{1/3} (1 - 3x)^2\,dx = \frac19$.
+
+    Take that length off each piece. One piece disappears, and the remaining length, $\frac23$ on
+    average, is split between the other two at a uniform point. The shorter part of a uniform split is
+    on average $\frac14$ of the whole, so the middle piece is longer than the shortest by
+    $\frac14 \cdot \frac23 = \frac16$ on average, and the longest gets the rest:
+
+    $$\frac19, \qquad \frac19 + \frac16 = \frac5{18}, \qquad 1 - \frac19 - \frac5{18} = \frac{11}{18}.$$
+
+    For 18 metres the longest piece has expected length 11 metres.
+
+    The common wrong answer is 6 metres. Each piece has mean 6 by symmetry, and cutting at the average
+    places, 6 and 12 metres, gives three pieces of 6. But the longest piece is a different piece each
+    time, and the expected maximum is not the maximum of the expected lengths.
+  source: { name: "G-Research sample quant exam (longest of three pieces of a stick); gresearch.com" }
+
+- id: prob-symmetry-013
+  topic: probability
+  subtopic: Symmetry and order statistics
+  type: numeric
+  difficulty: hard
+  tags: [records, ties, harmonic-numbers]
+  companies:
+    - { company: worldquant, round: interview }
+  prompt: |
+    Eight cards carry the numbers 1, 2, 3, 4, 5, 6, 7 and 7. They are shuffled and turned over one by one.
+    A card scores a point if its number is **strictly** larger than every number shown before it (the
+    first card always scores). What is the expected number of points?
+  answer: 621/280
+  unit: points
+  hints:
+    - What would the answer be if the eight numbers were all different?
+    - Pretend that one of the sevens is really a 7.5. In which orders does this change the number of points, and by how much?
+  followUps:
+    - What is the probability that only one point is scored in total? (It is $1/4$.)
+    - What is the expected number of points if three cards carry a 7 and the others are 1 to 5?
+  explanation: |
+    With eight different numbers, the $k$-th card is the largest so far with probability $\frac1k$, so the
+    expected score would be $1 + \frac12 + \cdots + \frac18 = \frac{761}{280}$.
+
+    Now mark one of the sevens and pretend it is a 7.5. All numbers are then different, and the marked
+    card always scores. In the real game the marked card scores only if it comes before the other seven.
+    No other card is affected. So the real score is lower by exactly 1 when the unmarked seven comes
+    first, which has probability $\frac12$:
+
+    $$\frac{761}{280} - \frac12 = \frac{621}{280} \approx 2.22.$$
+
+    One wrong answer is the sum up to $\frac17$, about $2.59$, from "the second seven never scores, so
+    drop it". If you drop the later seven, the one that remains is the earlier of two, and it is no
+    longer at a uniformly random place among the rest. It tends to come early, and that blocks more of
+    the small cards.
+  source: { name: "Reported by candidates in WorldQuant interviews (record maxima in a shuffled list with a tie); prachub.com" }

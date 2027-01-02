@@ -1375,3 +1375,649 @@ def _():
     assert unconditional == 0
     assert gain_by_x[3] > 0  # odd amount: surely the smaller envelope
     assert gain_by_x[150] < 0  # above 100: surely the larger
+
+
+@check("prob-discrete-008")
+def _():
+    def leaves(items, p):
+        if len(items) == 1:
+            return {items[0]: p}
+        h = (len(items) + 1) // 2
+        return {**leaves(items[:h], p / 2), **leaves(items[h:], p / 2)}
+
+    got = leaves([1, 2, 3, 4, 5, 6], Fraction(1))
+    assert got == {1: Fraction(1, 8), 2: Fraction(1, 8), 3: Fraction(1, 4), 4: Fraction(1, 8), 5: Fraction(1, 8), 6: Fraction(1, 4)}
+    for n in range(2, 40):
+        fair = set(leaves(list(range(n)), Fraction(1)).values()) == {Fraction(1, n)}
+        assert fair == (n & (n - 1) == 0)
+    # rejection with three bits: E = 3 + P(reject) E
+    (e,) = solve([[1 - Fraction(sum(v >= 6 for v in range(8)), 8)]], [Fraction(3)])
+    assert e == 4
+
+
+@check("prob-expectation-009")
+def _():
+    ps = [Fraction(x, 10) for x in (9, 8, 7, 6, 2)]
+    total = Fraction(0)
+    for on in itertools.product((0, 1), repeat=5):
+        pr = Fraction(1)
+        for w, p in zip(on, ps):
+            pr *= p if w else 1 - p
+        total += pr * Fraction(sum(c <= sum(on) for c in range(6)), 6)
+    return total
+
+
+@check("prob-conditional-012")
+def _():
+    num = den = 0
+    for blue in range(21):
+        den += math.perm(blue, 3) * 17
+        num += math.perm(blue, 4)
+    return Fraction(num, den)
+
+
+@check("prob-discrete-009")
+def _():
+    def first_at(n, p):
+        total = Fraction(0)
+        for s in itertools.product("GB", repeat=n):
+            w = "".join(s)
+            if w.find("GB") == n - 2:
+                total += p ** w.count("G") * (1 - p) ** w.count("B")
+        return total
+
+    grid = {k: first_at(5, Fraction(k, 200)) for k in range(201)}
+    best = max(grid, key=grid.get)
+    assert best == 100
+    six = {k: first_at(6, Fraction(k, 200)) for k in range(201)}
+    assert max(six.values()) in (six[48], six[49]) and six[48] == six[152]
+    return grid[best]
+
+
+@check("prob-first-step-009")
+def _():
+    def expected(n, start, flip_both):
+        states = list(range(1, n))
+        a = [[Fraction(0)] * len(states) for _ in states]
+        for r, s in enumerate(states):
+            a[r][r] += 1
+            tokens = [1] * s + [0] * (n - s)
+            for i, j in itertools.permutations(range(n), 2):
+                t = tokens[:]
+                if flip_both:
+                    t[i], t[j] = 1 - t[i], 1 - t[j]
+                else:
+                    t[j] = t[i]
+                if 0 < sum(t) < n:
+                    a[r][states.index(sum(t))] -= Fraction(1, n * (n - 1))
+        return a, states.index(start)
+
+    a, i = expected(5, 3, False)
+    b, j = expected(4, 2, True)
+    # with four tokens and the switching rule, the odd counts can never finish: keep only the even state
+    assert 1 / b[j][j] == 3 and all(b[j][k] == 0 for k in range(3) if k != j)
+    win = solve(a, [Fraction(0), Fraction(0), Fraction(0), Fraction(1, 5)])
+    assert win[i] == Fraction(3, 5)
+    return solve(a, [Fraction(1)] * 4)[i]
+
+
+@check("prob-continuous-011")
+def _():
+    def trial(keep):
+        def run(rng):
+            left, length = 0.0, 30.0
+            for _ in range(20):
+                left += rng.random() * length * (1 - keep)
+                length *= keep
+            return (left - 15) ** 2
+
+        return run
+
+    third = simulate(trial(1 / 3), 40_000)
+    assert abs(third.mean - 900 / 24) < 4 * third.stderr
+    v = simulate(trial(0.5), 120_000)
+    sd = math.sqrt(v.mean)
+    return type(v)(sd, v.stderr / (2 * sd), v.trials)
+
+
+@check("prob-counting-009")
+def _():
+    def chance(n):
+        def ok(perm):
+            row = list(perm)
+            for i in range(n - 1):
+                if row[i] > row[i + 1]:
+                    row[i], row[i + 1] = row[i + 1], row[i]
+            return row == sorted(row)
+
+        return prob(ok, itertools.permutations(range(n)))
+
+    assert all(chance(n) == Fraction(2 ** (n - 1), math.factorial(n)) for n in (2, 3, 4, 5, 7))
+    return chance(6)
+
+
+@check("prob-counting-010")
+def _():
+    def chance(numbers, parity):
+        def ok(odd_cells):
+            g = [int(c in odd_cells) for c in range(9)]
+            lines = [g[3 * r : 3 * r + 3] for r in range(3)] + [g[c::3] for c in range(3)]
+            return all(sum(line) % 2 == parity for line in lines)
+
+        return prob(ok, itertools.combinations(range(9), sum(n % 2 for n in numbers)))
+
+    assert chance(range(1, 10), 1) == Fraction(1, 14) and chance(range(1, 10), 0) == 0
+    return chance(range(2, 11), 0)
+
+
+@check("prob-discrete-010")
+def _():
+    for p in (Fraction(1, 3), Fraction(5, 7), Fraction(318309886, 10**9)):
+        win = tosses = Fraction(0)
+        rest = p
+        for k in range(1, 60):
+            rest *= 2
+            bit = int(rest >= 1)
+            rest -= bit
+            win += Fraction(bit, 2**k)
+            tosses += Fraction(k, 2**k)
+        assert abs(win - p) < Fraction(1, 10**15) and abs(tosses - 2) < Fraction(1, 10**12)
+
+
+@check("prob-continuous-012")
+def _():
+    n = 1500
+    pts = [1 + 3 * (i + 0.5) / n for i in range(n)]
+    return sum(x / y for x in pts for y in pts) / n**2
+
+
+@check("prob-counting-011")
+def _():
+    # the whole game, gold draws included: solve for the gold loop at each state
+    @lru_cache(None)
+    def win(w, b, kept_w, kept):
+        if kept == 3:
+            return Fraction(int(kept_w >= 2))
+        n = w + b + 5
+        move = Fraction(0)
+        if w:
+            move += Fraction(w, n) * win(w - 1, b, kept_w + 1, kept + 1)
+        if b:
+            move += Fraction(b, n) * win(w, b - 1, kept_w, kept + 1)
+        return move / (1 - Fraction(5, n))
+
+    assert win(5, 5, 0, 0) == Fraction(1, 2)
+    return win(6, 4, 0, 0)
+
+
+@check("prob-symmetry-009")
+def _():
+    def survivors(order):
+        # order[0] is at the front; remove any robot directly ahead of a faster one until none is left
+        track = list(order)
+        i = 0
+        while i < len(track) - 1:
+            if track[i + 1] > track[i]:
+                del track[i]
+                i = max(i - 1, 0)
+            else:
+                i += 1
+        return len(track)
+
+    total = sum(survivors(p) for p in itertools.permutations(range(8)))
+    return Fraction(total, math.factorial(8))
+
+
+@check("prob-counting-012")
+def _():
+    def free(n):
+        return sum(all(t % k for k in range(2, 11)) for t in range(1, n + 1))
+
+    assert free(1000) == 228
+    return Fraction(free(420), 420)
+
+
+@check("prob-discrete-011")
+def _():
+    row = [1]
+    for _ in range(144):
+        row = [x + y for x, y in zip([0] + row, row + [0])]
+    price = 20 * Fraction(sum(row[93:]), 2**144)
+    dollars = {"a": 7.0, "b": 0.5, "c": 0.005, "d": 1e-8}
+    return min(dollars, key=lambda c: abs(math.log(float(price) / dollars[c])))
+
+
+@check("prob-symmetry-010")
+def _():
+    day = 86400.0
+
+    def closest(rng):
+        t = sorted(rng.random() for _ in range(120))
+        return day * min(min(y - x for x, y in zip(t, t[1:])), 1 - t[-1] + t[0])
+
+    near = simulate(lambda rng: closest(rng) < 3, 10_000)
+    assert abs(near.mean - 0.39) < 4 * near.stderr + 0.005
+    return simulate(closest, 25_000)
+
+
+@check("prob-symmetry-011")
+def _():
+    def mutual(rng):
+        best = [(-1.0, -1)] * 10
+        for i in range(10):
+            for j in range(i):
+                w = rng.random()
+                if w > best[i][0]:
+                    best[i] = (w, j)
+                if w > best[j][0]:
+                    best[j] = (w, i)
+        return sum(best[best[i][1]][1] == i for i in range(10)) / 2
+
+    return simulate(mutual, 60_000)
+
+
+@check("prob-continuous-013")
+def _():
+    def waits(gaps, cells=10):
+        # the wait falls linearly within a gap, so midpoints of equal cells give its mean exactly
+        out = []
+        for g in gaps:
+            out += [g - Fraction(2 * i + 1, 2 * cells) for i in range(g * cells)]
+        return out
+
+    a, b = waits([12] * 3), waits([6, 6, 24])
+    mean = [sum(w) / len(w) for w in (a, b)]
+    var = [float(sum(x * x for x in w) / len(w) - m * m) for w, m in zip((a, b), mean)]
+    assert mean[0] == 6 and abs(var[0] - 12) < 0.01 and abs(var[1] - 51) < 0.01
+    return mean[1]
+
+
+@check("prob-discrete-012")
+def _():
+    total = [1.0]
+    for _ in range(60):
+        nxt = [0.0] * (len(total) + 6)
+        for s, p in enumerate(total):
+            for f in DIE:
+                nxt[s + f] += p / 6
+        total = nxt
+    heads = [math.comb(400, h) / 2**400 for h in range(401)]
+    below = [0.0]
+    for h in heads:
+        below.append(below[-1] + h)
+    assert abs(sum(p * heads[s] for s, p in enumerate(total)) - 0.02) < 0.002
+    return sum(p * below[s] for s, p in enumerate(total))
+
+
+@check("prob-discrete-013")
+def _():
+    # bisect for the rate that gives 0.936 in 90 minutes, then sum the Poisson probabilities for 30
+    lo, hi = 0.0, 1.0
+    for _ in range(200):
+        mid = (lo + hi) / 2
+        if 1 - math.exp(-90 * mid) < 0.936:
+            lo = mid
+        else:
+            hi = mid
+    m = 30 * lo
+    assert abs(60 * lo - 1.83) < 0.005
+    return sum(math.exp(-m) * m**k / math.factorial(k) for k in range(1, 40))
+
+
+@check("prob-discrete-014")
+def _():
+    def odd(ps):
+        total = Fraction(0)
+        for s in itertools.product((0, 1), repeat=len(ps)):
+            pr = Fraction(1)
+            for w, p in zip(s, ps):
+                pr *= p if w else 1 - p
+            total += pr if sum(s) % 2 else 0
+        return total
+
+    half = Fraction(1, 2)
+    rules = {
+        "a": lambda ps: all(p == half for p in ps),
+        "b": lambda ps: any(p == half for p in ps),
+        "c": lambda ps: sum(ps) == half * len(ps),
+        "d": lambda ps: sorted(ps) == sorted(1 - p for p in ps) and len(ps) % 2 == 0,
+    }
+    grid = [Fraction(k, 10) for k in range(11)]
+    for n in (1, 2, 3):
+        for ps in itertools.product(grid, repeat=n):
+            fair = odd(ps) == half
+            rules = {c: r for c, r in rules.items() if r(ps) == fair}
+    (only,) = rules
+    return only
+
+
+@check("prob-conditional-013")
+def _():
+    kids = [(sex, season) for sex in "GB" for season in range(4)]
+    yes = [f for f in itertools.product(kids, repeat=2) if ("G", 0) in f]
+    return prob(lambda f: f[0][0] == f[1][0] == "G", yes)
+
+
+@check("prob-symmetry-012")
+def _():
+    def pieces(rng):
+        a, b = sorted((18 * rng.random(), 18 * rng.random()))
+        return sorted((a, b - a, 18 - b))
+
+    for i, m in ((0, 2), (1, 5)):
+        s = simulate(lambda rng: pieces(rng)[i], 100_000)
+        assert abs(s.mean - m) < 4 * s.stderr
+    return simulate(lambda rng: pieces(rng)[2], 300_000)
+
+
+@check("prob-first-step-010")
+def _():
+    # the recurrence itself, with the running sum of the earlier expectations
+    total = e = 0.0
+    for n in range(1, 1_000_001):
+        e = 1 + total / n
+        total += e
+    return e
+
+
+@check("prob-random-walks-008")
+def _():
+    # run the distribution of wealth forward; above 90 dollars ruin has probability below 1e-18
+    top = 90
+    now = [0.0] * (top + 3)
+    now[3] = 1.0
+    broke = 0.0
+    for _ in range(2500):
+        nxt = [0.0] * (top + 3)
+        for w in range(1, top + 1):
+            if now[w]:
+                nxt[w + 2] += now[w] / 2
+                nxt[w - 1] += now[w] / 2
+        broke += nxt[0]
+        now = nxt
+    assert sum(now[1 : top + 1]) < 1e-12
+    return broke
+
+
+@check("prob-random-walks-009")
+def _():
+    def paths(n, up_chance):
+        out = {}
+
+        def go(path, u, d, p):
+            if u + d == 0:
+                out[path] = p
+                return
+            q = up_chance(u, d)
+            if q > 0:
+                go(path + "U", u - 1, d, p * q)
+            if q < 1:
+                go(path + "D", u, d - 1, p * (1 - q))
+
+        go("", n, n, Fraction(1))
+        return out
+
+    for n in (1, 2, 3, 5):
+        got = paths(n, lambda u, d: Fraction(u, u + d))
+        assert len(got) == math.comb(2 * n, n) and set(got.values()) == {Fraction(1, math.comb(2 * n, n))}
+    forced = paths(2, lambda u, d: Fraction(1, 2) if u and d else Fraction(int(u > 0)))
+    assert forced["UUDD"] == Fraction(1, 4) and forced["UDUD"] == Fraction(1, 8)
+
+
+@check("prob-symmetry-013")
+def _():
+    points = Counter()
+    for order in itertools.permutations((1, 2, 3, 4, 5, 6, 7, 7)):
+        best = score = 0
+        for c in order:
+            if c > best:
+                best, score = c, score + 1
+        points[score] += 1
+    n = math.factorial(8)
+    assert Fraction(points[1], n) == Fraction(1, 4)
+    return Fraction(sum(s * k for s, k in points.items()), n)
+
+
+@check("prob-first-step-011")
+def _():
+    def wait(pattern):
+        # state = length of the longest prefix of the pattern that ends the rolls so far
+        m = len(pattern)
+        a = [[Fraction(int(i == j)) for j in range(m)] for i in range(m)]
+        for s in range(m):
+            for digit in "0123456789":
+                seen = pattern[:s] + digit
+                t = next(k for k in range(len(seen), -1, -1) if pattern[:k] == seen[len(seen) - k :])
+                if t < m:
+                    a[s][t] -= Fraction(1, 10)
+        return solve(a, [Fraction(1)] * m)[0]
+
+    assert wait("000") == 1110 and wait("01") == 100
+    return wait("00")
+
+
+@check("prob-variance-011")
+def _():
+    # exact joint distribution of the two counts after 50 rolls
+    n = 50
+    ex = ey = exx = eyy = exy = 0
+    for x in range(n + 1):
+        for y in range(n + 1 - x):
+            w = math.comb(n, x) * math.comb(n - x, y) * 6 ** (n - x - y)
+            ex += w * x
+            ey += w * y
+            exx += w * x * x
+            eyy += w * y * y
+            exy += w * x * y
+    t = 8**n
+    mx, my = Fraction(ex, t), Fraction(ey, t)
+    vx, vy, c = Fraction(exx, t) - mx**2, Fraction(eyy, t) - my**2, Fraction(exy, t) - mx * my
+    assert vx == vy and vx + vy - 2 * c == Fraction(25, 2)
+    return c / vx
+
+
+@check("prob-variance-012")
+def _():
+    # integrate over x > 0: given X = x, Y is normal with mean 0.8 x and sd 0.6
+    def cdf(z):
+        return 0.5 * math.erfc(-z / math.sqrt(2))
+
+    n, top = 20_000, 10.0
+    h = top / n
+    total = 0.0
+    for i in range(n):
+        x = (i + 0.5) * h
+        total += math.exp(-x * x / 2) * cdf((x / 2 - 0.8 * x) / 0.6)
+    return 2 * total * h / math.sqrt(2 * math.pi)
+
+
+@check("prob-conditional-014")
+def _():
+    def joint(py):
+        return {(x, y, x ^ y): Fraction(1, 2) * (py if y else 1 - py) for x in (0, 1) for y in (0, 1)}
+
+    def p(j, **fixed):
+        return sum(w for k, w in j.items() if all(k["xyz".index(n)] == v for n, v in fixed.items()))
+
+    j, sure = joint(Fraction(9, 10)), joint(Fraction(1))
+    right = set()
+    if p(j, z=1) == Fraction(1, 2):
+        right.add("a")
+    for c, n in (("b", "y"), ("c", "x")):
+        if all(p(j, z=z, **{n: v}) == p(j, z=z) * p(j, **{n: v}) for z in (0, 1) for v in (0, 1)):
+            right.add(c)
+    if len({(x, z) for x, _, z in j}) == len(j):
+        right.add("d")
+    if p(sure, z=1) != Fraction(1, 2):
+        right.add("e")
+    return right
+
+
+@check("prob-counting-013")
+def _():
+    def count(limit):
+        ways = Counter({0: 1})
+        for _ in range(12):
+            nxt = Counter()
+            for d, w in ways.items():
+                for e in (d - 1, d + 1):
+                    if abs(e) <= limit:
+                        nxt[e] += w
+            ways = nxt
+        return ways[0]
+
+    assert count(12) == 924 and count(1) == 64
+    return count(2)
+
+
+@check("prob-variance-013")
+def _():
+    a = Fraction(4, 5)
+    ok = [c for c in (Fraction(k, 1000) for k in range(-1000, 1001)) if 1 + 2 * a * a * c - 2 * a * a - c * c >= 0]
+    assert max(ok) == 1
+    return min(ok)
+
+
+@check("prob-variance-014")
+def _():
+    def trial(rng):
+        a, b = 12 * rng.random(), 12 * rng.random()
+        return (min(a, b) - 4) * (max(a, b) - 8)
+
+    return simulate(trial)
+
+
+@check("prob-variance-015")
+def _():
+    # The maximum over distributions with a given mean and variance is attained on at most three points:
+    # solve for the probabilities on every triple of a grid.
+    grid = range(70, 136, 5)
+    best = Fraction(0)
+    for pts in itertools.combinations(grid, 3):
+        p = solve([[Fraction(1)] * 3, [Fraction(x) for x in pts], [Fraction((x - 100) ** 2) for x in pts]], [Fraction(1), Fraction(100), Fraction(100)])
+        if min(p) >= 0:
+            best = max(best, sum(q for q, x in zip(p, pts) if x >= 120))
+    return best
+
+
+@check("prob-games-011")
+def _():
+    # Every rule: commit or wait for each of the two confidence levels seen at line 10.
+    half, late = Fraction(1, 2), Fraction(9, 10)
+    values = []
+    for stop_high, stop_low in itertools.product((True, False), repeat=2):
+        high = 30 * Fraction(9, 10) if stop_high else 20 * late
+        low = 30 * half if stop_low else 20 * late
+        values.append(half * high + half * low)
+    return max(values)
+
+
+@check("prob-games-012")
+def _():
+    # Backward over histories, with the chance of a history from exact Beta integrals.
+    def weight(r, g):
+        return Fraction(math.factorial(r) * math.factorial(g), math.factorial(r + g + 1))
+
+    def value(n):
+        nxt = [Fraction(0)] * (n + 1)
+        for k in range(n - 1, -1, -1):
+            cur = []
+            for r in range(k + 1):
+                p = weight(r + 1, k - r) / weight(r, k - r)
+                cur.append(max(p, 1 - p) + p * nxt[r + 1] + (1 - p) * nxt[r])
+            nxt = cur
+        return nxt[0]
+
+    assert abs(float(value(100)) - 73.8) < 0.05
+    return value(4)
+
+
+@check("prob-expectation-010")
+def _():
+    pmf = {t: Fraction(math.comb(20, t), 2**20) for t in range(21)}
+    inside = sum(p for t, p in pmf.items() if 84 <= t * (20 - t) <= 100)
+    tighter = sum(p for t, p in pmf.items() if 91 <= t * (20 - t) <= 100)
+    assert tighter < 0.95 < inside and abs(float(inside) - 0.959) < 0.001
+    return sum(p * t * (20 - t) for t, p in pmf.items())
+
+
+@check("prob-expectation-011")
+def _():
+    m = lambda t: math.exp(4.5 * t * t)
+    h = 1e-4
+    g = 1e-2
+    fourth = (m(2 * g) - 4 * m(g) + 6 - 4 * m(-g) + m(-2 * g)) / g**4
+    assert abs(fourth - 243) < 1
+    return (m(h) - 2 + m(-h)) / h**2
+
+
+@check("prob-variance-016")
+def _():
+    # Count the hands of 18 cards by their sum, adding one rank at a time.
+    ways = [[0] * 365 for _ in range(35)]
+    ways[0][0] = 1
+    for rank in range(1, 14):
+        new = [[0] * 365 for _ in range(35)]
+        for k in range(35):
+            for s, w in enumerate(ways[k]):
+                if w:
+                    for c in range(min(4, 34 - k) + 1):
+                        new[k + c][s + c * rank] += w * math.comb(4, c)
+        ways = new
+
+    def variance(k):
+        total = math.comb(52, k)
+        m = Fraction(sum(s * w for s, w in enumerate(ways[k])), total)
+        return Fraction(sum(s * s * w for s, w in enumerate(ways[k])), total) - m * m
+
+    assert variance(34) == variance(18) and abs(math.sqrt(variance(26)) - 13.62) < 0.005
+    return math.sqrt(variance(18))
+
+
+@check("prob-games-013")
+def _():
+    from fractions import Fraction as Fr
+
+    def value(p, q):
+        """Your average profit when the opponent picks the better of always calling and always folding."""
+        out = []
+        for call in (True, False):
+            total = Fr(0)
+            for ace, raised in ((True, p), (False, q)):
+                shown = 2 if ace else -2
+                after = (5 if ace else -5) if call else 2
+                total += Fr(1, 2) * (raised * after + (1 - raised) * shown)
+            out.append(total)
+        return min(out)
+
+    grid = [Fr(k, 70) for k in range(71)]
+    best = max(value(p, q) for p in grid for q in grid)
+    plans = [(p, q) for p in grid for q in grid if value(p, q) == best]
+    assert best == Fr(6, 7) and len(plans) == 1 and plans[0][0] == 1
+    assert value(Fr(1), Fr(0)) == 0
+    return plans[0][1]
+
+
+@check("prob-counting-014")
+def _():
+    from functools import lru_cache
+
+    def tilings(rows, cols):
+        full = (1 << (rows * cols)) - 1
+
+        @lru_cache(None)
+        def go(mask):
+            if mask == full:
+                return 1
+            i = next(k for k in range(rows * cols) if not mask >> k & 1)  # cells run down each column in turn
+            total = 0
+            if i % rows < rows - 1 and not mask >> (i + 1) & 1:
+                total += go(mask | 3 << i)
+            if i + rows < rows * cols:
+                total += go(mask | 1 << i | 1 << (i + rows))
+            return total
+
+        return go(0)
+
+    assert tilings(2, 10) == 89 and tilings(3, 2) == 3 and tilings(3, 9) == 0
+    return tilings(3, 10)

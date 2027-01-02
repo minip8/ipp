@@ -579,3 +579,54 @@
   explanation: |
     procfs uses no disk space. Reading a file such as `/proc/self/maps`, `/proc/<pid>/status` or `/proc/loadavg` runs kernel code that formats the current state. Writing to files under `/proc/sys` changes kernel parameters; `sysctl` is a wrapper around this. Tools such as `ps`, `top` and `free` mostly just read /proc. `/sys` (sysfs) is the device- and driver-oriented counterpart.
   tags: [procfs, linux, sysctl]
+
+- id: os-linux-007
+  topic: operating-systems
+  subtopic: Practical Linux
+  type: short
+  difficulty: medium
+  tags: [segfault, core-dump, debugging, sanitizers]
+  companies:
+    - { company: hrt, round: interview }
+  prompt: |
+    A C++ service crashes with SIGSEGV about once a day, each time in the same innocent-looking line that follows a
+    pointer inside a healthy data structure. Why might the bug be somewhere else entirely, and how would you go from
+    the core dump to the real cause?
+  reference: |
+    The fault only says that this instruction used an address with no valid mapping or without the needed
+    permission. The bad pointer may have been written much earlier: by a buffer overflow in a neighbouring object, by a
+    write through a dangling pointer after the memory was reused, by a data race, or by a double free that damaged the
+    allocator. The line that crashes is just the first to use the damaged value.
+
+    Working back from the core:
+
+    1. Open it in gdb with the exact binary and its debug symbols. Look at the backtrace of every thread, the faulting
+       instruction (`disassemble`), the registers (`info registers`) and the fault address in the saved signal information.
+    2. Classify the address. Near zero: probably a member reached through a null pointer. Looks like text or like a known
+       value: overwritten. In an unmapped region near the heap (compare `info proc mappings`): perhaps memory that was freed
+       and returned to the system. Just below a stack: probably stack overflow. Take the pointer from the register, not only
+       from the signal: on x86-64 a non-canonical address, such as eight bytes of text, is reported as fault address 0.
+    3. Dump the memory around the bad pointer. What was written over it often shows which code did it.
+    4. Find the writer. Run the same workload under AddressSanitizer, which reports the bad access when it happens with the
+       allocation and free stacks; use ThreadSanitizer for a suspected race, and Valgrind if you cannot rebuild. If the run
+       repeats exactly, set a hardware watchpoint on the address, or record with `rr` and run backwards to the last write.
+  keyPoints:
+    - The fault marks where a bad address was used, not where it was produced
+    - Typical causes are overflow, use after free, data race and double free
+    - Backtrace, faulting instruction, registers and fault address from the core with matching symbols
+    - The value of the address and the memory map help to classify the fault
+    - AddressSanitizer, ThreadSanitizer, watchpoints or rr find the original bad write
+  hints:
+    - What does the CPU know at the moment of the fault, and what does it not know?
+    - What can the numerical value of the bad address tell you?
+    - Which tool stops at the bad write instead of at the later read?
+  followUps:
+    - Why does the crash disappear in a debug build or when you add a log line?
+    - AddressSanitizer costs too much for production. What could you run there instead?
+    - Two cores show different threads at the crash. What does that suggest?
+  explanation: |
+    The usual weak answer adds a null check at the line that crashed. That hides the symptom while the memory
+    stays corrupted. A bad write into mapped, writable memory raises no fault at all, which is why the crash comes later and
+    elsewhere. A core dump is a snapshot of the end state: good for classifying the damage, but to see the damage being
+    done you need a tool that watches the accesses.
+  source: { name: "Reported by candidates in Hudson River Trading interviews (explain and diagnose a segmentation fault); QuantBlueprint, PracHub" }

@@ -249,6 +249,8 @@
   difficulty: hard
   type: short
   tags: [unordered-map, hash-tables, performance]
+  companies:
+    - { company: spacex, round: interview }
   prompt: |
     How is `std::unordered_map` typically implemented, what does a rehash cost, and why do
     high-performance codebases often replace it with an open-addressing hash map?
@@ -277,6 +279,7 @@
     - Lookups chase pointers, so cache misses dominate
     - Open addressing stores elements inline, giving fewer misses and allocations, often with SIMD probing
     - "Trade-off: open addressing loses reference stability and is more sensitive to hash quality"
+  source: { name: "Reported by candidates in SpaceX interviews (how a hash map is laid out and resolves collisions); Taro" }
 
 - id: cpp-containers-011
   topic: cpp

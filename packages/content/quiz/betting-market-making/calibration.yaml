@@ -250,3 +250,88 @@
     of a good interval. Trading interviewers care about both because a market maker's width is tied to
     the honesty and the sharpness of their uncertainty.
   source: { name: "Calibration and sharpness (e.g. Gneiting and Raftery, Strictly proper scoring rules, 2007)" }
+
+- id: bmm-calibration-008
+  topic: betting-market-making
+  subtopic: Confidence intervals and calibration
+  type: numeric
+  difficulty: medium
+  tags: [making-markets, calibration, normal-distribution]
+  companies:
+    - { company: akuna, round: interview }
+  prompt: |
+    Asked for the population of a large metropolitan area, you say that your belief is normally
+    distributed around 5.0 million, with a 90% interval (5% in each tail) from 4.0 to 6.0 million. You
+    then quote a market of 4.8 bid, 5.2 offered (in millions). I offer you a ticket that pays \$100 if
+    the true population lies between your bid and your offer, and nothing otherwise. Going by your own
+    stated belief, what is the most you should pay for the ticket, in dollars, if you are risk-neutral? An answer within 70
+    cents is accepted.
+  answer: 25.782218
+  answerText: |-
+    About \$25.80
+  tolerance: { abs: 0.7 }
+  unit: dollars
+  hints:
+    - The fair price is \$100 times a probability. Which one?
+    - Half the width of a normal 90% interval is 1.645 standard deviations. What is yours?
+    - Near the centre a normal density is almost flat, at about 0.4 per standard deviation.
+  followUps:
+    - You would rather pay \$60 for the ticket. What does that say about your market or your interval?
+    - Two fair dice are thrown, and a total of 10 pays \$100. What is a fair stake? (3/36 of \$100, about \$8.33.)
+    - Does a good market have to contain the true value most of the time?
+  explanation: |
+    The interval is 1 million either side, which is 1.645 standard deviations, so the standard deviation
+    is $1/1.645 \approx 0.608$ million. The market reaches 0.2 million either side of the centre, or
+    $0.2/0.608 \approx 0.329$ standard deviations. The chance of landing inside is
+
+    $$2\Phi(0.329) - 1 \approx 0.258,$$
+
+    so the ticket is worth about \$25.80. By hand: the density near the centre is about 0.4, and
+    $0.4 \times 2 \times 0.329 \approx 0.263$, which is close enough.
+
+    The usual wrong answer is \$90, which takes the market for the confidence interval. Another is \$18,
+    which scales the 90% by $0.2/1.0$; that treats the belief as flat across the interval, while a
+    normal belief is densest in the middle. A market is normally much narrower than a 90% interval, so
+    its maker should expect the true value to lie outside it most of the time.
+  source: { name: "Reported by candidates in Akuna interviews (what you would stake on the true value lying inside your own market); fastprep.io, wallstreetoasis.com" }
+
+- id: bmm-calibration-009
+  topic: betting-market-making
+  subtopic: Confidence intervals and calibration
+  type: numeric
+  difficulty: easy
+  tags: [calibration, normal-distribution, making-markets]
+  companies:
+    - { company: da-vinci, round: interview }
+  prompt: |
+    Your CV says that you row. I ask how many kilometres you have rowed in your life, and you give a 50%
+    confidence interval that is 400 km wide. Your belief is normal and every interval is centred on your
+    best guess. How wide, in kilometres, must your 75% interval be to agree with it? An answer within
+    15 km is accepted.
+  answer: 682.204217
+  answerText: |-
+    About 680 km
+  tolerance: { abs: 15 }
+  unit: km
+  hints:
+    - Both intervals come from the same distribution. What is the only thing that changes?
+    - The middle half of a normal distribution lies within about 0.674 standard deviations of its mean.
+    - For the middle 75%, 12.5% is left in each tail. That is about 1.15 standard deviations.
+  followUps:
+    - Now give me a 100% interval. What can it be for a normal belief, and what would you say in practice?
+    - I insist on a market no wider than 100 km. Where do you put it, and what does the limit cost you?
+    - I buy at your offer. How do the three intervals change?
+  explanation: |
+    The middle 50% of a normal distribution reaches 0.674 standard deviations either side of the mean,
+    and the middle 75% reaches 1.150. The ratio of the widths is therefore
+
+    $$\frac{1.150}{0.674} \approx 1.706,$$
+
+    and the 75% interval is about $1.706 \times 400 \approx 682$ km wide. The standard deviation behind
+    both is $200/0.674 \approx 297$ km.
+
+    The usual wrong answer is 600 km, from scaling the width by $75/50$. The density falls away from the
+    centre, so each further slice of probability needs more width than the one before. The same reason
+    makes a true 100% interval infinitely wide for a normal belief. A sensible reply to that request uses
+    hard limits instead: not below zero, and not above what the hours in your rowing years allow.
+  source: { name: "Reported by candidates in Da Vinci interviews (a market on something from your CV with intervals at three confidence levels); tradermath.org" }

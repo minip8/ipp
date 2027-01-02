@@ -253,3 +253,105 @@
 
     Ticking b is the most common mistake (independence is assumed without being given); f confuses
     "better on average" with "better most of the time", which matters for any skewed payoff.
+
+- id: prob-expectation-009
+  topic: probability
+  subtopic: Expectation and linearity
+  type: numeric
+  difficulty: medium
+  tags: [indicators, linearity, uniform]
+  companies:
+    - { company: citadel-securities, round: interview }
+  prompt: |
+    Five sensors work independently of each other today, with probabilities $0.9$, $0.8$, $0.7$, $0.6$
+    and $0.2$. An alarm needs at least $C$ working sensors, where $C$ is drawn uniformly from
+    $\{0, 1, 2, 3, 4, 5\}$, independently of the sensors. What is the probability that the alarm has
+    enough working sensors?
+  answer: 7/10
+  hints:
+    - Suppose you already knew that exactly $s$ sensors work. What would the probability be then?
+    - That conditional probability is linear in $s$, so which feature of the distribution of $s$ do you need?
+  followUps:
+    - Now $C$ is fixed at 3. How do you compute the probability, and how does the work grow with the number of sensors?
+    - Does the answer to the question change if the sensors are not independent of each other, with the same five probabilities?
+  explanation: |
+    Let $S$ be the number of working sensors. Given $S = s$, the alarm is satisfied when $C$ is one of
+    $0, 1, \dots, s$, which is $s + 1$ of the 6 equally likely values. So
+
+    $$P(C \le S) = E\!\left[\frac{S + 1}{6}\right] = \frac{E[S] + 1}{6}.$$
+
+    By linearity $E[S] = 0.9 + 0.8 + 0.7 + 0.6 + 0.2 = 3.2$, and the answer is $4.2/6 = 0.7$.
+
+    Only the sum of the probabilities matters, so independence between the sensors is not even used.
+    With a fixed $C$ there is no such shortcut, and you need the whole distribution of $S$, which a
+    table over sensors and counts builds one sensor at a time.
+
+    A common slip is $3.2/6$ or $3.2/5$, which forgets that $C = 0$ is always satisfied.
+  source: { name: "Reported by candidates in Citadel Securities interviews (number of switches on, random threshold); quantblueprint.com" }
+
+- id: prob-expectation-010
+  topic: probability
+  subtopic: Expectation and linearity
+  type: numeric
+  difficulty: easy
+  tags: [binomial, indicator-pairs, second-moment]
+  companies:
+    - { company: jane-street, round: interview }
+  prompt: |
+    Each of 20 people independently chooses tea or coffee, each with probability $1/2$. A prize equal to the
+    number of tea drinkers **multiplied by** the number of coffee drinkers is paid, in dollars. What is its
+    expected value?
+  answer: 95
+  unit: dollars
+  hints:
+    - The product counts pairs of people. Which pairs?
+    - Or write the product using only the number of tea drinkers $T$, and use $E[T^2]$.
+  followUps:
+    - Give an interval that contains the prize with at least 95% probability. (From \$84 to \$100. The prize is $100 - (T - 10)^2$, and $6 \le T \le 14$ has probability about 95.9%.)
+    - Why is that interval not symmetric around 95? (The prize can never exceed 100, and it takes that value when the split is exactly even, the most likely split.)
+    - What is the expectation for $n$ people who choose tea with probability $p$? ($n(n - 1)p(1 - p)$.)
+  explanation: |
+    The product is the number of ordered pairs (tea drinker, coffee drinker). There are $20 \times 19 = 380$
+    ordered pairs of different people, and for each the first chooses tea and the second coffee with
+    probability $\frac14$. By linearity the expectation is $380/4 = 95$.
+
+    As a check, let $T$ be the number of tea drinkers, with mean 10 and variance 5. Then
+    $E[T(20 - T)] = 20 \cdot 10 - (5 + 100) = 95$.
+
+    The usual wrong answer is $10 \times 10 = 100$, the product of the two expectations. That would need the two
+    numbers to be uncorrelated, but they add up to 20, so more of one means fewer of the other. Their
+    covariance is $-5$, exactly the gap. Also, 100 is the largest prize possible, so it could be the average
+    only if the split were always even.
+  source: { name: "Reported by candidates in Jane Street interviews (number of heads times number of tails); quantblueprint.com" }
+
+- id: prob-expectation-011
+  topic: probability
+  subtopic: Expectation and linearity
+  type: numeric
+  difficulty: easy
+  tags: [moment-generating-function, normal-distribution, moments]
+  companies:
+    - { company: akuna, round: oa }
+  prompt: |
+    A random variable $X$ satisfies $E\left[e^{tX}\right] = e^{4.5\,t^2}$ for every real $t$. What is $E[X^2]$?
+  answer: 9
+  hints:
+    - Expand both sides as power series in $t$.
+    - Which coefficient on the left contains $E[X^2]$? Do not forget the factorial.
+  followUps:
+    - What is the distribution of $X$? (Normal with mean 0 and variance 9. A moment generating function that is finite around 0 determines the distribution.)
+    - What is $E[X^4]$? ($3 \times 9^2 = 243$. Compare the coefficients of $t^4$.)
+  explanation: |
+    Expand both sides around $t = 0$:
+
+    $$1 + tE[X] + \frac{t^2}{2}E[X^2] + \cdots = 1 + 4.5\,t^2 + \cdots$$
+
+    Matching the terms in $t$ gives $E[X] = 0$, and matching the terms in $t^2$ gives $E[X^2] = 2 \times 4.5 = 9$.
+
+    You may also recognise the function. A normal variable with mean 0 and variance $\sigma^2$ has
+    $E[e^{tX}] = e^{\sigma^2t^2/2}$, so $\sigma^2 = 9$, and since the mean is 0 this is also $E[X^2]$.
+
+    The common wrong answer is $4.5$, from reading off the coefficient of $t^2$ without the factor $\frac1{2!}$.
+    Differentiating twice and setting $t = 0$ avoids this:
+    the second derivative of $e^{4.5t^2}$ is $(9 + 81t^2)e^{4.5t^2}$, which is 9 at $t = 0$.
+  source: { name: "Reported by candidates in the Akuna online assessment (second moment from a moment generating function); fastprep.io, prachub.com" }

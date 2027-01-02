@@ -137,6 +137,11 @@
   type: numeric
   difficulty: hard
   tags: [correlation-matrix, positive-semidefinite, equicorrelation]
+  companies:
+    - { company: two-sigma, round: interview }
+    - { company: jane-street, round: interview }
+    - { company: citadel, round: interview }
+    - { company: jump, round: interview }
   prompt: |
     Three random variables have the same correlation $\rho$ between every pair. What is the smallest
     possible value of $\rho$?
@@ -159,7 +164,7 @@
 
     The common wrong answer is $-1$: if $X$ and $Y$ are perfectly negatively correlated, and $Y$ and $Z$
     are too, then $X$ and $Z$ are perfectly *positively* correlated.
-  source: { name: "Classic quant interview question on correlation matrices" }
+  source: { name: "Classic quant interview question on correlation matrices; also reported by candidates in Two Sigma, Jane Street, Citadel and Jump interviews (lowest common correlation of several variables); prachub.com, quantblueprint.com" }
 
 - id: prob-variance-007
   topic: probability
@@ -305,3 +310,225 @@
     diversification. Candidates also often drop the $\frac{1}{n^2}$ from the weights or count
     $\binom{n}{2}$ instead of $n(n-1)$ ordered pairs in the covariance sum.
   source: { name: "Standard portfolio-variance argument" }
+
+- id: prob-variance-011
+  topic: probability
+  subtopic: Variance, covariance and correlation
+  type: numeric
+  difficulty: medium
+  tags: [correlation, multinomial, indicators]
+  companies:
+    - { company: squarepoint, round: interview }
+  prompt: |
+    A fair eight-sided die is rolled 50 times. Let $X$ be the number of ones and $Y$ the number of eights.
+    What is the correlation between $X$ and $Y$?
+  answer: -1/7
+  hints:
+    - Should the correlation be positive or negative?
+    - Write $X$ and $Y$ as sums over the rolls. Which pairs of rolls contribute to the covariance?
+    - For one roll, what is the expected product of "it is a one" and "it is an eight"?
+  followUps:
+    - Why does the number of rolls not matter?
+    - What is the variance of $X - Y$? (It is $12.5$.)
+    - What is the correlation if the two faces have probabilities $p$ and $q$? (It is $-\sqrt{\frac{pq}{(1-p)(1-q)}}$.)
+    - What is the correlation between the number of eights and the number of even rolls? (It is $1/\sqrt7$.)
+  explanation: |
+    Different rolls are independent, so the variances and the covariance are all 50 times those of a
+    single roll, and the 50 cancels. For one roll let $A$ and $B$ be the indicators of a one and of an
+    eight. They cannot both be 1, so $E[AB] = 0$ and
+
+    $$\operatorname{Cov}(A, B) = 0 - \frac18 \cdot \frac18 = -\frac1{64}, \qquad \operatorname{Var}(A) = \operatorname{Var}(B) = \frac18 \cdot \frac78 = \frac7{64}.$$
+
+    The correlation is $-\frac{1/64}{7/64} = -\frac17$.
+
+    A common wrong answer is 0, because the rolls are independent. The rolls are, but the two counts
+    compete for the same rolls. Another is $-1$, which would hold if every roll that is not a one had to be
+    an eight. A quick check: the eight counts always add up to 50, so the variance of their sum is 0, and
+    $8v + 56c = 0$ gives $c/v = -\frac17$.
+  source: { name: "Reported by candidates in Squarepoint interviews (correlation between counts of two die faces); prachub.com, quantvault.org" }
+
+- id: prob-variance-012
+  topic: probability
+  subtopic: Variance, covariance and correlation
+  type: numeric
+  difficulty: hard
+  tags: [bivariate-normal, conditioning, correlation]
+  companies:
+    - { company: qrt, round: interview }
+  prompt: |
+    $X$ and $Y$ are the standardised returns of two stocks tomorrow. They are jointly normal, each with
+    mean 0 and variance 1, and their correlation is $0.8$. Given that $X > 0$, what is the probability
+    that $X > 2Y$? Give your answer to three decimal places.
+  answer: 0.352416
+  tolerance: { abs: 0.002 }
+  hints:
+    - What is $P(X > 2Y)$ without the condition? You need no calculation for that.
+    - Let $W = X - 2Y$. What are its variance and its correlation with $X$?
+    - For two standard normals with correlation $r$, the probability that both are positive is $\frac14 + \frac{\arcsin r}{2\pi}$.
+  followUps:
+    - For which correlation between $X$ and $Y$ does the condition $X > 0$ make no difference? (For $0.5$.)
+    - What is $P(X > Y \mid X > 0)$ if the two are independent? (It is $3/4$.)
+    - Where does the arcsine formula come from?
+  explanation: |
+    Let $W = X - 2Y$. It is normal with mean 0, so $P(W > 0) = \frac12$ without the condition. Given
+    $X > 0$ we need its correlation with $X$:
+
+    $$\operatorname{Var}(W) = 1 + 4 - 4(0.8) = 1.8, \quad \operatorname{Cov}(X, W) = 1 - 2(0.8) = -0.6, \quad r = \frac{-0.6}{\sqrt{1.8}} = -\frac1{\sqrt5}.$$
+
+    For jointly normal variables with mean 0,
+    $P(X > 0, W > 0) = \frac14 + \frac{\arcsin r}{2\pi} \approx 0.25 - 0.0738 = 0.1762$. Dividing by
+    $P(X > 0) = \frac12$ gives about $0.352$.
+
+    The usual wrong answer is $\frac12$, which is right only without the condition. Another mistake is to
+    expect more than $\frac12$, because a positive $X$ "helps" $X > 2Y$. With a correlation of $0.8$, a
+    positive $X$ raises $2Y$ by $1.6X$ on average, which is more than $X$ itself.
+  source: { name: "Reported by candidates in Qube Research & Technologies interviews (one correlated normal against a multiple of the other); tradermath.org, prachub.com" }
+
+- id: prob-variance-013
+  topic: probability
+  subtopic: Variance, covariance and correlation
+  type: numeric
+  difficulty: medium
+  tags: [correlation-matrix, positive-semidefinite, bounds]
+  companies:
+    - { company: citadel, round: interview }
+    - { company: virtu, round: interview }
+    - { company: jane-street, round: interview }
+  prompt: |
+    The daily returns of two funds each have correlation $0.8$ with the same index. Nothing else is known
+    about them. What is the smallest correlation the two funds can have with each other?
+  answer: 7/25
+  answerText: |-
+    $0.8^2 - 0.6^2 = 0.28$
+  hints:
+    - Split each fund's return into the part explained by the index and a remainder uncorrelated with it.
+    - After scaling everything to variance 1, how large is each remainder, and how correlated can the two remainders be?
+  followUps:
+    - What is the largest possible value? (1. The two funds can be identical.)
+    - The correlations with the index are $a$ and $b$. Give the full range. ($ab \pm \sqrt{(1 - a^2)(1 - b^2)}$.)
+    - For which $a = b > 0$ must the funds be positively correlated? (When $2a^2 - 1 > 0$, that is $a > 1/\sqrt2 \approx 0.707$.)
+  explanation: |
+    Scale the index $M$ and the funds to mean 0 and variance 1. Then $F_1 = 0.8M + 0.6E_1$ and
+    $F_2 = 0.8M + 0.6E_2$, where $E_1$ and $E_2$ have variance 1 and are uncorrelated with $M$. So
+
+    $$\operatorname{corr}(F_1, F_2) = 0.64 + 0.36\operatorname{corr}(E_1, E_2).$$
+
+    The remainders can have any correlation from $-1$ to $1$, so the minimum is $0.64 - 0.36 = 0.28$, reached
+    when $E_2 = -E_1$. The same bound comes from requiring the $3 \times 3$ correlation matrix to have a
+    non-negative determinant.
+
+    The usual wrong answer is $0.64$. That is the value when the remainders are uncorrelated, which
+    nobody promised. Another is $-1$ or $0$: correlation does not carry over exactly from one pair to the
+    next, but two strong correlations with the same variable do limit the third. Geometrically,
+    correlations are cosines of angles: two vectors within 36.9° of a third are at most 73.7° apart.
+  source: { name: "Reported by candidates in Citadel, Virtu and Jane Street interviews (range of the third correlation given two); quantblueprint.com, 1point3acres.com, prachub.com" }
+
+- id: prob-variance-014
+  topic: probability
+  subtopic: Variance, covariance and correlation
+  type: numeric
+  difficulty: medium
+  tags: [covariance, order-statistics, uniform]
+  companies:
+    - { company: two-sigma, round: interview }
+  prompt: |
+    Two parcels arrive at independent times, each uniform over the same 12-hour day (time is measured in
+    hours from its start). Let $F$ be the time of the first arrival and $L$ the time of the last. What is
+    $\operatorname{Cov}(F, L)$?
+  answer: 4
+  unit: hours²
+  hints:
+    - What is the product $FL$ in terms of the two original arrival times?
+    - You need only $E[F]$, $E[L]$ and $E[FL]$.
+  followUps:
+    - What is the correlation of $F$ and $L$? ($\frac12$. Each has variance $144/18 = 8$.)
+    - Why must the covariance be positive, without calculation? (A late first arrival forces the last one to be later still.)
+  explanation: |
+    Call the arrival times $X$ and $Y$. One of them is the first and the other the last, so $FL = XY$
+    always, and by independence $E[FL] = E[X]E[Y] = 6 \cdot 6 = 36$. Two uniform points split the interval
+    into three parts with equal mean length, so $E[F] = 4$ and $E[L] = 8$. Therefore
+
+    $$\operatorname{Cov}(F, L) = 36 - 4 \cdot 8 = 4.$$
+
+    For the unit interval this is $\frac14 - \frac13 \cdot \frac23 = \frac1{36}$, and the scale enters squared:
+    $144/36 = 4$.
+
+    The common wrong answer is 0, from the idea that the arrivals are independent. The arrival times are,
+    but the first and the last are not: $L$ can never be before $F$. The other usual slip is to
+    scale $1/36$ by 12 instead of $12^2$, which gives $1/3$.
+  source: { name: "Reported by candidates in Two Sigma interviews (covariance of the smaller and larger of two uniforms); prachub.com, quanttracks.com" }
+
+- id: prob-variance-015
+  topic: probability
+  subtopic: Variance, covariance and correlation
+  type: numeric
+  difficulty: hard
+  tags: [chebyshev, cantelli, tail-bound]
+  companies:
+    - { company: two-sigma, round: interview }
+  prompt: |
+    The daily demand for a product has mean 100 and standard deviation 10. Nothing else is known about its
+    distribution. What is the largest possible value of $P(\text{demand} \ge 120)$?
+  answer: 1/5
+  hints:
+    - Chebyshev's inequality gives $1/4$, but it also counts the lower tail. Can both tails be used at once if only one matters?
+    - For any $t \ge 0$, $P(X - \mu \ge a) \le P\big((X - \mu + t)^2 \ge (a + t)^2\big)$. Apply Markov's inequality and choose $t$.
+  followUps:
+    - Prove the general bound $P(X - \mu \ge a) \le \dfrac{\sigma^2}{\sigma^2 + a^2}$ for $a > 0$.
+    - What is the largest possible $P(|X - 100| \ge 20)$? ($1/4$, reached with probability $1/8$ at each of 80 and 120 and the rest at 100.)
+    - What would a normal distribution give? (About 2.3%.)
+  explanation: |
+    Let $Z = X - 100$, with mean 0 and variance 100. For $t \ge 0$, Markov's inequality applied to
+    $(Z + t)^2$ gives
+
+    $$P(Z \ge 20) \le \frac{E[(Z + t)^2]}{(20 + t)^2} = \frac{100 + t^2}{(20 + t)^2}.$$
+
+    The right side is smallest at $t = 100/20 = 5$, where it equals $\frac{125}{625} = \frac15$.
+
+    The bound is attained: let demand be 120 with probability $\frac15$ and 95 with probability
+    $\frac45$. The mean is $24 + 76 = 100$ and the variance is $\frac15 \cdot 400 + \frac45 \cdot 25 = 100$.
+
+    The usual answer, $1/4$ from Chebyshev's inequality, is a valid bound but not the largest possible
+    value. It limits both tails together, and is reached only by a distribution with half of that mass
+    at 80. Halving it to $1/8$ is wrong too, because nothing says the distribution is symmetric.
+  source: { name: "Reported by candidates in Two Sigma interviews (proof of the one-sided Chebyshev bound); prachub.com, quanttracks.com" }
+
+- id: prob-variance-016
+  topic: probability
+  subtopic: Variance, covariance and correlation
+  type: numeric
+  difficulty: medium
+  tags: [finite-population-correction, cards, standard-deviation]
+  companies:
+    - { company: da-vinci, round: interview }
+  prompt: |
+    A standard 52-card deck is shuffled and 18 cards are dealt face down without replacement. A contract pays
+    the sum of their ranks in dollars, with ace 1, number cards at face value, jack 11, queen 12 and king 13.
+    What is the standard deviation of the payout? Answers within \$0.10 are accepted.
+  answer: 12.9615
+  answerText: |-
+    $\sqrt{168} \approx 12.96$
+  tolerance: { abs: 0.1 }
+  unit: dollars
+  hints:
+    - What is the variance of the rank of a single card?
+    - If all 52 cards were dealt, the sum would be fixed. What does this say about the covariance between two cards?
+  followUps:
+    - For which number of cards is the standard deviation largest? (26, about \$13.62.)
+    - What is the standard deviation for 34 cards, without a new calculation? (The same, \$12.96. The other 18 cards determine the sum, because the total is fixed at 364.)
+    - Ten of the 18 cards are turned over. What remains uncertain? (Eight cards drawn from the 42 you cannot see. Use the mean and variance of those 42 ranks with the same formula.)
+  explanation: |
+    One rank is uniform on 1 to 13, with variance $\frac{13^2 - 1}{12} = 14$. Let $c$ be the covariance
+    between two different cards. The sum of all 52 is constant, so
+    $52 \cdot 14 + 52 \cdot 51\,c = 0$ and $c = -\frac{14}{51}$. For 18 cards
+
+    $$\operatorname{Var} = 18 \cdot 14 - 18 \cdot 17 \cdot \frac{14}{51} = 252 - 84 = 168,$$
+
+    and the standard deviation is $\sqrt{168} \approx 12.96$. In general the variance of $k$ cards is
+    $14k\,\frac{52 - k}{51}$.
+
+    The usual wrong answer is $\sqrt{252} \approx 15.9$, which treats the cards as independent draws. Dealing
+    without replacement makes high cards less likely after high cards, so sums vary less. The error is
+    small for two or three cards but large for a third of the deck, and for the whole deck the
+    independent formula gives 27 where the truth is 0.
+  source: { name: "Reported by candidates in Da Vinci interviews (spread of the total of half a deck); glassdoor.com" }

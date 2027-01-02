@@ -5,6 +5,8 @@
   type: short
   difficulty: hard
   tags: [winners-curse, adverse-selection, bidding]
+  companies:
+    - { company: jane-street, round: interview }
   prompt: |
     A company's value to its current owner is uniformly distributed between \$0 and \$100 per share;
     the owner knows the exact value, you do not. Under your management it would be worth **1.5 times**
@@ -38,7 +40,7 @@
     most people offer between 50 and 75. It is the same idea as adverse selection in market making: the
     trade you get is the one the better-informed side is happy to do. Strong candidates write down
     the conditional expectation before computing anything.
-  source: { name: "Acquiring a company game (Samuelson and Bazerman, 1985; e.g. Harvard Program on Negotiation)", url: "https://www.pon.harvard.edu/daily/dealmaking-daily/the-winners-curse" }
+  source: { name: "Acquiring a company game (Samuelson and Bazerman, 1985; e.g. Harvard Program on Negotiation); also reported by candidates in Jane Street interviews (one bid on a car worth 1.5 times more to you); quantblueprint.com", url: "https://www.pon.harvard.edu/daily/dealmaking-daily/the-winners-curse" }
 
 - id: bmm-auctions-002
   topic: betting-market-making
@@ -204,3 +206,127 @@
     conditioning on winning, and the counter-intuitive comparative static that more competition should
     make you bid lower relative to your estimate.
   source: { name: "Jar-of-coins auction (Bazerman and Samuelson, 1983, I won the auction but don't want the prize)" }
+
+- id: bmm-auctions-007
+  topic: betting-market-making
+  subtopic: Auctions and the winner's curse
+  type: numeric
+  difficulty: hard
+  tags: [winners-curse, common-value, adverse-selection, bidding]
+  companies:
+    - { company: jane-street, round: interview }
+  prompt: |
+    A sack holds 40 sealed envelopes. Each envelope, independently, contains \$1 with probability $1/2$
+    and is empty otherwise. You and one rival make sealed bids for the whole sack; the higher bid wins
+    and pays its own bid, and a tie is settled by a fair coin toss. The rival has secretly opened 4 of the
+    envelopes (the contents stay in the sack) and bids exactly what the sack is then worth on average.
+    You have seen nothing and bid \$20. What is your expected profit, in dollars? Give a negative number
+    for a loss.
+  answer: '-3/8'
+  answerText: |-
+    $-\tfrac{3}{8}$ of a dollar: an average loss of 37.5 cents
+  unit: dollars
+  hints:
+    - If the rival found $H$ dollars in the 4 envelopes, what do they bid?
+    - For which values of $H$ do you win, and what is the sack worth then?
+    - Add up the loss over those cases, weighted by their probabilities. What happens in a tie?
+  followUps:
+    - Is there any bid that makes money on average against this rival? (No. You win only when the sack is worth less than your bid, or the same.)
+    - Nobody has opened anything, and both bidders know it. What happens to the bids?
+    - You are the one who opened 4 envelopes, and the rival does not know. You found \$3. What do you bid?
+    - How do your answers change with ten rivals instead of one?
+  explanation: |
+    If the 4 opened envelopes held $H$ dollars, the sack is worth $18 + H$ on average, since the other 36
+    are worth 18, and that is the rival's bid. Your \$20 wins when $18 + H < 20$:
+
+    - $H = 0$, probability $\tfrac{1}{16}$: the sack is worth 18, and you lose 2.
+    - $H = 1$, probability $\tfrac{4}{16}$: the sack is worth 19, and you lose 1.
+
+    With $H = 2$ you tie, and if you win the toss you pay 20 for something worth 20. With $H \ge 3$ the
+    rival wins. The expected profit is $-\tfrac{2}{16} - \tfrac{4}{16} = -\tfrac38$.
+
+    The usual wrong answer is 0: "the sack is worth \$20 on average and I pay \$20". It is worth \$20
+    before the auction, but not once you have won, because the rival lets you win only the poor sacks. No
+    other bid does better than break even against this rival, so without information you should bid at
+    most \$18 or stay out.
+  source: { name: "Reported by candidates in Jane Street interviews (sealed bids for a sum of coin flips against a rival who has seen some of them); prachub.com, quantblueprint.com" }
+
+- id: bmm-auctions-008
+  topic: betting-market-making
+  subtopic: Auctions and the winner's curse
+  type: numeric
+  difficulty: hard
+  tags: [adverse-selection, bidding, conditional-expectation]
+  companies:
+    - { company: jane-street, round: interview }
+  prompt: |
+    A locker holds a whole number of dollars from 1 to 80, each equally likely. Its owner looks inside,
+    and you then name one price, a whole number of dollars (0 is allowed). The owner knows the contents
+    and also receives an \$8 commission from a third party if the locker is sold, so they accept exactly
+    when your price plus \$8 is at least the amount inside. You keep what is inside. With the best price,
+    what is your expected profit, in dollars?
+  answer: 9/20
+  answerText: |-
+    $\tfrac{9}{20}$ of a dollar: 45 cents, from a price of \$0 or \$1
+  unit: dollars
+  hints:
+    - If you offer $p$, which amounts can be inside a locker that is sold to you?
+    - Given a sale, the amount is uniform on $1, \dots, p + 8$. What is its mean?
+    - Multiply the profit per sale by the chance of a sale and look for the best $p$.
+  followUps:
+    - Nobody has looked inside. What is the most you would pay, and what is the least the owner would take? (\$40.50 and \$32.50, if both only care about averages.)
+    - Nobody has looked inside and two buyers compete. Who ends up with the \$8?
+    - The owner can look inside but you may refuse to deal with owners who have looked. What is it worth to both of you that they do not look?
+  explanation: |
+    An offer of $p$ (up to 72) is accepted when the amount is at most $p + 8$. Given a sale, the amount
+    is uniform on $1, \dots, p + 8$ with mean $\frac{p + 9}{2}$, so the expected profit is
+
+    $$\frac{p + 8}{80}\left(\frac{p + 9}{2} - p\right) = \frac{(p + 8)(9 - p)}{160}.$$
+
+    This is largest midway between its zeros, at $p = \tfrac12$, so the best whole prices are 0 and 1,
+    each worth $\frac{72}{160} = \frac{9}{20}$. Above \$9 every offer loses money, and above 72 you pay more for an average of 40.50.
+
+    The usual wrong answer starts from the average contents of \$40.50 and offers something a little
+    below it. An offer of \$35 is accepted only when the locker holds \$43 or less, an average of \$22, so
+    it loses \$13 per sale. The commission is the only reason that any trade is possible: without it the
+    owner would sell only when you overpay or break even.
+  source: { name: "Reported by candidates in Jane Street interviews (pricing sealed cash boxes when the dealer earns a bonus and can look inside); prachub.com" }
+
+- id: bmm-auctions-009
+  topic: betting-market-making
+  subtopic: Auctions and the winner's curse
+  type: numeric
+  difficulty: medium
+  tags: [winners-curse, bidding, optimisation]
+  companies:
+    - { company: five-rings, round: interview }
+  prompt: |
+    A safe contains an amount of money uniformly distributed between \$0 and \$900. You write down one
+    bid. If **2.5 times** your bid is at least the amount inside, you pay your bid and keep the contents;
+    otherwise nothing happens. Which bid maximises your expected profit?
+  answer: 360
+  unit: dollars
+  hints:
+    - For a bid $b$, which amounts can be inside when you win?
+    - Given that you win, compare the average contents with what you pay.
+    - What happens once your bid is large enough to win every time?
+  followUps:
+    - What is your expected profit at the best bid? (\$90.)
+    - What do you bid if the multiplier is 1.5 instead of 2.5? (Nothing. Winning means an average of 0.75 times your bid.)
+    - At which multiplier does it start to be worth bidding? (Above 2.)
+    - Compare with a safe that you win only if your bid itself covers the contents, but whose contents are worth 1.5 times as much to you.
+  explanation: |
+    While $2.5b \le 900$, you win when the contents are at most $2.5b$. Given a win they average $1.25b$,
+    so each win earns $0.25b$, and
+
+    $$E[\text{profit}] = \frac{2.5b}{900} \times 0.25b,$$
+
+    which grows with $b$. That holds up to $b = 900/2.5 = 360$. From there you always win and receive
+    \$450 on average, so a higher bid only costs more. The best bid is \$360, with an expected profit of
+    $450 - 360 = 90$.
+
+    A common wrong answer is 0, remembered from the version with a multiplier of 1.5. There a win brings
+    $0.75b$ on average for a price of $b$, and every bid loses. With multiplier $m$ a win brings $mb/2$,
+    so the sign changes at $m = 2$. Another wrong answer is 450, the average contents, which wins every
+    time but leaves no profit.
+  source: { name: "Reported by candidates in Five Rings interviews (one bid for a chest that you win if a multiple of the bid covers the contents); tradermath.org" }

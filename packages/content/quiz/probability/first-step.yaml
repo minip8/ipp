@@ -262,3 +262,118 @@
     gives every case at once and explains why overlap matters. A good answer can also say why optional
     stopping is justified here.
   source: { name: "Li (1980), the ABRACADABRA martingale (e.g. Williams, Probability with Martingales)" }
+
+- id: prob-first-step-009
+  topic: probability
+  subtopic: First-step analysis and Markov chains
+  type: numeric
+  difficulty: hard
+  tags: [markov-chain, expectation, urn]
+  companies:
+    - { company: jump, round: interview }
+  prompt: |
+    A box holds five tokens, three amber and two violet. In each round you draw two tokens at random,
+    one after the other without replacement, repaint the second in the colour of the first (if they
+    already match, nothing changes), and put both back. What is the expected number of rounds until
+    all five tokens have the same colour?
+  answer: 35/3
+  unit: rounds
+  hints:
+    - The state is the number of tokens in the minority colour. Which states are there?
+    - In each state, how likely is it that the two drawn tokens have different colours? Then the count moves up or down with equal chance.
+    - From three and two, a move in one direction gives two and three. Is that a new state?
+  followUps:
+    - The box holds two amber and two violet tokens, and in each round **both** drawn tokens switch colour. What is the expected number of rounds now? (It is 3.)
+    - With the original rule, what is the probability that the tokens all end up amber? (It is $3/5$.)
+  explanation: |
+    Let $a$ be the expected number of rounds when the minority colour has two tokens, and $b$ when it
+    has one.
+
+    With a 3-2 split, a given colour comes first and the other second with probability
+    $\frac{3 \cdot 2}{20} = \frac{3}{10}$ for each of the two orders. One order leads to 4-1, the other
+    to 2-3, which is the same state again. With a 4-1 split each order has probability
+    $\frac{4}{20} = \frac15$: one finishes, the other leads back to 3-2. So
+
+    $$a = 1 + \tfrac{3}{10} b + \tfrac{7}{10} a, \qquad b = 1 + \tfrac15 a + \tfrac35 b.$$
+
+    These give $a = \tfrac{10}{3} + b$ and $b = \tfrac52 + \tfrac12 a$, so $a = \tfrac{35}{3}$.
+
+    The common wrong answer is 6. It counts only the rounds in which a colour changes and forgets the
+    rounds in which two tokens of the same colour are drawn.
+  source: { name: "Reported by candidates in Jump Trading interviews (repainting balls until all match); quantblueprint.com, quantvault.org" }
+
+- id: prob-first-step-010
+  topic: probability
+  subtopic: First-step analysis and Markov chains
+  type: numeric
+  difficulty: medium
+  tags: [harmonic-numbers, recursion, expectation]
+  companies:
+    - { company: g-research, round: oa }
+  prompt: |
+    A display shows the number 1,000,000. Each press of a button replaces the number $n$ on the display by
+    a whole number chosen uniformly from $0, 1, \dots, n - 1$. What is the expected number of presses until
+    the display shows 0? Give your answer to one decimal place.
+  answer: 14.392727
+  tolerance: { abs: 0.06 }
+  unit: presses
+  hints:
+    - Let $E_n$ be the expected number of presses from $n$. Write $E_n$ in terms of $E_0, \dots, E_{n-1}$.
+    - Compare the equations for $n E_n$ and $(n-1) E_{n-1}$.
+    - You need $\ln 10 \approx 2.3026$ and Euler's constant, about $0.577$.
+  followUps:
+    - What is the probability that the display shows 7 at some point? (It is $1/8$.)
+    - How many presses do you expect from $10^{100}$? (About $230.8$.)
+    - What is the variance of the number of presses, roughly?
+  explanation: |
+    Conditioning on the first press,
+
+    $$n E_n = n + (E_0 + E_1 + \cdots + E_{n-1}), \qquad E_0 = 0.$$
+
+    Subtract the same equation for $n - 1$: $nE_n - (n-1)E_{n-1} = 1 + E_{n-1}$, so
+    $E_n = E_{n-1} + \frac1n$. Therefore
+
+    $$E_n = 1 + \frac12 + \cdots + \frac1n \approx \ln n + 0.577.$$
+
+    For $n = 10^6$ this is $6 \times 2.3026 + 0.577 = 14.39$, or 14.4 presses.
+
+    The common wrong answer is about 20, from $\log_2 10^6$. It assumes that each press halves the
+    number, because the mean of the new value is about $n/2$. But what counts is the average drop in the
+    logarithm. For a uniform fraction $U$ of the number that is $E[-\ln U] = 1$, and not $\ln 2$, so the
+    display falls faster than halving.
+  source: { name: "G-Research sample quant exam (repeated random shrinking to zero); gresearch.com" }
+
+- id: prob-first-step-011
+  topic: probability
+  subtopic: First-step analysis and Markov chains
+  type: numeric
+  difficulty: easy
+  tags: [dice, patterns, waiting-time]
+  companies:
+    - { company: worldquant, round: oa }
+    - { company: maven, round: oa }
+  prompt: |
+    A fair ten-sided die shows the digits 0 to 9. You roll it until two zeros come up in a row. What is
+    the expected number of rolls?
+  answer: 110
+  unit: rolls
+  hints:
+    - How many rolls does the first zero take on average?
+    - After a zero you roll once more. With what probability are you done, and where are you if not?
+  followUps:
+    - What is the expected number of rolls until three zeros in a row? (1,110.)
+    - What is the expected number of rolls until a 0 is immediately followed by a 1? Why is it smaller? (100.)
+    - Of the two patterns, which is more likely to appear first?
+  explanation: |
+    Let $E$ be the expected number of rolls from a fresh start. The first zero takes 10 rolls on average.
+    Then you roll once more: with probability $\frac1{10}$ you are done, and with probability $\frac9{10}$
+    the roll is not a zero and you are back at the start. So
+
+    $$E = 10 + 1 + \tfrac{9}{10} E \quad\Longrightarrow\quad E = 110 = 10 + 10^2.$$
+
+    The tempting answer is 100, because two given rolls are both zeros with probability $\frac1{100}$.
+    That would be right for the average distance between appearances of the pattern, overlaps included.
+    But double zeros come in clusters: after one, the next roll completes another with probability
+    $\frac1{10}$. The same number of appearances in clumps means longer waits between the clumps, so the
+    first one takes longer than 100 rolls on average.
+  source: { name: "Reported by candidates in WorldQuant and Maven assessments (rolls until the top face comes twice in a row); tradermath.org, glassdoor.com, quantt.co.uk, everythingquant.com" }

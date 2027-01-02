@@ -323,3 +323,50 @@
     - LTO enables cross-TU inlining (link cost; can expose ODR/UB issues)
     - PGO/AutoFDO/BOLT improve layout, branches and inlining but need representative profiles
     - -ffast-math changes results, can remove NaN checks and flush denormals; prefer targeted flags
+
+- id: cpp-perf-013
+  topic: cpp
+  subtopic: Performance idioms
+  type: short
+  difficulty: medium
+  tags: [as-if-rule, volatile, atomics, dead-code-elimination]
+  companies:
+    - { company: amd, round: interview }
+  prompt: |
+    When may a C++ compiler remove a variable, or the reads and writes of it, altogether? For each of these, say what goes
+    wrong under optimisation and what the right fix is:
+
+    1. a benchmark loop that computes a sum nobody uses;
+    2. a plain `bool` that one thread sets and another polls in a loop;
+    3. a device status register, read through an ordinary pointer until it changes.
+  reference: |
+    The compiler must preserve only the **observable behaviour** of a program without undefined behaviour: input and output, and accesses to `volatile` objects (the
+    as-if rule). A variable can vanish when its value is never used, when it is a compile-time constant, or when it can live in a register, so
+    that it never has an address in memory. Single stores vanish when they are overwritten before being read.
+
+    1. **Benchmark.** The sum is unused, so the loop is deleted and the timing is close to zero. Make the result used: print it, or pass it to an optimisation barrier such as
+       `benchmark::DoNotOptimize`.
+    2. **Flag between threads.** This is a data race, hence undefined behaviour. The compiler may read the flag once and then loop forever. Use `std::atomic<bool>`, with
+       release and acquire if the flag announces other data.
+    3. **Device register.** The compiler sees no write to that address and may read it once. Access it through a pointer to `volatile`, which
+       makes every read happen, in order with other volatile accesses. Hardware may also need a memory barrier, depending on the platform.
+  keyPoints:
+    - As-if rule; only observable behaviour has to be kept
+    - Unused values, constants, register allocation and dead stores
+    - Benchmark result must be used or passed to an optimisation barrier
+    - Atomic for communication between threads, not volatile
+    - Volatile for device registers; it gives no atomicity and no ordering between threads
+  hints:
+    - What exactly does the standard require a compiler to preserve?
+    - In the second and third case, what does the compiler believe about who can change the value?
+    - Which of the three involves another thread, and which involves something outside the program?
+  followUps:
+    - Why does `volatile` appear to fix the second case on many machines, and why is it still wrong?
+    - A password buffer is cleared with `memset` just before it goes out of scope. What may happen, and what do you use instead?
+    - Your debugger says that a variable is "optimized out". How can you still find its value?
+  explanation: |
+    The common mistake is to answer `volatile` for all three. For threads it is wrong: a volatile access is not atomic and
+    does not order the surrounding ordinary reads and writes, so the program still has a data race. For the benchmark it works but adds a memory
+    access to every iteration, which changes what is measured. Turning optimisation off is not a fix either, as it only hides the
+    missing information.
+  source: { name: "Reported by candidates in AMD interviews (when the compiler removes a variable and how to stop it); Taro" }

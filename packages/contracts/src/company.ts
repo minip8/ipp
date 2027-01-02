@@ -41,6 +41,10 @@ export const COMPANY_SLUGS = [
   'point72',
   'five-rings',
   'citadel',
+  'g-research',
+  'millennium',
+  'worldquant',
+  'xtx',
   'google',
   'meta',
   'nvidia',
@@ -70,6 +74,7 @@ export const COMPANY_SLUGS = [
   'amd',
   'palantir',
   'ramp',
+  'arm',
 ] as const;
 export const CompanySlug = z.enum(COMPANY_SLUGS);
 export type CompanySlug = z.infer<typeof CompanySlug>;
@@ -102,6 +107,10 @@ export const COMPANY_INFO: Record<CompanySlug, { name: string; short: string }> 
   point72: { name: 'Point72', short: 'Point72' },
   'five-rings': { name: 'Five Rings', short: 'Five Rings' },
   citadel: { name: 'Citadel', short: 'Citadel' },
+  'g-research': { name: 'G-Research', short: 'G-Research' },
+  millennium: { name: 'Millennium', short: 'Millennium' },
+  worldquant: { name: 'WorldQuant', short: 'WorldQuant' },
+  xtx: { name: 'XTX Markets', short: 'XTX' },
   google: { name: 'Google', short: 'Google' },
   meta: { name: 'Meta', short: 'Meta' },
   nvidia: { name: 'NVIDIA', short: 'NVIDIA' },
@@ -131,6 +140,7 @@ export const COMPANY_INFO: Record<CompanySlug, { name: string; short: string }> 
   amd: { name: 'AMD', short: 'AMD' },
   palantir: { name: 'Palantir', short: 'Palantir' },
   ramp: { name: 'Ramp', short: 'Ramp' },
+  arm: { name: 'Arm', short: 'Arm' },
 };
 
 const CompanyRound = z.enum(['oa', 'interview']);

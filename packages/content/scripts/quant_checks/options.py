@@ -1236,3 +1236,43 @@ def _():
     assert curvature(callable_price, 0.04) < 0  # negative convexity at low yields
     assert curvature(callable_price, 0.10) > 0  # behaves like a straight bond at high yields
     assert curvature(lambda y: bond_price(0.06, y, 10), 0.04) > 0
+
+
+@check("opt-greeks-011")
+def _():
+    def value(S, T=1 / 256, sig=0.32, K=100.0):
+        d2 = (math.log(S / K) - sig * sig * T / 2) / (sig * math.sqrt(T))
+        return 1e6 * N(d2)
+
+    h = 1e-3
+    near = [(value(100 + h, T) - value(100 - h, T)) / (2 * h) for T in (1 / 256, 1 / 1024, 1 / 4096)]
+    assert 1.9 < near[1] / near[0] < 2.1 and 1.9 < near[2] / near[1] < 2.1
+    assert (value(104 + h, 1 / 4096) - value(104 - h, 1 / 4096)) / (2 * h) < 1
+    return near[0]
+
+
+@check("opt-greeks-012")
+def _():
+    def sold(move, lev=3, assets=F(200)):
+        units = lev * assets  # index units bought this morning at a price of 1
+        price = 1 + move
+        after = assets + units * (price - 1)
+        return units * price - lev * after
+
+    assert sold(F(4, 100)) == -48
+    fund = F(100)
+    for move in (F(1, 10), F(-1, 10)):
+        fund *= 1 + 2 * move
+    assert fund == 96 and F(100) * F(11, 10) * F(9, 10) == 99
+    return sold(F(-4, 100))
+
+
+@check("opt-payoffs-009")
+def _():
+    totals = [a + b for a in range(1, 7) for b in range(1, 7)]
+    put = F(sum(max(8 - t, 0) for t in totals), 36)
+    call = F(sum(max(t - 8, 0) for t in totals), 36)
+    assert call == F(5, 9)
+    assert (F(sum(max(5 + b - 8, 0) for b in range(1, 7)), 6), F(sum(max(8 - 5 - b, 0) for b in range(1, 7)), 6)) == (1, F(1, 2))
+    assert F(2) - put + call - F(60, 100) == F(4, 10)
+    return put

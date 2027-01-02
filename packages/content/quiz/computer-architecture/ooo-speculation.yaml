@@ -275,6 +275,8 @@
   difficulty: medium
   type: short
   tags: [loop-unrolling, ilp, out-of-order]
+  companies:
+    - { company: nvidia, round: interview }
   prompt: |
     Modern CPUs already execute out of order and predict loop branches. What does loop unrolling still buy you, and when can it hurt?
   reference: |
@@ -287,6 +289,8 @@
     - "The OoO core cannot overlap truly dependent operations by itself"
     - "Costs: code size (L1i, µop cache, BTB pressure), register pressure and spills, remainder code"
     - "Measure; prefer compiler unrolling except where semantics stop it (FP reassociation)"
+  source: { name: "Reported by candidates in NVIDIA interviews (why compilers unroll loops); Glassdoor, Taro" }
+
 - id: arch-ooo-013
   topic: computer-architecture
   subtopic: Out-of-order and speculative execution

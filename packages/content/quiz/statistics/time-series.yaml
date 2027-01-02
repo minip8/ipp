@@ -360,3 +360,99 @@
     turn "uncorrelated is not independent" into consequences for inference and risk. The fat-tails
     point (a variance mixture) connects it to the earlier failures of normal approximations.
   source: { name: "Stylised facts of returns (e.g. Cont, 2001; Engle, 1982; Bollerslev, 1986)" }
+
+- id: stat-time-series-011
+  topic: statistics
+  subtopic: Time series
+  type: short
+  difficulty: hard
+  tags: [time-reversal, leverage-effect, volatility-clustering, stylised-facts]
+  companies:
+    - { company: tower, round: interview }
+  prompt: |
+    A file holds ten years of daily closes of a stock index, but someone may have saved it in reverse
+    order, and the dates are gone. How would you decide which way time runs? Why would no method work
+    if the log price were a Brownian motion without drift?
+  reference: |
+    **Brownian motion.** Without drift, the increments are independent normals with mean zero. Reversed,
+    they are the same increments in the opposite order with the opposite sign, which has exactly the same
+    distribution. The two versions are equally likely whatever the data, so no test can beat guessing.
+    With drift, only the sign of the drift could help.
+
+    **Real prices** are not symmetric in time.
+
+    - **Leverage effect.** For equity indices, a fall tends to be followed by higher volatility. So the
+      correlation between today's return and the squared returns of the next days is negative, while the
+      correlation with the squared returns of the previous days is close to zero. In the reversed file the
+      link sits on the other side and has the opposite sign.
+    - **Shape of volatility.** Volatility jumps quickly on a shock and dies away slowly. Reversed, it
+      builds slowly and then collapses.
+    - **Shape of moves.** Equity indices tend to fall fast and recover slowly, so the largest daily moves
+      tend to be falls. Reversed, the largest moves are rises.
+    - **Drift.** Indices rise over the long run, so a rising file is more likely to be the right way
+      round. Ten years does not settle it: if the yearly mean is 0.4 standard deviations, the ten-year
+      total is $0.4\sqrt{10} \approx 1.3$ standard deviations above zero, and about one decade in ten falls.
+
+    I would compute the statistic $\sum_k \operatorname{corr}(r_t, r_{t+k}^2)$ for a few lags on both
+    orderings, and check how reliably it chooses correctly on other indices whose direction is known.
+  keyPoints:
+    - Driftless Brownian motion has the same distribution forwards and backwards, so nothing can separate them
+    - Leverage effect, with a fall followed by higher volatility and not preceded by it
+    - Reversing the file changes the sign of every return as well as the order
+    - Volatility rises quickly and decays slowly, or falls are sharper than rises
+    - Drift helps but does not settle it, because an index can fall over ten years
+  hints:
+    - What happens to each daily return when the file is reversed?
+    - Autocorrelation of returns or of squared returns is the same in both directions. Which kind of statistic is not?
+    - What tends to happen to volatility after a large fall?
+  followUps:
+    - Why is the autocorrelation of squared returns useless here, although it is large in real data? (It is symmetric in the lag, and squares ignore the sign.)
+    - Would the same test work for an exchange rate? (Less well. The leverage effect is mainly a feature of equities.)
+  explanation: |
+    A statistic helps only if reversing time changes it. Autocorrelations of returns, and of squared
+    returns, do not change. A cross-correlation between returns and **later** squared returns does, and
+    for equity indices it is clearly negative.
+
+    The common first answer is "prices go up over time". That is correct but not enough: with a yearly
+    mean of 0.4 standard deviations it picks the wrong direction about one time in ten. Another mistake is to say that
+    volatility clustering reveals the direction. Clusters exist in both directions, and only their uneven
+    shape, a fast rise and a slow decay, is informative. The Brownian part of the question explains why one
+    must look for features beyond independent normal returns.
+  source: { name: "Reported by candidates in Tower interviews (detecting whether a price series is reversed); quantvault.org" }
+
+- id: stat-time-series-012
+  topic: statistics
+  subtopic: Time series
+  type: numeric
+  difficulty: hard
+  tags: [overlapping-returns, newey-west, standard-errors]
+  companies:
+    - { company: point72, round: oa }
+  prompt: |
+    Two series of daily shocks are i.i.d. with mean zero and finite variance, and independent of each other.
+    From each you build rolling 5-day sums, one value per day, and you regress one series of sums on the
+    other by OLS over a very long sample. The true slope is 0. The usual OLS formula gives a variance for the
+    estimated slope. How many times larger is the slope's **true** variance?
+  answer: 17/5
+  hints:
+    - What is the autocorrelation of a 5-day rolling sum at lags 1, 2, 3, 4 and 5?
+    - The noise in the slope is an average of products $x_t y_t$. What is the autocorrelation of these products when $x$ and $y$ are independent?
+  followUps:
+    - How often would a nominal 5% test reject the true null? (The t-statistic has standard deviation $\sqrt{3.4} \approx 1.84$, so about 29% of the time.)
+    - How do you correct the inference and keep the fitted slope? (Newey-West or Hansen-Hodrick standard errors with at least 4 lags, or a block bootstrap. Newey-West gives less weight to higher lags, so use clearly more than 4.)
+    - Is dividing the sample size by 5 right? (It is too severe here, 5 against 3.4. It would be right for the mean of one overlapping series.)
+  explanation: |
+    Two 5-day sums $k$ days apart share $5 - k$ shocks, so each series has autocorrelation
+    $\rho_k = 1 - \frac k5$ for $k \le 4$ and 0 beyond. Since $x$ and $y$ are independent, the products $x_t y_t$
+    have autocorrelation $\rho_k^2$. OLS treats them as uncorrelated, so its variance is too small by the
+    factor
+
+    $$1 + 2\sum_{k=1}^{4}\left(1 - \frac k5\right)^2 = 1 + 2 \cdot \frac{16 + 9 + 4 + 1}{25} = \frac{17}{5}.$$
+
+    Standard errors are too small by $\sqrt{3.4} \approx 1.84$ and t-statistics too large by the same factor.
+    The slope itself stays centred on the truth.
+
+    The usual answer, 5, uses $\rho_k$ instead of $\rho_k^2$. That is the factor for a sample mean, or for a
+    regressor that hardly changes from day to day. The answer 1 assumes that more rows mean more information,
+    but daily sampling of 5-day sums mostly repeats the same shocks.
+  source: { name: "Reported by candidates in the Point72 online assessment (t-statistics with overlapping windows); prachub.com" }

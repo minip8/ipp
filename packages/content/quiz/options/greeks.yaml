@@ -326,3 +326,85 @@
     flipping sign over a small move) and the practical expiry problem of pin risk, which is specific to
     options near the strike at expiry and invisible in a model that stops at the payoff.
   source: { name: "Widely asked trading interview question (e.g. techinterview.org options guide)", url: "https://www.techinterview.org/post/3233477254/options-greeks-quant-trading-interview/" }
+
+- id: opt-greeks-011
+  topic: options
+  subtopic: The Greeks and hedging
+  type: numeric
+  difficulty: hard
+  tags: [digital-option, delta, gamma, hedging]
+  companies:
+    - { company: g-research, round: interview }
+  prompt: |
+    A digital option pays \$1,000,000 if a stock finishes at or above \$100 and nothing otherwise. The
+    stock is at exactly \$100, its volatility is 32% a year, and one trading day is left (take 256 trading
+    days in a year). Interest rates are zero and there are no dividends. Under Black-Scholes, roughly how
+    many shares must you sell to delta-hedge one option that you own? An answer within 2% is accepted.
+  answer: 199461.17
+  answerText: |-
+    About 200,000 shares
+  tolerance: { rel: 0.02 }
+  unit: shares
+  hints:
+    - What is one standard deviation of tomorrow's price, in dollars?
+    - The option's value is \$1,000,000 times the probability of finishing at or above 100. How fast does that probability change with the stock price?
+    - The normal density at its centre is about 0.4 per standard deviation.
+  followUps:
+    - What happens to this delta as the time to expiry goes to zero, with the stock at \$100? And with the stock at \$104?
+    - How would a desk that has sold this option hedge it in practice? (As a call spread with close strikes, for example 99 and 100.)
+    - What is the gamma just below the strike, and just above it?
+  explanation: |
+    The value is $10^6 \times N(d_2)$, so the delta is
+
+    $$\Delta = 10^6 \times \frac{\varphi(d_2)}{S\sigma\sqrt T}.$$
+
+    One day is $\tfrac{1}{256}$ of a year, so $\sigma\sqrt T = 32\%/16 = 2\%$ and $S\sigma\sqrt T = 2$ dollars.
+    With $d_2 \approx -0.01$ the density is about 0.399, and $\Delta \approx 10^6 \times 0.399/2 \approx 199{,}500$.
+
+    That is \$20 million of stock against an option worth about \$500,000. The usual wrong
+    answer is 500,000 shares, from carrying over the delta of one half of an ordinary at-the-money call.
+    One half is here the *probability* of being paid, not its slope.
+
+    At the strike the delta grows like $1/\sqrt T$ without limit, while a few standard deviations away it
+    goes to zero. So near expiry a small move across the strike swings the hedge by huge amounts, and
+    desks price and hedge the option as a tight call spread, whose delta is bounded.
+  source: { name: "Reported by candidates in G-Research interviews (the delta of an at-the-money binary option as expiry nears); gresearch.com" }
+
+- id: opt-greeks-012
+  topic: options
+  subtopic: The Greeks and hedging
+  type: numeric
+  difficulty: medium
+  tags: [leveraged-etf, rebalancing, gamma]
+  companies:
+    - { company: flow-traders, round: interview }
+  prompt: |
+    A fund promises three times the daily return of a stock index. This morning it had \$200 million of
+    assets and index exposure of exactly three times that, held through swaps. The index falls 4% today, and nobody
+    puts money in or takes it out. At the close the fund must reset its exposure to three times its
+    assets. How much index exposure must it **sell**, in millions of dollars?
+  answer: 48
+  unit: million dollars
+  hints:
+    - What are the fund's assets after the fall?
+    - What is its exposure after the fall, before any trade?
+    - Compare that with three times the new assets.
+  followUps:
+    - The index rises 4% instead. Does the fund buy or sell, and how much? (It buys \$48 million.)
+    - An index rises 10% and then falls 10%. Where does a fund with twice the daily return end, starting from 100? (At 96, while the index is at 99.)
+    - Who else knows that this trade is coming, and what does that do to prices near the close?
+    - What does a fund with minus one times the daily return have to do on the same day?
+  explanation: |
+    The exposure starts at \$600 million. A fall of 4% costs \$24 million, so the assets drop to
+    $200 - 24 = 176$ and the exposure to $600 - 24 = 576$. Three times 176 is 528, so the fund must
+    sell $576 - 528 = 48$ million.
+
+    For leverage $L$, assets $A$ and a move $r$ the trade is $A\,L(L - 1)\,r$: here
+    $200 \times 6 \times (-0.04) = -48$. It always has the same direction as the move.
+
+    The usual wrong answer is 72, from $600 - 528$: that forgets that the exposure has already shrunk with the
+    index. Another is 0, from thinking that a fund which is three times exposed stays so.
+
+    Selling after falls and buying after rises is what a trader with **negative gamma** does. It is why a
+    leveraged fund loses against its multiple of the index when the market swings back and forth.
+  source: { name: "Reported by candidates in Flow Traders interviews (a leveraged daily fund over a rise and a fall, and its rebalancing trade at the close); tradermath.org, quantvault.org" }

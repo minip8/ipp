@@ -5,6 +5,8 @@
   type: numeric
   difficulty: easy
   tags: [uniform, geometric-probability, expectation]
+  companies:
+    - { company: worldquant, round: oa }
   prompt: |
     Two points are chosen independently and uniformly at random on the interval $[0, 1]$. What is the
     expected distance between them?
@@ -20,7 +22,7 @@
 
     The common wrong answer is $1/2$, the distance between independent points' *means*, or a guess
     that the typical gap is half the interval.
-  source: { name: "Classic interview problem" }
+  source: { name: "Classic interview problem; also reported by candidates in WorldQuant assessments (distance between two random points); glassdoor.com, tradermath.org" }
 
 - id: prob-continuous-002
   topic: probability
@@ -28,6 +30,8 @@
   type: numeric
   difficulty: easy
   tags: [uniform, geometric-probability, meeting-problem]
+  companies:
+    - { company: point72, round: interview }
   prompt: |
     Two friends each arrive at a café at a time chosen uniformly between 12:00 and 13:00,
     independently. Each waits 15 minutes for the other and then leaves (or leaves at 13:00 if that is
@@ -42,7 +46,7 @@
 
     The common wrong answer is $1/2$ (each waits a quarter of the hour, "so half the time they
     overlap"), or $1/4$; drawing the square is the method.
-  source: { name: "Classic meeting problem (e.g. Zhou, A Practical Guide to Quantitative Finance Interviews)" }
+  source: { name: "Classic meeting problem (e.g. Zhou, A Practical Guide to Quantitative Finance Interviews); also reported by candidates in Point72 interviews (two people meeting within an hour); prachub.com, quantvault.org" }
 
 - id: prob-continuous-003
   topic: probability
@@ -321,3 +325,111 @@
     follow-ups lead to Box-Muller or rejection sampling for the normal, and to binary search on a
     cumulative table for discrete distributions.
   source: { name: "Quant job interview problem collection (Kent State)", url: "https://www.math.kent.edu/~oana/math60070/InterviewProblems.pdf" }
+
+- id: prob-continuous-011
+  topic: probability
+  subtopic: Continuous distributions and geometric probability
+  type: numeric
+  difficulty: hard
+  tags: [uniform, variance, geometric-series]
+  companies:
+    - { company: jump, round: interview }
+  prompt: |
+    A search starts with a road 30 km long. In each step you keep a stretch of half the present
+    length, whose position is uniformly random among all such stretches inside the present one,
+    independently of earlier steps. Repeated without end, the stretches shrink to a single point. What
+    is the standard deviation of that point's position?
+  answer: 5
+  unit: km
+  hints:
+    - Follow the left end of the stretch. How far can it move in the first step, and with which distribution?
+    - The final point is the sum of the moves of the left end. Are the moves independent?
+    - A uniform variable on an interval of length $L$ has variance $L^2/12$.
+  followUps:
+    - What is the standard deviation if each step keeps a third of the length instead? (The variance is then $30^2/24$.)
+    - Is the final point uniformly distributed on the road? How do you know?
+  explanation: |
+    Track the left end. In the first step a 15 km stretch is placed inside 30 km, so the left end
+    moves right by a uniform amount on $[0, 15]$. In the second step it moves by an independent uniform
+    amount on $[0, 7.5]$, and so on. The final point is the sum of all these moves, so the variances
+    add:
+
+    $$\operatorname{Var} = \frac{15^2}{12}\left(1 + \frac14 + \frac1{16} + \cdots\right) = \frac{225}{12} \cdot \frac43 = 25,$$
+
+    and the standard deviation is 5 km.
+
+    The usual wrong answer is $30/\sqrt{12} \approx 8.66$ km, from assuming that the final point is
+    uniform on the road. It is not. A point near an end is covered by few of the possible
+    stretches, so the middle is favoured at every step.
+  source: { name: "Reported by candidates in Jump Trading interviews (random halving intervals); quantvault.org" }
+
+- id: prob-continuous-012
+  topic: probability
+  subtopic: Continuous distributions and geometric probability
+  type: numeric
+  difficulty: easy
+  tags: [uniform, jensen, expectation]
+  companies:
+    - { company: tower, round: interview }
+  prompt: |
+    $X$ and $Y$ are independent and uniform on $[1, 4]$. What is $E[X/Y]$? Give your answer to three
+    significant figures.
+  answer: 1.155245
+  answerText: '$\tfrac{5 \ln 4}{6} \approx 1.155$'
+  tolerance: { abs: 0.005 }
+  hints:
+    - Because $X$ and $Y$ are independent, the expectation of $X \cdot \frac1Y$ splits into a product.
+    - $E[1/Y]$ is an integral, not one over the mean.
+  followUps:
+    - By symmetry $E[Y/X]$ is also above 1. How can both ratios be above 1 on average?
+    - What is $E[\ln(X/Y)]$? (It is 0, by symmetry.)
+    - What goes wrong if the interval is $[0, 1]$?
+  explanation: |
+    By independence $E[X/Y] = E[X]\,E[1/Y]$. Here $E[X] = \tfrac52$ and
+
+    $$E\!\left[\frac1Y\right] = \frac13\int_1^4 \frac{dy}{y} = \frac{\ln 4}{3} \approx 0.4621,$$
+
+    so $E[X/Y] = \tfrac52 \cdot \tfrac{\ln 4}{3} = \tfrac{5 \ln 4}{6} \approx 1.155$.
+
+    The common wrong answer is 1, from $E[X]/E[Y]$ or from "the two are interchangeable". The
+    interchange argument shows only that $X/Y$ and $Y/X$ have the same mean, not that the mean is 1.
+    The function $1/y$ is convex, so by Jensen's inequality $E[1/Y] > 1/E[Y]$: small values of $Y$
+    raise the ratio by more than large values lower it.
+  source: { name: "Reported by candidates in Tower Research Capital interviews (expected ratio of two uniforms); 1point3acres.com, quantvault.org" }
+
+- id: prob-continuous-013
+  topic: probability
+  subtopic: Continuous distributions and geometric probability
+  type: numeric
+  difficulty: medium
+  tags: [inspection-paradox, waiting-time, length-biasing]
+  companies:
+    - { company: de-shaw, round: interview }
+  prompt: |
+    Two shuttle lines each run five times an hour. On line A the gap between departures is always 12
+    minutes. On line B the gaps repeat the pattern 6, 6, 24 minutes. You arrive at a uniformly random
+    time, not knowing the timetable, and wait for the next departure. What is your expected wait on
+    line B?
+  answer: 9
+  unit: minutes
+  hints:
+    - In which of the three gaps are you most likely to arrive?
+    - Given the gap you arrive in, what is the expected wait?
+  followUps:
+    - What is the expected wait on line A, and the variance of the wait on each line? (6 minutes. The variances are 12 and 51.)
+    - Give the expected wait in terms of the mean and the variance of the gaps.
+    - Passengers complain that the gaps are much longer than the company's stated average of 12 minutes. Who is right?
+  explanation: |
+    The pattern lasts 36 minutes, and your arrival is uniform over it. You land in the 24-minute gap
+    with probability $\frac{24}{36} = \frac23$ and in one of the 6-minute gaps with probability
+    $\frac13$. Within a gap of length $L$ the expected wait is $L/2$, so
+
+    $$E[\text{wait}] = \frac23 \cdot 12 + \frac13 \cdot 3 = 9 \text{ minutes}.$$
+
+    In general this is $\frac{E[L^2]}{2E[L]}$, which is half the mean gap only when all gaps are equal.
+
+    The common wrong answer is 6 minutes, half of the average gap. It weights the three gaps equally,
+    but a random arrival is four times as likely to fall in the long gap as in a given short one. Line A
+    has the same number of departures and an expected wait of 6 minutes, so irregular gaps alone cost
+    you 3 minutes.
+  source: { name: "Reported by candidates in D. E. Shaw interviews (regular against irregular train gaps); prachub.com" }

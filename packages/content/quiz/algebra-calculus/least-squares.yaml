@@ -150,6 +150,8 @@
   type: short
   difficulty: hard
   tags: [normal-equations, qr-decomposition, numerical-stability]
+  companies:
+    - { company: radix, round: interview }
   prompt: |
     Why is solving the normal equations $X^\top X\beta = X^\top y$ numerically worse than solving the same
     least-squares problem with a QR factorisation or the SVD of $X$? Be specific about the condition
@@ -196,4 +198,4 @@
     $\kappa(X)^2$ when the residual is large, but the normal equations pay $\kappa(X)^2$ even when the
     fit is nearly exact. For streaming data, update a QR factorisation row by row with Givens
     rotations.
-  source: { name: "Normal equations versus QR (e.g. Trefethen and Bau, Numerical Linear Algebra; Quantt, Linear Algebra for Quant Interviews)", url: "https://www.quantt.co.uk/resources/linear-algebra-quant-interview" }
+  source: { name: "Normal equations versus QR (e.g. Trefethen and Bau, Numerical Linear Algebra; Quantt, Linear Algebra for Quant Interviews); also reported by candidates in Radix Trading interviews (least squares without forming an inverse); Glassdoor, QuantVault", url: "https://www.quantt.co.uk/resources/linear-algebra-quant-interview" }

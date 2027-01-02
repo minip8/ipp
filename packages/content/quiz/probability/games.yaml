@@ -30,6 +30,8 @@
   type: numeric
   difficulty: easy
   tags: [dice, optimal-stopping, fair-value]
+  companies:
+    - { company: point72, round: interview }
   prompt: |
     You roll a fair die and are paid the number shown, in dollars. After seeing the first roll you may
     choose to roll once more, in which case you are paid the second roll instead (you cannot go back to
@@ -50,7 +52,7 @@
 
     Common slips are to set the threshold at the wrong place (keeping 3 or more gives $4.17$; keeping
     5 or more gives $4.17$ too) or to answer $3.5$, ignoring the option.
-  source: { name: "Widely reported trading interview game (e.g. Optiver, SIG; Glassdoor)" }
+  source: { name: "Widely reported trading interview game (e.g. Optiver, SIG; Glassdoor); also reported by candidates in Point72 interviews (die with rerolls); prachub.com, quantvault.org" }
 
 - id: prob-games-003
   topic: probability
@@ -125,6 +127,8 @@
   type: single
   difficulty: medium
   tags: [conditional-probability, russian-roulette, decision]
+  companies:
+    - { company: rentech, round: interview }
   prompt: |
     A revolver has six chambers in a ring. Two bullets are loaded in **adjacent** chambers, the
     cylinder is spun to a uniformly random position, and your opponent pulls the trigger: it clicks on
@@ -145,7 +149,7 @@
     The adjacency is what makes the difference: the empty chambers form a block, and most of them are
     followed by another empty one. Choice c assumes the click tells you nothing; choice b treats the
     situation as if the cylinder were still unknown but now "due" a bullet.
-  source: { name: "Russian roulette puzzle (e.g. Zhou, A Practical Guide to Quantitative Finance Interviews)" }
+  source: { name: "Russian roulette puzzle (e.g. Zhou, A Practical Guide to Quantitative Finance Interviews); also reported by candidates in Renaissance Technologies interviews (chance that a revolver fires after earlier pulls; bullet layout not reported); glassdoor.com, tradermath.org" }
 
 - id: prob-games-006
   topic: probability
@@ -354,3 +358,127 @@
     Strong answers fix the argument with a prior and give the threshold rule; weak answers say
     "by symmetry it doesn't matter", which is true only before you look at the amount.
   source: { name: "Two-envelope paradox (Kraitchik, 1953)" }
+
+- id: prob-games-011
+  topic: probability
+  subtopic: Games and optimal stopping
+  type: numeric
+  difficulty: medium
+  tags: [optimal-stopping, calibration, early-exit]
+  companies:
+    - { company: jane-street, round: interview }
+  prompt: |
+    A scanner reads a 40-line form from the top while a program guesses the form's type. The program must
+    commit to its guess after either 10 or 20 lines. If the guess is right, it earns \$1 for every line not
+    yet read; if wrong, it earns nothing. After 10 lines the program knows the probability that its current
+    guess is right: for half of all forms this is $0.9$, for the other half $0.5$. After 20 lines its guess
+    is right with probability $0.9$ for every form, whatever it was at 10 lines. What is the expected
+    earning per form under the best rule?
+  answer: 45/2
+  unit: dollars
+  hints:
+    - What is waiting until line 20 worth, in expectation?
+    - After 10 lines, for which confidence is committing at once better than waiting?
+  followUps:
+    - What is the lowest confidence at line 10 at which you should commit? (0.6, where $30 \times 0.6 = 18$.)
+    - How would you set the threshold from data, and what could go wrong? (Compute the average reward for each threshold on examples not used in training, after checking that a stated confidence of 0.8 is right 80% of the time. An overconfident model commits too early.)
+  explanation: |
+    Waiting until line 20 is worth $20 \times 0.9 = 18$ dollars. Committing at line 10 is worth $30c$, where $c$ is
+    the confidence, so commit when $30c > 18$, that is when $c > 0.6$.
+
+    - For a form with $c = 0.9$, commit: $30 \times 0.9 = 27$.
+    - For a form with $c = 0.5$, wait: 18 is better than 15.
+
+    The expected earning is $\frac12 \cdot 27 + \frac12 \cdot 18 = 22.5$ dollars.
+
+    A rule with a fixed line for all forms does worse. Always stopping at line 10 gives
+    $30 \times 0.7 = 21$, and always waiting gives 18. The gain comes from using what is known about each form.
+
+    A common mistake is to choose the point where accuracy is highest. The reward is accuracy times the
+    lines saved, so giving up some accuracy is worthwhile if it comes early enough. Another is to compare
+    only the two fixed rules and answer 21.
+  source: { name: "Reported by candidates in Jane Street interviews (classifying an image as its rows are revealed, when to stop); prachub.com" }
+
+- id: prob-games-012
+  topic: probability
+  subtopic: Games and optimal stopping
+  type: numeric
+  difficulty: medium
+  tags: [beta-prior, rule-of-succession, sequential-decision]
+  companies:
+    - { company: jane-street, round: interview }
+  prompt: |
+    A machine lights up red or green each time you press its button. Its probability of red was drawn
+    uniformly from $[0, 1]$ when it was built and never changes; given that probability, presses are
+    independent. You do not know it. You press the button 4 times, and before each press you name a colour.
+    Each correct guess pays \$1 and a wrong one costs nothing. With the best strategy, what are your expected
+    total winnings?
+  answer: 38/15
+  answerText: |-
+    $\frac{38}{15} \approx 2.53$
+  unit: dollars
+  hints:
+    - After $k$ presses of which $r$ were red, what is the probability that the next is red?
+    - Before you see anything, how likely is each possible number of reds in the first $k$ presses?
+  followUps:
+    - A wrong guess now costs \$1. What is the game worth? ($2 \times \frac{38}{15} - 4 = \frac{16}{15}$ dollars. The best strategy is the same.)
+    - Roughly what is a 100-press game worth? (About \$73.80. In the long run you guess right with probability $E[\max(p, 1 - p)] = \frac34$, and learning costs a little.)
+    - Is it ever worth guessing the less likely colour to learn more? (No. You see the result whatever you guess.)
+  explanation: |
+    You see every result whatever you guess, so simply guess the more likely colour each time. After $r$ reds in
+    $k$ presses, the next is red with probability $\frac{r + 1}{k + 2}$, and with a uniform prior every $r$ from 0
+    to $k$ is equally likely.
+
+    - Press 1: $\frac12$.
+    - Press 2: always $\frac23$.
+    - Press 3: $r = 0, 1, 2$ give $\frac34, \frac12, \frac34$, average $\frac23$.
+    - Press 4: $r = 0, 1, 2, 3$ give $\frac45, \frac35, \frac35, \frac45$, average $\frac7{10}$.
+
+    The total is $\frac12 + \frac23 + \frac23 + \frac7{10} = \frac{38}{15}$.
+
+    The usual wrong answer is 2, half of 4, because red and green are equally likely at the start. That
+    ignores learning: a first red makes a second red more likely. Another is $4 \times \frac34 = 3$, the value if
+    you knew the machine's probability from the beginning. In press 3, a split of one red and one green
+    really does put you back at even chances.
+  source: { name: "Reported by candidates in Jane Street interviews (guessing flips of a coin of unknown bias); prachub.com, quantblueprint.com" }
+
+- id: prob-games-013
+  topic: probability
+  subtopic: Games and optimal stopping
+  type: numeric
+  difficulty: hard
+  tags: [game-theory, bluffing, minimax, poker]
+  companies:
+    - { company: five-rings, round: interview }
+  prompt: |
+    You and an opponent each put \$2 into a pot. You are dealt an ace or a queen, each with probability
+    $1/2$, and only you see it. The opponent always holds a king, and both of you know that. You may raise by \$3 or check. If you check,
+    the cards are shown and the higher card takes the pot (an ace beats a king, a king beats a queen). If
+    you raise, the opponent either folds, and you take the pot, or calls with \$3 more, and the higher card takes everything.
+    Before the game you must announce the probabilities with which you raise an ace and raise a queen, and
+    the opponent then responds as well as possible. With what probability should you raise a **queen**?
+  answer: 3/7
+  hints:
+    - How often should you raise an ace? Can raising it ever cost you anything?
+    - When you raise, what does the opponent risk by calling, and what can they win?
+    - Choose the share of bluffs among your raises so that calling and folding are equally good for the opponent.
+  followUps:
+    - What is the game worth to you per hand with the best probabilities? (6/7 of a dollar.)
+    - How often should the opponent call if they have to announce first?
+    - What happens to the bluffing probability as the raise becomes very large compared with the pot?
+  explanation: |
+    Always raise an ace: if the opponent folds you win the same \$2 as by checking, and if they call you
+    win \$5. Let $q$ be the probability of raising a queen. Measured as your average profit per hand:
+
+    - if the opponent always folds, $\tfrac12 \cdot 2 + \tfrac12\,(2q - 2(1 - q)) = 2q$;
+    - if they always call, $\tfrac12 \cdot 5 + \tfrac12\,(-5q - 2(1 - q)) = \tfrac32(1 - q)$.
+
+    The opponent picks the smaller. The first grows with $q$ and the second falls, so the best $q$ makes
+    them equal: $2q = \tfrac32(1 - q)$, which gives $q = \tfrac37$ and a value of $\tfrac67$.
+
+    As a check, the caller risks 3 to win 7, so they are indifferent when bluffs are $\tfrac{3}{10}$ of all
+    raises, and $\frac{3/7}{1 + 3/7} = \tfrac{3}{10}$.
+
+    The usual wrong answer is $\tfrac{3}{10}$, which is the share of bluffs among the raises, not the
+    probability of raising a queen. Never bluffing is worth 0, because the opponent then folds to every raise.
+  source: { name: "Reported by candidates in Five Rings interviews (how often to raise an ace and a queen against an opponent who knows your probabilities); glassdoor.co.uk, tradermath.org" }

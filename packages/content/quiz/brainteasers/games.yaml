@@ -393,3 +393,45 @@
     Choices a and c are first moves that look natural, but every first move from 2025 gives the
     second player an even number. Choice d ignores that the game is finite and has no chance in it.
   source: { name: "Game of divisors (e.g. Brainstellar)", url: "https://brainstellar.com/puzzles/strategy/221" }
+
+- id: bt-games-011
+  topic: brainteasers
+  subtopic: Strategy games and backward induction
+  type: numeric
+  difficulty: medium
+  tags: [blotto, allocation, counting]
+  companies:
+    - { company: imc, round: interview }
+  prompt: |
+    Two cafés each send out six leaflet teams over the same three streets. In each street the café with more teams
+    there wins the street; equal numbers mean nobody wins it. The café that wins more streets wins the day.
+
+    You send 3, 2 and 1 teams to streets A, B and C. Your rival picks one of all the possible ways to divide six
+    teams over streets A, B and C (a street may get none), each equally likely. What is the probability that you
+    win the day?
+  answer: 11/28
+  hints:
+    - How many ways are there to divide six identical teams over three named streets?
+    - Both sides have six teams. Can you win the day with only one street won?
+    - Count by which two streets you win.
+  followUps:
+    - 'Which of your divisions gives the best chance of winning against this rival? ($(2, 2, 2)$, with $12/28$.)'
+    - What is your chance with all six teams in one street?
+    - If the rival also thinks about you, can a fixed division be a good strategy?
+  explanation: |
+    The rival has $\binom{8}{2} = 28$ divisions $(a, b, c)$ with $a + b + c = 6$.
+
+    You cannot win with one street and two ties: equal numbers in two streets force equality in the third. So you
+    need at least two streets. You win A if $a \le 2$, B if $b \le 1$ and C if $c = 0$.
+
+    - A and B: 3 choices of $a$ times 2 of $b$, so 6.
+    - A and C: $c = 0$ and $a = 0, 1, 2$, so 3.
+    - B and C: $c = 0$ and $b = 0, 1$, so 2.
+
+    You cannot win all three, as your six teams would have to beat six, so nothing is counted twice. The probability
+    is $(6 + 3 + 2)/28 = 11/28 \approx 0.39$.
+
+    A common wrong answer is $\tfrac12$ "by symmetry". The rival's divisions are symmetric between the streets, not
+    between the two cafés, and ties on the day are frequent: you lose in 4 cases and draw in 13. Another slip is to
+    count divisions without regard to which street is which, which makes unequal cases look equally likely.
+  source: { name: "Reported by candidates in IMC interviews (splitting a budget over election districts); PracHub, FastPrep" }

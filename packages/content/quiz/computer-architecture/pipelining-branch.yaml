@@ -347,3 +347,49 @@
     This is the vocabulary needed for most deeper questions about pipelines and out-of-order cores. Strong answers attach the remedy to each hazard type.
   source:
     name: "Hennessy & Patterson, Computer Organization and Design, ch. 4"
+
+- id: arch-pipe-016
+  topic: computer-architecture
+  subtopic: Pipelining and hazards
+  type: single
+  difficulty: medium
+  tags: [pipelining, forwarding, raw-hazard, load-use]
+  companies:
+    - { company: arm, round: interview }
+  prompt: |
+    A classic in-order five-stage pipeline (IF, ID, EX, MEM, WB) starts at most one instruction per cycle, and every memory access hits. Registers are written in the
+    first half of a cycle and read in the second half, so an instruction can be in ID in the same cycle in which the one it depends on is in WB.
+
+    ```
+    load r1, [r9]
+    add  r2, r1, r3
+    sub  r4, r2, r5
+    add  r6, r2, r4
+    ```
+
+    How many cycles pass from the fetch of the first instruction to the end of the last one's WB, with full forwarding and with
+    no forwarding at all?
+  choices:
+    - { id: a, text: "8 with forwarding, 14 without" }
+    - { id: b, text: "9 with forwarding, 14 without" }
+    - { id: c, text: "9 with forwarding, 17 without" }
+    - { id: d, text: "8 with forwarding, 11 without" }
+  answer: b
+  explanation: |
+    Without any stalls, four instructions take 5 + 3 = 8 cycles. Every instruction here needs the result of the one just before it.
+
+    **With forwarding.** An arithmetic result goes straight from one EX to the next, so `sub` and the last `add` do not wait. A
+    loaded value exists only at the end of MEM, one cycle too late for the EX of the next instruction, so the first `add` waits one
+    cycle: 8 + 1 = **9**.
+
+    **Without forwarding.** The dependent instruction must be in ID no earlier than the cycle in which the producer is in WB. For
+    neighbours that costs two stall cycles. There are three such pairs: 8 + 3 x 2 = **14**.
+
+    - (a) forgets the load-use stall, which forwarding cannot remove.
+    - (c) uses three stalls per pair, which is right only if a register cannot be written and read in the same cycle.
+    - (d) uses one stall per pair without forwarding.
+
+    A compiler could hide the load-use stall by moving an independent instruction between the load and the `add`. GPUs often deal with the
+    same dependency differently: a scoreboard, or timing information from the compiler, tells the core that the register is not ready, and it can run
+    another group of threads in the meantime.
+  source: { name: "Reported by candidates in Arm interviews (read-after-write hazards, traced with and without forwarding); PracHub" }

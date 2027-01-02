@@ -234,6 +234,8 @@
   type: single
   difficulty: medium
   tags: [overcommit, malloc, rss]
+  companies:
+    - { company: hrt, round: interview }
   prompt: |
     On a default-configured Linux machine with 4 GiB of RAM in total and no swap, a program calls
     `malloc(8 GiB)` (a single large block) and checks the result. What usually happens?
@@ -258,7 +260,7 @@
     is used, not at malloc time — that is the misconception in (b) and (d). With
     `vm.overcommit_memory = 1` this 8 GiB malloc would succeed.
   source:
-    name: Linux kernel docs, Overcommit Accounting
+    name: Linux kernel docs, Overcommit Accounting; also reported by candidates in Hudson River Trading interviews (an 8 GB buffer on a 4 GB machine); Glassdoor
     url: https://www.kernel.org/doc/html/latest/mm/overcommit-accounting.html
 
 - id: os-vm-011
