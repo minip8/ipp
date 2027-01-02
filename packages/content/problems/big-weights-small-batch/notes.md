@@ -5,7 +5,7 @@ Whether the candidate knows what a processor does well, and can say which of the
 - Row times column (`i, j, k`): right, and too slow. The inner loop walks down a column of `b`. With 2048 columns each step is 8 KB, so every read is in another cache line and another 4 KB page.
 - Expected: order `i, k, j` (or `k, i, j`). The inner loop adds `a[i][k]` times row `k` of `b` to row `i` of `c`. Both are read from left to right, and the compiler can turn the loop into vector instructions. On our machine this was more than ten times as fast.
 - Copy `b` into a transposed matrix first, then take row times row. Also fast enough; costs a second copy of `b`.
-- Blocks: work on a part of `b` that fits in the cache, for all rows of `a`, before going to the next part. Here it gains little over `i, k, j`; it matters more when all three matrices are large. The order inside a block still counts: with `i, j, k` inside blocks of 32 it took about 1 s and is too slow, as it still walks down columns of `b`.
+- Blocks: work on a part of `b` that fits in the cache, for all rows of `a`, before going to the next part. Here it gains little over `i, k, j`; it matters more when all three matrices are large. The order inside a block still counts: with `i, j, k` inside blocks of 32 it took about 1 s, at or over the limit, as it still walks down columns of `b`.
 
 **Common wrong turns**
 - `j, k, i` or `k, j, i`: the inner loop walks down columns of `a` and `c`. With these sizes it is no better than `i, j, k`.

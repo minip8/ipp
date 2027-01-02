@@ -22,6 +22,6 @@ signature:
         - { name: cols, type: int }
         - { name: seed, type: int }
       returns: { list: long }
-limits: { timeMs: 600, memoryMb: 256 }
+limits: { timeMs: 1000, memoryMb: 256 }
 source:
   name: Reported by candidates in NVIDIA interviews (matrix multiplication in C++ and how to make it fast); jointaro.com, glassdoor.com

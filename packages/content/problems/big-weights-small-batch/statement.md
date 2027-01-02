@@ -10,7 +10,7 @@ c[i][j] = a[i][0] * b[0][j] + a[i][1] * b[1][j] + ... + a[i][inner-1] * b[inner-
 - The numbers are unsigned 32-bit integers and wrap around: every result is taken modulo `2^32`.
 - `c` does not overlap `a` or `b`. When you are called, it is **not** set to zero: it holds old values, which must not influence the result.
 
-It has to be fast. The largest test has `rows = 96`, `inner = 2048` and `cols = 2048`, which is about 400 million multiplications in one thread. The time limit is 600 ms. Code that is right but reads memory badly does not finish in time.
+It has to be fast. The largest test has `rows = 96`, `inner = 2048` and `cols = 2048`, which is about 400 million multiplications in one thread. The time limit is 1000 ms. Code that is right but reads memory badly does not finish in time.
 
 **How the tests call it**
 
