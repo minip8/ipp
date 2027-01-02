@@ -1,0 +1,20 @@
+slug: not-every-wagon-pays
+title: Not Every Wagon Pays
+difficulty: hard
+category: implementation
+languages: [cpp, python]
+tags: [graph, shortest-path, bellman-ford]
+companies:
+  - { company: optiver, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: bestProfit
+      params:
+        - { name: wagons, type: { array: { array: int } } }
+        - { name: loads, type: { array: { array: int } } }
+      returns: int
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Optiver onsite interviews (repair an algorithm that books every flight even at a loss; choose flights and cargo, one each, for the highest profit); PracHub
