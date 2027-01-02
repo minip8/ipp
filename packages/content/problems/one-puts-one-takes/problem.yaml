@@ -1,0 +1,41 @@
+slug: one-puts-one-takes
+title: One Puts, One Takes
+difficulty: medium
+category: data-structure
+languages: [cpp]
+tags: [queue, threads, memory-management, move-semantics, design]
+companies:
+  - { company: jump, round: interview, match: reported }
+signature:
+  className: SpscCheck
+  kind: design
+  ctorParams:
+    - { name: capacity, type: int }
+  methods:
+    - name: push
+      params:
+        - { name: item, type: int }
+      returns: bool
+    - name: pop
+      params: []
+      returns: int
+    - name: refused
+      params:
+        - { name: item, type: int }
+      returns: int
+    - name: alive
+      params: []
+      returns: int
+    - name: allocations
+      params: []
+      returns: int
+    - name: destroy
+      params: []
+      returns: int
+    - name: transfer
+      params:
+        - { name: items, type: int }
+      returns: { list: int }
+limits: { timeMs: 2000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Jump Trading interviews (a lock-free queue for one producer and one consumer, with every memory order explained; one of several low-level tasks); prachub.com
