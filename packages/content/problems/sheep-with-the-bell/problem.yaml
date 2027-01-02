@@ -1,0 +1,21 @@
+slug: sheep-with-the-bell
+title: The Sheep With the Bell
+difficulty: medium
+category: dsa
+languages: [cpp, python]
+tags: [binary-search, math]
+companies:
+  - { company: hrt, round: interview, match: reported }
+signature:
+  className: SheepCheck
+  kind: function
+  methods:
+    - name: findSheep
+      params:
+        - { name: n, type: int }
+        - { name: sheep, type: { array: int } }
+      returns: { list: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Hudson River Trading interviews (find a hidden number when each guess only says closer or further than the one before; compare LeetCode 374); quantblueprint.com, quantvault.org, 1point3acres.com
+  url: https://leetcode.com/problems/guess-number-higher-or-lower/

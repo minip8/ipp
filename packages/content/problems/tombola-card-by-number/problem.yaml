@@ -1,0 +1,21 @@
+slug: tombola-card-by-number
+title: Tombola Card by Number
+difficulty: hard
+category: dsa
+tags: [dynamic-programming, math, matrix]
+companies:
+  - { company: uber, round: interview, match: similar }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: card
+      params:
+        - { name: cols, type: int }
+        - { name: perRow, type: int }
+        - { name: band, type: int }
+        - { name: k, type: long }
+      returns: { list: { list: int } }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Uber interviews (making a random bingo card, and whether every valid card is equally likely); fastprep.io

@@ -1,0 +1,32 @@
+slug: only-the-last-few-tokens
+title: Only the Last Few Tokens
+difficulty: medium
+category: implementation
+languages: [cpp, python]
+tags: [design, queue, array]
+companies:
+  - { company: nvidia, round: interview, match: similar }
+signature:
+  className: WindowAttention
+  kind: design
+  ctorParams:
+    - { name: window, type: int }
+    - { name: heads, type: int }
+    - { name: kvHeads, type: int }
+    - { name: width, type: int }
+  methods:
+    - name: prefill
+      params:
+        - { name: q, type: { array: { array: int } } }
+        - { name: k, type: { array: { array: int } } }
+        - { name: v, type: { array: { array: int } } }
+      returns: { list: { list: long } }
+    - name: step
+      params:
+        - { name: q, type: { array: int } }
+        - { name: k, type: { array: int } }
+        - { name: v, type: { array: int } }
+      returns: { list: long }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in NVIDIA interviews (sliding-window attention in C++ with a key-value cache of one's own design, for the prompt and for single tokens); prachub.com

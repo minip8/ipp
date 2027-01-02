@@ -1,0 +1,19 @@
+slug: coffees-that-taste-alike
+title: Coffees That Taste Alike
+difficulty: medium
+category: implementation
+tags: [simulation, math, geometry]
+companies:
+  - { company: doordash, round: interview, match: similar }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: group
+      params:
+        - { name: coffees, type: { array: { array: int } } }
+        - { name: start, type: { array: { array: int } } }
+      returns: { list: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in DoorDash interviews (k-means written from scratch); fastprep.io

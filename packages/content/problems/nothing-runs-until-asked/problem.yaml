@@ -1,0 +1,45 @@
+slug: nothing-runs-until-asked
+title: Nothing Runs Until You Ask
+difficulty: medium
+category: implementation
+languages: [cpp, python]
+tags: [design, iterator, hash-table]
+companies:
+  - { company: palantir, round: interview, match: similar }
+signature:
+  className: QueryCheck
+  kind: design
+  ctorParams:
+    - { name: rows, type: { array: { array: int } } }
+    - { name: times, type: int }
+  methods:
+    - name: step
+      params:
+        - { name: id, type: int }
+        - { name: text, type: string }
+      returns: int
+    - name: rows
+      params:
+        - { name: id, type: int }
+      returns: { list: { list: int } }
+    - name: group
+      params:
+        - { name: id, type: int }
+        - { name: keyColumn, type: int }
+        - { name: valueColumn, type: int }
+      returns: { list: { list: int } }
+    - name: totals
+      params:
+        - { name: id, type: int }
+      returns: { list: { list: long } }
+    - name: cancelled
+      params:
+        - { name: id, type: int }
+        - { name: n, type: int }
+      returns: { list: int }
+    - name: work
+      params: []
+      returns: { list: int }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Palantir interviews (a round on learning an unfamiliar query class and then working with it; the reported class itself is not public); prachub.com, interviewing.io

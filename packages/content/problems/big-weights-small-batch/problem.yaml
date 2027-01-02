@@ -1,0 +1,27 @@
+slug: big-weights-small-batch
+title: Big Weights, Small Batch
+difficulty: medium
+category: implementation
+languages: [cpp]
+tags: [matrix, array]
+companies:
+  - { company: nvidia, round: interview, match: reported }
+signature:
+  className: ProductCheck
+  kind: design
+  methods:
+    - name: product
+      params:
+        - { name: a, type: { array: { array: int } } }
+        - { name: b, type: { array: { array: int } } }
+      returns: { list: { list: long } }
+    - name: checksums
+      params:
+        - { name: rows, type: int }
+        - { name: inner, type: int }
+        - { name: cols, type: int }
+        - { name: seed, type: int }
+      returns: { list: long }
+limits: { timeMs: 600, memoryMb: 256 }
+source:
+  name: Reported by candidates in NVIDIA interviews (matrix multiplication in C++ and how to make it fast); jointaro.com, glassdoor.com
