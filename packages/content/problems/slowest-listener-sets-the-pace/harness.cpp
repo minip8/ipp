@@ -31,7 +31,13 @@ struct IppItem {
 
 class RingCheck {
     // Sleeps instead of yielding, so that on a busy machine the threads that have work get the processor.
-    static void rest() { std::this_thread::sleep_for(std::chrono::microseconds(20)); }
+    static void rest() {
+#ifdef _WIN32
+        std::this_thread::yield();  // the shortest sleep takes milliseconds there
+#else
+        std::this_thread::sleep_for(std::chrono::microseconds(20));
+#endif
+    }
 
     int capacity_, readers_;
     std::unique_ptr<::BroadcastRing<IppItem>> ring_;
