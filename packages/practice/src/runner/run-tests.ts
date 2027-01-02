@@ -58,7 +58,7 @@ const JVM_STACK_MB = 64;
 const JVM_UNWIND_MB = 256;
 
 export interface RunRequest {
-  problem: Pick<ProblemContent, 'signature' | 'limits' | 'harness'>;
+  problem: Pick<ProblemContent, 'signature' | 'limits' | 'harness' | 'tags'>;
   language: Language;
   source: string;
   /** `expected`: null for a test of the user's own, which can only be run. */
@@ -250,7 +250,9 @@ export async function runTests(req: RunRequest): Promise<JudgeResult> {
   if (req.signal?.aborted) throw new RunCancelled();
 
   const base = limitsForTests(req.language, req.problem.limits);
-  const runMs = req.overrides?.runMs ?? base.runMs;
+  // The limits are set on Linux. Elsewhere waking a thread takes much longer.
+  const slack = process.platform !== 'linux' && req.problem.tags.includes('threads') ? 4 : 1;
+  const runMs = req.overrides?.runMs ?? base.runMs * slack;
   const totalMs = req.overrides?.totalMs ?? base.totalMs;
   const memoryMb = memoryLimitMb(req.overrides?.memoryMb ?? base.memoryMb, req.language);
   let started = performance.now();
