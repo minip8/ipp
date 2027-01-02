@@ -34,6 +34,8 @@ After any change run `pnpm --filter @ipp/content check`, then `pnpm db:seed`. Fo
   `scripts/quant_checks/<topic>.py` that recomputes the answer independently (enumerate, recur or
   simulate), never by restating the explanation's formula.
 - `hints` go gentlest first. `hints` and `followUps` are server-only.
+- `companies` is as for a coding problem, but only where that question itself was reported (no
+  `similar`), and needs a `source`.
 
 ## Market-making games: `games/<id>.yaml` (copy `mm-game-dice-sum`)
 

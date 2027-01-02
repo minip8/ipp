@@ -30,6 +30,8 @@ export function publicQuestion(q: QuizQuestion): PublicQuizQuestion {
     code:
       q.type === 'output' ? { language: q.language, standard: q.standard, source: q.code } : null,
     unit: q.type === 'numeric' ? (q.unit ?? null) : null,
+    // Rows stored before these existed lack them.
+    companies: q.companies ?? [],
   };
 }
 

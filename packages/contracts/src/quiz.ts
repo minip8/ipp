@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { Id, IsoDate, Language, Slug } from './common';
+import { ProblemCompany, ReportedCompanies } from './company';
 import { NUMERIC_INPUT_MAX, parseNumeric } from './numeric';
 import { Track } from './track';
 
@@ -71,6 +72,8 @@ const QuestionBase = z.object({
   prompt: z.string(),
   explanation: z.string(),
   tags: z.array(Slug).default([]),
+  /** Companies candidates reported the question at; see company.ts. */
+  companies: ReportedCompanies.default([]),
   source: ContentSource.optional(),
 });
 
@@ -180,6 +183,7 @@ export const PublicQuizQuestion = z.object({
   choices: z.array(Choice).nullable(),
   code: z.object({ language: Language, standard: z.string(), source: z.string() }).nullable(),
   unit: z.string().nullable().default(null),
+  companies: z.array(ProblemCompany).default([]),
 });
 export type PublicQuizQuestion = z.infer<typeof PublicQuizQuestion>;
 
@@ -398,8 +402,8 @@ export const QUIZ_SEARCH_MAX_CHARS = 100;
 
 /**
  * The words of a question search. A question matches when each of them appears in its subtopic,
- * prompt, code or choices, in the bank and in `GET /api/quiz/search` alike. Never in anything
- * else: a match on an explanation or an answer would give it away.
+ * prompt, code, choices or the names of its companies, in the bank and in `GET /api/quiz/search`
+ * alike. Never in anything else: a match on an explanation or an answer would give it away.
  */
 export const searchWords = (text: string): string[] => [
   ...new Set(text.toLowerCase().split(/\s+/).filter(Boolean)),

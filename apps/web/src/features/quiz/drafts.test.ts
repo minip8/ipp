@@ -24,6 +24,7 @@ const question = (id: string, type: 'single' | 'numeric'): PublicQuizQuestion =>
       : null,
   code: null,
   unit: null,
+  companies: [],
 });
 const q = question('q1', 'numeric');
 const pick = question('q2', 'single');

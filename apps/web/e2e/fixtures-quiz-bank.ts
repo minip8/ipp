@@ -65,6 +65,7 @@ export const QUIZ_BANK_QUESTIONS = PublicQuizQuestion.array().parse([
       { id: 'd', text: 'The swap area' },
     ],
     code: null,
+    companies: [{ company: 'optiver', round: 'interview' }],
   },
   fromAttempt('os-virtual-memory-002'),
 ]);

@@ -3,7 +3,7 @@ import { type AnswerFeedback, NUMERIC_INPUT_MAX, type PublicQuizQuestion } from 
 import { CheckIcon, XIcon } from 'lucide-react';
 import type * as React from 'react';
 import { CodeBlock } from '@/components/code-block';
-import { DifficultyBadge, LANG_LABEL } from '@/components/domain';
+import { CompanyBadge, DifficultyBadge, LANG_LABEL } from '@/components/domain';
 import { MathMarkdown } from '@/components/math-markdown';
 import { OUTCOME_ICON } from '@/components/status-icon';
 import { Button } from '@/components/ui/button';
@@ -99,6 +99,9 @@ export function QuestionHeader({ q }: { q: PublicQuizQuestion }) {
         </>
       )}
       <DifficultyBadge difficulty={q.difficulty} className="ml-1" />
+      {q.companies.map((c) => (
+        <CompanyBadge key={`${c.company}/${c.round}`} tag={c} />
+      ))}
     </div>
   );
 }

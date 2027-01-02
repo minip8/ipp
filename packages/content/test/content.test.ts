@@ -28,10 +28,11 @@ describe('content', () => {
   it('every problem tag is in a topic group or deliberately excluded', () => {
     expect(untaxonomizedTags(problems())).toEqual([]);
   });
-  it('every company has problems, and a problem with companies names its source', () => {
-    const used = new Set(problems().flatMap((p) => p.companies.map((c) => c.company)));
+  it('every company has problems or questions, and what has companies names its source', () => {
+    const tagged = [...problems(), ...loadQuizQuestions()].filter((p) => p.companies.length);
+    const used = new Set(tagged.flatMap((p) => p.companies.map((c) => c.company)));
     for (const c of COMPANY_SLUGS) expect(used.has(c), c).toBe(true);
-    for (const p of problems()) if (p.companies.length) expect(p.source?.name, p.slug).toBeTruthy();
+    for (const p of tagged) expect(p.source?.name, 'slug' in p ? p.slug : p.id).toBeTruthy();
   });
   it('every quiz question validates', () => {
     expect(() => loadQuizTopics()).not.toThrow();

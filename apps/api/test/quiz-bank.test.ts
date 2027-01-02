@@ -213,6 +213,8 @@ describe('question bank', () => {
     expect(await search('  AND   pick ')).toEqual(['tq-multiple']);
     expect(await search('puts')).toEqual(['tq-output']);
     expect(await search('basics')).toHaveLength(4);
+    expect(await search('optiver')).toEqual(['tq-short']);
+    expect(await search('optiver pick')).toEqual([]);
     expect(await search('basics', 'quant')).toEqual([]);
     expect(await search('retired')).toEqual([]);
     for (const secret of ['EXPLAIN-', 'REFERENCE', 'destructor', '"answer"', 'keyPoints', '%', '_'])

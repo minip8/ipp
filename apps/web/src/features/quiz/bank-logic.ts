@@ -1,11 +1,18 @@
 import type {
   AnswerFeedback,
+  CompanySlug,
   PublicQuizQuestion,
   QuizBank,
   QuizBankItem,
   QuizQuestionStatus,
 } from '@ipp/contracts';
-import { QUIZ_SEARCH_MAX_CHARS, searchWords } from '@ipp/contracts';
+import {
+  COMPANY_SLUGS,
+  companiesOf,
+  companyHasWord,
+  QUIZ_SEARCH_MAX_CHARS,
+  searchWords,
+} from '@ipp/contracts';
 import { outcomeOf } from './logic';
 
 export type DifficultyFilter = 'all' | PublicQuizQuestion['difficulty'];
@@ -13,9 +20,12 @@ export type TypeFilter = 'all' | PublicQuizQuestion['type'];
 /** new = never answered; missed = latest answer not fully correct (or waiting for a self-grade). */
 export type StatusFilter = 'all' | 'new' | 'missed' | 'correct';
 
+export type CompanyFilter = 'all' | CompanySlug;
+
 export interface BankFilters {
   difficulty: DifficultyFilter;
   type: TypeFilter;
+  company: CompanyFilter;
   status: StatusFilter;
   starred: boolean;
   /** The words searched for, as `matchesQuery` reads them. */
@@ -27,6 +37,7 @@ export const SEARCH_PARAM = 'q';
 export const DEFAULT_FILTERS: BankFilters = {
   difficulty: 'all',
   type: 'all',
+  company: 'all',
   status: 'all',
   starred: false,
   q: '',
@@ -43,6 +54,7 @@ export function parseFilters(params: Pick<URLSearchParams, 'get'>): BankFilters 
   return {
     difficulty: oneOf(DIFFICULTIES, params.get('difficulty')),
     type: oneOf(TYPES, params.get('type')),
+    company: oneOf(COMPANY_SLUGS, params.get('company')),
     status: oneOf(STATUSES, params.get('status')),
     starred: params.get('starred') === '1',
     q: (params.get(SEARCH_PARAM) ?? '').trim().slice(0, QUIZ_SEARCH_MAX_CHARS),
@@ -60,6 +72,7 @@ export function bankSearch(
   if (filters.starred) p.set('starred', '1');
   if (filters.difficulty !== 'all') p.set('difficulty', filters.difficulty);
   if (filters.type !== 'all') p.set('type', filters.type);
+  if (filters.company !== 'all') p.set('company', filters.company);
   if (question) p.set('question', question);
   else if (subtopic) p.set('subtopic', subtopic);
   const s = p.toString();
@@ -95,8 +108,15 @@ export function matches(item: QuizBankItem, f: Omit<BankFilters, 'q' | 'starred'
   return (
     (f.difficulty === 'all' || q.difficulty === f.difficulty) &&
     (f.type === 'all' || q.type === f.type) &&
+    (f.company === 'all' || q.companies.some((c) => c.company === f.company)) &&
     (f.status === 'all' || statusGroup(item.status) === f.status)
   );
+}
+
+/** The chosen company stays on the list in a topic that has none of its questions. */
+export function companyOptions(items: readonly QuizBankItem[], chosen: CompanyFilter) {
+  const used = companiesOf(items.map((i) => i.question));
+  return COMPANY_SLUGS.filter((c) => c === chosen || used.includes(c));
 }
 
 export function normalizeQuery(text: string): string {
@@ -111,7 +131,9 @@ export function matchesQuery(item: QuizBankItem, query: string): boolean {
   const text = [q.subtopic, q.prompt, q.code?.source ?? '', ...(q.choices ?? []).map((c) => c.text)]
     .join('\n')
     .toLowerCase();
-  return words.every((w) => text.includes(w));
+  return words.every(
+    (w) => text.includes(w) || q.companies.some((c) => companyHasWord(c.company, w)),
+  );
 }
 
 export function filterItems(

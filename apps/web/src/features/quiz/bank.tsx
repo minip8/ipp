@@ -49,6 +49,7 @@ import {
   bankHref,
   bankSearch,
   bankWithFeedback,
+  companyOptions,
   DEFAULT_FILTERS,
   entryQuestion,
   filterItems,
@@ -139,8 +140,8 @@ export function QuestionBank({ topic }: { topic: string }) {
   const params = useSearchParams();
   const search = useSearchText(SEARCH_PARAM);
   const query = search.text;
-  const { difficulty, type, status, starred } = parseFilters(params);
-  const filters = { difficulty, type, status, starred, q: query.trim() };
+  const { difficulty, type, company, status, starred } = parseFilters(params);
+  const filters = { difficulty, type, company, status, starred, q: query.trim() };
   const selected = params.get('question');
   const subtopicParam = params.get('subtopic');
   const bank = useQuery({ queryKey: qk.quizBank(topic), queryFn: () => api.quizBank(topic) });
@@ -162,22 +163,24 @@ export function QuestionBank({ topic }: { topic: string }) {
 
   const items = bank.data?.items ?? [];
   const list = useMemo(
-    () => filterItems(items, { difficulty, type, status, q: query }, keep, only),
-    [items, difficulty, type, status, keep, query, only],
+    () => filterItems(items, { difficulty, type, company, status, q: query }, keep, only),
+    [items, difficulty, type, company, status, keep, query, only],
   );
   const counts = useMemo(
     () =>
       statusCounts(
-        filterItems(items, { difficulty, type, status: 'all', q: query }, undefined, only),
+        filterItems(items, { difficulty, type, company, status: 'all', q: query }, undefined, only),
       ),
-    [items, difficulty, type, query, only],
+    [items, difficulty, type, company, query, only],
   );
   const starredCount = useMemo(
     () =>
-      filterItems(items, { difficulty, type, status, q: query }, undefined, marks.starred).length,
-    [items, difficulty, type, status, query, marks.starred],
+      filterItems(items, { difficulty, type, company, status, q: query }, undefined, marks.starred)
+        .length,
+    [items, difficulty, type, company, status, query, marks.starred],
   );
   const overall = useMemo(() => statusCounts(items), [items]);
+  const companies = useMemo(() => companyOptions(items, company), [items, company]);
   const summaries = useMemo(() => summariseSubtopics(items, list), [items, list]);
   const item = selected ? items.find((i) => i.question.id === selected) : undefined;
   const nav = neighbours(list, selected);
@@ -214,7 +217,7 @@ export function QuestionBank({ topic }: { topic: string }) {
       if (mode === 'push') write(query);
       const q = (next.q ?? query).trim();
       const address = bankSearch(
-        { ...(next.filters ?? { difficulty, type, status, starred }), q },
+        { ...(next.filters ?? { difficulty, type, company, status, starred }), q },
         next.question === undefined ? selected : next.question,
         next.subtopic === undefined ? subtopicParam : next.subtopic,
       );
@@ -223,11 +226,11 @@ export function QuestionBank({ topic }: { topic: string }) {
       else window.history.replaceState(null, '', url);
       write(q);
     },
-    [difficulty, type, status, starred, selected, subtopicParam, query, write],
+    [difficulty, type, company, status, starred, selected, subtopicParam, query, write],
   );
   const setFilters = ({ q, ...patch }: Partial<BankFilters>) => {
     setKeep(new Set(selected ? [selected] : []));
-    navigate({ filters: { difficulty, type, status, starred, ...patch }, q }, 'replace');
+    navigate({ filters: { difficulty, type, company, status, starred, ...patch }, q }, 'replace');
   };
   const searchFor = (text: string) => {
     search.setText(text);
@@ -239,6 +242,7 @@ export function QuestionBank({ topic }: { topic: string }) {
   const narrowed =
     difficulty !== 'all' ||
     type !== 'all' ||
+    company !== 'all' ||
     status !== 'all' ||
     only !== undefined ||
     normalizeQuery(query) !== '';
@@ -457,6 +461,7 @@ export function QuestionBank({ topic }: { topic: string }) {
             filters={filters}
             query={query}
             counts={counts}
+            companies={companies}
             starredCount={marks.starred && starredCount}
             onChange={setFilters}
             onQuery={searchFor}

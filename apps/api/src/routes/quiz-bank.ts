@@ -1,5 +1,7 @@
 import {
   type AnswerFeedback,
+  COMPANY_SLUGS,
+  companyHasWord,
   type QuizBank,
   type QuizBankItem,
   type QuizBankQuestion,
@@ -12,7 +14,7 @@ import {
   topicInTrack,
 } from '@ipp/contracts';
 import { quizQuestions, quizStandaloneAnswers, quizTopics } from '@ipp/db';
-import { and, eq, inArray, lte, sql } from '@ipp/db/orm';
+import { and, eq, inArray, lte, or, type SQL, sql } from '@ipp/db/orm';
 import { Hono } from 'hono';
 import type { Ctx } from '../context';
 import { type Env, parseBody, requireAccount } from '../http/app';
@@ -40,6 +42,15 @@ const PUBLIC_TEXT = sql`lower(concat_ws(E'\\n',
     from jsonb_array_elements(${quizQuestions.data} -> 'choices') as choice
   ) end
 ))`;
+
+const hasWord = (word: string): SQL | undefined =>
+  or(
+    sql`strpos(${PUBLIC_TEXT}, ${word}) > 0`,
+    ...COMPANY_SLUGS.filter((c) => companyHasWord(c, word)).map(
+      (company) =>
+        sql`${quizQuestions.data} -> 'companies' @> ${JSON.stringify([{ company }])}::jsonb`,
+    ),
+  );
 
 const DIFFICULTY_RANK = { easy: 0, medium: 1, hard: 2 } as const;
 
@@ -128,7 +139,7 @@ export function quizBankRoutes(ctx: Ctx) {
               quizQuestions.topic,
               topics.map((t) => t.slug),
             ),
-            ...searchWords(q).map((word) => sql`strpos(${PUBLIC_TEXT}, ${word}) > 0`),
+            ...searchWords(q).map(hasWord),
           ),
         ),
     );
