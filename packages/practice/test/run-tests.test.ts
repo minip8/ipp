@@ -60,6 +60,15 @@ describe('verdicts', () => {
     expect(r.verdict).toBe('accepted');
   });
 
+  it('has room for 16 threads', async () => {
+    const threaded = loadProblem('blocking-queue');
+    const r = await run(threaded.referenceSolutions.python as string, {
+      problem: threaded,
+      tests: threaded.tests,
+    });
+    expect(r.verdict, JSON.stringify(r)).toBe('accepted');
+  });
+
   it('accepts a file that starts with a byte order mark', async () => {
     const r = await run(`\uFEFF${problem.referenceSolutions.python}`);
     expect(r.verdict).toBe('accepted');

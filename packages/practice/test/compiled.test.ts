@@ -99,6 +99,15 @@ int main() { Solution s; }
     ).toEqual(['runtime_error', 'runtime_error', 'time_limit', 'memory_limit', 'runtime_error']);
   });
 
+  it('has room for 16 threads', { timeout: LONG }, async () => {
+    const threaded = loadProblem('blocking-queue');
+    const r = await run('cpp', threaded.referenceSolutions.cpp as string, {
+      problem: threaded,
+      tests: threaded.tests,
+    });
+    expect(r.verdict, JSON.stringify(r)).toBe('accepted');
+  });
+
   it('takes a vector<bool> as a result', { timeout: LONG }, async () => {
     const problem = loadProblem('point-in-triangle');
     const source = problem.referenceSolutions.cpp as string;

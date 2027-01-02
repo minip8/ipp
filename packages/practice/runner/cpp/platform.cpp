@@ -22,3 +22,25 @@ struct Channel {
 } channel;
 }  // namespace
 #endif
+
+#ifdef __linux__
+#include <malloc.h>
+#include <pthread.h>
+
+namespace {
+// A new thread reserves as much stack as the main one may use, and a heap of its own. With our limits that
+// leaves room for one or two threads.
+struct SmallThreads {
+    SmallThreads() {
+        pthread_attr_t attr;
+        pthread_attr_init(&attr);
+        pthread_attr_setstacksize(&attr, 8 << 20);
+#ifdef __GLIBC__
+        pthread_setattr_default_np(&attr);
+        mallopt(M_ARENA_MAX, 2);
+#endif
+        pthread_attr_destroy(&attr);
+    }
+} smallThreads;
+}  // namespace
+#endif

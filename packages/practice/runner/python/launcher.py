@@ -24,6 +24,7 @@ except ImportError:  # Windows, where launcher.cs sets the limits
     resource = None
 
 SOLUTION = "solution.py"
+THREAD_STACK_BYTES = 8 * 1024 * 1024
 
 
 def cap(which, value):
@@ -175,6 +176,8 @@ def without_side_effects(source):
 
 
 def run_driver(driver):
+    # Else each thread of the solution reserves as much as the main one may use, and few fit in memory.
+    threading.stack_size(THREAD_STACK_BYTES)
     with open(SOLUTION, encoding="utf-8") as f:
         source = f.read()
     with open(SOLUTION, "w", encoding="utf-8", newline="\n") as f:
@@ -209,6 +212,8 @@ def main():
     driver, raw = sys.argv[1], sys.argv[2]
     if raw != "limited":
         apply_limits(json.loads(raw))
+        # On Linux each thread would reserve memory for a heap of its own, which the address space has no room for.
+        os.environ["MALLOC_ARENA_MAX"] = "2"
         # The main thread's stack limit is only read at exec.
         os.execv(sys.executable, [sys.executable, "-I", __file__, driver, "limited"])
     if resource is None:

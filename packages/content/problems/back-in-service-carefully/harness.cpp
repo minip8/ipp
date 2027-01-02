@@ -27,7 +27,7 @@ class BreakerCheck {
     std::function<void()> hold_;  // called by the clock, when set; guarded by m_
     bool stuck_ = false;  // a call got stuck: nobody waits for anything any more
     std::map<int, std::shared_ptr<Call>> calls_;
-    std::vector<std::thread> threads_;
+    std::vector<std::pair<std::shared_ptr<Call>, std::thread>> threads_;
     ::Breaker breaker_;
 
     int clock() {
@@ -59,6 +59,18 @@ class BreakerCheck {
         cv_.notify_all();
     }
 
+    // Joins the threads of calls that are over: each one keeps its stack until then.
+    void reap() {
+        std::erase_if(threads_, [&](auto& t) {
+            {
+                std::lock_guard<std::mutex> g(m_);
+                if (t.first->result.empty()) return false;
+            }
+            t.second.join();
+            return true;
+        });
+    }
+
     static bool finish(char outcome) {
         if (outcome == 'X') throw Boom();
         return outcome == 'S';
@@ -84,7 +96,7 @@ public:
             for (auto& [id, c] : calls_)
                 if (!c->outcome) c->outcome = 'S';
         });
-        for (auto& t : threads_) t.join();
+        for (auto& t : threads_) t.second.join();
     }
 
     void setTime(int time) { now_ = time; }
@@ -99,9 +111,10 @@ public:
 
     std::string begin(int id) {
         if (stuck_) return "stuck";
+        reap();
         auto c = std::make_shared<Call>();
         tell([&] { calls_[id] = c; });
-        threads_.emplace_back([this, c] {
+        threads_.emplace_back(c, [this, c] {
             const std::string r = result([&] {
                 tell([&] { c->entered = true; });
                 wait([&] { return c->outcome != 0; }, 30000);
