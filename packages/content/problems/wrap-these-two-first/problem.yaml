@@ -1,0 +1,29 @@
+slug: wrap-these-two-first
+title: Wrap These Two First
+difficulty: medium
+category: implementation
+languages: [cpp, python]
+tags: [threads, queue, sorting, design]
+companies:
+  - { company: doordash, round: interview, match: reported }
+signature:
+  className: BouquetCheck
+  kind: design
+  ctorParams: []
+  methods:
+    - name: firstTwo
+      params:
+        - { name: orders, type: { array: int } }
+        - { name: minutes, type: { array: int } }
+        - { name: atOnce, type: int }
+      returns: { array: { array: int } }
+    - name: withSlowLookup
+      params:
+        - { name: orders, type: { array: int } }
+        - { name: minutes, type: { array: int } }
+        - { name: atOnce, type: int }
+        - { name: slow, type: int }
+      returns: { array: { array: int } }
+limits: { timeMs: 3000, memoryMb: 256 }
+source:
+  name: Reported by candidates in DoorDash interviews (the two orders whose couriers arrive first, with slow lookups in a bounded pool); FastPrep, PracHub

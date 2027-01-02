@@ -1,0 +1,21 @@
+slug: clerks-in-the-archive
+title: Clerks in the Archive
+difficulty: medium
+category: implementation
+languages: [cpp, python]
+tags: [simulation, queue, design]
+companies:
+  - { company: google, round: interview, match: reported }
+signature:
+  className: ArchiveCheck
+  kind: function
+  methods:
+    - name: totalPages
+      params:
+        - { name: minutes, type: { array: { array: int } } }
+        - { name: pages, type: { array: { array: int } } }
+        - { name: clerks, type: int }
+      returns: { array: long }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Google interviews (add up document lengths over several servers with a task that has only join and isDone, and a cap per server); PracHub

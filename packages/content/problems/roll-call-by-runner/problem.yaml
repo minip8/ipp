@@ -1,0 +1,28 @@
+slug: roll-call-by-runner
+title: Roll Call by Runner
+difficulty: medium
+category: implementation
+languages: [cpp, python]
+tags: [graph, recursion, hash-table, design, simulation]
+companies:
+  - { company: openai, round: interview, match: reported }
+  - { company: snowflake, round: interview, match: reported }
+signature:
+  className: RunnerCheck
+  kind: design
+  ctorParams:
+    - { name: parents, type: { array: int } }
+    - { name: minutes, type: { array: int } }
+  methods:
+    - name: calm
+      params:
+        - { name: question, type: string }
+      returns: { list: string }
+    - name: rough
+      params:
+        - { name: questions, type: { array: string } }
+        - { name: seed, type: int }
+      returns: { list: string }
+limits: { timeMs: 2000, memoryMb: 256 }
+source:
+  name: Reported by candidates in OpenAI and Snowflake interviews (count the machines of a tree, and give its shape, with asynchronous messages that can be lost or repeated); Hello Interview, PracHub, 1point3acres, Blind

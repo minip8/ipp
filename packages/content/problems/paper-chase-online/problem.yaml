@@ -1,0 +1,21 @@
+slug: paper-chase-online
+title: Paper Chase Online
+difficulty: medium
+category: implementation
+languages: [cpp, python]
+tags: [graph, bfs, string, parsing, hash-table]
+companies:
+  - { company: ramp, round: interview, match: reported }
+signature:
+  className: ChaseCheck
+  kind: function
+  methods:
+    - name: findWord
+      params:
+        - { name: start, type: string }
+        - { name: pages, type: { array: { array: string } } }
+        - { name: hall, type: int }
+      returns: { list: string }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Ramp interviews (find the exit of a maze served over HTTP, with cycles, 503 replies and broken bodies); PracHub
