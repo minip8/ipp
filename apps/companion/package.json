@@ -1,6 +1,6 @@
 {
   "name": "interviewpp",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Practise coding interviews beside Zed or any other editor: tests run on your machine, and an AI interviewer on your own Claude or ChatGPT subscription.",
   "keywords": [
     "interview",
