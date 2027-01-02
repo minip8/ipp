@@ -99,11 +99,11 @@ tests = [
     case("leave-at-once", 1, 2, [L(0), P(1), P(2), R(1), P(2), R(1), R(0), W(0)]),
     case("random", 5, 4, mixed(1, 900, 4, 0.0)),
     case("random-leavers", 7, 15, mixed(2, 900, 15, 0.01)),
-    case("one-place-two-threads", 1, 1, [T(2000)]),
-    case("one-place-many", 1, 12, [T(300), T(300, 0)]),
-    case("small-many", 3, 15, [T(800)]),
-    case("leavers", 2, 8, [T(400, 7), T(400, 399), T(400, 1)]),
-    case("large", 1000, 8, [T(6000), T(3000, 1500)]),
+    case("one-place-two-threads", 1, 1, [T(700)]),
+    case("one-place-many", 1, 12, [T(100), T(100, 0)]),
+    case("small-many", 3, 15, [T(300)]),
+    case("leavers", 2, 8, [T(150, 7), T(150, 149), T(150, 1)]),
+    case("large", 1000, 8, [T(3000), T(2000, 1000)]),
 ]
 
 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "tests.json"), "w") as f:

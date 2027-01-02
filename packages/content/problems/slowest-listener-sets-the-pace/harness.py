@@ -5,6 +5,11 @@ import threading
 import time as _ipp_time  # the candidate may have `from time import time`
 
 
+def _ipp_idle(tries):
+    """Lets others run. Threads that only yield while they wait starve the others on one processor."""
+    _ipp_time.sleep(0 if tries < 3 else 0.0002)
+
+
 class RingCheck:
     def __init__(self, capacity, readers):
         self.capacity = capacity
@@ -33,17 +38,19 @@ class RingCheck:
 
         def listen(r):
             wanted = leaveAfter if r == 0 and leaveAfter >= 0 else items
-            got = 0
+            got = tries = 0
             while got < wanted:
                 last = over  # read before the ring, so that nothing published is overlooked
                 item = ring.tryRead(r)
                 if item is not None:
                     right[r] += item == got
                     got += 1
+                    tries = 0
                 elif last:
                     break
                 else:
-                    _ipp_time.sleep(0)
+                    _ipp_idle(tries)
+                    tries += 1
             if r == 0 and leaveAfter >= 0:
                 ring.leave(r)
 
@@ -63,8 +70,8 @@ class RingCheck:
                 end = _ipp_time.monotonic() + 1.0
                 tries = 0
                 while not (done := ring.tryPublish(i)) and not errors and (tries < 1000 or _ipp_time.monotonic() < end):
+                    _ipp_idle(tries)
                     tries += 1
-                    _ipp_time.sleep(0)
                 if not done:
                     break
         finally:
