@@ -1,0 +1,18 @@
+slug: teach-the-calculator-words
+title: Teach the Calculator Words
+difficulty: medium
+category: implementation
+tags: [stack, hash-table, parsing, recursion]
+companies:
+  - { company: jump, round: interview, match: reported }
+signature:
+  className: Solution
+  kind: function
+  methods:
+    - name: runLines
+      params:
+        - { name: lines, type: { array: string } }
+      returns: { list: string }
+limits: { timeMs: 1000, memoryMb: 256 }
+source:
+  name: Reported by candidates in Jump Trading interviews (an evaluator for reverse Polish notation with macros defined by the user; one of several low-level tasks); prachub.com

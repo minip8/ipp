@@ -1,0 +1,42 @@
+slug: lock-that-rarely-calls
+title: A Lock That Rarely Calls
+difficulty: hard
+category: data-structure
+languages: [cpp]
+tags: [threads, mutex, design]
+companies:
+  - { company: jump, round: interview, match: reported }
+signature:
+  className: LockCheck
+  kind: design
+  ctorParams: []
+  methods:
+    - name: alone
+      params:
+        - { name: rounds, type: int }
+      returns: { list: int }
+    - name: sleepers
+      params:
+        - { name: n, type: int }
+      returns: { list: int }
+    - name: wokenForNothing
+      params:
+        - { name: n, type: int }
+      returns: { list: int }
+    - name: refusedBetween
+      params:
+        - { name: n, type: int }
+      returns: { list: int }
+    - name: quietAgain
+      params:
+        - { name: n, type: int }
+        - { name: rounds, type: int }
+      returns: int
+    - name: addTogether
+      params:
+        - { name: threads, type: int }
+        - { name: rounds, type: int }
+      returns: int
+limits: { timeMs: 2000, memoryMb: 256 }
+source:
+  name: Reported for Jump Trading interviews (a mutex in C++ from an atomic flag, then without wasted CPU, then without a system call when nobody waits); quantblueprint.com

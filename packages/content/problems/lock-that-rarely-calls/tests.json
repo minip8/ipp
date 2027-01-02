@@ -1,0 +1,16 @@
+[
+{"id": "s1-alone", "hidden": false, "ctorArgs": [], "calls": [{"method": "alone", "args": [10]}], "expected": [[5, 0]], "explanation": "Nobody else wants the lock, so all five calls of tryLock succeed, and the futex is never called."},
+{"id": "s2-sleepers", "hidden": false, "ctorArgs": [], "calls": [{"method": "sleepers", "args": [3]}], "expected": [[3, 1, 3]], "explanation": "All three fall asleep. After one unlock one of them has the lock and keeps it. When it gives it back, the others get it one after the other."},
+{"id": "s3-together", "hidden": false, "ctorArgs": [], "calls": [{"method": "addTogether", "args": [4, 100]}], "expected": [400], "explanation": "Four threads add one 100 times each, and no addition is lost."},
+{"id": "alone-for-long", "hidden": true, "ctorArgs": [], "calls": [{"method": "alone", "args": [100000]}], "expected": [[50000, 0]]},
+{"id": "one-sleeper", "hidden": true, "ctorArgs": [], "calls": [{"method": "sleepers", "args": [1]}, {"method": "wokenForNothing", "args": [1]}, {"method": "refusedBetween", "args": [1]}], "expected": [[1, 1, 1], [0, 1, 1], [0, 1]]},
+{"id": "many-sleepers", "hidden": true, "ctorArgs": [], "calls": [{"method": "sleepers", "args": [15]}], "expected": [[15, 1, 15]]},
+{"id": "two-sleepers", "hidden": true, "ctorArgs": [], "calls": [{"method": "sleepers", "args": [2]}, {"method": "sleepers", "args": [2]}], "expected": [[2, 1, 2], [2, 1, 2]]},
+{"id": "woken-for-nothing", "hidden": true, "ctorArgs": [], "calls": [{"method": "wokenForNothing", "args": [4]}], "expected": [[0, 4, 4]]},
+{"id": "many-woken-for-nothing", "hidden": true, "ctorArgs": [], "calls": [{"method": "wokenForNothing", "args": [15]}], "expected": [[0, 15, 15]]},
+{"id": "refused-between", "hidden": true, "ctorArgs": [], "calls": [{"method": "refusedBetween", "args": [3]}], "expected": [[0, 3]]},
+{"id": "many-refused-between", "hidden": true, "ctorArgs": [], "calls": [{"method": "refusedBetween", "args": [12]}], "expected": [[0, 12]]},
+{"id": "quiet-again", "hidden": true, "ctorArgs": [], "calls": [{"method": "quietAgain", "args": [4, 100]}, {"method": "quietAgain", "args": [15, 100]}], "expected": [0, 0]},
+{"id": "add-two", "hidden": true, "ctorArgs": [], "calls": [{"method": "addTogether", "args": [2, 5000]}], "expected": [10000]},
+{"id": "add-many", "hidden": true, "ctorArgs": [], "calls": [{"method": "addTogether", "args": [15, 400]}], "expected": [6000]}
+]
